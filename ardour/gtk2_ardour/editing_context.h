@@ -841,6 +841,8 @@ class EditingContext : public ARDOUR::SessionHandlePtr, public AxisViewProvider,
 	void drop_grid ();
 	void hide_grid_lines ();
 	void maybe_draw_grid_lines (ArdourCanvas::Container*);
+	/** OpenLogic: true if the grid is painted by somebody else */
+	virtual bool own_grid () const { return false; }
 
 	virtual void metric_get_timecode (std::vector<ArdourCanvas::Ruler::Mark>&, int64_t, int64_t, gint) {}
 	virtual void metric_get_bbt (std::vector<ArdourCanvas::Ruler::Mark>&, int64_t, int64_t, gint) {}

@@ -65,7 +65,7 @@ using namespace Gtkmm2ext;
 
 extern int query_darwin_version (); // cocoacarbon.mm
 
-static const char* ui_config_file_name = "ui_config";
+static const char* ui_config_file_name = "openlogic_ui_config";
 static const char* default_ui_config_file_name = "default_ui_config";
 
 static const double hue_width = 18.0;
@@ -294,7 +294,7 @@ UIConfiguration::color_file_name (bool use_my, bool with_version, bool fallback)
 	std::string color_name = color_file.get();
 
 	if (fallback) {
-		color_name = "dark";
+		color_name = "openlogic";
 	}
 
 	size_t sep = color_name.find_first_of("-");

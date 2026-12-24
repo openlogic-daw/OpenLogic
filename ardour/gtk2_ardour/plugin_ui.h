@@ -86,9 +86,15 @@ class PluginLoadStatsGui;
 class PluginPresetsUI;
 class VSTPluginUI;
 
+namespace Logic {
+	class PluginHeader;
+}
+
 class PlugUIBase : public virtual sigc::trackable, public PBD::ScopedConnectionList
 {
 public:
+	/** OpenLogic: the header of the window has what these buttons do */
+	void logic_hide_buttons ();
 	PlugUIBase (std::shared_ptr<ARDOUR::PlugInsertBase>);
 	virtual ~PlugUIBase();
 
@@ -120,6 +126,7 @@ public:
 	sigc::signal<void,bool> KeyboardFocused;
 
 protected:
+	friend class Logic::PluginHeader;
 	std::shared_ptr<ARDOUR::PlugInsertBase> _pib;
 	std::shared_ptr<ARDOUR::PluginInsert> _pi;
 	std::shared_ptr<ARDOUR::Plugin> plugin;
@@ -401,6 +408,9 @@ private:
 	bool create_vst3_editor (std::shared_ptr<ARDOUR::PlugInsertBase>);
 
 	static PluginUIWindow* the_plugin_window;
+
+	Gtk::VBox _logic_box;  ///< between header and footer
+	Gtk::VBox _logic_all;
 };
 
 #ifdef MACVST_SUPPORT

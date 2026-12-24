@@ -57,6 +57,7 @@
 
 #include "streamview.h"
 #include "audio_region_view.h"
+#include "logic_widgets.h"
 #include "audio_time_axis.h"
 #include "enums_convert.h"
 #include "public_editor.h"
@@ -196,7 +197,7 @@ AudioRegionView::init (bool wfd)
 	}
 
 	// needs to be created first, RegionView::init() calls set_height()
-	pending_peak_data = new ArdourCanvas::Rectangle (group);
+	pending_peak_data = new ArdourCanvas::Rectangle (_logic_body);
 	CANVAS_DEBUG_NAME (pending_peak_data, string_compose ("pending peak rectangle for %1", region()->name()));
 	pending_peak_data->set_outline_color (Gtkmm2ext::rgba_to_color (0, 0, 0, 0.0));
 	pending_peak_data->set_pattern (pending_peak_pattern);
@@ -212,29 +213,29 @@ AudioRegionView::init (bool wfd)
 	if (!_recregion) {
 		fade_in_handle = new ArdourCanvas::Rectangle (group);
 		CANVAS_DEBUG_NAME (fade_in_handle, string_compose ("fade in handle for %1", region()->name()));
-		fade_in_handle->set_outline_color (Gtkmm2ext::rgba_to_color (0, 0, 0, 1.0));
-		fade_in_handle->set_fill_color (UIConfiguration::instance().color ("inactive fade handle"));
+		fade_in_handle->set_outline_color (0);
+		fade_in_handle->set_fill_color (0); /* they work, but are not seen */
 		fade_in_handle->set_data ("regionview", this);
 		fade_in_handle->hide ();
 
 		fade_out_handle = new ArdourCanvas::Rectangle (group);
 		CANVAS_DEBUG_NAME (fade_out_handle, string_compose ("fade out handle for %1", region()->name()));
-		fade_out_handle->set_outline_color (Gtkmm2ext::rgba_to_color (0, 0, 0, 1.0));
-		fade_out_handle->set_fill_color (UIConfiguration::instance().color ("inactive fade handle"));
+		fade_out_handle->set_outline_color (0);
+		fade_out_handle->set_fill_color (0);
 		fade_out_handle->set_data ("regionview", this);
 		fade_out_handle->hide ();
 
 		fade_in_trim_handle = new ArdourCanvas::Rectangle (group);
 		CANVAS_DEBUG_NAME (fade_in_handle, string_compose ("fade in trim handle for %1", region()->name()));
-		fade_in_trim_handle->set_outline_color (Gtkmm2ext::rgba_to_color (0, 0, 0, 1.0));
-		fade_in_trim_handle->set_fill_color (UIConfiguration::instance().color ("inactive fade handle"));
+		fade_in_trim_handle->set_outline_color (0);
+		fade_in_trim_handle->set_fill_color (0);
 		fade_in_trim_handle->set_data ("regionview", this);
 		fade_in_trim_handle->hide ();
 
 		fade_out_trim_handle = new ArdourCanvas::Rectangle (group);
 		CANVAS_DEBUG_NAME (fade_out_handle, string_compose ("fade out trim handle for %1", region()->name()));
-		fade_out_trim_handle->set_outline_color (Gtkmm2ext::rgba_to_color (0, 0, 0, 1.0));
-		fade_out_trim_handle->set_fill_color (UIConfiguration::instance().color ("inactive fade handle"));
+		fade_out_trim_handle->set_outline_color (0);
+		fade_out_trim_handle->set_fill_color (0);
 		fade_out_trim_handle->set_data ("regionview", this);
 		fade_out_trim_handle->hide ();
 	}
@@ -385,6 +386,29 @@ AudioRegionView::fade_out_active_changed ()
 			end_xfade_rect->set_fill (true);
 		}
 	}
+}
+
+double AudioRegionView::logic_wave_zoom = 1;
+
+void
+AudioRegionView::logic_look (LogicLook& l) const
+{
+	RegionView::logic_look (l);
+	l.icon = _recregion ? 0 : _region->sources ().size () == 1 ? "mono" : "estereo";
+}
+
+/* as in Logic, the channels are on top of each other unless there is
+ * enough space to see them apart */
+double
+AudioRegionView::logic_wave_height (uint32_t channels) const
+{
+	return _effective_height <= 96 * Logic::scale () ? _effective_height : _effective_height / std::max (1U, channels);
+}
+
+double
+AudioRegionView::logic_wave_top (double height, uint32_t n) const
+{
+	return height >= _effective_height ? 0 : floor (height * n);
 }
 
 uint32_t
@@ -593,18 +617,18 @@ AudioRegionView::set_height (gdouble height)
 	}
 
 	RegionView::set_height (height);
-	pending_peak_data->set_y1 (height);
+	pending_peak_data->set_y1 (_effective_height);
 
 	RouteTimeAxisView& atv (*(dynamic_cast<RouteTimeAxisView*>(&trackview))); // ick
 	uint32_t nchans = atv.track()->n_channels().n_audio();
 
 	if (!tmp_waves.empty () || !waves.empty ()) {
 
-		gdouble ht = _effective_height / (double) nchans;
+		gdouble ht = logic_wave_height (nchans);
 
 		uint32_t wcnt = waves.size();
 		for (uint32_t n = 0; n < wcnt; ++n) {
-			gdouble yoff = floor (ht * n);
+			gdouble yoff = logic_wave_top (ht, n);
 			waves[n]->set_height (ht);
 			waves[n]->set_y_position (yoff);
 		}
@@ -614,7 +638,7 @@ AudioRegionView::set_height (gdouble height)
 			if (!tmp_waves[n]) {
 				continue;
 			}
-			gdouble yoff = floor (ht * n);
+			gdouble yoff = logic_wave_top (ht, n);
 			tmp_waves[n]->set_height (ht);
 			tmp_waves[n]->set_y_position (yoff);
 		}
@@ -837,14 +861,14 @@ AudioRegionView::redraw_start_xfade_to (std::shared_ptr<AudioRegion> ar, samplec
 	}
 
 	if (!start_xfade_curve) {
-		start_xfade_curve = new ArdourCanvas::XFadeCurve (group, ArdourCanvas::XFadeCurve::Start);
+		start_xfade_curve = new ArdourCanvas::XFadeCurve (_logic_body, ArdourCanvas::XFadeCurve::Start);
 		CANVAS_DEBUG_NAME (start_xfade_curve, string_compose ("xfade start out line for %1", region()->name()));
-		start_xfade_curve->set_fill_color (UIConfiguration::instance().color_mod ("active crossfade", "crossfade alpha"));
-		start_xfade_curve->set_outline_color (UIConfiguration::instance().color ("crossfade line"));
+		start_xfade_curve->set_fill_color (0x00000066);
+		start_xfade_curve->set_outline_color (0x00000000);
 		start_xfade_curve->set_ignore_events (true);
 	}
 	if (!start_xfade_rect) {
-		start_xfade_rect = new ArdourCanvas::Rectangle (group);
+		start_xfade_rect = new ArdourCanvas::Rectangle (_logic_body);
 		CANVAS_DEBUG_NAME (start_xfade_rect, string_compose ("xfade start rect for %1", region()->name()));
 		start_xfade_rect->set_outline_color (UIConfiguration::instance().color ("crossfade line"));
 		start_xfade_rect->set_fill (false);
@@ -926,15 +950,15 @@ AudioRegionView::redraw_end_xfade_to (std::shared_ptr<AudioRegion> ar, samplecnt
 	}
 
 	if (!end_xfade_curve) {
-		end_xfade_curve = new ArdourCanvas::XFadeCurve (group, ArdourCanvas::XFadeCurve::End);
+		end_xfade_curve = new ArdourCanvas::XFadeCurve (_logic_body, ArdourCanvas::XFadeCurve::End);
 		CANVAS_DEBUG_NAME (end_xfade_curve, string_compose ("xfade end out line for %1", region()->name()));
-		end_xfade_curve->set_fill_color (UIConfiguration::instance().color_mod ("active crossfade", "crossfade alpha"));
-		end_xfade_curve->set_outline_color (UIConfiguration::instance().color ("crossfade line"));
+		end_xfade_curve->set_fill_color (0x00000066);
+		end_xfade_curve->set_outline_color (0x00000000);
 		end_xfade_curve->set_ignore_events (true);
 	}
 
 	if (!end_xfade_rect) {
-		end_xfade_rect = new ArdourCanvas::Rectangle (group);
+		end_xfade_rect = new ArdourCanvas::Rectangle (_logic_body);
 		CANVAS_DEBUG_NAME (end_xfade_rect, string_compose ("xfade end rect for %1", region()->name()));
 		end_xfade_rect->set_outline_color (UIConfiguration::instance().color ("crossfade line"));
 		end_xfade_rect->set_fill (false);
@@ -1090,12 +1114,12 @@ AudioRegionView::set_colors ()
 	set_waveform_colors ();
 
 	if (start_xfade_curve) {
-		start_xfade_curve->set_fill_color (UIConfiguration::instance().color_mod ("active crossfade", "crossfade alpha"));
-		start_xfade_curve->set_outline_color (UIConfiguration::instance().color ("crossfade line"));
+		start_xfade_curve->set_fill_color (0x00000066);
+		start_xfade_curve->set_outline_color (0x00000000);
 	}
 	if (end_xfade_curve) {
-		end_xfade_curve->set_fill_color (UIConfiguration::instance().color_mod ("active crossfade", "crossfade alpha"));
-		end_xfade_curve->set_outline_color (UIConfiguration::instance().color ("crossfade line"));
+		end_xfade_curve->set_fill_color (0x00000066);
+		end_xfade_curve->set_outline_color (0x00000000);
 	}
 
 	if (start_xfade_rect) {
@@ -1146,7 +1170,7 @@ AudioRegionView::set_region_gain_line ()
 		return;
 	}
 	const string line_name = _region->name() + ":gain";
-	_fx_line.reset (new AudioRegionGainLine (line_name, *this, *group, audio_region()->envelope()));
+	_fx_line.reset (new AudioRegionGainLine (line_name, *this, *_logic_body, audio_region()->envelope()));
 	_fx_line->set_height (_effective_height - 2);
 	_fx_line->reset ();
 	_region_fx_connection.disconnect ();
@@ -1164,7 +1188,7 @@ void
 AudioRegionView::set_region_fx_line (std::shared_ptr<AutomationControl> ac, std::shared_ptr<RegionFxPlugin> rfx, uint32_t param_id)
 {
 	const string line_name = _region->name () + ":" + rfx->describe_parameter (Evoral::Parameter (PluginAutomation, 0, param_id));
-	_fx_line.reset (new RegionFxLine (line_name, *this, *group, ac));
+	_fx_line.reset (new RegionFxLine (line_name, *this, *_logic_body, ac));
 	_fx_line->set_height (_effective_height - 2);
 	_fx_line->reset ();
 
@@ -1308,7 +1332,7 @@ AudioRegionView::delete_waves ()
 	_data_ready_connections.clear ();
 
 	for (vector<ArdourWaveView::WaveView*>::iterator w = waves.begin(); w != waves.end(); ++w) {
-		group->remove(*w);
+		_logic_body->remove(*w);
 		delete *w;
 	}
 	waves.clear();
@@ -1393,19 +1417,20 @@ AudioRegionView::create_one_wave (uint32_t which, bool direct)
 	uint32_t nchans = atv.track()->n_channels().n_audio();
 	uint32_t n;
 	uint32_t nwaves = std::min (nchans, audio_region()->n_channels());
-	gdouble ht = _effective_height / (double) nchans;
+	gdouble ht = logic_wave_height (nchans);
 
 	/* first waveview starts at 1.0, not 0.0 since that will overlap the frame */
-	gdouble yoff = which * ht;
+	gdouble yoff = logic_wave_top (ht, which);
 
-	ArdourWaveView::WaveView *wave = new ArdourWaveView::WaveView (group, audio_region ());
+	ArdourWaveView::WaveView *wave = new ArdourWaveView::WaveView (_logic_body, audio_region ());
 	CANVAS_DEBUG_NAME (wave, string_compose ("wave view for chn %1 of %2", which, get_item_name()));
 
 	wave->set_channel (which);
 	wave->set_y_position (yoff);
 	wave->set_height (ht);
 	wave->set_samples_per_pixel (samples_per_pixel);
-	wave->set_show_zero_line (true);
+	wave->set_show_zero_line (false);
+	wave->set_amplitude_above_axis (_amplitude_above_axis * logic_wave_zoom);
 	wave->set_clip_level (UIConfiguration::instance().get_waveform_clip_level ());
 	wave->set_start_shift (1.0);
 
@@ -1760,42 +1785,14 @@ AudioRegionView::set_waveform_colors ()
 void
 AudioRegionView::set_some_waveform_colors (vector<ArdourWaveView::WaveView*>& waves_to_color)
 {
-	Gtkmm2ext::Color fill = fill_color;
-	Gtkmm2ext::Color outline = fill;
+	LogicLook look;
+	logic_look (look);
 
-	Gtkmm2ext::Color clip = UIConfiguration::instance().color ("clipped waveform");
-	Gtkmm2ext::Color zero = UIConfiguration::instance().color ("zero line");
-
-	/* use track/region color to fill wform */
-	fill = fill_color;
-	fill = UINT_INTERPOLATE (fill, UIConfiguration::instance().color ("waveform fill"), 0.5);
-
-	/* set outline */
-	outline = UIConfiguration::instance().color ("waveform outline");
-
-	if (_dragging) {
-		outline = UINT_RGBA_CHANGE_A(outline, 0xC0);
-		fill = UINT_RGBA_CHANGE_A(fill, 0xC0);
-	} else if (_selected) {
-		outline = UINT_RGBA_CHANGE_A(UIConfiguration::instance().color ("selected waveform outline"), 0xC0);
-		fill = UINT_RGBA_CHANGE_A(UIConfiguration::instance().color ("selected waveform fill"), 0xC0);
-	} else if (_region->muted()) {
-		outline = UINT_RGBA_CHANGE_A(outline, 0x40);
-		fill = UINT_RGBA_CHANGE_A (UINT_INTERPOLATE(fill_color, UIConfiguration::instance().color ("covered region"), 0.7), 0x40);
-	} else if (!_region->opaque() && trackview.layer_display () != Stacked) {
-		outline = UINT_RGBA_CHANGE_A(outline, 0x80);
-		fill = UINT_RGBA_CHANGE_A(UIConfiguration::instance().color ("waveform fill"), 0x80);
-	}
-
-	if (_region->transient ()) {
-		fill = UINT_RGBA_CHANGE_A(fill, 0x40);
-	}
-
-	/* recorded region, override to red */
-	if (_recregion) {
-		outline = UIConfiguration::instance().color ("recording waveform outline");
-		fill = UIConfiguration::instance().color ("recording waveform fill");
-	}
+	/* OpenLogic: one plain color */
+	const Gtkmm2ext::Color fill    = _recregion ? 0xffd0ccff : look.muted ? 0xa5a5a5ff : Logic::tones (fill_color).content;
+	const Gtkmm2ext::Color outline = fill;
+	const Gtkmm2ext::Color clip    = fill;
+	const Gtkmm2ext::Color zero    = fill;
 
 	for (vector<ArdourWaveView::WaveView*>::iterator w = waves_to_color.begin(); w != waves_to_color.end(); ++w) {
 		(*w)->set_fill_color (fill);
@@ -1864,7 +1861,7 @@ AudioRegionView::transients_changed ()
 	double y1 = _effective_height - 1;
 
 	while (feature_lines.size() < analysis_features.size()) {
-		ArdourCanvas::Line* canvas_item = new ArdourCanvas::Line(group);
+		ArdourCanvas::Line* canvas_item = new ArdourCanvas::Line(_logic_body);
 		CANVAS_DEBUG_NAME (canvas_item, string_compose ("transient group for %1", region()->name()));
 		canvas_item->set_outline_color (UIConfiguration::instance().color ("zero line")); // also in Editor::leave_handler()
 
@@ -1993,6 +1990,12 @@ AudioRegionView::drag_end ()
 void
 AudioRegionView::parameter_changed (string const & p)
 {
+	if (p == "logic-wave-zoom") {
+		for (auto& w : waves) {
+			w->set_amplitude_above_axis (_amplitude_above_axis * logic_wave_zoom);
+		}
+		return;
+	}
 	RegionView::parameter_changed (p);
 	if (p == "show-waveforms") {
 		setup_waveform_visibility ();

@@ -89,6 +89,7 @@ class TriggerBoxWidget;
 class MixerStrip : public AxisView, public RouteUI, public Gtk::EventBox
 {
 public:
+	friend class Logic::Strip;
 	MixerStrip (Mixer_UI&, ARDOUR::Session*, std::shared_ptr<ARDOUR::Route>, bool in_mixer = true);
 	MixerStrip (Mixer_UI&, ARDOUR::Session*, bool in_mixer = true);
 	~MixerStrip ();

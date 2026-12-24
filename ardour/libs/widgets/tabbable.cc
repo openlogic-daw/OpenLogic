@@ -465,12 +465,18 @@ Tabbable::get_state() const
 
 	if (_panelayout & PaneRight) {
 		node.set_property (string_compose("%1%2", _menu_name, X_("-rightpane-pos")).c_str(), content_right_pane.get_divider ());
+		if (content_right_pane.get_absolute_divider () > 0) {
+			node.set_property (string_compose("%1%2", _menu_name, X_("-rightpane-size")).c_str(), content_right_pane.get_absolute_divider ());
+		}
 	}
 	if (_panelayout & PaneLeft) {
 		node.set_property (string_compose("%1%2", _menu_name, X_("-leftpane-pos")).c_str(), content_left_pane.get_divider ());
 	}
 	if (_panelayout & PaneBottom) {
 		node.set_property (string_compose("%1%2", _menu_name, X_("-bottompane-pos")).c_str(), content_bottom_pane.get_divider ());
+		if (content_bottom_pane.get_absolute_divider () > 0) {
+			node.set_property (string_compose("%1%2", _menu_name, X_("-bottompane-size")).c_str(), content_bottom_pane.get_absolute_divider ());
+		}
 	}
 
 	return node;
@@ -499,6 +505,9 @@ Tabbable::set_state (const XMLNode& node, int version)
 			fract = std::max (.05f, std::min (.95f, fract));
 			content_right_pane.set_divider (0, fract);
 		}
+		if (content_right_pane.get_absolute_divider () > 0 && window_node->get_property (string_compose("%1%2", _menu_name, X_("-rightpane-size")).c_str(), fract) && fract > 40) {
+			content_right_pane.set_absolute_divider (0, ArdourWidgets::Pane::AbsoluteAfter, fract);
+		}
 		if ( window_node->get_property (string_compose("%1%2", _menu_name, X_("-leftpane-pos")).c_str(), fract) ) {
 			fract = std::max (.05f, std::min (.95f, fract));
 			content_left_pane.set_divider (0, fract);
@@ -506,6 +515,9 @@ Tabbable::set_state (const XMLNode& node, int version)
 		if ( window_node->get_property (string_compose("%1%2", _menu_name, X_("-bottompane-pos")).c_str(), fract) ) {
 			fract = std::max (.05f, std::min (.95f, fract));
 			content_bottom_pane.set_divider (0, fract);
+		}
+		if (content_bottom_pane.get_absolute_divider () > 0 && window_node->get_property (string_compose("%1%2", _menu_name, X_("-bottompane-size")).c_str(), fract) && fract > 40) {
+			content_bottom_pane.set_absolute_divider (0, ArdourWidgets::Pane::AbsoluteAfter, fract);
 		}
 	}
 

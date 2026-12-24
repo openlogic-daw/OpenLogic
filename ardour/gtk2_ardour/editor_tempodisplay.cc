@@ -306,6 +306,7 @@ Editor::tempo_map_changed ()
 	 update_section_rects();
 	 update_all_marker_lanes ();
 	 maybe_draw_grid_lines (time_line_group);
+	 logic_bars_changed ();
 }
 
 void
@@ -320,6 +321,7 @@ Editor::redisplay_grid (bool immediate_redraw)
 		update_tempo_based_rulers ();
 
 		update_grid();
+		logic_bars_changed ();
 
 	} else {
 		Glib::signal_idle().connect (sigc::bind_return (sigc::bind (sigc::mem_fun (*this, &Editor::redisplay_grid), true), false));
@@ -920,6 +922,7 @@ Editor::mid_tempo_change (MidTempoChanges what_changed)
 
 	update_tempo_based_rulers ();
 	maybe_draw_grid_lines (time_line_group);
+	logic_bars_changed ();
 
 	if (!(what_changed & (MappingChanged|BBTChanged))) {
 		/* Nothing changes in tracks when it is a tempo mapping

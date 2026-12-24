@@ -77,6 +77,9 @@ public:
 
 	void set_check_divider_position (bool);
 
+	/** OpenLogic: lines of 1 px that can be grabbed from 3 px around */
+	void set_thin ();
+
 protected:
 	bool horizontal;
 
@@ -109,6 +112,8 @@ private:
 		bool dragging;
 		DividerMode mode;
 		float absolute_child_size;
+		bool thin;
+		bool horizontal;
 
 		bool on_expose_event (GdkEventExpose* ev);
 	};
@@ -117,6 +122,9 @@ private:
 	Dividers dividers;
 	int divider_width;
 	bool check_fract;
+	bool thin;
+
+	static GdkWindow* event_window (Divider*);
 
 	void add_divider ();
 	void handle_child_visibility ();

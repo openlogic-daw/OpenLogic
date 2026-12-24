@@ -32,6 +32,7 @@
 #include "widgets/ardour_dropdown.h"
 #include "widgets/ardour_spacer.h"
 
+#include "logic_bar.h"
 #include "main_clock.h"
 #include "mini_timeline.h"
 #include "shuttle_control.h"
@@ -158,6 +159,9 @@ private:
 	Gtk::HBox                     _meterbox_spacer2;
 	ArdourWidgets::ArdourVSpacer  _scripts_spacer;
 	ArdourWidgets::ArdourButton   _action_script_call_btn[MAX_LUA_ACTION_BUTTONS];
+
+	/* OpenLogic: what is seen instead of all of the above */
+	Logic::ControlBar             _logic_bar;
 
 	bool _feedback_exists;
 	bool _ambiguous_latency;

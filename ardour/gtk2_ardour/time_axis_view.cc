@@ -54,6 +54,7 @@
 #include "floating_text_entry.h"
 #include "gui_thread.h"
 #include "public_editor.h"
+#include "logic_widgets.h"
 #include "time_axis_view.h"
 #include "region_view.h"
 #include "ghostregion.h"
@@ -342,7 +343,19 @@ TimeAxisView::show_at (int y, int& nth, VBox *parent)
 	/* now show relevant children */
 
 	for (Children::iterator i = children.begin(); i != children.end(); ++i) {
-		if ((*i)->marked_for_display()) {
+		if ((*i)->marked_for_display() && (*i)->logic_over_parent ()) {
+			/* over the regions of this track, without a header */
+			TimeAxisView& c = **i;
+			if (c._y_position != y) {
+				c._canvas_display->set_y_position (y);
+				c._y_position = y;
+			}
+			c._canvas_display->raise_to_top ();
+			c._canvas_display->show ();
+			c._canvas_separator->hide ();
+			c._hidden           = false;
+			c._effective_height = 0;
+		} else if ((*i)->marked_for_display()) {
 			++nth;
 			_effective_height += (*i)->show_at (y + _effective_height, nth, parent);
 		} else {
@@ -358,7 +371,8 @@ TimeAxisView::show_at (int y, int& nth, VBox *parent)
 
 	_canvas_separator->set (ArdourCanvas::Duple(0, height), ArdourCanvas::Duple(ArdourCanvas::COORD_MAX, height));
 	_canvas_separator->lower_to_bottom ();
-	_canvas_separator->show ();
+	/* OpenLogic: the lane has its own line */
+	_canvas_separator->hide ();
 
 	return _effective_height;
 }
@@ -529,9 +543,7 @@ TimeAxisView::maybe_set_cursor (int y)
 	/* XXX no Gtkmm Gdk::Window::get_cursor() */
 	Glib::RefPtr<Gdk::Window> win = controls_ebox.get_window();
 
-	if (y > (gint) floor (controls_ebox.get_height() * 0.75)) {
-
-		/* y-coordinate in lower 25% */
+	if (y >= controls_ebox.get_height() - Logic::px (4)) {
 
 		if (!_have_preresize_cursor) {
 			_preresize_cursor = gdk_window_get_cursor (win->gobj());
@@ -645,7 +657,7 @@ TimeAxisView::set_height (uint32_t h, TrackHeightMode m, bool from_idle)
 	uint32_t lanes = 0;
 	if (m == TotalHeight) {
 		for (Children::iterator i = children.begin(); i != children.end(); ++i) {
-			if (!(*i)->hidden()) {
+			if (!(*i)->hidden() && !(*i)->logic_over_parent ()) {
 				++lanes;
 			}
 		}
@@ -673,6 +685,12 @@ TimeAxisView::set_height (uint32_t h, TrackHeightMode m, bool from_idle)
 	if (m != OnlySelf) {
 		for (Children::iterator i = children.begin(); i != children.end(); ++i) {
 			(*i)->set_height(h, OnlySelf);
+		}
+	} else {
+		for (auto const& c : children) {
+			if (c->logic_over_parent ()) {
+				c->set_height (h, OnlySelf, true);
+			}
 		}
 	}
 
@@ -1368,17 +1386,18 @@ TimeAxisView::covered_by_y_range (double y0, double y1) const
 uint32_t
 TimeAxisView::preset_height (Height h)
 {
+	/* OpenLogic: the track heights of the design */
 	switch (h) {
 	case HeightLargest:
-		return (button_height * 2) + extra_height + PX_SCALE (260);
+		return Logic::px (220);
 	case HeightLarger:
-		return (button_height * 2) + extra_height + PX_SCALE (160);
+		return Logic::px (120);
 	case HeightLarge:
-		return (button_height * 2) + extra_height + PX_SCALE (60);
+		return Logic::px (64);
 	case HeightNormal:
-		return (button_height * 2) + extra_height + 10;
+		return Logic::px (44);
 	case HeightSmall:
-		return button_height + extra_height;
+		return Logic::px (24);
 	}
 
 	abort(); /* NOTREACHED */
@@ -1458,4 +1477,13 @@ TrackViewList::filter_to_unique_playlists ()
 		}
 	}
 	return ts;
+}
+
+void
+TimeAxisView::logic_set_header (Gtk::Widget& w)
+{
+	/* the widgets of the old header stay alive, other code uses them */
+	controls_ebox.remove ();
+	controls_ebox.add (w);
+	w.show ();
 }

@@ -1604,7 +1604,7 @@ Selection::core_selection_changed (PropertyChange const & what_changed)
 
 	CoreSelection& selection (editor->session()->selection());
 
-	if (selection.selected()) {
+	if (selection.selected() && !keep_objects) {
 		clear_objects(); // enforce object/range exclusivity
 	}
 

@@ -59,6 +59,8 @@
 #include "public_editor.h"
 #include "audio_clock.h"
 #include "keyboard.h"
+#include "logic_menu.h"
+#include "logic_window.h"
 #include "monitor_section.h"
 #include "engine_dialog.h"
 #include "editor.h"
@@ -191,7 +193,7 @@ ARDOUR_UI::install_actions ()
 
 	/* menus + submenus that need action items */
 
-	ActionManager::register_action (main_menu_actions, X_("Session"), _("Session"));
+	ActionManager::register_action (main_menu_actions, X_("Session"), _("File"));
 	act = ActionManager::register_action (main_menu_actions, X_("Cleanup"), _("Clean-up"));
 	ActionManager::write_sensitive_actions.push_back (act);
 	ActionManager::register_action (main_menu_actions, X_("Sync"), _("Sync"));
@@ -220,17 +222,17 @@ ARDOUR_UI::install_actions ()
 	act = ActionManager::register_action (main_actions, X_("New"), _("New..."),  hide_return (sigc::bind (sigc::mem_fun(*this, &ARDOUR_UI::start_session_load), true)));
 
 	ActionManager::register_action (main_actions, X_("Open"), _("Open..."),  sigc::mem_fun(*this, &ARDOUR_UI::open_session));
-	ActionManager::register_action (main_actions, X_("Recent"), _("Recent..."),  sigc::mem_fun(*this, &ARDOUR_UI::open_recent_session));
+	ActionManager::register_action (main_actions, X_("Recent"), _("Open Recent..."),  sigc::mem_fun(*this, &ARDOUR_UI::open_recent_session));
 	act = ActionManager::register_action (main_actions, X_("Close"), _("Close"),  sigc::mem_fun(*this, &ARDOUR_UI::close_session));
 	ActionManager::session_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_action (main_actions, X_("AddTrackBus"), _("Add New Track, Bus, VCA or Foldback..."), sigc::mem_fun(*this, &ARDOUR_UI::add_route));
+	act = ActionManager::register_action (main_actions, X_("AddTrackBus"), _("New Tracks..."), [] () { PublicEditor::instance ().logic_new_tracks (); });
 	ActionManager::session_sensitive_actions.push_back (act);
 	ActionManager::write_sensitive_actions.push_back (act);
 	ActionManager::rec_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_action (main_actions, X_("duplicate-routes"), _("Duplicate Tracks/Busses..."),
-	                                      sigc::mem_fun(*this, &ARDOUR_UI::start_duplicate_routes));
+	act = ActionManager::register_action (main_actions, X_("duplicate-routes"), _("New Track with Duplicate Settings..."),
+	                                      [this] () { Logic::Menus::duplicate_tracks (static_cast<Editor&> (*editor), false); });
 	ActionManager::session_sensitive_actions.push_back (act);
 	ActionManager::write_sensitive_actions.push_back (act);
 	ActionManager::route_selection_sensitive_actions.push_back (act);
@@ -265,7 +267,7 @@ ARDOUR_UI::install_actions ()
 	ActionManager::session_sensitive_actions.push_back (act);
 	ActionManager::write_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_action (main_actions, X_("SaveAs"), _("Save Session Copy As..."), sigc::mem_fun(*this, &ARDOUR_UI::save_session_as));
+	act = ActionManager::register_action (main_actions, X_("SaveAs"), _("Save a Copy As..."), sigc::mem_fun(*this, &ARDOUR_UI::save_session_as));
 	ActionManager::session_sensitive_actions.push_back (act);
 
 	act = ActionManager::register_action (main_actions, X_("Archive"), _("Archive..."), sigc::mem_fun(*this, &ARDOUR_UI::archive_session));
@@ -277,7 +279,7 @@ ARDOUR_UI::install_actions ()
 	ActionManager::write_sensitive_actions.push_back (act);
 	ActionManager::rec_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_action (main_actions, X_("SaveTemplate"), _("Create Session Template..."),  sigc::mem_fun(*this, &ARDOUR_UI::save_template));
+	act = ActionManager::register_action (main_actions, X_("SaveTemplate"), _("Save as Template..."),  sigc::mem_fun(*this, &ARDOUR_UI::save_template));
 	ActionManager::session_sensitive_actions.push_back (act);
 
 	act = ActionManager::register_action (main_actions, X_("ManageTemplates"), _("Templates"), sigc::mem_fun(*this, &ARDOUR_UI::manage_templates));
@@ -351,7 +353,7 @@ ARDOUR_UI::install_actions ()
 
 	/* do-nothing action for the "transport" menu bar item */
 
-	ActionManager::register_action (transport_actions, X_("Transport"), _("Transport"));
+	ActionManager::register_action (transport_actions, X_("Transport"), _("Navigate"));
 
 	/* these two are not used by key bindings, instead use ToggleRoll for that. these two do show up in
 	   menus and via button proxies.
@@ -670,16 +672,16 @@ ARDOUR_UI::install_dependent_actions ()
 	ActionManager::session_sensitive_actions.push_back (act);
 	ActionManager::write_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_action (main_actions, X_("StemExport"), _("Stem export..."),  sigc::mem_fun (*editor, &PublicEditor::stem_export));
+	act = ActionManager::register_action (main_actions, X_("StemExport"), _("All Tracks as Audio Files..."),  sigc::mem_fun (*editor, &PublicEditor::stem_export));
 	ActionManager::session_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_action (main_actions, X_("QuickExport"), _("Quick Audio Export..."),  sigc::mem_fun (*editor, &PublicEditor::quick_export));
+	act = ActionManager::register_action (main_actions, X_("QuickExport"), _("Quick Bounce..."),  sigc::mem_fun (*editor, &PublicEditor::quick_export));
 	ActionManager::session_sensitive_actions.push_back (act);
 
 	act = ActionManager::register_action (main_actions, X_("SurroundExport"), _("Export Surround Master..."),  sigc::mem_fun (*editor, &PublicEditor::surround_export));
 	act->set_sensitive (false);
 
-	act = ActionManager::register_action (main_actions, X_("ExportAudio"), _("Export to Audio File(s)..."),  sigc::mem_fun (*editor, &PublicEditor::export_audio));
+	act = ActionManager::register_action (main_actions, X_("ExportAudio"), _("Bounce Project..."),  sigc::mem_fun (*editor, &PublicEditor::logic_bounce));
 	ActionManager::session_sensitive_actions.push_back (act);
 
 	act = ActionManager::register_action (main_actions, X_("CleanupUnusedSources"), _("Clean-up Unused Sources..."),  sigc::mem_fun (*(ARDOUR_UI::instance()), &ARDOUR_UI::cleanup));
@@ -827,6 +829,16 @@ ARDOUR_UI::install_dependent_actions ()
 
 	ActionManager::register_action (common_actions, X_("toggle-editor-and-mixer"), _("Toggle Editor & Mixer"), sigc::mem_fun (*this, &ARDOUR_UI::toggle_editor_and_mixer));
 
+	/* OpenLogic: panels of the main window */
+	act = ActionManager::register_action (common_actions, X_("logic-toggle-mixer"), _("Show/Hide Mixer"), sigc::mem_fun (*editor, &PublicEditor::logic_toggle_mixer));
+	ActionManager::session_sensitive_actions.push_back (act);
+	act = ActionManager::register_action (common_actions, X_("logic-toggle-smart"), _("Show/Hide Smart Controls"), sigc::mem_fun (*editor, &PublicEditor::logic_toggle_smart));
+	ActionManager::session_sensitive_actions.push_back (act);
+	act = ActionManager::register_action (common_actions, X_("logic-toggle-editors"), _("Show/Hide Editors"), sigc::mem_fun (*editor, &PublicEditor::logic_toggle_editors));
+	ActionManager::session_sensitive_actions.push_back (act);
+	act = ActionManager::register_action (common_actions, X_("logic-toggle-plugin-windows"), _("Show/Hide All Plug-in Windows"), sigc::mem_fun (WM::Manager::instance (), &WM::Manager::toggle_plugin_windows));
+	ActionManager::session_sensitive_actions.push_back (act);
+
 	/* windows visibility actions */
 
 	ActionManager::register_toggle_action (common_actions, X_("ToggleMaximalEditor"), _("Maximise Editor Space"), sigc::mem_fun (*this, &ARDOUR_UI::toggle_editing_space));
@@ -913,7 +925,14 @@ ARDOUR_UI::build_menu_bar ()
 #ifdef __APPLE__
 	use_menubar_as_top_menubar ();
 #else
-	menu_hbox.pack_start (*menu_bar, false, false);
+	/* OpenLogic: the window has no caption, its buttons and title are here */
+	Logic::Caption* buttons = manage (new Logic::Caption (Logic::Caption::Buttons));
+	buttons->show ();
+	_logic_title = manage (new Logic::Caption (Logic::Caption::Title));
+	_logic_title->show ();
+	menu_hbox.pack_start (*buttons, false, false);
+	menu_hbox.pack_start (*Logic::Menus::bar (*menu_bar), false, false);
+	menu_hbox.pack_start (*_logic_title, true, true);
 #endif
 
 	hbox->pack_end (error_alert_button, false, false, 2);
@@ -929,8 +948,6 @@ ARDOUR_UI::build_menu_bar ()
 	hbox->pack_end (peak_thread_work_label, false, false, 6);
 	hbox->pack_end (*ev_name, false, false, 6);
 	hbox->pack_end (*ev_path, false, false, 6);
-
-	menu_hbox.pack_end (*ev, true, true, 2);
 
 	menu_bar_base.set_name ("MainMenuBar");
 	menu_bar_base.add (menu_hbox);
@@ -1026,6 +1043,7 @@ ARDOUR_UI::save_ardour_state ()
 	main_window_node.set_property (X_("y"), my);
 	main_window_node.set_property (X_("w"), mw);
 	main_window_node.set_property (X_("h"), mh);
+	main_window_node.set_property (X_("maximized"), Logic::is_maximized (_main_window));
 
 	string current_tab;
 	int current_page_number = _tabs.get_current_page ();

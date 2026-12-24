@@ -1,0 +1,798 @@
+/*
+ * OpenLogic - take folders and Quick Swipe Comping
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ */
+
+#include <algorithm>
+#include <cmath>
+
+#include "ardour/audio_track.h"
+#include "ardour/audioregion.h"
+#include "ardour/midi_model.h"
+#include "ardour/midi_region.h"
+#include "ardour/midi_track.h"
+#include "ardour/playlist.h"
+#include "ardour/playlist_factory.h"
+#include "ardour/region_factory.h"
+#include "ardour/record_enable_control.h"
+#include "ardour/session.h"
+#include "ardour/session_playlists.h"
+#include "ardour/track.h"
+
+#include "editor.h"
+#include "logic_editors.h"
+#include "logic_menus.h"
+#include "logic_region.h"
+#include "logic_takes.h"
+#include "route_time_axis.h"
+
+#include "pbd/i18n.h"
+
+using namespace ARDOUR;
+using namespace PBD;
+using namespace Temporal;
+
+namespace Logic {
+namespace Takes {
+
+bool quick_swipe = true;
+
+List
+of (std::shared_ptr<Track> t)
+{
+	List v;
+	for (auto const& p : t->session ().playlists ()->playlists_for_track (t)) {
+		if (p != t->playlist () && !p->hidden () && !p->empty ()) {
+			v.push_back (p);
+		}
+	}
+	std::sort (v.begin (), v.end (), [] (std::shared_ptr<Playlist> const& a, std::shared_ptr<Playlist> const& b) { return a->id () < b->id (); });
+	return v;
+}
+
+/** without the name of the track in front of it */
+std::string
+name (std::shared_ptr<Track> t, std::shared_ptr<Playlist> p)
+{
+	const std::string n = p->name (), r = t->name () + " ";
+	return n.compare (0, r.size (), r) == 0 ? n.substr (r.size ()) : n;
+}
+
+static std::shared_ptr<Playlist>
+new_playlist (std::shared_ptr<Track> t, char const* what)
+{
+	Session&    s = t->session ();
+	std::string n;
+	int         i = 1;
+	do {
+		n = string_compose ("%1 %2 %3", t->name (), what, i++);
+	} while (s.playlists ()->by_name (n));
+	std::shared_ptr<Playlist> p = PlaylistFactory::create (t->data_type (), s, n, false);
+	if (p) {
+		p->set_orig_track_id (t->id ());
+	}
+	return p;
+}
+
+void
+swipe (Editor& e, std::shared_ptr<Track> t, std::shared_ptr<Playlist> take, timepos_t const& a, timepos_t const& b)
+{
+	if (b <= a) {
+		return;
+	}
+	std::shared_ptr<Playlist> comp = t->playlist ();
+	std::list<TimelineRange>  range;
+	range.push_back (TimelineRange (a, b, 0));
+
+	e.begin_reversible_command (_("quick swipe comp"));
+	comp->clear_changes ();
+	comp->clear_owned_changes ();
+	std::shared_ptr<Playlist> bits = take->copy (range);
+	comp->freeze ();
+	comp->cut (range);
+	if (bits) {
+		comp->paste (bits, a, 1);
+	}
+	comp->thaw ();
+	comp->rdiff_and_add_command (&t->session ());
+	e.commit_reversible_command ();
+}
+
+void
+choose (Editor& e, std::shared_ptr<Track> t, std::shared_ptr<Playlist> take)
+{
+	const std::pair<timepos_t, timepos_t> x = take->get_extent ();
+	swipe (e, t, take, x.first, x.second);
+}
+
+void
+remove (std::shared_ptr<Track> t, std::shared_ptr<Playlist> p)
+{
+	if (p != t->playlist ()) {
+		p->drop_references ();
+		t->session ().set_dirty ();
+	}
+}
+
+void
+flatten (std::shared_ptr<Track> t)
+{
+	for (auto const& p : of (t)) {
+		remove (t, p);
+	}
+}
+
+/** the comp of now stays as one more take */
+void
+new_comp (std::shared_ptr<Track> t)
+{
+	std::shared_ptr<Playlist> now = t->playlist (), p = new_playlist (t, "Comp");
+	if (!p) {
+		return;
+	}
+	now->foreach_region ([&] (std::shared_ptr<Region> r) {
+		p->add_region (RegionFactory::create (std::shared_ptr<Region const> (r), true), r->position ());
+	});
+	t->session ().set_dirty ();
+}
+
+void
+unpack (Editor& e, std::shared_ptr<Track> t)
+{
+	Session& s = t->session ();
+	for (auto const& p : of (t)) {
+		const std::string      n = string_compose ("%1 %2", t->name (), name (t, p));
+		std::shared_ptr<Track> k;
+		if (t->data_type () == DataType::MIDI) {
+			auto l = s.new_midi_track (t->input ()->n_ports (), t->output ()->n_ports (), true, std::shared_ptr<PluginInfo> (), 0, std::shared_ptr<RouteGroup> (), 1, n, t->presentation_info ().order () + 1, Normal, true);
+			if (!l.empty ()) {
+				k = l.front ();
+			}
+		} else {
+			auto l = s.new_audio_track (t->input ()->n_ports ().n_audio (), 2, std::shared_ptr<RouteGroup> (), 1, n, t->presentation_info ().order () + 1);
+			if (!l.empty ()) {
+				k = std::dynamic_pointer_cast<Track> (l.front ());
+			}
+		}
+		if (!k) {
+			continue;
+		}
+		p->foreach_region ([&] (std::shared_ptr<Region> r) {
+			k->playlist ()->add_region (RegionFactory::create (std::shared_ptr<Region const> (r), true), r->position ());
+		});
+		remove (t, p);
+	}
+}
+
+/* ---- after recording ---- */
+
+static bool                                     was_recording = false;
+static int                                      settle        = 0;
+static std::map<PBD::ID, std::set<PBD::ID> >    before;
+
+static void
+fold (Editor& e, std::shared_ptr<Track> t, std::set<PBD::ID> const& old)
+{
+	std::shared_ptr<Playlist>             pl = t->playlist ();
+	std::vector<std::shared_ptr<Region> > fresh, covered;
+	pl->foreach_region ([&] (std::shared_ptr<Region> r) {
+		if (!old.count (r->id ())) {
+			fresh.push_back (r);
+		}
+	});
+	if (fresh.empty ()) {
+		return;
+	}
+	std::sort (fresh.begin (), fresh.end (), [] (std::shared_ptr<Region> const& a, std::shared_ptr<Region> const& b) { return a->layer () < b->layer (); });
+	auto touches = [] (std::shared_ptr<Region> const& a, std::shared_ptr<Region> const& b) {
+		return a != b && a->position () < b->end_position () && b->position () < a->end_position ();
+	};
+	pl->foreach_region ([&] (std::shared_ptr<Region> r) {
+		if (old.count (r->id ()) && std::any_of (fresh.begin (), fresh.end (), [&] (std::shared_ptr<Region> const& f) { return touches (f, r); })) {
+			covered.push_back (r);
+		}
+	});
+	bool passes = false;
+	for (auto const& f : fresh) {
+		passes = passes || touches (f, fresh.back ());
+	}
+	if (covered.empty () && !passes) {
+		return; /* there is only one */
+	}
+
+	auto copy_to = [] (std::shared_ptr<Playlist> p, std::shared_ptr<Region> r) {
+		p->add_region (RegionFactory::create (std::shared_ptr<Region const> (r), true), r->position ());
+	};
+
+	/* what was there before is a take too, unless it already is the comp of some */
+	bool known = false;
+	for (auto const& p : of (t)) {
+		p->foreach_region ([&] (std::shared_ptr<Region> r) {
+			for (auto const& c : covered) {
+				known = known || (r->source (0) == c->source (0) && touches (r, c));
+			}
+		});
+	}
+	if (!covered.empty () && !known) {
+		if (std::shared_ptr<Playlist> p = new_playlist (t, "Take")) {
+			for (auto const& c : covered) {
+				copy_to (p, c);
+			}
+		}
+	}
+	/* passes: regions that lie over each other. The ones that do not, such as
+	 * those of a recording with punches, belong to the same take */
+	std::vector<std::vector<std::shared_ptr<Region> > > takes;
+	for (auto const& f : fresh) {
+		if (takes.empty () || std::any_of (takes.back ().begin (), takes.back ().end (), [&] (std::shared_ptr<Region> const& r) { return touches (r, f); })) {
+			takes.push_back (std::vector<std::shared_ptr<Region> > ());
+		}
+		takes.back ().push_back (f);
+	}
+	for (auto const& k : takes) {
+		if (std::shared_ptr<Playlist> p = new_playlist (t, "Take")) {
+			for (auto const& r : k) {
+				copy_to (p, r);
+			}
+		}
+	}
+
+	/* the comp has the last take, and no layers below it */
+	const std::vector<std::shared_ptr<Region> > last = takes.back ();
+	const std::shared_ptr<Playlist>             all  = of (t).back ();
+	pl->clear_changes ();
+	pl->freeze ();
+	for (auto const& f : fresh) {
+		pl->remove_region (f);
+	}
+	for (auto const& r : last) {
+		std::list<TimelineRange> range;
+		range.push_back (TimelineRange (r->position (), r->end_position (), 0));
+		pl->cut (range);
+		copy_to (pl, r);
+	}
+	pl->thaw ();
+
+	if (RouteTimeAxisView* v = dynamic_cast<RouteTimeAxisView*> (static_cast<PublicEditor&> (e).time_axis_view_from_stripable (t))) {
+		v->logic_show_takes (true);
+	}
+	t->session ().set_dirty ();
+}
+
+void
+poll (Editor& e)
+{
+	Session* s = e.session ();
+	if (!s || s->deletion_in_progress ()) {
+		was_recording = false;
+		return;
+	}
+	const bool now = s->actively_recording ();
+	if (now && !was_recording) {
+		before.clear ();
+		for (auto const& r : *s->get_tracks ()) {
+			std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (r);
+			if (t && t->rec_enable_control ()->get_value () > 0 && t->playlist ()) {
+				std::set<PBD::ID>& ids = before[t->id ()];
+				t->playlist ()->foreach_region ([&] (std::shared_ptr<Region> x) { ids.insert (x->id ()); });
+			}
+		}
+	}
+	if (was_recording && !now) {
+		settle = 6; /* the regions are made when the transport has stopped */
+	}
+	was_recording = now;
+	if (settle && !now && !s->transport_rolling () && --settle == 0) {
+		std::shared_ptr<Region> last;
+		for (auto const& b : before) {
+			if (std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (s->route_by_id (b.first))) {
+				const std::set<PBD::ID>& old = b.second;
+				t->playlist ()->foreach_region ([&] (std::shared_ptr<Region> r) {
+					if (!old.count (r->id ())) {
+						last = r;
+					}
+				});
+				fold (e, t, old);
+			}
+		}
+		before.clear ();
+		e.logic_recorded (last);
+	}
+}
+
+} // namespace Takes
+
+/* ---- lanes ---- */
+
+TakeLanes::TakeLanes (ArdourCanvas::Item* parent, TakesView& v)
+	: Item (parent)
+	, _view (v)
+	, _grab (None)
+	, _lane (-1)
+	, _left (false)
+{
+	Event.connect (sigc::mem_fun (*this, &TakeLanes::event));
+}
+
+void
+TakeLanes::compute_bounding_box () const
+{
+	_bounding_box = ArdourCanvas::Rect (0, 0, ArdourCanvas::COORD_MAX, std::max<size_t> (1, _view.takes ().size ()) * px (TakesView::lane_height ()));
+	set_bbox_clean ();
+}
+
+void
+TakeLanes::changed ()
+{
+	begin_change ();
+	set_bbox_dirty ();
+	end_change ();
+	redraw ();
+}
+
+static bool
+same_material (std::shared_ptr<Region> const& a, std::shared_ptr<Region> const& b)
+{
+	if (a->source (0) != b->source (0)) {
+		return false;
+	}
+	if (a->data_type () == DataType::MIDI) {
+		return llabs (((a->start ().beats () - a->position ().beats ()) - (b->start ().beats () - b->position ().beats ())).to_ticks ()) < 4;
+	}
+	return llabs ((a->start_sample () - a->position_sample ()) - (b->start_sample () - b->position_sample ())) < 4;
+}
+
+std::vector<TakeLanes::Part>
+TakeLanes::parts () const
+{
+	std::vector<Part>      v;
+	std::shared_ptr<Track> t = _view.track ();
+	if (!t) {
+		return v;
+	}
+	t->playlist ()->foreach_region ([&] (std::shared_ptr<Region> c) {
+		for (size_t i = 0; i < _view.takes ().size (); ++i) {
+			bool found = false;
+			_view.takes ()[i]->foreach_region ([&] (std::shared_ptr<Region> r) {
+				const timepos_t a = std::max (r->position (), c->position ()), b = std::min (r->end_position (), c->end_position ());
+				if (!found && a < b && same_material (r, c)) {
+					v.push_back ({ (int) i, a, b });
+					found = true;
+				}
+			});
+			if (found) {
+				break;
+			}
+		}
+	});
+	return v;
+}
+
+std::shared_ptr<Region>
+TakeLanes::region_at (int lane, timepos_t const& t) const
+{
+	std::shared_ptr<Region> found;
+	if (lane >= 0 && lane < (int) _view.takes ().size ()) {
+		_view.takes ()[lane]->foreach_region ([&] (std::shared_ptr<Region> r) {
+			if (r->position () <= t && t < r->end_position ()) {
+				found = r;
+			}
+		});
+	}
+	return found;
+}
+
+void
+TakeLanes::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx) const
+{
+	const double             s    = scale (), lh = px (TakesView::lane_height ());
+	const size_t             n    = _view.takes ().size ();
+	const ArdourCanvas::Rect self = item_to_window (ArdourCanvas::Rect (0, 0, ArdourCanvas::COORD_MAX, std::max<size_t> (1, n) * lh));
+	const ArdourCanvas::Rect d    = self.intersection (area);
+	std::shared_ptr<Track>   t    = _view.track ();
+	if (!d || !t) {
+		return;
+	}
+	cairo_t*          cr   = ctx->cobj ();
+	PublicEditor&     e    = _view.editor ();
+	const Tones       c    = tones ((Color) t->presentation_info ().color () | 0xff);
+	std::vector<Part> used = parts ();
+	auto              x_of = [&] (timepos_t const& p) { return self.x0 + e.sample_to_pixel (p.samples ()); };
+
+	cairo_save (cr);
+	cairo_rectangle (cr, d.x0, d.y0, d.width (), d.height ());
+	cairo_clip (cr);
+	fill_rect (cr, d.x0, d.y0, d.width (), d.height (), 0x1f1f1fff);
+	for (double b : bar_lines ()) {
+		fill_rect (cr, b + self.x0, d.y0, 1, d.height (), 0x0a0a0aff);
+	}
+
+	if (_grab != None) {
+		/* what the comp will be when the button is released */
+		const timepos_t   a = std::min (_from, _to), b = std::max (_from, _to);
+		std::vector<Part> v;
+		for (auto const& p : used) {
+			if (p.a < a) {
+				v.push_back ({ p.lane, p.a, std::min (p.b, a) });
+			}
+			if (p.b > b) {
+				v.push_back ({ p.lane, std::max (p.a, b), p.b });
+			}
+		}
+		v.push_back ({ _lane, a, b });
+		used.swap (v);
+	}
+
+	for (size_t i = 0; i < n; ++i) {
+		const double y = self.y0 + i * lh, h = lh - 2 * s;
+		_view.takes ()[i]->foreach_region ([&] (std::shared_ptr<Region> r) {
+			const double x0 = x_of (r->position ()), x1 = x_of (r->end_position ()) - s;
+			const double a = std::max (x0, area.x0 - 20), b = std::min (x1, area.x1 + 20);
+			if (b <= a) {
+				return;
+			}
+			cairo_save (cr);
+			rounded (cr, a, y, b - a, h, 4 * s);
+			cairo_clip (cr);
+			fill_rect (cr, a, y, b - a, h, 0x343434ff);
+			for (auto const& p : used) {
+				if (p.lane == (int) i) {
+					const double p0 = std::max (a, x_of (p.a)), p1 = std::min (b, x_of (p.b));
+					if (p1 > p0) {
+						fill_rect (cr, p0, y, p1 - p0, h, c.body);
+						fill_rect (cr, p0, y, p1 - p0, 2 * s, c.title);
+					}
+				}
+			}
+			const double mid = y + h / 2 + s, amp = h * .42;
+			set_color (cr, (c.content & 0xffffff00) | 0xd0);
+			if (std::shared_ptr<AudioRegion> ar = std::dynamic_pointer_cast<AudioRegion> (r)) {
+				const double          spp = e.get_current_zoom ();
+				const samplecnt_t     off = std::max<samplecnt_t> (0, (samplecnt_t) ((a - x0) * spp));
+				const int             np  = (int) (b - a);
+				std::vector<PeakData> pk (np + 1);
+				const samplecnt_t     cnt = std::min<samplecnt_t> ((samplecnt_t) (np * spp), ar->length_samples () - off);
+				const samplecnt_t     got = np > 0 && cnt > 0 ? ar->read_peaks (&pk[0], np, off, cnt, 0, spp) : 0;
+				for (samplecnt_t k = 0; k < got; ++k) {
+					const double t1 = std::min (1.f, pk[k].max) * amp, b1 = std::max (-1.f, pk[k].min) * amp;
+					cairo_rectangle (cr, a + k, mid - t1, 1, std::max (1., t1 - b1));
+				}
+				cairo_fill (cr);
+			} else if (std::shared_ptr<MidiRegion> mr = std::dynamic_pointer_cast<MidiRegion> (r)) {
+				MidiModel::ReadLock lock (mr->model ()->read_lock ());
+				int                 lo = 127, hi = 0;
+				for (auto const& k : mr->model ()->notes ()) {
+					lo = std::min<int> (lo, k->note ());
+					hi = std::max<int> (hi, k->note ());
+				}
+				for (auto const& k : mr->model ()->notes ()) {
+					const Beats  b0 = mr->position ().beats () + (k->time () - mr->start ().beats ());
+					const double k0 = x_of (timepos_t (b0)), k1 = x_of (timepos_t (b0 + k->length ()));
+					cairo_rectangle (cr, k0, y + h - 5 * s - (k->note () - lo) * (h - 10 * s) / std::max (1, hi - lo), std::max (1., k1 - k0 - 1), 2 * s);
+				}
+				cairo_fill (cr);
+			}
+			if (b - a > 30 * s) {
+				cairo_translate (cr, std::max (x0, 0.), y);
+				cairo_scale (cr, s, s);
+				text (cr, Takes::name (t, _view.takes ()[i]), 6, 9, 10.5, 0xf3f6f7ff, Left, 300, (b - std::max (x0, 0.)) / s - 10);
+			}
+			cairo_restore (cr);
+		});
+	}
+	/* borders between takes */
+	for (auto const& p : used) {
+		const double y = self.y0 + p.lane * lh, h = lh - 2 * s;
+		fill_rect (cr, x_of (p.a), y, s, h, 0xffffffb0);
+		fill_rect (cr, x_of (p.b) - s, y, s, h, 0xffffffb0);
+	}
+	cairo_restore (cr);
+}
+
+bool
+TakeLanes::event (GdkEvent* ev)
+{
+	double wx = 0, wy = 0;
+	gdk_event_get_coords (ev, &wx, &wy);
+	const ArdourCanvas::Duple i = canvas_to_item (ArdourCanvas::Duple (wx, wy));
+	Editor*                   e = dynamic_cast<Editor*> (&_view.editor ());
+	std::shared_ptr<Track>    t = _view.track ();
+	if (!e || !t) {
+		return false;
+	}
+	const timepos_t at (e->pixel_to_sample (std::max (0., i.x)));
+	const int       lane = (int) floor (i.y / px (TakesView::lane_height ()));
+	const timecnt_t reach (e->pixel_to_sample (5 * scale ()));
+
+	/* an edge of a part that is in use */
+	auto edge_at = [&] (Part& found, bool& left) {
+		for (auto const& p : parts ()) {
+			if (p.lane != lane) {
+				continue;
+			}
+			if (p.a.distance (at).abs () < reach) {
+				found = p;
+				left  = true;
+				return true;
+			}
+			if (p.b.distance (at).abs () < reach) {
+				found = p;
+				left  = false;
+				return true;
+			}
+		}
+		return false;
+	};
+	Part part;
+	bool left = false;
+
+	switch (ev->type) {
+		case GDK_BUTTON_PRESS:
+			editor_unfocus ();
+			if (ev->button.button != 1) {
+				return false;
+			}
+			_region = region_at (lane, at);
+			_lane   = lane;
+			if (edge_at (part, left)) {
+				_grab  = Edge;
+				_left  = left;
+				_from  = left ? part.a : part.b;
+				_to    = _from;
+				_fixed = left ? part.b : part.a;
+				if (!_region) {
+					_region = region_at (lane, left ? part.a : part.a);
+				}
+			} else if (_region && Takes::quick_swipe) {
+				_grab = Swipe;
+				_from = _to = at;
+			} else if (_region) {
+				Takes::choose (*e, t, _view.takes ()[lane]);
+				return true;
+			} else {
+				return true;
+			}
+			grab ();
+			return true;
+		case GDK_MOTION_NOTIFY:
+			if (_grab == None) {
+				e->logic_ruler_cursor (edge_at (part, left));
+				return true;
+			}
+			_to = std::max (_region->position (), std::min (_region->end_position (), at));
+			if (_grab == Edge && _to != _from && (_left ? _to >= _fixed : _to <= _fixed)) {
+				_to = _fixed;
+			}
+			redraw ();
+			gdk_event_request_motions ((GdkEventMotion*) ev);
+			return true;
+		case GDK_BUTTON_RELEASE: {
+			if (_grab == None) {
+				return true;
+			}
+			ungrab ();
+			const int       kind = _grab;
+			const timepos_t a = std::min (_from, _to), b = std::max (_from, _to);
+			_grab = None;
+			if (kind == Swipe && a.distance (b) < reach) {
+				/* a click: the whole region of the take */
+				Takes::swipe (*e, t, _view.takes ()[_lane], _region->position (), _region->end_position ());
+			} else if (kind == Swipe) {
+				Takes::swipe (*e, t, _view.takes ()[_lane], a, b);
+			} else if (a < b) {
+				const bool grows = _left ? _to < _from : _to > _from;
+				int        other = _lane;
+				if (!grows) {
+					/* the neighbour takes the place, there are no gaps */
+					for (auto const& p : parts ()) {
+						if (p.lane != _lane && (_left ? p.b : p.a).distance (_from).abs () < reach) {
+							other = p.lane;
+						}
+					}
+				}
+				if (grows || other != _lane) {
+					Takes::swipe (*e, t, _view.takes ()[other], a, b);
+				}
+			}
+			_region.reset ();
+			redraw ();
+			return true;
+		}
+		case GDK_LEAVE_NOTIFY:
+			if (_grab == None) {
+				e->logic_ruler_cursor (false);
+			}
+			return true;
+		default:
+			break;
+	}
+	return false;
+}
+
+/* ---- header ---- */
+
+TakesHeader::TakesHeader (TakesView& v)
+	: Area (HeaderWidth, 20)
+	, _view (v)
+	, _hover (-1)
+{
+	set_size_request (px (HeaderWidth), -1);
+}
+
+void
+TakesHeader::paint (cairo_t* cr, double w, double h)
+{
+	const double lh = TakesView::lane_height ();
+	fill_rect (cr, 0, 0, w, h, 0x1e1e1eff);
+	fill_rect (cr, w - 1, 0, 1, h, 0x0c0c0cff);
+	fill_rect (cr, 24, 0, 11, h, 0x333333ff);
+	std::shared_ptr<Track> t = _view.track ();
+	if (!t) {
+		return;
+	}
+	for (size_t i = 0; i < _view.takes ().size (); ++i) {
+		const double y = i * lh, yc = y + lh / 2 - 1;
+		if (_hover == (int) i) {
+			fill_rect (cr, 35, y, w - 36, lh - 1, 0x272727ff);
+		}
+		fill_rect (cr, 35, y + lh - 1, w - 36, 1, 0x353535ff);
+		icon (cr, _view.takes ()[i]->data_type () == DataType::MIDI ? "midi" : "onda", 58, yc - 9, 18, 0x8f8f8fff, 0x1e1e1eff);
+		text (cr, Takes::name (t, _view.takes ()[i]), 87, yc, 12.5, 0xecececff, Left, 300, w - 150);
+		text (cr, "\u00d7", w - 18, yc, 14, _hover == (int) i ? 0xffffffff : 0x777777ff, Center);
+	}
+}
+
+bool
+TakesHeader::on_button_press_event (GdkEventButton* ev)
+{
+	const int              i = (int) floor (ev->y / scale () / TakesView::lane_height ());
+	Editor*                e = dynamic_cast<Editor*> (&_view.editor ());
+	std::shared_ptr<Track> t = _view.track ();
+	if (!t || !e || i < 0 || i >= (int) _view.takes ().size () || ev->type != GDK_BUTTON_PRESS) {
+		return true;
+	}
+	std::shared_ptr<Playlist> p = _view.takes ()[i];
+	if (ev->button == 1) {
+		if (ev->x / scale () > design_width () - 30) {
+			Takes::remove (t, p);
+		} else {
+			Takes::choose (*e, t, p);
+		}
+		return true;
+	}
+	Gtk::Menu* m = fresh (_menu);
+	item (*m, _("Rename Take\u2026"), [this, t, p] () {
+		ask (*this, _("Rename Take"), Takes::name (t, p), [t, p] (std::string const& s) { p->set_name (t->name () + " " + s); });
+	});
+	item (*m, _("Delete Take"), [t, p] () { Takes::remove (t, p); });
+	separator (*m);
+	check_item (*m, _("Quick Swipe Comping"), Takes::quick_swipe, [] () { Takes::quick_swipe = !Takes::quick_swipe; });
+	item (*m, _("New Comp"), [t] () { Takes::new_comp (t); });
+	item (*m, _("Flatten"), [t] () { Takes::flatten (t); });
+	item (*m, _("Unpack to New Tracks"), [e, t] () { Takes::unpack (*e, t); });
+	m->popup (ev->button, ev->time);
+	return true;
+}
+
+bool
+TakesHeader::on_motion_notify_event (GdkEventMotion* ev)
+{
+	const int n = (int) floor (ev->y / scale () / TakesView::lane_height ());
+	if (n != _hover) {
+		_hover = n;
+		queue_draw ();
+		set_help (_("Take\nClick to use the whole take. Drag over the takes to choose the best parts of each one."));
+	}
+	return false;
+}
+
+bool
+TakesHeader::on_leave_notify_event (GdkEventCrossing*)
+{
+	_hover = -1;
+	queue_draw ();
+	return false;
+}
+
+/* ---- view ---- */
+
+TakesView::TakesView (Session* s, PublicEditor& e, RouteTimeAxisView& parent, ArdourCanvas::Canvas& c)
+	: SessionHandlePtr (s)
+	, TimeAxisView (s, e, &parent, c)
+	, _route (parent)
+	, _header (*this)
+	, _lanes (new TakeLanes (_canvas_display, *this))
+	, _state (0)
+{
+	logic_set_header (_header);
+	poll ();
+}
+
+TakesView::~TakesView ()
+{
+	CatchDeletion (this);
+}
+
+std::string
+TakesView::name () const
+{
+	return _("Takes");
+}
+
+Gdk::Color
+TakesView::color () const
+{
+	return _route.color ();
+}
+
+std::shared_ptr<Stripable>
+TakesView::stripable () const
+{
+	return _route.stripable ();
+}
+
+PresentationInfo const&
+TakesView::presentation_info () const
+{
+	return _route.stripable ()->presentation_info ();
+}
+
+std::string
+TakesView::state_id () const
+{
+	return string_compose ("logic takes %1", _route.stripable ()->id ());
+}
+
+void
+TakesView::set_samples_per_pixel (double spp)
+{
+	TimeAxisView::set_samples_per_pixel (spp);
+	_lanes->redraw ();
+}
+
+std::shared_ptr<Track>
+TakesView::track () const
+{
+	return _route.track ();
+}
+
+void
+TakesView::poll ()
+{
+	std::shared_ptr<Track> t = track ();
+	if (!t || !t->playlist ()) {
+		return;
+	}
+	const Takes::List l = Takes::of (t);
+	size_t            h = t->presentation_info ().color ();
+	auto              count = [&h] (std::shared_ptr<Playlist> const& p) {
+		mix (h, p->name ());
+		p->foreach_region ([&h] (std::shared_ptr<Region> r) {
+			mix (h, r->id ().to_s ());
+			mix (h, r->position_sample ());
+			mix (h, r->length_samples ());
+		});
+	};
+	count (t->playlist ());
+	for (auto const& p : l) {
+		count (p);
+	}
+	if (h == _state && l == _takes) {
+		return;
+	}
+	const bool size = l.size () != _takes.size () || !_state;
+	_state          = h;
+	_takes          = l;
+	if (size) {
+		set_height (std::max<size_t> (1, l.size ()) * px (lane_height ()));
+		_route.request_redraw ();
+	}
+	_lanes->changed ();
+	_header.queue_draw ();
+}
+
+} // namespace Logic

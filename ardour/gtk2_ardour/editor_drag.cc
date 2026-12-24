@@ -53,9 +53,12 @@
 #include "ardour/session_playlists.h"
 
 #include "canvas/canvas.h"
+#include "canvas/line.h"
 #include "canvas/lollipop.h"
 #include "canvas/rectangle.h"
 #include "canvas/scroll_group.h"
+#include "canvas/text.h"
+#include "waveview/wave_view.h"
 
 #include "ardour_ui.h"
 #include "audio_region_view.h"
@@ -71,6 +74,7 @@
 #include "editor_drag.h"
 #include "gui_thread.h"
 #include "keyboard.h"
+#include "logic_panels.h"
 #include "mergeable_line.h"
 #include "pianoroll.h"
 #include "pianoroll_midi_view.h"
@@ -908,6 +912,68 @@ RegionBrushDrag::aborted (bool movement_occurred)
 	editing_context.abort_reversible_command ();
 }
 
+/* While regions are moved: copies that stay where they were, a line at each
+ * end and the place where the drag began. There is one drag at a time. */
+static std::vector<RegionView*> logic_ghosts;
+static ArdourCanvas::Line*      logic_guides[2] = { 0, 0 };
+static timepos_t                logic_from;
+static timecnt_t                logic_length;
+
+static ArdourCanvas::Text*      logic_hint = 0;
+static Gtk::Layout*             logic_heads = 0;
+static double                   logic_heads_end = 0;
+
+/** what stays behind has no waveform */
+static void
+logic_hide_waves (ArdourCanvas::Item* i)
+{
+	if (dynamic_cast<ArdourWaveView::WaveView*> (i)) {
+		i->hide ();
+		return;
+	}
+	for (auto const& c : i->items ()) {
+		logic_hide_waves (c);
+	}
+}
+
+/** below the headers of the tracks, during a drag */
+static bool
+logic_heads_expose (GdkEventExpose*)
+{
+	if (!logic_hint) {
+		return false;
+	}
+	GdkWindow*   win = gtk_layout_get_bin_window (logic_heads->gobj ());
+	const double z = Logic::scale (), top = logic_heads->get_vadjustment ()->get_value (), h = logic_heads->get_height ();
+	const double y = (std::max (logic_heads_end, top) + top + h) / 2 / z, x = logic_heads->get_width () / 2 / z;
+	if (top + h - logic_heads_end > 40 * z) {
+		cairo_t* cr = gdk_cairo_create (win);
+		cairo_scale (cr, z, z);
+		Logic::text (cr, _("Drag regions here to"), x, y - 6.5, 11.5, 0x6a6a6aff, Logic::Center);
+		Logic::text (cr, _("create instrument tracks."), x, y + 6.5, 11.5, 0x6a6a6aff, Logic::Center);
+		cairo_destroy (cr);
+	}
+	return false;
+}
+
+static void
+logic_end_of_move ()
+{
+	if (logic_hint) {
+		delete logic_hint;
+		logic_hint = 0;
+		logic_heads->queue_draw ();
+	}
+	for (auto const& v : logic_ghosts) {
+		delete v;
+	}
+	logic_ghosts.clear ();
+	for (auto& g : logic_guides) {
+		delete g;
+		g = 0;
+	}
+}
+
 RegionMotionDrag::RegionMotionDrag (Editor& e, ArdourCanvas::Item* i, RegionView* p, list<RegionView*> const& v, TimeDomain td)
 	: RegionDrag (e, i, p, v, td, false)
 	, _ignore_video_lock (false)
@@ -927,7 +993,7 @@ RegionMotionDrag::start_grab (GdkEvent* event, Gdk::Cursor* cursor)
 	Drag::start_grab (event, cursor);
 	setup_snap_delta (_last_position);
 
-	show_verbose_cursor_time (_last_position);
+	logic_from = _last_position;
 	show_view_preview (_last_position + _video_offset);
 
 	/* this conditional is required because drag-n-drop'ed regions end up
@@ -1616,6 +1682,30 @@ RegionMotionDrag::motion (GdkEvent* event, bool first_move)
 void
 RegionMoveDrag::motion (GdkEvent* event, bool first_move)
 {
+	if (first_move && !_copy) {
+		/* what is moved stays where it was until it is dropped */
+		for (auto const& i : _views) {
+			AudioRegionView*                    arv = dynamic_cast<AudioRegionView*> (i.view);
+			MidiRegionView*                     mrv = dynamic_cast<MidiRegionView*> (i.view);
+			const std::shared_ptr<const Region> own = i.view->region ();
+			if (!own->playlist () || (!arv && !mrv)) {
+				continue;
+			}
+			std::shared_ptr<Region> r = RegionFactory::create (own, false);
+			r->set_name (own->name ());
+			r->set_playlist (own->playlist ());
+			RegionView* v = 0;
+			if (arv) {
+				v = new AudioRegionView (*arv, std::dynamic_pointer_cast<AudioRegion> (r));
+			} else {
+				v = new MidiRegionView (*mrv, std::dynamic_pointer_cast<MidiRegion> (r));
+			}
+			v->get_canvas_group ()->show ();
+			v->get_canvas_group ()->set_ignore_events (true);
+			logic_hide_waves (v->get_canvas_group ());
+			logic_ghosts.push_back (v);
+		}
+	}
 	if (first_move && _editor.should_ripple () && !_copy) {
 		collect_ripple_views ();
 	}
@@ -1692,6 +1782,85 @@ RegionMoveDrag::motion (GdkEvent* event, bool first_move)
 		}
 	}
 	RegionMotionDrag::motion (event, first_move);
+
+	/* a line at each end, and what is being done */
+	if (!event || !_primary) {
+		return;
+	}
+	std::shared_ptr<Region> r   = _primary->region ();
+	const timepos_t         end = _last_position + r->length ();
+	const double            x[] = { editing_context.time_to_pixel (_last_position), editing_context.time_to_pixel (end) };
+	for (int i = 0; i < 2; ++i) {
+		if (!logic_guides[i]) {
+			logic_guides[i] = new ArdourCanvas::Line (editing_context.get_cursor_scroll_group ());
+			logic_guides[i]->set_ignore_events (true);
+			logic_guides[i]->set_outline_color (0xffffffe0);
+			logic_guides[i]->set_outline_width (1);
+		}
+		logic_guides[i]->set (ArdourCanvas::Duple (x[i], 0), ArdourCanvas::Duple (x[i], ArdourCanvas::COORD_MAX));
+	}
+
+	if (!logic_hint) {
+		logic_hint = new ArdourCanvas::Text (_editor.get_noscroll_group ());
+		logic_hint->set_ignore_events (true);
+		logic_hint->set_font_description (Pango::FontDescription (string_compose ("SF Pro Text %1px", Logic::px (11.5))));
+		logic_hint->set_color (0x6a6a6aff);
+		logic_hint->set (_("Drag regions here to create audio tracks."));
+		logic_heads_end = 0;
+		for (auto const& t : _editor.get_track_views ()) {
+			if (!t->hidden ()) {
+				logic_heads_end += t->effective_height ();
+			}
+		}
+		if (!logic_heads) {
+			logic_heads = &_editor.controls_layout;
+			logic_heads->signal_expose_event ().connect (sigc::ptr_fun (&logic_heads_expose));
+		}
+		logic_heads->queue_draw ();
+		const double from = std::max (0., _editor.get_trackview_group ()->item_to_window (Duple (0, logic_heads_end)).y), to = _editor.get_canvas ()->height ();
+		if (to - from > 40) {
+			const ArdourCanvas::Rect b = logic_hint->bounding_box ();
+			logic_hint->set_position (Duple (rint ((_editor.get_canvas ()->width () - b.width ()) / 2), rint ((from + to - b.height ()) / 2)));
+		} else {
+			logic_hint->hide ();
+		}
+	}
+
+	TimeAxisView* tv = 0;
+	for (auto const& i : _views) {
+		if (i.view == _primary && i.time_axis_view >= 0 && i.time_axis_view < (int)_time_axis_views.size ()) {
+			tv = _time_axis_views[i.time_axis_view];
+		}
+	}
+	string track = _("New Track");
+	if (tv) {
+		int n = 0;
+		for (auto const& t : _editor.get_track_views ()) {
+			if (!t->hidden () && dynamic_cast<RouteTimeAxisView*> (t)) {
+				++n;
+			}
+			if (t == tv) {
+				break;
+			}
+		}
+		track = string_compose ("%1  %2", n, tv->name ());
+	}
+	const timepos_t from = _copy && !_views.empty () ? logic_from : r->position ();
+	string          diff;
+	if (from != _last_position) {
+		diff = from < _last_position ? "+" + Logic::position_text (_last_position, true, from) : "\u2212" + Logic::position_text (from, true, _last_position);
+	}
+	VerboseCursor& tag (editing_context.verbose_cursor ());
+	tag.set_rows (_copy ? _("Copy Region:") : _("Move Region:"), {
+		{ _("Position:"), Logic::position_text (_last_position, false), diff, true },
+		{ _("Length:"), Logic::position_text (r->position () + r->length (), true, r->position ()), "", false },
+		{ _("Track:"), track, "", false },
+	});
+	double px, py;
+	_editor.get_canvas ()->canvas_to_window (event->motion.x, event->motion.y, px, py);
+	const double top = _primary->get_canvas_group ()->item_to_window (Duple (0, 0)).y;
+	tag.place (px, top + (tv ? tv->effective_height () : TimeAxisView::preset_height (HeightNormal)) + 8);
+	tag.show ();
 }
 
 void
@@ -1711,6 +1880,7 @@ RegionMotionDrag::finished (GdkEvent*, bool)
 void
 RegionMoveDrag::finished (GdkEvent* ev, bool movement_occurred)
 {
+	logic_end_of_move ();
 	RegionMotionDrag::finished (ev, movement_occurred);
 
 	if (!movement_occurred) {
@@ -1923,6 +2093,14 @@ RegionMoveDrag::finished_copy (bool const changed_position, bool const changed_t
 	/* in the past this was done in the main iterator loop; no need */
 	clear_draggingview_list ();
 
+	if (!_editor.should_ripple ()) {
+		std::vector<std::shared_ptr<Region> > moved;
+		for (auto const& v : new_views) {
+			moved.push_back (v->region ());
+		}
+		_editor.logic_resolve_overlaps (moved);
+	}
+
 	for (PlaylistSet::iterator p = modified_playlists.begin (); p != modified_playlists.end (); ++p) {
 		if (_editor.should_ripple ()) {
 			(*p)->ripple (extent_min, extent_min.distance (extent_max), &ripple_exclude);
@@ -1969,6 +2147,7 @@ RegionMoveDrag::finished_no_copy (
 	/* determine earliest position affected by the drag, across all playlists */
 	timepos_t extent_min = timepos_t::max (Temporal::AudioTime); /* NUTEMPO fix domain */
 
+	std::vector<std::shared_ptr<Region> > logic_moved;
 	std::set<std::shared_ptr<const Region>> uniq;
 	for (list<DraggingView>::const_iterator i = _views.begin (); i != _views.end ();) {
 		RegionView*        rv       = i->view;
@@ -2098,6 +2277,7 @@ RegionMoveDrag::finished_no_copy (
 			}
 
 			rv->region ()->set_position (where);
+			logic_moved.push_back (rv->region ());
 
 			editing_context.session ()->add_command (new StatefulDiffCommand (rv->region ()));
 		}
@@ -2135,6 +2315,17 @@ RegionMoveDrag::finished_no_copy (
 
 	for (PlaylistSet::iterator p = frozen_playlists.begin (); p != frozen_playlists.end (); ++p) {
 		(*p)->thaw ();
+	}
+
+	if (!_editor.should_ripple ()) {
+		std::vector<std::shared_ptr<Region> > moved;
+		for (auto const& v : new_views) {
+			moved.push_back (v->region ());
+		}
+		if (!changed_tracks) {
+			moved.assign (logic_moved.begin (), logic_moved.end ());
+		}
+		_editor.logic_resolve_overlaps (moved);
 	}
 
 	if (_editor.should_ripple_all ()) {
@@ -2247,6 +2438,7 @@ RegionMoveDrag::collect_new_region_view (RegionView* rv)
 void
 RegionMoveDrag::aborted (bool movement_occurred)
 {
+	logic_end_of_move ();
 	if (_copy) {
 		clear_draggingview_list ();
 	} else {
@@ -2786,14 +2978,7 @@ TrimDrag::start_grab (GdkEvent* event, Gdk::Cursor*)
 	}
 	*/
 
-	switch (_operation) {
-		case StartTrim:
-			show_verbose_cursor_time (region_start);
-			break;
-		case EndTrim:
-			show_verbose_cursor_duration (region_start, region_end);
-			break;
-	}
+	logic_length = region_start.distance (region_end);
 	show_view_preview (_operation == StartTrim ? region_start : region_end);
 
 	for (list<DraggingView>::const_iterator i = _views.begin (); i != _views.end (); ++i) {
@@ -2976,14 +3161,16 @@ TrimDrag::motion (GdkEvent* event, bool first_move)
 		}
 	}
 
-	switch (_operation) {
-		case StartTrim:
-			show_verbose_cursor_time (rv->region ()->position ());
-			break;
-		case EndTrim:
-			show_verbose_cursor_duration (rv->region ()->position (), rv->region ()->end_position ());
-			break;
+	const timepos_t a (rv->region ()->position ()), b (a + rv->region ()->length ()), was (a + logic_length);
+	string          diff;
+	if (was != b) {
+		diff = was < b ? "+" + Logic::position_text (b, true, was) : "\u2212" + Logic::position_text (was, true, b);
 	}
+	editing_context.verbose_cursor ().set_rows (_("Change Length:"), {
+		{ _("Position:"), Logic::position_text (a, false), "", _operation == StartTrim },
+		{ _("Length:"), Logic::position_text (b, true, a), diff, true },
+	});
+	editing_context.verbose_cursor ().show ();
 	show_view_preview ((_operation == StartTrim ? rv->region ()->position () : rv->region ()->end_position ()));
 }
 
@@ -4149,7 +4336,6 @@ FadeInDrag::start_grab (GdkEvent* event, Gdk::Cursor* cursor)
 	std::shared_ptr<AudioRegion> const r   = arv->audio_region ();
 	setup_snap_delta (r->position ());
 
-	show_verbose_cursor_duration (r->position (), r->position () + r->fade_in ()->back ()->when, 32);
 	show_view_preview (r->position () + r->fade_in ()->back ()->when);
 }
 
@@ -4197,7 +4383,8 @@ FadeInDrag::motion (GdkEvent* event, bool first_motion)
 		tmp->reset_fade_in_shape_width (tmp->audio_region (), fade_length);
 	}
 
-	show_verbose_cursor_duration (region->position (), region->position () + timepos_t (fade_length), 32);
+	editing_context.verbose_cursor ().set_rows (_("Fade"), { { _("Fade In"), Logic::position_text (region->position () + timepos_t (fade_length), true, region->position ()), "", true } });
+	editing_context.verbose_cursor ().show ();
 	show_view_preview (region->position () + timepos_t (fade_length));
 }
 
@@ -4286,7 +4473,6 @@ FadeOutDrag::start_grab (GdkEvent* event, Gdk::Cursor* cursor)
 	std::shared_ptr<AudioRegion> r   = arv->audio_region ();
 	setup_snap_delta (r->nt_last ());
 
-	show_verbose_cursor_duration (r->nt_last ().earlier (r->fade_out ()->back ()->when), r->nt_last ());
 	show_view_preview (r->fade_out ()->back ()->when);
 }
 
@@ -4334,7 +4520,8 @@ FadeOutDrag::motion (GdkEvent* event, bool first_motion)
 		tmp->reset_fade_out_shape_width (tmp->audio_region (), fade_length);
 	}
 
-	show_verbose_cursor_duration (timepos_t (region->last_sample () - fade_length), region->nt_last ());
+	editing_context.verbose_cursor ().set_rows (_("Fade"), { { _("Fade Out"), Logic::position_text (region->nt_last (), true, timepos_t (region->last_sample () - fade_length)), "", true } });
+	editing_context.verbose_cursor ().show ();
 	show_view_preview (timepos_t (region->last_sample () - fade_length));
 }
 
@@ -5330,7 +5517,6 @@ RubberbandSelectDrag::motion (GdkEvent* event, bool)
 		editing_context.rubberband_rect->show ();
 		editing_context.rubberband_rect->raise_to_top ();
 
-		show_verbose_cursor_time (pf);
 
 		do_select_things (event, true);
 	}

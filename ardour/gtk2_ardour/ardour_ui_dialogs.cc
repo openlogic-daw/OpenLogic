@@ -281,7 +281,8 @@ ARDOUR_UI::unload_session (bool hide_stuff, bool force_unload)
 			break;
 		}
 	} else if (!force_unload && _session && _session->unnamed()) {
-		ask_about_scratch_deletion ();
+		/* saved without giving it a name: it is kept as it is */
+		_session->end_unnamed_status ();
 	}
 
 

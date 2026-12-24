@@ -32,6 +32,7 @@
 
 #include "temporal/tempo.h"
 
+#include "ardour/mute_control.h"
 #include "ardour/playlist.h"
 #include "ardour/source.h"
 
@@ -597,7 +598,7 @@ RegionView::update_cue_markers ()
 
 			/* Create a new ViewCueMarker */
 
-			auto* mark = new ArdourMarker (trackview.editor(), *group, "region mark" , model_marker.text(), ArdourMarker::RegionCue, timepos_t (start.distance (model_marker.position())), true, this);
+			auto* mark = new ArdourMarker (trackview.editor(), *_logic_body, "region mark" , model_marker.text(), ArdourMarker::RegionCue, timepos_t (start.distance (model_marker.position())), true, this);
 			mark->set_points_color ("region mark");
 			mark->set_show_line (true);
 			/* make sure the line has a clean end, before the frame
@@ -771,15 +772,18 @@ RegionView::hide_region_editor()
 	}
 }
 
+void
+RegionView::logic_look (LogicLook& l) const
+{
+	TimeAxisViewItem::logic_look (l);
+	std::shared_ptr<ARDOUR::Stripable> s = trackview.stripable ();
+	l.muted = _region->muted () || (s && (s->mute_control ()->muted () || s->muted_by_others_soloing ()));
+}
+
 std::string
 RegionView::make_name () const
 {
 	std::string str{};
-
-	// XXX nice to have some good icons for this
-	if (_region->position_time_domain() == Temporal::BeatTime) {
-		str += u8"\u266B "; // BEAMED EIGHTH NOTES
-	}
 
 	if (_region->locked()) {
 		str += u8"\u2629 "; // CROSS OF JERUSALEM
@@ -795,9 +799,6 @@ RegionView::make_name () const
 		str += _region->name();
 	}
 
-	if (_region->muted()) {
-		str = std::string(u8"\U0001F507 ") + str; // SPEAKER WITH CANCELLATION STROKE
-	}
 	if (_region->has_region_fx()) {
 		str = str + " (Fx)";
 	}
@@ -835,9 +836,9 @@ RegionView::region_sync_changed ()
 
 		/* points set below */
 
-		sync_mark = new ArdourCanvas::Polygon (group);
+		sync_mark = new ArdourCanvas::Polygon (_logic_body);
 		CANVAS_DEBUG_NAME (sync_mark, string_compose ("sync mark for %1", get_item_name()));
-		sync_line = new ArdourCanvas::Line (group);
+		sync_line = new ArdourCanvas::Line (_logic_body);
 		CANVAS_DEBUG_NAME (sync_line, string_compose ("sync mark for %1", get_item_name()));
 
 		set_sync_mark_color ();

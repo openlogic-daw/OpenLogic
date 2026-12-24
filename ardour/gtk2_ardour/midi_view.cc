@@ -2194,6 +2194,10 @@ MidiView::color_note (NoteBase* ev, int channel)
 	uint32_t base_color = NoteBase::base_color (ev->note()->note(), ev->note()->velocity(),
 	                                            _midi_context.color_mode(), midi_track()->color(), channel, ev->selected());
 
+	if (_midi_context.logic_lane ()) {
+		base_color = ev->base_color ();
+	}
+
 	if (!note_editable (ev)) {
 		base_color = Gtkmm2ext::change_alpha (base_color, 0.15);
 	}
@@ -2203,7 +2207,7 @@ MidiView::color_note (NoteBase* ev, int channel)
 	}
 
 	ev->set_fill_color (base_color);
-	ev->set_outline_color (ev->calculate_outline (base_color, ev->selected()));
+	ev->set_outline_color (_midi_context.logic_lane () ? base_color : ev->calculate_outline (base_color, ev->selected()));
 }
 
 void
@@ -2342,7 +2346,7 @@ MidiView::update_hit (Hit* ev)
 	// Update color in case velocity has changed
 	const uint32_t base_col = ev->base_color();
 	ev->set_fill_color(base_col);
-	ev->set_outline_color(ev->calculate_outline(base_col, ev->selected()));
+	ev->set_outline_color(_midi_context.logic_lane () ? base_col : ev->calculate_outline(base_col, ev->selected()));
 
 	color_note (ev, _visible_channel);
 	ev->set_ignore_events (!should_be_editable (ev));

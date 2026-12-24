@@ -50,6 +50,7 @@
 #include "public_editor.h"
 #include "timers.h"
 #include "gui_thread.h"
+#include "logic_region.h"
 #include "ui_config.h"
 
 #include "pbd/i18n.h"
@@ -75,7 +76,7 @@ StreamView::StreamView (RouteTimeAxisView& tv, ArdourCanvas::Container* canvas_g
 
 	/* set_position() will position the group */
 
-	canvas_rect = new ArdourCanvas::Rectangle (_canvas_group);
+	canvas_rect = canvas_group ? new ArdourCanvas::Rectangle (_canvas_group) : new Logic::Lane (_canvas_group, *this);
 	CANVAS_DEBUG_NAME (canvas_rect, string_compose ("SV canvas rectangle %1", _trackview.name()));
 	canvas_rect->set (ArdourCanvas::Rect (0, 0, ArdourCanvas::COORD_MAX, tv.current_height ()));
 	canvas_rect->set_outline (false);
@@ -418,7 +419,7 @@ StreamView::create_rec_box(samplepos_t sample_pos, double width)
 {
 	const double   xstart     = _trackview.editor().sample_to_pixel(sample_pos);
 	const double   xend       = xstart + width;
-	const uint32_t fill_color = UIConfiguration::instance().color_mod("recording rect", "recording_rect");
+	const uint32_t fill_color = 0xb3262bff;
 
 	ArdourCanvas::Rectangle* rec_rect = new ArdourCanvas::Rectangle(_canvas_group);
 	rec_rect->set_x0(xstart);
@@ -426,7 +427,7 @@ StreamView::create_rec_box(samplepos_t sample_pos, double width)
 	rec_rect->set_x1(xend);
 	rec_rect->set_y1(child_height ());
 	rec_rect->set_outline_what(ArdourCanvas::Rectangle::What(0));
-	rec_rect->set_outline_color(UIConfiguration::instance().color("recording rect"));
+	rec_rect->set_outline_color(fill_color);
 	rec_rect->set_fill_color(fill_color);
 	rec_rect->lower_to_bottom();
 

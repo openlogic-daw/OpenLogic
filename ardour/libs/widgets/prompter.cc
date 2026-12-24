@@ -22,6 +22,13 @@
 #include <ytkmm/stock.h>
 
 #include "pbd/whitespace.h"
+#ifdef PLATFORM_WINDOWS
+#include <windows.h>
+#include <ydk/gdkwin32.h>
+#endif
+
+#include <glibmm/markup.h>
+
 #include "widgets/prompter.h"
 
 #include "pbd/i18n.h"
@@ -51,6 +58,35 @@ Prompter::init (bool with_cancel)
 	set_type_hint (Gdk::WINDOW_TYPE_HINT_DIALOG);
 	set_position (Gtk::WIN_POS_MOUSE);
 	set_name ("Prompter");
+	set_decorated (false);
+	set_has_separator (false);
+	set_resizable (false);
+#ifdef PLATFORM_WINDOWS
+	signal_realize ().connect ([this] () {
+		/* round corners, DWMWA_WINDOW_CORNER_PREFERENCE */
+		typedef HRESULT (WINAPI * Set) (HWND, DWORD, LPCVOID, DWORD);
+		if (HMODULE m = LoadLibraryA ("dwmapi.dll")) {
+			if (Set f = (Set) (void*) GetProcAddress (m, "DwmSetWindowAttribute")) {
+				const DWORD round = 2;
+				f ((HWND) GDK_WINDOW_HWND (gtk_widget_get_window (GTK_WIDGET (gobj ()))), 33, &round, sizeof (round));
+			}
+		}
+	});
+#endif
+	/* there is no title bar: the title goes inside, and it is dragged by any place */
+	add_events (Gdk::BUTTON_PRESS_MASK);
+	signal_button_press_event ().connect ([this] (GdkEventButton* ev) {
+		if (ev->button == 1 && ev->type == GDK_BUTTON_PRESS) {
+			begin_move_drag (ev->button, (int) ev->x_root, (int) ev->y_root, ev->time);
+		}
+		return false;
+	});
+	Gtk::Label* heading = manage (new Gtk::Label);
+	heading->set_name ("PrompterLabel");
+	signal_show ().connect ([this, heading] () {
+		heading->set_markup ("<b>" + Glib::Markup::escape_text (get_title ()) + "</b>");
+	});
+	get_vbox ()->pack_start (*heading, false, false, 8);
 
 	if (with_cancel) {
 		/* some callers need to name this button more sensibly */
@@ -75,7 +111,8 @@ Prompter::init (bool with_cancel)
 
 	entryBox.set_homogeneous (false);
 	entryBox.set_spacing (5);
-	entryBox.set_border_width (10);
+	entryBox.set_border_width (12);
+	entry.set_width_chars (30);
 	entryBox.pack_start (entryLabel, false, false);
 	entryBox.pack_start (entry, true, true);
 	entryBox.pack_start (resetButton, false, false);

@@ -1,0 +1,150 @@
+/*
+ * OpenLogic - channel strips of the inspector and the Mixer
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ */
+
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include <ytkmm/adjustment.h>
+#include <ytkmm/box.h>
+#include <ytkmm/scrolledwindow.h>
+
+#include "ardour/session_handle.h"
+
+#include "logic_widgets.h"
+
+namespace ARDOUR {
+	class AutomationControl;
+	class GainControl;
+	class PluginInsert;
+	class Processor;
+	class Route;
+	class Send;
+}
+
+class MixerStrip;
+
+namespace Logic {
+
+/** One channel strip. Menus and dialogs are those of the MixerStrip that
+ * Ardour's Mixer keeps for the same route. */
+
+class Strip : public Area
+{
+public:
+	enum Where { Inspector, Mixer };
+
+	Strip (Where, bool divider = false);
+	~Strip ();
+
+	/** @param master show the Master channel instead of the route itself */
+	void set_route (std::shared_ptr<ARDOUR::Route>, bool master = false);
+	std::shared_ptr<ARDOUR::Route> route () const { return _route.lock (); }
+	bool is_master_channel () const { return _master; }
+
+	void set_rows (int fx, int sends);
+	static void count (std::shared_ptr<ARDOUR::Route>, int& fx, int& sends);
+	static double height_for (Where, int fx, int sends);
+	static void reset_peaks ();
+	/** Open the Channel EQ of a channel strip, inserting it if there is none */
+	static void open_channel_eq (std::shared_ptr<ARDOUR::Route>);
+
+	/** vertical positions, shared with the labels of the Mixer */
+	struct Rows {
+		double setting, eq, input, fx, sends, output, group, mode, icon, pan, db, fader, rec, mute, name, end;
+	};
+	static Rows rows (Where, int fx, int sends);
+
+protected:
+	void paint (cairo_t*, double, double);
+	bool on_button_press_event (GdkEventButton*);
+	bool on_button_release_event (GdkEventButton*);
+	bool on_motion_notify_event (GdkEventMotion*);
+	bool on_leave_notify_event (GdkEventCrossing*);
+	bool on_scroll_event (GdkEventScroll*);
+
+private:
+	enum Part { Nothing, Setting, Eq, Input, Fx, FxEmpty, SendSlot, SendKnob, SendEmpty, Output, GroupSlot, Mode, Icon, Pan, Db, Peak, Fader, Rec, Monitor, Bounce, Mute, Solo, Stack, Name };
+	struct Hit {
+		Part part;
+		int  index;
+		bool operator== (Hit const& o) const { return part == o.part && index == o.index; }
+	};
+
+	Hit    at (double x, double y) const;
+	void   update ();
+	void   draw_slot (cairo_t*, double y, double w, std::string const&, Color bg, Color top, Color fg, bool hover, bool strike = false);
+	void   draw_empty (cairo_t*, double y, double h, std::string const&, bool hover);
+	void   draw_fader (cairo_t*, double y);
+	void   help (Hit const&) const;
+	double left () const { return _where == Mixer ? 5 : 23; }
+	double inner () const;
+	double fader_left () const;
+	void   mode_menu ();
+	void   fx_menu (std::shared_ptr<ARDOUR::Processor>);
+	void   plugin_menu (guint32 time);
+	void   send_menu (std::shared_ptr<ARDOUR::Processor>);
+	void   set_db (double);
+	MixerStrip* backend () const;
+	std::shared_ptr<ARDOUR::GainControl> gain () const;
+	std::vector<std::shared_ptr<ARDOUR::Processor> > effects () const;
+	std::vector<std::shared_ptr<ARDOUR::Processor> > sends () const;
+	std::shared_ptr<ARDOUR::Processor> equalizer () const;
+	std::shared_ptr<ARDOUR::AutomationControl> send_level (int) const;
+
+	Where                         _where;
+	bool                          _divider, _master;
+	std::weak_ptr<ARDOUR::Route>  _route;
+	int                           _nfx, _nsends;
+	Hit                           _hover, _grab;
+	double                        _grab_y, _grab_value;
+	std::vector<std::pair<std::weak_ptr<ARDOUR::Route>, double> > _grab_db;
+	double                        _level[2], _peak;
+	size_t                        _state;
+	std::unique_ptr<Gtk::Menu>    _menu;
+	sigc::connection              _timer;
+};
+
+/** The Mixer at the bottom of the main window */
+class MixerPanel : public Gtk::VBox, public ARDOUR::SessionHandlePtr
+{
+public:
+	MixerPanel ();
+	~MixerPanel ();
+
+	void set_session (ARDOUR::Session*);
+
+private:
+	enum View { Single, Tracks, All };
+
+	void update ();
+	void rebuild ();
+	void edit_menu ();
+	void options_menu ();
+	void view_menu ();
+	void on_map ();
+	bool wheel (GdkEventScroll*);
+
+	Bar                        _bar;
+	Group *                    _menus, *_view_group, *_filters;
+	Gtk::ScrolledWindow        _vscroll, _hscroll;
+	Gtk::HBox                  _row, _strips_box;
+	Painter                    _labels;
+	std::vector<Strip*>        _strips;
+	int                        _nfx, _nsends;
+	View                       _view;
+	size_t                     _shape;
+	bool                       _bottom;
+	std::unique_ptr<Gtk::Menu> _menu;
+	sigc::connection           _timer;
+};
+
+} // namespace Logic

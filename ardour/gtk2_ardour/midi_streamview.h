@@ -60,6 +60,8 @@ class Selection;
 class MidiStreamView : public StreamView, public MidiViewBackground
 {
 public:
+	bool logic_lane () const { return true; }
+
 	MidiStreamView (MidiTimeAxisView&);
 	~MidiStreamView ();
 

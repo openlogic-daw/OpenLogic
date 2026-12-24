@@ -74,6 +74,7 @@
 #include "control_point.h"
 #include "selection.h"
 #include "keyboard.h"
+#include "logic_editors.h"
 #include "editing.h"
 #include "rgb_macros.h"
 #include "editor_drag.h"
@@ -1422,6 +1423,8 @@ Editor::button_press_handler_3 (ArdourCanvas::Item* item, GdkEvent* event, ItemT
 bool
 Editor::button_press_handler (ArdourCanvas::Item* item, GdkEvent* event, ItemType item_type)
 {
+	Logic::editor_unfocus (); /* keys are for the Tracks area again */
+
 	if (event->type == GDK_2BUTTON_PRESS) {
 		_drags->mark_double_click ();
 		gdk_pointer_ungrab (GDK_CURRENT_TIME);

@@ -118,7 +118,7 @@ ApplicationBar::ApplicationBar ()
 	, _primary_clock  (X_("primary"), X_("transport"), MainClock::PrimaryClock)
 	, _secondary_clock (X_("secondary"), X_("secondary"), MainClock::SecondaryClock)
 	, _auditioning_alert_button (_("Audition"))
-	, _solo_alert_button (_("Solo"))
+	, _solo_alert_button (X_("S"))
 	, _feedback_alert_button (_("Feedback"))
 	, _cue_rec_enable (_("Rec Cues"), ArdourButton::led_default_elements)
 	, _cue_play_enable (_("Play Cues"), ArdourButton::led_default_elements)
@@ -185,7 +185,6 @@ ApplicationBar::on_parent_changed (Gtk::Widget*)
 	alert_box->set_homogeneous (true);
 	alert_box->set_spacing (1);
 	alert_box->set_border_width (0);
-	alert_box->pack_start (_solo_alert_button, true, true);
 	alert_box->pack_start (_auditioning_alert_button, true, true);
 	alert_box->pack_start (_feedback_alert_button, true, true);
 
@@ -213,8 +212,12 @@ ApplicationBar::on_parent_changed (Gtk::Widget*)
 	int col = 0;
 #define TCOL col, col + 1
 
-	_table.attach (_transport_ctrl, TCOL, 0, 1 , SHRINK, SHRINK, 0, 0);
-	_table.attach (*ssbox,         TCOL, 1, 2 , FILL,   SHRINK, 0, 0);
+		/* Sync and Shuttle are not part of Logic's bar: only shown on request */
+	_table.attach (_transport_ctrl, TCOL, 0, 1 , SHRINK, EXPAND, 6, 0);
+	_table.attach (*ssbox,          TCOL, 1, 2 , FILL,   SHRINK, 0, 0);
+	ssbox->show_all ();
+	ssbox->set_no_show_all ();
+	ssbox->hide ();
 	++col;
 
 	_table.attach (_recpunch_spacer, TCOL, 0, 2 , SHRINK, EXPAND|FILL, 3, 0);
@@ -282,9 +285,6 @@ ApplicationBar::on_parent_changed (Gtk::Widget*)
 	_table.attach (*alert_box, TCOL, 0, 2, SHRINK, EXPAND|FILL, hpadding, 0);
 	++col;
 
-	_table.attach (*(manage (new ArdourVSpacer ())), TCOL, 0, 2 , SHRINK, EXPAND|FILL, 3, 0);
-	++col;
-
 	/* lua script action buttons */
 	for (int i = 0; i < MAX_LUA_ACTION_BUTTONS; ++i) {
 		const int r = i % 2;
@@ -319,10 +319,17 @@ ApplicationBar::on_parent_changed (Gtk::Widget*)
 	_cue_play_enable.set_no_show_all ();
 	_cuectrl_spacer.set_no_show_all ();
 	_mini_timeline.set_no_show_all();
+	_scripts_spacer.set_no_show_all ();
+	/* these two only appear when there is something to tell */
+	_auditioning_alert_button.set_no_show_all ();
+	_feedback_alert_button.set_no_show_all ();
 	_left_hbox.set_no_show_all();
 
-	_table.show_all (); // TODO: update visibility somewhere else
-	pack_start (_table, true, true);
+	/* OpenLogic: the table and its widgets stay alive, because many
+	 * other places talk to them, but what is seen is Logic's control bar.
+	 */
+	pack_start (_logic_bar, true, true);
+	_logic_bar.show ();
 
 	/*sizing */
 	Glib::RefPtr<SizeGroup> button_height_size_group = ARDOUR_UI::instance()->button_height_size_group;
@@ -368,7 +375,7 @@ ApplicationBar::on_parent_changed (Gtk::Widget*)
 	_record_mode_selector.set_name ("record mode button");
 	_latency_disable_button.set_name ("latency button");
 	_auto_return_button.set_name ("transport option button");
-	_solo_alert_button.set_name ("rude solo");
+	_solo_alert_button.set_name ("logic solo button");
 	_auditioning_alert_button.set_name ("rude audition");
 	_feedback_alert_button.set_name ("feedback alert");
 	_monitor_dim_button.set_name ("monitor section dim");
@@ -387,7 +394,6 @@ ApplicationBar::on_parent_changed (Gtk::Widget*)
 	_auditioning_alert_button.set_elements (ArdourButton::Element(ArdourButton::Body|ArdourButton::Text));
 	_feedback_alert_button.set_elements (ArdourButton::Element(ArdourButton::Body|ArdourButton::Text));
 
-	_solo_alert_button.set_layout_font (UIConfiguration::instance().get_SmallerFont());
 	_auditioning_alert_button.set_layout_font (UIConfiguration::instance().get_SmallerFont());
 	_feedback_alert_button.set_layout_font (UIConfiguration::instance().get_SmallerFont());
 
@@ -459,6 +465,7 @@ ApplicationBar::ui_actions_ready ()
 	act = ActionManager::get_action ("Transport", "ToggleAutoReturn");
 	_auto_return_button.set_related_action (act);
 
+
 	/* CANNOT sigc::bind these to clicked or toggled, must use pressed or released */
 	act = ActionManager::get_action (X_("Main"), X_("cancel-solo"));
 	_solo_alert_button.set_related_action (act);
@@ -490,6 +497,7 @@ ApplicationBar::ui_actions_ready ()
 		repack_transport_hbox();
 	}
 
+	_logic_bar.actions_ready ();
 	setup_tooltips ();
 }
 
@@ -761,6 +769,7 @@ void
 ApplicationBar::set_session (Session *s)
 {
 	SessionHandlePtr::set_session (s);
+	_logic_bar.set_session (s);
 
 	if (s) {
 		_transport_ctrl.set_session (s);
@@ -882,7 +891,7 @@ ApplicationBar::latency_switch_changed ()
 void
 ApplicationBar::focus_on_clock ()
 {
-	_primary_clock.focus ();
+	_logic_bar.ask_position ();
 }
 
 void
@@ -1116,6 +1125,17 @@ ApplicationBar::blink_handler (bool blink_on)
 	solo_blink (blink_on);
 	audition_blink (blink_on);
 	feedback_blink (blink_on);
+
+	if (_session && _session->is_auditioning ()) {
+		_auditioning_alert_button.show ();
+	} else {
+		_auditioning_alert_button.hide ();
+	}
+	if (_feedback_exists || _ambiguous_latency) {
+		_feedback_alert_button.show ();
+	} else {
+		_feedback_alert_button.hide ();
+	}
 }
 
 void

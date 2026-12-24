@@ -76,6 +76,8 @@ public:
 	void set_valid (bool yn) { valid = yn; }
 
 	virtual void set_height (double);
+	void logic_look (LogicLook&) const;
+	/** a Mute or Solo button of the tracks has changed */
 	virtual void set_samples_per_pixel (double);
 	virtual bool set_duration (Temporal::timecnt_t const &, void*);
 

@@ -370,6 +370,12 @@ Gtkmm2ext::anchored_menu_popup (Gtk::Menu* const menu,
                                 const std::string& selected,
                                 guint button, guint32 time)
 {
+	if (!anchor || !anchor->get_mapped ()) {
+		/* OpenLogic: menus of widgets that are not shown appear at the pointer */
+		menu->popup (button, time);
+		return;
+	}
+
 	menu->popup(
 		sigc::bind (sigc::ptr_fun(&_position_menu_anchored),
 		            menu, anchor, selected),

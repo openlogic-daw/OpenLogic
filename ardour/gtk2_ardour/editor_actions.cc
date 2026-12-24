@@ -54,6 +54,9 @@
 #include "gui_thread.h"
 #include "luainstance.h"
 #include "main_clock.h"
+#include "logic_dialogs.h"
+#include "logic_menu.h"
+#include "logic_tracks.h"
 #include "time_axis_view.h"
 #include "ui_config.h"
 #include "utils.h"
@@ -202,6 +205,33 @@ Editor::register_actions ()
 	ActionManager::session_sensitive_actions.push_back (show_editor_props_action);
 	show_editor_props_action->set_tooltip (_("Show/Hide Bottom Panel"));
 	bottom_attachment_button.set_related_action (show_editor_props_action);
+
+	/* OpenLogic, see editor_openlogic.cc */
+	reg_sens (editor_actions, "logic-tool-menu", _("Tool Menu"), sigc::mem_fun (*this, &Editor::logic_tool_menu));
+	reg_sens (editor_actions, "logic-cycle-from-selection", _("Set Locators by Selection and Enable Cycle"), sigc::mem_fun (*this, &Editor::logic_cycle_from_selection));
+	reg_sens (editor_actions, "logic-zoom-toggle", _("Toggle Zoom to Fit Selection or All Contents"), sigc::mem_fun (*this, &Editor::logic_zoom_toggle));
+	reg_sens (editor_actions, "logic-mute", _("Mute Regions or Tracks"), sigc::mem_fun (*this, &Editor::logic_mute));
+	reg_sens (editor_actions, "logic-global-tracks", _("Show/Hide Global Tracks"), sigc::mem_fun (*this, &Editor::logic_toggle_globals));
+	reg_sens (editor_actions, "logic-name-by-track", _("Name Regions by Track Name"), sigc::mem_fun (*this, &Editor::logic_name_by_track));
+	reg_sens (editor_actions, "logic-new-audio", _("New Audio Track"), [this] () { Logic::create_tracks (*this, Logic::AudioTracks, 1); });
+	reg_sens (editor_actions, "logic-new-instrument", _("New Software Instrument Track"), [this] () { Logic::create_tracks (*this, Logic::InstrumentTracks, 1); });
+	reg_sens (editor_actions, "logic-new-midi", _("New External MIDI Track"), [this] () { Logic::create_tracks (*this, Logic::MidiTracks, 1); });
+	reg_sens (editor_actions, "logic-duplicate-content", _("New Track with Duplicate Settings and Content"), [this] () { Logic::Menus::duplicate_tracks (*this, true); });
+	reg_sens (editor_actions, "logic-rename-track", _("Rename Track"), [this] () { Logic::Menus::rename_track (*this); });
+	reg_sens (editor_actions, "logic-configure-header", _("Configure Track Header…"), [this] () { _logic_corner->configure_menu (); });
+	reg_sens (editor_actions, "logic-create-stack", _("Create Track Stack…"), sigc::mem_fun (*this, &Editor::logic_create_stack));
+	reg_sens (editor_actions, "logic-flatten-stack", _("Flatten Stack"), sigc::mem_fun (*this, &Editor::logic_flatten_stack));
+	reg_sens (editor_actions, "logic-convert-stack", _("Convert Folder/Summing Stack"), sigc::mem_fun (*this, &Editor::logic_convert_stack));
+	reg_sens (editor_actions, "logic-remove-from-stack", _("Remove from Track Stack"), sigc::mem_fun (*this, &Editor::logic_remove_from_stack));
+	reg_sens (editor_actions, "logic-take-folder", _("Show/Hide Take Folder"), sigc::mem_fun (*this, &Editor::logic_toggle_takes));
+	reg_sens (editor_actions, "logic-quick-swipe", _("Toggle Quick Swipe Comping"), sigc::mem_fun (*this, &Editor::logic_quick_swipe));
+	reg_sens (editor_actions, "logic-live-loops", _("Show/Hide Live Loops Grid"), sigc::mem_fun (*this, &Editor::logic_toggle_loops));
+	reg_sens (editor_actions, "logic-browser", _("Show/Hide Browser"), sigc::mem_fun (*this, &Editor::logic_toggle_browser));
+	reg_sens (editor_actions, "logic-lists", _("Show/Hide List Editors"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_side), 0));
+	reg_sens (editor_actions, "logic-notes", _("Show/Hide Note Pad"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_side), 1));
+	reg_sens (editor_actions, "logic-files", _("Show/Hide Project Files"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_side), 2));
+	reg_sens (editor_actions, "logic-marker-list", _("Open Marker List"), sigc::mem_fun (*this, &Editor::logic_marker_list));
+	reg_sens (editor_actions, "logic-track-color", _("Assign Track Color"), sigc::mem_fun (*this, &Editor::logic_track_color));
 
 	reg_sens (editor_actions, "playhead-to-next-region-boundary", _("Playhead to Next Region Boundary"), sigc::bind (sigc::mem_fun(*this, &Editor::cursor_to_next_region_boundary), true));
 	reg_sens (editor_actions, "playhead-to-next-region-boundary-noselection", _("Playhead to Next Region Boundary (No Track Selection)"), sigc::bind (sigc::mem_fun(*this, &Editor::cursor_to_next_region_boundary), false));
@@ -353,7 +383,7 @@ Editor::register_actions ()
 
 	toggle_reg_sens (editor_actions, "toggle-skip-playback", _("Use Skip Ranges"), sigc::mem_fun(*this, &Editor::toggle_skip_playback));
 
-	reg_sens (editor_actions, "set-loop-from-edit-range", _("Set Loop from Selection"), sigc::bind (sigc::mem_fun(*this, &Editor::set_loop_from_selection), false));
+	reg_sens (editor_actions, "set-loop-from-edit-range", _("Set Locators by Selection"), sigc::bind (sigc::mem_fun(*this, &Editor::set_loop_from_selection), false));
 	reg_sens (editor_actions, "set-punch-from-edit-range", _("Set Punch from Selection"), sigc::mem_fun(*this, &Editor::set_punch_from_selection));
 	reg_sens (editor_actions, "set-session-from-edit-range", _("Set Session Start/End from Selection"), sigc::mem_fun(*this, &Editor::set_session_extents_from_selection));
 
@@ -405,7 +435,7 @@ Editor::register_actions ()
 	ActionManager::mouse_edit_point_requires_canvas_actions.push_back (act);
 
 	act = reg_sens (editor_actions, "separate-from-punch", _("Separate Using Punch Range"), sigc::mem_fun(*this, &Editor::separate_region_from_punch));
-	act = reg_sens (editor_actions, "separate-from-loop", _("Separate Using Loop Range"), sigc::mem_fun(*this, &Editor::separate_region_from_loop));
+	act = reg_sens (editor_actions, "separate-from-loop", _("Split Regions by Locators"), sigc::mem_fun(*this, &Editor::separate_region_from_loop));
 
 	act = reg_sens (editor_actions, "editor-crop", _("Crop"), sigc::mem_fun(*this, &Editor::crop_region_to_selection));
 	ActionManager::time_selection_sensitive_actions.push_back (act);
@@ -432,7 +462,7 @@ Editor::register_actions ()
 	ActionManager::time_selection_sensitive_actions.push_back (act);
 
 
-	reg_sens (editor_actions, "split-region", _("Split/Separate"), sigc::mem_fun (*this, &Editor::split_region));
+	reg_sens (editor_actions, "split-region", _("Split Regions at Playhead"), sigc::mem_fun (*this, &Editor::split_region));
 
 	reg_sens (editor_actions, "editor-fade-range", _("Fade Range Selection"), sigc::mem_fun(*this, &Editor::fade_range));
 

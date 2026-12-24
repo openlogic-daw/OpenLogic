@@ -83,6 +83,8 @@ namespace ARDOUR {
 	class Session;
 }
 
+namespace Logic { class Strip; }
+
 class ProcessorBox;
 
 class ProcessorWindowProxy : public WM::ProxyBase
@@ -419,6 +421,7 @@ private:
 class ProcessorBox : public Gtk::HBox, public PluginInterestedObject, public ARDOUR::SessionHandlePtr
 {
 public:
+	friend class Logic::Strip;
 	enum ProcessorOperation {
 		ProcessorsCut,
 		ProcessorsCopy,

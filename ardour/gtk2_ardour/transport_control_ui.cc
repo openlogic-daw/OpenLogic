@@ -122,26 +122,25 @@ TransportControlUI::setup (TransportControlProvider* ui)
 #undef PX_SCALE
 
 	if (!ARDOUR::Profile->get_mixbus()) {
-		pack_start (_midi_panic_button, true, true, 0);
-		pack_start (_click_button, true, true, 0);
+		/* same order as Logic's control bar; the metronome is packed by
+		 * the owner. Panic, go to end and play range remain in the menus.
+		 */
 		pack_start (_goto_start_button, true, true);
-		pack_start (_goto_end_button, true, true);
-		pack_start (_auto_loop_button, true, true);
-		pack_start (_play_selection_button, true, true);
-		pack_start (_roll_button, true, true);
 		pack_start (_stop_button, true, true);
-		pack_start (_rec_button, true, true, 3);
+		pack_start (_roll_button, true, true);
+		pack_start (_rec_button, true, true);
+		pack_start (_auto_loop_button, true, true);
 	}
 
 	_roll_button.set_name ("transport button");
 	_stop_button.set_name ("transport button");
 	_goto_start_button.set_name ("transport button");
 	_goto_end_button.set_name ("transport button");
-	_auto_loop_button.set_name ("transport button");
+	_auto_loop_button.set_name ("logic cycle button");
 	_play_selection_button.set_name ("transport button");
 	_rec_button.set_name ("transport recenable button");
 	_midi_panic_button.set_name ("transport button"); // XXX ???
-	_click_button.set_name ("transport button");
+	_click_button.set_name ("logic metronome button");
 
 	_roll_button.set_controllable (ui->roll_controllable);
 	_stop_button.set_controllable (ui->stop_controllable);
@@ -189,7 +188,7 @@ TransportControlUI::parameter_changed (std::string p)
 		if (Config->get_click_record_only()) {
 			_click_button.set_name ("generic button"); // XXX
 		} else {
-			_click_button.set_name ("transport button");
+			_click_button.set_name ("logic metronome button");
 		}
 	} else if (p == "click-gain") {
 		float gain_db = accurate_coefficient_to_dB (Config->get_click_gain());

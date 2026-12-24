@@ -146,6 +146,7 @@ public:
 	void hide_all_automation (bool apply_to_selection = false);
 
 protected:
+	friend class Logic::Header;
 	friend class StreamView;
 
 	struct ProcessorAutomationNode {
@@ -281,6 +282,25 @@ protected:
 	bool _ignore_set_layer_display;
 	void layer_display_menu_change (Gtk::MenuItem* item);
 	void edit_scale ();
+
+public:
+	/* OpenLogic: lanes with the takes, see logic_takes.h */
+	void logic_show_takes (bool);
+	void logic_rename ();
+	bool logic_takes_shown () const { return _logic_takes != 0; }
+	void logic_restore_takes ();
+	void logic_poll_takes ();
+
+	/* the automation curve that is drawn over the regions */
+	std::shared_ptr<AutomationTimeAxisView> logic_curve () const;
+	void logic_show_curve (std::shared_ptr<AutomationTimeAxisView>);
+	void logic_show_automation (bool);
+	void logic_automation_menu (Gtk::Menu&);
+
+private:
+	std::shared_ptr<Logic::TakesView> _logic_takes;
+	Logic::Header* _logic_header = 0;
+	void popup_display_menu (int button, guint32 when);
 
 protected:
 	void update_pan_track_visibility ();

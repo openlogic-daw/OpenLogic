@@ -131,8 +131,9 @@ ControlPoint::set_color ()
 	} else {
 
 		if (_line.control_points_inherit_color()) {
-			_item->set_outline_color(_line.get_line_color());
-			_item->set_fill_color(_line.get_line_fill_color ());
+			/* OpenLogic: a dot with a dark edge */
+			_item->set_outline_color(0x1a1a1aff);
+			_item->set_fill_color(_line.get_line_color ());
 		} else {
 			_item->set_outline_color(UIConfiguration::instance().color ("control point outline"));
 			_item->set_fill_color(UIConfiguration::instance().color ("control point fill"));
@@ -159,6 +160,8 @@ ControlPoint::move_to (double x, double y, ShapeType shape)
 	double x1 = 0;
 	double x2 = 0;
 	double half_size = rint(_size/2.0);
+
+	_item->set_corner_radius (half_size);
 
 	switch (shape) {
 	case Full:

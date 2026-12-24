@@ -25,6 +25,7 @@
 #include "ardour/plug_insert_base.h"
 #include "ardour/windows_vst_plugin.h"
 
+#include "logic_widgets.h"
 #include "windows_vst_plugin_ui.h"
 
 #ifdef PLATFORM_WINDOWS
@@ -48,6 +49,7 @@ WindowsVSTPluginUI::WindowsVSTPluginUI (std::shared_ptr<PlugInsertBase> pib, std
 	void* hWndHost = gdk_win32_drawable_get_handle(parent->window);
 
 	fst_run_editor (_vst->state(), hWndHost);
+	signal_size_allocate ().connect (sigc::mem_fun (*this, &WindowsVSTPluginUI::top_box_allocated));
 	// TODO pack a placeholder (compare to VSTPluginUI::VSTPluginUI X11 socket)
 	// have placeholder use VSTPluginUI::get_preferred_height(), width()
 	// TODO pack plugin_analysis_expander at the bottom.
@@ -68,8 +70,9 @@ WindowsVSTPluginUI::~WindowsVSTPluginUI ()
 void
 WindowsVSTPluginUI::top_box_allocated (Gtk::Allocation& a)
 {
-	int h = a.get_height() + 12; // 2 * 6px spacing
-	if (_vst->state()->voffset != h) {
+	/* OpenLogic: below the header of the window, which has the buttons */
+	int h = a.get_y ();
+	if (h > 0 && _vst->state()->voffset != h) {
 #ifndef NDEBUG
 		printf("WindowsVSTPluginUI:: update voffset to %d px\n", h);
 #endif
@@ -88,7 +91,8 @@ WindowsVSTPluginUI::resize_callback ()
 #ifndef NDEBUG
 		printf ("WindowsVSTPluginUI::resize_callback %d x %d\n", width, height);
 #endif
-		set_size_request (width, height);
+		height += Logic::px (27); /* name of the plug-in */
+		set_size_request (_vst->state()->width, _vst->state()->height);
 		((Gtk::Window*) gtk_parent_window)->set_size_request (width, height);
 		((Gtk::Window*) gtk_parent_window)->resize (width, height);
 		fst_move_window_into_view (_vst->state ());

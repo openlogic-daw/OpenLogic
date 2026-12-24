@@ -58,6 +58,7 @@
 
 #include "ardour_ui.h"
 #include "keyboard.h"
+#include "logic_window.h"
 #include "public_editor.h"
 #include "audio_clock.h"
 #include "actions.h"
@@ -376,6 +377,10 @@ ARDOUR_UI::click_button_clicked (GdkEventButton* ev)
 void
 ARDOUR_UI::update_title ()
 {
+	if (_logic_title) {
+		_logic_title->set_title (_session ? _session->snap_name () + (_session->dirty () ? "*" : "") + " - " + _("Tracks") : "");
+	}
+
 	stringstream snap_label;
 	snap_label << X_("<span weight=\"ultralight\">")
 	           << _("Name")

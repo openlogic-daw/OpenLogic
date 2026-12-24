@@ -120,6 +120,15 @@ private:
 
 	Gtk::Table _open_table;
 
+	/* Choose a Project */
+	class Chooser;
+	friend class Chooser;
+	Chooser*    _chooser = 0;
+	Gtk::VBox   _logic_new; /* name and place of a new project */
+	std::string _logic_file, _logic_folder;
+	void        setup_chooser ();
+	void        logic_open_file ();
+
 	/* initial choice page */
 
 	void setup_existing_box ();

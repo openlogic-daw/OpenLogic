@@ -18,6 +18,13 @@
 
 #pragma once
 
+/* GCC on MSYS2 has native TLS now: a thread_local cannot be used from another
+ * DLL. Do not depend on configure noticing it (it cannot when ccache is used).
+ */
+#if defined COMPILER_MINGW && !defined MINGW_NATIVE_TLS
+#define MINGW_NATIVE_TLS 1
+#endif
+
 #include <list>
 #include <string>
 #include <vector>

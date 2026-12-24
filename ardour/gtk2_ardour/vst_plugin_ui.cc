@@ -46,7 +46,9 @@ VSTPluginUI::VSTPluginUI (std::shared_ptr<ARDOUR::PlugInsertBase> pib, std::shar
 	add_common_widgets (box);
 
 	pack_start (*box, false, false);
+#ifndef PLATFORM_WINDOWS
 	box->signal_size_allocate().connect (sigc::mem_fun (*this, &VSTPluginUI::top_box_allocated));
+#endif
 #ifdef GDK_WINDOWING_X11
 	pack_start (_socket, true, true);
 	_socket.set_border_width (0);

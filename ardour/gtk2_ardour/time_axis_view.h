@@ -88,6 +88,11 @@ class Selection;
 class RegionView;
 class GhostRegion;
 class StreamView;
+namespace Logic {
+	class AutomationHeader;
+	class Header;
+	class TakesView;
+}
 class ArdourDialog;
 class ItemCounts;
 class PasteContext;
@@ -123,6 +128,9 @@ public:
 
 	ArdourCanvas::Container* canvas_display () { return _canvas_display; }
 	ArdourCanvas::Container* ghost_group () { return _ghost_group; }
+
+	/** OpenLogic: true if this lane is drawn over its track instead of below it */
+	virtual bool logic_over_parent () const { return false; }
 
 	/** @return effective height (taking children into account) in canvas units, or
 		0 if this TimeAxisView has not yet been shown */
@@ -271,6 +279,10 @@ protected:
 
 	virtual bool can_edit_name() const;
 
+	friend class Logic::Header;
+	friend class Logic::TakesView;
+	void logic_set_header (Gtk::Widget&);
+
 	void begin_name_edit ();
 	void end_name_edit (std::string, int);
 
@@ -333,7 +345,7 @@ private:
 
 	void compute_heights ();
 	bool maybe_set_cursor (int y);
-	void popup_display_menu (int button, guint32 when);
+	virtual void popup_display_menu (int button, guint32 when);
 
 
 }; /* class TimeAxisView */

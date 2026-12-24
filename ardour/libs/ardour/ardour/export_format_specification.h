@@ -95,6 +95,9 @@ class LIBARDOUR_API ExportFormatSpecification : public ExportFormatBase {
 	void set_trim_beginning (bool value) { _trim_beginning = value; }
 	void set_trim_end (bool value) { _trim_end = value; }
 	void set_normalize (bool value) { _normalize = value; }
+	/** OpenLogic: normalizing never turns the level up (not saved) */
+	void set_only_reduce (bool value) { _only_reduce = value; }
+	bool only_reduce () const { return _only_reduce; }
 	void set_normalize_loudness (bool value) { _normalize_loudness = value; }
 	void set_use_tp_limiter (bool value) { _use_tp_limiter = value; }
 	void set_normalize_dbfs (float value) { _normalize_dbfs = value; }
@@ -236,6 +239,7 @@ class LIBARDOUR_API ExportFormatSpecification : public ExportFormatBase {
 	Time            _silence_end;
 
 	bool            _normalize;
+	bool            _only_reduce = false;
 	bool            _normalize_loudness;
 	bool            _use_tp_limiter;
 	float           _normalize_dbfs;

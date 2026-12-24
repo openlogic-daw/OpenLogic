@@ -145,6 +145,16 @@ public:
 
 	virtual void update_visibility () {}
 
+	/** what Logic::RegionFrame needs to know */
+	struct LogicLook {
+		std::string name;
+		uint32_t    color;
+		char const* icon;
+		double      x; ///< position in the timeline, in pixels
+		bool        selected, muted, recording, dragging;
+	};
+	virtual void logic_look (LogicLook&) const;
+
 protected:
 	TimeAxisViewItem (const std::string &, ArdourCanvas::Item&, TimeAxisView&, double, uint32_t fill_color,
 	                  Temporal::timepos_t const &, Temporal::timecnt_t const &, bool recording = false, bool automation = false, Visibility v = Visibility (0));
@@ -211,6 +221,10 @@ protected:
 	bool high_enough_for_name;
 
 	ArdourCanvas::Container* group;
+
+	/** everything below the title: waves, notes, fades, automation */
+	ArdourCanvas::Container* _logic_body;
+	std::string              _logic_name;
 
 	ArdourCanvas::Rectangle* frame;
 	ArdourCanvas::Rectangle* selection_frame;

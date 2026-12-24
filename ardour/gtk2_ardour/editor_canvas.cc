@@ -201,7 +201,9 @@ Editor::initialize_canvas ()
 	CANVAS_DEBUG_NAME (ruler_separator, "separator between ruler and main canvas");
 	ruler_separator->set (ArdourCanvas::Duple(0.0, 0.0), ArdourCanvas::Duple(ArdourCanvas::COORD_MAX, 0.0));
 	ruler_separator->set_outline_width(1.0);
-	ruler_separator->show();
+	ruler_separator->hide();
+	_logic_ruler = new Logic::Ruler (_time_markers_group, *this);
+	CANVAS_DEBUG_NAME (_logic_ruler, "Logic ruler");
 
 	ARDOUR_UI::instance()->video_timeline = new VideoTimeLine(this, videotl_group, (timebar_height * videotl_bar_height));
 
@@ -236,6 +238,11 @@ Editor::initialize_canvas ()
 
 	_playhead_cursor = new EditorCursor (*this, &EditingContext::canvas_playhead_cursor_event, X_("playhead"));
 	_playhead_cursor->set_sensitive (UIConfiguration::instance().get_sensitize_playhead());
+
+	/* Logic::Ruler draws the handle */
+	_playhead_cursor->canvas_item ().set_show_head (0, false);
+	_playhead_cursor->canvas_item ().set_y0 (Logic::px (36));
+	_playhead_cursor->PositionChanged.connect_same_thread (*this, [this] (samplepos_t) { _logic_ruler->redraw (); });
 
 	_snapped_cursor = new EditorCursor (*this, X_("snapped"));
 
@@ -1099,7 +1106,7 @@ Editor::color_handler()
 	_section_box->set_fill_color (UIConfiguration::instance().color_mod ("selection", "selection rect"));
 	_section_box->set_outline_color (UIConfiguration::instance().color ("selection"));
 
-	_playhead_cursor->set_color (UIConfiguration::instance().color ("play head"));
+	_playhead_cursor->set_color (0xe8e8e8ff);
 
 	meter_bar->set_fill_color (UIConfiguration::instance().color_mod ("meter bar", "marker bar"));
 	meter_bar->set_outline_color (UIConfiguration::instance().color ("marker bar separator"));
@@ -1120,8 +1127,9 @@ Editor::color_handler()
 	range_bar_drag_rect->set_fill_color (UIConfiguration::instance().color ("range drag bar rect"));
 	range_bar_drag_rect->set_outline_color (UIConfiguration::instance().color ("range drag bar rect"));
 
-	transport_loop_range_rect->set_fill_color (UIConfiguration::instance().color_mod ("transport loop rect", "loop rectangle"));
-	transport_loop_range_rect->set_outline_color (UIConfiguration::instance().color ("transport loop rect"));
+	/* OpenLogic: the cycle area is only shown in the ruler */
+	transport_loop_range_rect->set_fill_color (0);
+	transport_loop_range_rect->set_outline_color (0);
 
 	transport_punch_range_rect->set_fill_color (UIConfiguration::instance().color ("transport punch rect"));
 	transport_punch_range_rect->set_outline_color (UIConfiguration::instance().color ("transport punch rect"));
@@ -1726,7 +1734,7 @@ Editor::leave_handler (ArdourCanvas::Item* item, GdkEvent*, ItemType item_type)
 	{
 		ArdourCanvas::Rectangle *rect = dynamic_cast<ArdourCanvas::Rectangle *> (item);
 		if (rect) {
-			rect->set_fill_color (UIConfiguration::instance().color ("inactive fade handle"));
+			rect->set_fill_color (0);
 		}
 	}
 	break;

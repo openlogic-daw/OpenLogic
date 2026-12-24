@@ -133,7 +133,10 @@
 #include "gui_object.h"
 #include "gui_thread.h"
 #include "keyboard.h"
+#include "logic_menu.h"
 #include "luainstance.h"
+#include "logic_browser.h"
+#include "logic_region.h"
 #include "marker.h"
 #include "midi_inspector.h"
 #include "midi_region_view.h"
@@ -288,7 +291,7 @@ Editor::Editor ()
 	, videotl_group (nullptr)
 	, videotl_bar_height (4)
 	, _region_boundary_cache_dirty (true)
-	, edit_packer (5, 4, true)
+	, edit_packer (5, 5, true)
 	, unused_adjustment (0.0, 0.0, 10.0, 400.0)
 	, controls_layout (unused_adjustment, vertical_adjustment)
 	, _scroll_callbacks (0)
@@ -464,10 +467,6 @@ Editor::Editor ()
 	_group_tabs = new EditorGroupTabs (*this);
 	controls_layout.add (edit_controls_vbox);
 
-	if (UIConfiguration::instance().get_render_plus_hints ()) {
-		controls_layout.signal_expose_event ().connect (sigc::bind (sigc::ptr_fun (&ArdourWidgets::ArdourIcon::expose_with_text), &controls_layout, ArdourWidgets::ArdourIcon::ShadedPlusSign, _("Right-click\nor Double-click here\nto add Track, Bus,\n or VCA.")));
-	}
-
 	HSeparator* separator = manage (new HSeparator());
 	separator->set_name("TrackSeparator");
 	separator->set_size_request(-1, 1);
@@ -503,28 +502,16 @@ Editor::Editor ()
 
 	time_bars_event_box.add (time_bars_vbox);
 	time_bars_event_box.set_events (Gdk::BUTTON_PRESS_MASK|Gdk::BUTTON_RELEASE_MASK);
-	time_bars_event_box.signal_button_release_event().connect (sigc::mem_fun(*this, &Editor::ruler_label_button_release));
-
-#ifndef MIXBUS
-	ArdourWidgets::ArdourDropShadow *axis_view_shadow = manage (new (ArdourWidgets::ArdourDropShadow));
-	axis_view_shadow->set_size_request (4, -1);
-	axis_view_shadow->set_name("EditorWindow");
-	axis_view_shadow->show();
-
-	edit_packer.attach (*axis_view_shadow,       0, 1, 0, 2,    FILL,        FILL|EXPAND, 0, 0);
-#endif
 
 	/* labels for the time bars */
-	edit_packer.attach (time_bars_event_box,     1, 3, 0, 1,    FILL,        SHRINK,      5, 0);
+	edit_packer.attach (time_bars_event_box,     1, 3, 0, 1,    FILL,        SHRINK,      0, 0);
 	/* track controls */
-	edit_packer.attach (*_group_tabs,            1, 2, 1, 2,    FILL,        FILL|EXPAND, 0, 0);
 	edit_packer.attach (controls_layout,         2, 3, 1, 2,    FILL,        FILL|EXPAND, 0, 0);
 	/* canvas */
-	edit_packer.attach (*_track_canvas_viewport, 3, 4, 0, 2,    FILL|EXPAND, FILL|EXPAND, 0, 0);
+	edit_packer.attach (*_track_canvas_viewport, 4, 5, 0, 2,    FILL|EXPAND, FILL|EXPAND, 0, 0);
 	/* vertical summary */
 	_vsummary_frame.set_name("SummaryFrame");
 	_vsummary_frame.add(*_vsummary);
-	edit_packer.attach (_vsummary_frame,         4, 5, 1, 2,    FILL,        FILL|EXPAND, 0, 0);
 	_vsummary->set_size_request(20 * UIConfiguration::instance().get_ui_scale(), -1);
 
 	PresentationInfo::Change.connect (*this, MISSING_INVALIDATOR, std::bind (&Editor::presentation_info_changed, this, _1), gui_context());
@@ -538,8 +525,7 @@ Editor::Editor ()
 	_locations = new EditorLocations (*this);
 	_properties_box = new SelectionPropertiesBox (SelectionPropertiesBox::DispositionMask (SelectionPropertiesBox::ShowRegions | SelectionPropertiesBox::ShowRoutes));
 
-	_bottom_hbox.pack_start (*_properties_box, true, true);
-	_properties_box->show ();
+	logic_setup (); /* takes the place of the properties box */
 
 	/* these are static location signals */
 
@@ -620,7 +606,8 @@ Editor::Editor ()
 	_summary_vbox.pack_start (_summary_hbox, true, true);
 	_summary_vbox.pack_start (*summary_bottom_spacer, false, false);
 
-	editor_summary_pane.add (_summary_vbox);
+	/* OpenLogic: the summary is not shown, Logic has none */
+	_summary_vbox.show_all ();
 
 	HBox* tabbox = manage (new HBox (true));
 	tabbox->set_spacing (3);
@@ -646,19 +633,12 @@ Editor::Editor ()
 	global_vpacker.set_spacing (0);
 	global_vpacker.set_border_width (0);
 
-	ArdourWidgets::ArdourDropShadow *toolbar_shadow = manage (new (ArdourWidgets::ArdourDropShadow));
-	toolbar_shadow->set_size_request (-1, 4);
-	toolbar_shadow->set_mode(ArdourWidgets::ArdourDropShadow::DropShadowBoth);
-	toolbar_shadow->set_name("EditorWindow");
-	toolbar_shadow->show();
-
-	global_vpacker.pack_start (*toolbar_shadow, false, false);
 	global_vpacker.pack_start (ebox_hpacker, true, true);
 
 	/* pack all the main pieces into appropriate containers from _tabbable
 	 */
 	content_app_bar.add (_application_bar);
-	content_att_right.add (_editor_list_vbox);
+	content_att_right.add (*_logic_side); /* OpenLogic: instead of the lists of the editor */
 	content_att_bottom.add (_bottom_hbox);
 	content_main_top.add (global_vpacker);
 	content_main.add (editor_summary_pane);
@@ -963,6 +943,7 @@ Editor::set_entered_regionview (RegionView* rv)
 	if (entered_regionview  != 0) {
 		entered_regionview->entered ();
 	}
+	Logic::set_hovered (rv);
 
 	sensitize_the_right_region_actions (false);
 
@@ -1290,6 +1271,7 @@ Editor::set_session (Session *t)
 	_summary->set_session (_session);
 	_vsummary->set_session (_session);
 	_group_tabs->set_session (_session);
+	logic_set_session ();
 	_route_groups->set_session (_session);
 	_regions->set_session (_session);
 	_sources->set_session (_session);
@@ -1298,8 +1280,6 @@ Editor::set_session (Session *t)
 	_routes->set_session (_session);
 	_locations->set_session (_session);
 	_properties_box->set_session (_session);
-
-	_bottom_hbox.show_all();
 
 	if (rhythm_ferret) {
 		rhythm_ferret->set_session (_session);
@@ -1416,6 +1396,22 @@ Editor::set_session (Session *t)
 	LuaInstance::instance()->set_session(_session);
 
 	start_updating_meters ();
+
+	/* OpenLogic: there is always a selected track */
+	Glib::signal_idle ().connect_once ([this] () {
+		if (!_session || !selection->tracks.empty () || !selection->empty ()) {
+			return;
+		}
+		TimeAxisView* first = 0;
+		for (auto const& t : track_views) {
+			if (!t->hidden () && dynamic_cast<RouteTimeAxisView*> (t) && (!first || t->order () < first->order ())) {
+				first = t;
+			}
+		}
+		if (first) {
+			selection->set (first);
+		}
+	}, Glib::PRIORITY_LOW);
 }
 
 void
@@ -1662,6 +1658,10 @@ Editor::popup_track_context_menu (int button, int32_t time, ItemType item_type, 
 	sensitize_the_right_region_actions (false);
 
 	in_track_context_menu = true;
+	if (menu == &track_region_context_menu) {
+		Logic::Menus::region (*this, menu);
+		return;
+	}
 	menu->popup (button, time);
 }
 
@@ -2491,9 +2491,7 @@ Editor::set_snapped_cursor_position (timepos_t const & pos)
 {
 	if (_edit_point == EditAtMouse) {
 		_snapped_cursor->set_position (pos.samples());
-		if (UIConfiguration::instance().get_show_snapped_cursor()) {
-			_snapped_cursor->show ();
-		}
+		/* Logic has no line that follows the pointer */
 	}
 }
 
@@ -2875,11 +2873,6 @@ Editor::setup_toolbar ()
 	toolbar_hbox.set_border_width (spc ? 1 : 0);
 
 #ifndef MIXBUS
-	ArdourWidgets::ArdourDropShadow *tool_shadow = manage (new (ArdourWidgets::ArdourDropShadow));
-	tool_shadow->set_size_request (4, -1);
-	tool_shadow->show();
-
-	ebox_hpacker.pack_start (*tool_shadow, false, false);
 #endif
 	ebox_hpacker.pack_start(ebox_vpacker, true, true);
 
@@ -2888,8 +2881,10 @@ Editor::setup_toolbar ()
 	spacer->set_size_request(-1,4);
 	spacer->show();
 
-	ebox_vpacker.pack_start(toolbar_hbox, false, false);
-	ebox_vpacker.pack_start(*spacer, false, false);
+	/* OpenLogic: the widgets of the toolbar stay alive, but Logic's bar is shown */
+	_logic_tracks_bar = manage (new Logic::TracksBar (*this));
+	_logic_tracks_bar->show ();
+	ebox_vpacker.pack_start(*_logic_tracks_bar, false, false);
 	ebox_vpacker.show();
 
 	toolbar_hbox.pack_start (*mode_box, false, false);
@@ -4802,7 +4797,17 @@ Editor::add_stripables (StripableList& sl)
 
 		} else if ((r = std::dynamic_pointer_cast<Route> (s)) != 0) {
 
-			if (r->is_auditioner() || r->is_monitor() || r->is_surround_master ()) {
+			/* OpenLogic: the main output is only in the mixer. Its colour is
+			 * that of Logic until the user chooses another. */
+			if (r->is_master ()) {
+				GUIObjectState*   gos = ARDOUR_UI::instance ()->gui_object_state;
+				const std::string id  = string_compose ("logic %1", r->id ());
+				if (gos->get_string (id, "tinted").empty ()) {
+					gos->set_property (id, "tinted", "1");
+					r->presentation_info ().set_color (0xa01aa0ff);
+				}
+			}
+			if (r->is_auditioner() || r->is_monitor() || r->is_surround_master () || r->is_master ()) {
 				continue;
 			}
 
@@ -5390,7 +5395,7 @@ Editor::super_rapid_screen_update ()
 	/* snapped cursor stuff (the snapped_cursor shows where an operation is going to occur) */
 	bool ignored;
 	MusicSample where (sample, 0);
-	if (!UIConfiguration::instance().get_show_snapped_cursor()) {
+	if (true /* OpenLogic: Logic has no line that follows the pointer */) {
 		_snapped_cursor->hide ();
 	} else if (_edit_point == EditAtPlayhead && !_dragging_playhead) {
 		/* EditAtPlayhead does not snap */

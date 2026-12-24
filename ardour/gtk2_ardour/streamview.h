@@ -32,6 +32,7 @@
 #include "ardour/location.h"
 
 #include "enums.h"
+#include "logic_widgets.h"
 #include "selectable.h"
 #include "time_axis_view_item.h"
 #include "view_background.h"
@@ -81,7 +82,9 @@ public:
 	int height() const;
 	int width() const;
 	int contents_height() const {
-		return child_height() - TimeAxisViewItem::NAME_HIGHLIGHT_SIZE - 2;
+		/* the same as TimeAxisViewItem::set_height() */
+		const double h = child_height() - 2 * Logic::scale ();
+		return h >= TimeAxisViewItem::NAME_HIGHLIGHT_THRESH ? h - TimeAxisViewItem::NAME_HIGHLIGHT_SIZE : h;
 	}
 	int y_position () const;
 

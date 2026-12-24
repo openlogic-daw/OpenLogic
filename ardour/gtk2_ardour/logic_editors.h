@@ -1,0 +1,348 @@
+/*
+ * OpenLogic - Piano Roll, Step Sequencer, Score and Smart Tempo
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ */
+
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+#include <ytkmm/box.h>
+#include <ytkmm/menu.h>
+#include <ytkmm/window.h>
+
+#include "evoral/Note.h"
+
+#include "temporal/beats.h"
+#include "temporal/timeline.h"
+
+#include "logic_widgets.h"
+
+namespace ARDOUR {
+	class AudioRegion;
+	class MidiModel;
+	class MidiRegion;
+	class MidiTrack;
+	class Region;
+	class Session;
+}
+
+class Editor;
+
+namespace Logic {
+
+/** key press for the editor that was clicked last; true when it was used */
+bool editor_key (GdkEventKey*);
+/** a text field has the keyboard */
+bool typing (Gtk::Window&);
+/** another part of the window has been clicked */
+void editor_unfocus ();
+
+/** Common parts of the editors that work on the notes of a region */
+class MidiEditor : public Area
+{
+public:
+	typedef std::shared_ptr<Evoral::Note<Temporal::Beats> > Note;
+
+	MidiEditor (Editor&);
+	virtual ~MidiEditor ();
+
+	virtual void set_region (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
+	/** redraws when the notes or the playhead have changed */
+	void poll ();
+
+	void select_all ();
+	void remove_selected ();
+	void transpose (int);
+	void quantize (double step, double strength, double swing);
+	void humanize ();
+	void set_velocity (std::vector<std::pair<Note, int> > const&);
+	bool any_selected () const { return !_selected.empty (); }
+
+	sigc::signal<void> Changed;
+
+	virtual bool key (GdkEventKey*);
+
+protected:
+	typedef std::function<void (Note const&)> Each;
+
+	std::shared_ptr<ARDOUR::MidiModel> model () const;
+	ARDOUR::Session*                   session () const;
+	/** notes that sound in the region */
+	std::vector<Note> notes () const;
+	std::vector<Note> selected () const;
+	/** beats since the start of the region */
+	double at (Note const&) const;
+	double length_of (Note const&) const;
+	double region_length () const;
+	double region_position () const;
+	Temporal::Beats source_beats (double) const;
+	/** beats since the start of the region, or -1 */
+	double playhead () const;
+	Tones  colors () const;
+	int    beats_per_bar () const;
+
+	void audition (int pitch, int velocity);
+	void stop_audition ();
+	void take_keys ();
+	void prune ();
+	virtual size_t extra_state () const { return 0; }
+
+	Editor&                            _editor;
+	std::weak_ptr<ARDOUR::MidiRegion>  _region;
+	std::weak_ptr<ARDOUR::MidiTrack>   _track;
+	std::set<Note>                     _selected;
+	int                                _sounding, _sounding_channel;
+	size_t                             _state;
+	std::unique_ptr<Gtk::Menu>         _menu;
+};
+
+/** Keys, grid and note inspector */
+class NoteGrid : public MidiEditor
+{
+public:
+	enum Tool { Pointer, Pencil, Eraser, Brush, Velocity };
+
+	NoteGrid (Editor&);
+
+	void set_region (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
+	void set_zoom (double); ///< pixels in a quarter note
+	double zoom () const { return _z; }
+	void set_tool (Tool);
+	Tool tool () const { return _tool; }
+	void set_catch (bool yn) { _catch = yn; }
+	void run_quantize ();
+	void set_scale_quantize (bool yn) { _in_scale = yn; }
+	bool scale_quantize () const { return _in_scale; }
+
+	bool key (GdkEventKey*);
+
+protected:
+	void paint (cairo_t*, double, double);
+	bool on_button_press_event (GdkEventButton*);
+	bool on_button_release_event (GdkEventButton*);
+	bool on_motion_notify_event (GdkEventMotion*);
+	bool on_leave_notify_event (GdkEventCrossing*);
+	bool on_scroll_event (GdkEventScroll*);
+	size_t extra_state () const;
+
+private:
+	enum Grab { Nothing, Move, Resize, Draw, Rubber, Strength, Swing, VelocitySlider, VelocityTool, HBar, VBar, Keys, Erase, Paint, Locate };
+
+	double grid_x () const { return 276; }
+	double grid_y () const { return 40; }
+	double view_w () const;
+	double view_h () const;
+	void   clamp ();
+	void   paint_inspector (cairo_t*, double h);
+	void   paint_keys (cairo_t*, double h);
+	void   paint_ruler (cairo_t*, double w);
+	void   paint_bubble (cairo_t*, double w, double h);
+	double snap (double) const;
+	int    pitch_at (double y) const;
+	double beat_at (double x) const;
+	Note   note_at (double x, double y, bool* edge = 0) const;
+	void   slider_to (double x);
+	void   commit ();
+	void   quantize_menu ();
+	void   erase_at (double x, double y);
+	void   paint_at (double x, double y);
+	void   snap_to_scale ();
+
+	double _z, _sx, _sy;
+	Tool   _tool;
+	bool   _catch, _in_scale, _center;
+	int    _q;
+	double _strength, _swing;
+
+	Grab   _grab;
+	double _gx, _gy, _sx0, _sy0, _x, _y;
+	double _db, _dl;
+	int    _dn;
+	bool   _moved, _copy;
+	Note   _held;
+	std::set<Note>                     _before;
+	std::vector<std::pair<Note, int> > _velocities;
+	double                             _new_at, _new_len;
+	int                                _new_pitch, _new_velocity;
+	std::vector<std::pair<double, int> > _painted;
+};
+
+class PianoRoll : public Gtk::VBox
+{
+public:
+	PianoRoll (Editor&);
+	void set_region (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
+	void poll ();
+
+	sigc::signal<void> ToPattern;
+
+private:
+	void edit_menu ();
+	void functions_menu ();
+	void view_menu ();
+	void tool_menu ();
+
+	Editor&                    _editor;
+	Bar                        _bar;
+	NoteGrid                   _grid;
+	Group *                    _menus, *_catch, *_tools;
+	Slider*                    _zoom;
+	std::unique_ptr<Gtk::Menu> _menu;
+};
+
+/** Rows of sixteen steps, stored as the notes of the region */
+class StepGrid : public MidiEditor
+{
+public:
+	StepGrid (Editor&);
+
+	void set_region (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
+	void set_mode (int m) { _mode = m; queue_draw (); } ///< 0: on/off, 1: velocity, 2: tie
+	void set_steps (int);
+	int  steps () const { return _steps; }
+	void add_row (int pitch);
+	void add_row_menu ();
+
+	/** patterns repeat their steps along the region */
+	static bool is_pattern (std::shared_ptr<ARDOUR::MidiRegion>);
+	static void set_pattern (std::shared_ptr<ARDOUR::MidiRegion>, bool);
+
+	bool key (GdkEventKey*);
+
+protected:
+	void paint (cairo_t*, double, double);
+	bool on_button_press_event (GdkEventButton*);
+	bool on_button_release_event (GdkEventButton*);
+	bool on_motion_notify_event (GdkEventMotion*);
+	bool on_leave_notify_event (GdkEventCrossing*);
+	bool on_scroll_event (GdkEventScroll*);
+	size_t extra_state () const;
+
+private:
+	struct Row {
+		int              pitch;
+		std::string      name;
+		char const*      icon;
+		Color            color;
+		std::vector<int> steps; ///< velocities
+		std::vector<int> ties;  ///< the note goes on in the next step
+	};
+
+	void   load ();
+	void   save ();
+	void   store (Row const&);
+	bool   cell_at (double x, double y, int& row, int& step) const;
+	double cell_x (int) const;
+	double cell_w () const;
+
+	std::vector<Row> _rows;
+	int              _mode, _steps;
+	double           _sy;
+	int              _grab_row, _grab_step, _hover_row, _hover_part;
+	bool             _grab_on;
+	double           _grab_y;
+	int              _grab_v;
+	std::set<std::pair<int, int> >                 _picked; ///< steps that change together
+	std::vector<std::pair<std::pair<int, int>, int> > _grab_all;
+	std::vector<Row>                               _clipboard;
+};
+
+class StepSequencer : public Gtk::VBox
+{
+public:
+	StepSequencer (Editor&);
+	void set_region (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
+	void poll ();
+
+private:
+	class Info;
+	Bar                            _bar;
+	StepGrid                       _grid;
+	Info*                          _info;
+	Group *                        _modes, *_length, *_add;
+	std::unique_ptr<Gtk::Menu>     _menu;
+};
+
+/** Staves with the notes of the region */
+class Score : public MidiEditor
+{
+public:
+	Score (Editor&);
+	void set_region (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
+
+protected:
+	void paint (cairo_t*, double, double);
+	bool on_button_press_event (GdkEventButton*);
+	bool on_button_release_event (GdkEventButton*);
+	bool on_motion_notify_event (GdkEventMotion*);
+	bool on_scroll_event (GdkEventScroll*);
+	size_t extra_state () const;
+
+private:
+	struct Head {
+		double x, y;
+		Note   note;
+	};
+	struct Chord {
+		double            at, value;
+		std::vector<Note> notes;
+		bool              tied;
+	};
+
+	int  sharps () const;
+	void staff (cairo_t*, std::vector<Note> const&, bool bass, double y, double w);
+	double x_of (double beat) const;
+
+	double            _z, _sx;
+	std::vector<Head> _heads;
+	Note              _held;
+	double            _grab_y;
+	int               _dn;
+};
+
+/** Tempo that is heard in the region */
+class SmartTempo : public Area
+{
+public:
+	SmartTempo (Editor&);
+	void set_region (std::shared_ptr<ARDOUR::Region>);
+	void poll ();
+
+	/** beats per minute of an audio region, 0 when there is none. @p first is the
+	 * time in seconds of the first strong beat */
+	static double detect (std::shared_ptr<ARDOUR::Region>, double* first = 0);
+
+protected:
+	void paint (cairo_t*, double, double);
+	bool on_button_press_event (GdkEventButton*);
+	bool on_motion_notify_event (GdkEventMotion*);
+	bool on_leave_notify_event (GdkEventCrossing*);
+
+private:
+	struct Button {
+		std::string            text;
+		double                 x, w;
+		std::function<void ()> run;
+	};
+	void analyse ();
+
+	Editor&                       _editor;
+	std::weak_ptr<ARDOUR::Region> _region;
+	double                        _bpm, _first;
+	bool                          _analysed;
+	std::vector<double>           _onsets; ///< seconds
+	std::vector<float>            _peaks;
+	std::vector<Button>           _buttons;
+	int                           _hover, _head;
+};
+
+} // namespace Logic

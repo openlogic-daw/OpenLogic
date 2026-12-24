@@ -73,6 +73,7 @@ class AxisView;
 class FoldbackStrip;
 class MixerStrip;
 class PluginSelector;
+namespace Logic { class Strip; }
 class MixerGroupTabs;
 class MonitorSection;
 class SurroundStrip;
@@ -94,6 +95,7 @@ protected:
 class Mixer_UI : public ArdourWidgets::Tabbable, public PBD::ScopedConnectionList, public ARDOUR::SessionHandlePtr, public AxisViewProvider
 {
 public:
+	friend class Logic::Strip;
 	static Mixer_UI* instance();
 	~Mixer_UI();
 

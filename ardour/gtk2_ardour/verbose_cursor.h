@@ -25,8 +25,10 @@
 class EditingContext;
 
 namespace ArdourCanvas {
-	class TrackingText;
+	class Item;
 }
+
+class LogicTag;
 
 class VerboseCursor : public sigc::trackable
 {
@@ -36,7 +38,16 @@ public:
 	ArdourCanvas::Item* canvas_item () const;
 	bool visible () const;
 
+	/** a line of the help tag. What changes is @p hot */
+	struct Row {
+		std::string label, value, extra;
+		bool        hot;
+	};
+
 	void set (std::string const &);
+	void set_rows (std::string const& title, std::vector<Row> const&);
+	/** below something, with a tip that points to it. In window coordinates */
+	void place (double x, double y);
 	void set_time (samplepos_t);
 	void set_duration (samplepos_t, samplepos_t);
 	void set_offset (ArdourCanvas::Duple const&);
@@ -46,8 +57,6 @@ public:
 
 private:
 	EditingContext&             _editor;
-	ArdourCanvas::TrackingText* _canvas_item;
-
-	void color_handler ();
+	LogicTag*                   _canvas_item;
 };
 

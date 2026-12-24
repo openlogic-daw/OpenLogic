@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenLogic</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'><circle cx='12' cy='12' r='9.5'/><path d='M8 9.5v5M12 7v10M16 9.5v5'/></svg>">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="con-inspector con-globales">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="filtros"></defs></svg>
+<div id="app">
+  <header id="barraTop"></header>
+  <div id="control"></div>
+  <div id="herram"></div>
+  <main id="cuerpo">
+    <aside id="explorador"><div class="pin">
+      <div class="excab"><b>Browser</b><button class="on" data-ac="exVinc" data-ay="Link|Follows the selected track."><svg class="i" viewBox="0 0 24 24"><path d="M10.5 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1m1 4.7a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button></div>
+      <label class="exbus"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="exBus" type="text" placeholder="Search" spellcheck="false" aria-label="Search in the Browser"></label>
+      <div class="excue"><nav id="exCats"></nav><div class="exder"><div id="exEtq"></div><div id="exLista"></div><div id="exPie"></div></div></div>
+    </div></aside>
+    <aside id="inspector"><div class="pin">
+      <div id="ayudaRapida"><div><div class="qh"><b>Quick Help</b><p>Move the pointer over an item to show its name and function.</p></div></div></div>
+      <div id="insPasaje"></div><div id="insPista"></div><div id="insCanales"></div>
+    </div></aside>
+    <section id="centro">
+      <div id="pistas">
+        <div id="pbarra" class="pbar"></div>
+        <div id="marco">
+          <div id="lienzo"><div id="contenido"><div id="arriba"></div><div id="filas"></div><div id="vacio"></div><i class="ph" id="ph"></i></div></div>
+          <div id="asaCab"></div>
+        </div>
+      </div>
+      <div id="inferior"><div id="asaInf"></div><div class="pin">
+        <div id="mezclador" class="vista" hidden></div><div id="editor" class="vista" hidden></div><div id="smart" class="vista" hidden></div>
+      </div></div>
+    </section>
+    <aside id="derecha"><div class="pin"></div></aside>
+  </main>
+  <div id="capasPlug"></div>
+  <div id="capas"></div>
+</div>
+<script src="iconos.js"></script>
+<script src="datos.js"></script>
+<script src="nucleo.js"></script>
+<script src="menus.js"></script>
+<script src="pistas.js"></script>
+<script src="paneles.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

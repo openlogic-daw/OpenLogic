@@ -1,0 +1,848 @@
+/*
+ * OpenLogic: mechanics modelled after Logic Pro, built on top of Ardour's Editor.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ */
+
+#include <algorithm>
+
+#include <ytkmm/menu.h>
+#include <ytkmm/menu_elems.h>
+#include <ytkmm/toggleaction.h>
+
+#include "pbd/memento_command.h"
+#include "pbd/stateful_diff_command.h"
+
+#include "canvas/canvas.h"
+
+#include "temporal/tempo.h"
+
+#include "ardour/audioregion.h"
+#include "ardour/location.h"
+#include "ardour/playlist.h"
+#include "ardour/region.h"
+#include "ardour/region_factory.h"
+#include "ardour/route.h"
+#include "ardour/session.h"
+
+#include "actions.h"
+#include "ardour_ui.h"
+#include "editor.h"
+#include "editor_cursors.h"
+#include "logic_browser.h"
+#include "logic_dialogs.h"
+#include "logic_editors.h"
+#include "logic_loops.h"
+#include "logic_menus.h"
+#include "logic_panels.h"
+#include "logic_region.h"
+#include "logic_stacks.h"
+#include "logic_takes.h"
+#include "mixer_ui.h"
+#include "mouse_cursors.h"
+#include "rc_option_editor.h"
+#include "region_view.h"
+#include "route_time_axis.h"
+#include "selection.h"
+#include "selection_properties_box.h"
+#include "tempo_dialog.h"
+#include "tempo_map_change.h"
+#include "timers.h"
+#include "ui_config.h"
+
+#include "pbd/i18n.h"
+
+using namespace ARDOUR;
+using namespace Editing;
+using namespace Temporal;
+
+/* ---- Panels: the inspector on the left, one of three at the bottom ---- */
+
+void
+Editor::logic_setup ()
+{
+	_logic_editors   = new Logic::EditorsPanel (*this);
+	_logic_smart     = new Logic::SmartControls (*this);
+	_logic_inspector = new Logic::Inspector (*this);
+
+	_logic_mixer_panel = Gtk::manage (new Logic::MixerPanel);
+	_logic_mixer_box.add (*_logic_mixer_panel);
+
+	Gtk::Widget* const w[] = { _logic_editors, _logic_smart, &_logic_mixer_box };
+	for (Gtk::Widget* i : w) {
+		i->set_no_show_all ();
+		i->set_size_request (-1, Logic::px (160));
+	}
+	_bottom_hbox.pack_start (*Gtk::manage (_logic_editors), true, true);
+	_bottom_hbox.pack_start (*Gtk::manage (_logic_smart), true, true);
+	_bottom_hbox.pack_start (_logic_mixer_box, true, true);
+	logic_show_bottom (_logic_bottom);
+
+	/* the control bar and the View menu have these switches */
+	content_attachments.set_no_show_all ();
+	content_attachments.hide ();
+	content_tabbables.set_no_show_all ();
+	content_tabbables.hide ();
+
+	content_att_left.add (*Gtk::manage (_logic_inspector));
+	_logic_inspector->show ();
+
+	/* the Browser is at the left of everything */
+	_logic_browser = Gtk::manage (new Logic::Browser (*this));
+	content_hbox.pack_start (*_logic_browser, false, false);
+	content_hbox.reorder_child (*_logic_browser, 0);
+	_logic_browser->set_no_show_all ();
+	_logic_browser->hide ();
+
+	_logic_side = Gtk::manage (new Logic::SidePanel (*this));
+	_logic_side->show ();
+
+	/* lines of 1 px; the panels have the size of Logic until they are dragged */
+	content_right_pane.set_thin ();
+	content_bottom_pane.set_thin ();
+	content_right_pane.set_absolute_divider (0, ArdourWidgets::Pane::DividerMode::AbsoluteAfter, Logic::px (335));
+	content_bottom_pane.set_absolute_divider (0, ArdourWidgets::Pane::DividerMode::AbsoluteAfter, Logic::px (469));
+
+	/* cells between the headers and the Tracks area */
+	_logic_loops = Gtk::manage (new Logic::LoopGrid (*this));
+	_logic_loops->set_no_show_all ();
+	edit_packer.attach (*_logic_loops, 3, 4, 0, 2, Gtk::FILL, Gtk::FILL|Gtk::EXPAND, 0, 0);
+
+	_logic_timer = Timers::rapid_connect (sigc::mem_fun (*this, &Editor::logic_poll));
+}
+
+void
+Editor::logic_poll ()
+{
+	if (_session && !_session->deletion_in_progress () && !_session->loading ()) {
+		Logic::Stacks::poll (*_session);
+		Logic::Takes::poll (*this);
+	}
+}
+
+void
+Editor::logic_set_session ()
+{
+	_logic_tracks_bar->set_session (_session);
+	_logic_editors->set_session (_session);
+	_logic_smart->set_session (_session);
+	_logic_inspector->set_session (_session);
+	_logic_browser->set_session (_session);
+	_logic_side->set_session (_session);
+	_logic_loops->set_session (_session);
+	_logic_mixer_panel->set_session (_session);
+	if (_logic_ruler) {
+		_logic_ruler->set_session (_session);
+	}
+}
+
+void
+Editor::logic_show_bottom (int which)
+{
+	_logic_bottom = which;
+	which == LogicEditors ? _logic_editors->show () : _logic_editors->hide ();
+	which == LogicMixer ? _logic_mixer_box.show () : _logic_mixer_box.hide ();
+	which == LogicSmart ? _logic_smart->show () : _logic_smart->hide ();
+}
+
+bool
+Editor::logic_mixer_shown () const
+{
+	return _logic_bottom == LogicMixer && _bottom_hbox.get_mapped ();
+}
+
+bool
+Editor::logic_editors_shown () const
+{
+	return _logic_bottom == LogicEditors && _bottom_hbox.get_mapped ();
+}
+
+bool
+Editor::logic_smart_shown () const
+{
+	return _logic_bottom == LogicSmart && _bottom_hbox.get_mapped ();
+}
+
+void
+Editor::logic_toggle_bottom (int which)
+{
+	if (!_session) {
+		return;
+	}
+	const bool was_visible = _logic_bottom == which && _bottom_hbox.get_mapped ();
+	make_visible ();
+	logic_show_bottom (which);
+	show_att_bottom (!was_visible);
+}
+
+void
+Editor::logic_toggle_mixer ()
+{
+	Mixer_UI* mixer = Mixer_UI::instance ();
+
+	if (mixer && !mixer->tabbed () && mixer->window_visible ()) {
+		/* the user has the Mixer in a window of its own: leave it there */
+		mixer->show_window ();
+		return;
+	}
+	logic_toggle_bottom (LogicMixer);
+}
+
+void
+Editor::logic_toggle_editors ()
+{
+	logic_toggle_bottom (LogicEditors);
+}
+
+void
+Editor::logic_toggle_smart ()
+{
+	logic_toggle_bottom (LogicSmart);
+}
+
+void
+Editor::logic_toggle_quick_help ()
+{
+	UIConfiguration::instance ().set_logic_quick_help (!logic_quick_help_shown ());
+	if (logic_quick_help_shown () && !att_left_visible ()) {
+		showhide_att_left (true);
+	}
+}
+
+bool
+Editor::logic_quick_help_shown () const
+{
+	return UIConfiguration::instance ().get_logic_quick_help ();
+}
+
+void
+Editor::logic_note_pad ()
+{
+	logic_side (Logic::SidePanel::Notes);
+}
+
+/* ---- Browser and right panel ---- */
+
+void
+Editor::logic_toggle_browser ()
+{
+	if (_logic_browser->get_visible ()) {
+		_logic_browser->hide ();
+	} else {
+		_logic_browser->show ();
+	}
+}
+
+bool
+Editor::logic_browser_shown () const
+{
+	return _logic_browser && _logic_browser->get_visible ();
+}
+
+void
+Editor::logic_side (int page)
+{
+	const bool same = _logic_side->page () == page && show_editor_list_action->get_active ();
+	if (!same) {
+		_logic_side->set_page ((Logic::SidePanel::Page) page);
+	}
+	show_editor_list_action->set_active (!same);
+}
+
+bool
+Editor::logic_side_shown (int page) const
+{
+	return _logic_side && show_editor_list_action && show_editor_list_action->get_active () && _logic_side->page () == page;
+}
+
+void
+Editor::logic_marker_list ()
+{
+	_logic_side->set_list (1);
+	show_editor_list_action->set_active (true);
+}
+
+/* ---- Live Loops ---- */
+
+void
+Editor::logic_show_areas (bool loops, bool tracks)
+{
+	if (!loops && !tracks) {
+		tracks = true;
+	}
+	_logic_tracks_shown = tracks;
+	/* the grid takes all the room when it is alone */
+	gtk_container_child_set (GTK_CONTAINER (edit_packer.gobj ()), GTK_WIDGET (_logic_loops->gobj ()), "x-options", tracks ? GTK_FILL : GTK_FILL | GTK_EXPAND, NULL);
+	loops ? _logic_loops->show () : _logic_loops->hide ();
+	tracks ? _track_canvas_viewport->show () : _track_canvas_viewport->hide ();
+}
+
+bool
+Editor::logic_loops_shown () const
+{
+	return _logic_loops && _logic_loops->get_visible ();
+}
+
+void
+Editor::logic_toggle_loops ()
+{
+	logic_show_areas (!logic_loops_shown (), _logic_tracks_shown);
+}
+
+void
+Editor::logic_toggle_tracks ()
+{
+	if (_logic_tracks_shown && !logic_loops_shown ()) {
+		return;
+	}
+	logic_show_areas (logic_loops_shown (), !_logic_tracks_shown);
+}
+
+/* ---- Track Stacks and take folders ---- */
+
+static std::shared_ptr<Route>
+first_route (Selection& s)
+{
+	for (auto const& t : s.tracks) {
+		if (RouteTimeAxisView* r = dynamic_cast<RouteTimeAxisView*> (t)) {
+			return r->route ();
+		}
+	}
+	return std::shared_ptr<Route> ();
+}
+
+void
+Editor::logic_create_stack ()
+{
+	Logic::Stacks::create_dialog (*this);
+}
+
+void
+Editor::logic_flatten_stack ()
+{
+	if (std::shared_ptr<Route> r = first_route (*selection)) {
+		std::shared_ptr<Route> p = Logic::Stacks::parent (r);
+		Logic::Stacks::flatten (Logic::Stacks::kind (r) == Logic::Stacks::None && p ? p : r);
+	}
+}
+
+void
+Editor::logic_convert_stack ()
+{
+	if (std::shared_ptr<Route> r = first_route (*selection)) {
+		Logic::Stacks::convert (*this, r);
+	}
+}
+
+void
+Editor::logic_remove_from_stack ()
+{
+	std::vector<std::shared_ptr<Route> > v;
+	for (auto const& t : selection->tracks) {
+		RouteTimeAxisView* r = dynamic_cast<RouteTimeAxisView*> (t);
+		if (r && Logic::Stacks::parent (r->route ())) {
+			v.push_back (r->route ());
+		}
+	}
+	for (auto const& r : v) {
+		Logic::Stacks::remove (r);
+	}
+}
+
+void
+Editor::logic_toggle_takes ()
+{
+	for (auto const& t : selection->tracks) {
+		if (RouteTimeAxisView* r = dynamic_cast<RouteTimeAxisView*> (t)) {
+			r->logic_show_takes (!r->logic_takes_shown ());
+		}
+	}
+}
+
+void
+Editor::logic_quick_swipe ()
+{
+	Logic::Takes::quick_swipe = !Logic::Takes::quick_swipe;
+	Logic::notice (Logic::Takes::quick_swipe ? _("Quick Swipe Comping is on") : _("Quick Swipe Comping is off"));
+}
+
+/* ---- Smart Tempo ---- */
+
+bool
+Editor::logic_tempo_adapts () const
+{
+	return !ARDOUR_UI::instance ()->gui_object_state->get_string (X_("logic project"), X_("adapt")).empty ();
+}
+
+void
+Editor::logic_set_tempo_adapts (bool yn)
+{
+	ARDOUR_UI::instance ()->gui_object_state->set_property (X_("logic project"), X_("adapt"), std::string (yn ? "1" : ""));
+	if (_session) {
+		_session->set_dirty ();
+	}
+}
+
+/** after a recording, in Adapt mode the project takes its tempo */
+void
+Editor::logic_recorded (std::shared_ptr<Region> r)
+{
+	if (!r || !logic_tempo_adapts () || r->data_type () != DataType::AUDIO) {
+		return;
+	}
+	double       first = 0;
+	const double bpm   = Logic::SmartTempo::detect (r, &first);
+	if (bpm > 0) {
+		logic_set_tempo_at (r->position (), rint (bpm * 10) / 10);
+		Logic::notice (string_compose (_("Project tempo: %1"), rint (bpm * 10) / 10));
+	}
+}
+
+/** stretches a region that has @p bpm so that it follows the project */
+void
+Editor::logic_fit_tempo (std::shared_ptr<Region> r, double bpm)
+{
+	if (!r || !_session || bpm <= 0) {
+		return;
+	}
+	RegionView* rv = regionview_from_region (r);
+	if (!rv) {
+		return;
+	}
+	const double project = TempoMap::use ()->tempo_at (r->position ()).quarter_notes_per_minute ();
+	if (project <= 0 || fabs (project - bpm) < .01) {
+		return;
+	}
+	RegionSelection rs;
+	rs.add (rv);
+	time_stretch (rs, Temporal::ratio_t ((int64_t) rint (bpm * 100000), (int64_t) rint (project * 100000)), false);
+}
+
+/** the first beat of the region, @p first seconds after its start, goes to
+ * the nearest bar */
+void
+Editor::logic_align_downbeat (std::shared_ptr<Region> r, double first)
+{
+	if (!r || !_session) {
+		return;
+	}
+	const samplecnt_t         off = (samplecnt_t) rint (first * _session->nominal_sample_rate ());
+	const TempoMap::SharedPtr map (TempoMap::use ());
+	const samplepos_t         now = r->position_sample () + off;
+	const BBT_Time            b0  = map->bbt_at (timepos_t (now)).round_down_to_bar ();
+	const samplepos_t         a   = timepos_t (map->quarters_at (BBT_Argument (b0))).samples ();
+	const samplepos_t         b   = timepos_t (map->quarters_at (BBT_Argument (b0.bars + 1, 1, 0))).samples ();
+	const samplepos_t         to  = (now - a < b - now ? a : b) - off;
+	begin_reversible_command (_("align downbeat"));
+	r->clear_changes ();
+	if (to >= 0) {
+		r->set_position (timepos_t (to));
+	} else {
+		/* what comes before the beginning of the project is cut */
+		r->trim_front (timepos_t (r->position_sample () - to));
+		r->set_position (timepos_t (0));
+	}
+	add_command (new PBD::StatefulDiffCommand (r));
+	commit_reversible_command ();
+}
+
+/* ---- dialogs ---- */
+
+void
+Editor::logic_bounce ()
+{
+	Logic::bounce_dialog (*this);
+}
+
+void
+Editor::logic_new_tracks ()
+{
+	Logic::new_track_dialog (*this);
+}
+
+void
+Editor::logic_metronome_settings ()
+{
+	RCOptionEditor* o = ARDOUR_UI::instance ()->get_rc_option_editor ();
+	if (o) {
+		ARDOUR_UI::instance ()->show_tabbable (o);
+		o->set_current_page (_("Metronome"));
+	}
+}
+
+/* ---- Tempo, time signature and key ---- */
+
+void
+Editor::logic_set_tempo (double bpm)
+{
+	if (_session) {
+		logic_set_tempo_at (timepos_t (_session->transport_sample ()), bpm);
+	}
+}
+
+/** Change the tempo that is in force at @p where */
+void
+Editor::logic_set_tempo_at (timepos_t const& where, double bpm)
+{
+	if (!_session || bpm < 5 || bpm > 990) {
+		return;
+	}
+	TempoMapChange tmc (*this, _("set tempo"));
+	TempoPoint&    p = const_cast<TempoPoint&> (tmc.map ().tempo_at (where));
+	tmc.map ().change_tempo (p, Tempo (bpm, p.note_type ()));
+}
+
+void
+Editor::logic_set_meter (int n, int d)
+{
+	if (!_session) {
+		return;
+	}
+	TempoMapChange tmc (*this, _("set time signature"));
+	const timepos_t where (tmc.map ().meter_at (timepos_t (_session->transport_sample ())).beats ());
+	tmc.map ().set_meter (Meter (n, d), where);
+}
+
+void
+Editor::logic_signature_dialog ()
+{
+	if (_session) {
+		TempoMap::SharedPtr tmap (TempoMap::use ());
+		edit_meter_section (const_cast<Temporal::MeterPoint&> (tmap->meter_at (timepos_t (_session->transport_sample ()))));
+	}
+}
+
+std::string
+Editor::logic_key () const
+{
+	const std::string k = ARDOUR_UI::instance ()->gui_object_state->get_string (X_("logic project"), X_("key"));
+	return k.empty () ? "Cmaj" : k;
+}
+
+void
+Editor::logic_set_key (std::string const& k)
+{
+	ARDOUR_UI::instance ()->gui_object_state->set_property (X_("logic project"), X_("key"), k);
+	if (_session) {
+		_session->set_dirty ();
+	}
+	if (_logic_ruler) {
+		_logic_ruler->redraw ();
+	}
+}
+
+/* ---- Tracks ---- */
+
+void
+Editor::logic_choose_icon (std::shared_ptr<Route> r, Gtk::Widget&)
+{
+	static struct {
+		char const* icon;
+		char const* name;
+	} const icons[] = {
+		{ "piano", N_("Piano") }, { "bajo", N_("Bass") }, { "bateria", N_("Drums") }, { "bombo", N_("Kick") }, { "caja", N_("Snare") }, { "charles", N_("Hi-Hat") },
+		{ "tom", N_("Tom") }, { "platillo", N_("Cymbal") }, { "percusion", N_("Percussion") }, { "voz", N_("Vocals") }, { "sinte", N_("Synth") }, { "audio", N_("Audio") }, { "midi", N_("MIDI") },
+	};
+	Gtk::Menu*        m   = Logic::fresh (_logic_icon_menu);
+	const std::string now = Logic::route_icon (r);
+	for (auto const& i : icons) {
+		if (!Logic::have_icon (i.icon)) {
+			continue;
+		}
+		const std::string name = i.icon;
+		Logic::check_item (*m, _(i.name), now == name, [this, r, name] () {
+			ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", r->id ()), "icon", name);
+			_session->set_dirty ();
+			queue_draw_logic_headers ();
+		});
+	}
+	m->popup (1, gtk_get_current_event_time ());
+}
+
+void
+Editor::queue_draw_logic_headers ()
+{
+	controls_layout.queue_draw ();
+}
+
+void
+Editor::logic_name_by_track ()
+{
+	if (selection->regions.empty ()) {
+		return;
+	}
+	begin_reversible_command (_("name regions by track name"));
+	for (auto const& v : selection->regions) {
+		v->region ()->clear_changes ();
+		v->region ()->set_name (v->get_time_axis_view ().name ());
+		add_command (new PBD::StatefulDiffCommand (v->region ()));
+	}
+	commit_reversible_command ();
+}
+
+void
+Editor::logic_track_color ()
+{
+	for (auto const& t : selection->tracks) {
+		if (RouteUI* r = dynamic_cast<RouteUI*> (t)) {
+			r->choose_color (current_toplevel ());
+			return;
+		}
+	}
+}
+
+void
+Editor::logic_select_all_none ()
+{
+	if (selection->empty ()) {
+		select_all_objects (SelectionSet);
+	} else {
+		deselect_all ();
+	}
+}
+
+/* ---- Global tracks, ruler and playhead ---- */
+
+bool
+Editor::logic_globals_shown () const
+{
+	return UIConfiguration::instance ().get_logic_global_tracks ();
+}
+
+void
+Editor::logic_toggle_globals ()
+{
+	UIConfiguration::instance ().set_logic_global_tracks (!logic_globals_shown ());
+	update_ruler_visibility ();
+}
+
+void
+Editor::logic_playhead_color (uint32_t c)
+{
+	if (c != _logic_playhead_tint && _playhead_cursor) {
+		_logic_playhead_tint = c;
+		_playhead_cursor->set_color (c);
+		if (_logic_ruler) {
+			_logic_ruler->redraw ();
+		}
+	}
+}
+
+void
+Editor::logic_ruler_cursor (bool edge)
+{
+	set_canvas_cursor (edge ? _cursors->expand_left_right : _cursors->timebar);
+}
+
+/** The grid of the Tracks area is painted by its lanes */
+void
+Editor::logic_bars_changed ()
+{
+	if (Logic::update_bar_lines (*this) && _track_canvas) {
+		_track_canvas->queue_draw ();
+	}
+}
+
+/* ---- Drag modes ---- */
+
+int
+Editor::logic_drag_mode () const
+{
+	return UIConfiguration::instance ().get_logic_drag_mode ();
+}
+
+void
+Editor::logic_set_drag_mode (int m)
+{
+	UIConfiguration::instance ().set_logic_drag_mode (m);
+}
+
+/** After regions have been moved or copied: No Overlap cuts whatever lies
+ * below them, X-Fade crossfades. Part of the undo step of the drag, which
+ * records the changes of the playlists. */
+void
+Editor::logic_resolve_overlaps (std::vector<std::shared_ptr<Region> > const& moved)
+{
+	const int mode = logic_drag_mode ();
+	if (mode != 1 && mode != 2) {
+		return;
+	}
+
+	auto change = [this] (std::shared_ptr<Region> r, std::function<void ()> f) {
+		r->clear_changes ();
+		f ();
+		add_command (new PBD::StatefulDiffCommand (r));
+	};
+
+	for (auto const& r : moved) {
+		std::shared_ptr<Playlist> pl = r->playlist ();
+		if (!pl) {
+			continue;
+		}
+		const timepos_t             start = r->position (), end = r->end_position ();
+		std::shared_ptr<RegionList> now   = pl->region_list ();
+		const RegionList            all (*now);
+		for (auto const& o : all) {
+			if (std::find (moved.begin (), moved.end (), o) != moved.end ()) {
+				continue;
+			}
+			const timepos_t os = o->position (), oe = o->end_position ();
+			if (oe <= start || os >= end) {
+				continue;
+			}
+			if (mode == 1) {
+				if (os >= start && oe <= end) {
+					pl->remove_region (o);
+				} else if (os < start && oe > end) {
+					std::shared_ptr<Region> tail = RegionFactory::create (std::shared_ptr<Region const> (o), true);
+					pl->add_region (tail, os);
+					tail->trim_front (end);
+					change (o, [&] () { o->trim_end (start.decrement ()); });
+				} else if (os < start) {
+					change (o, [&] () { o->trim_end (start.decrement ()); });
+				} else {
+					change (o, [&] () { o->trim_front (end); });
+				}
+			} else {
+				std::shared_ptr<AudioRegion> a = std::dynamic_pointer_cast<AudioRegion> (r);
+				std::shared_ptr<AudioRegion> b = std::dynamic_pointer_cast<AudioRegion> (o);
+				if (!a || !b || (os >= start && oe <= end)) {
+					continue;
+				}
+				const bool        after = os < start; /* the moved one follows */
+				const samplecnt_t n     = after ? start.distance (std::min (oe, end)).samples () : os.distance (end).samples ();
+				if (n < 64) {
+					continue;
+				}
+				change (a, [&] () { after ? a->set_fade_in_length (n) : a->set_fade_out_length (n); });
+				if (!(os < start && oe > end)) {
+					change (b, [&] () { after ? b->set_fade_out_length (n) : b->set_fade_in_length (n); });
+				}
+			}
+		}
+	}
+}
+
+/* ---- Tool menu at the pointer: T, then the letter of the tool ---- */
+
+void
+Editor::logic_choose_tool (MouseMode m, bool smart)
+{
+	set_mouse_mode (m, true);
+	smart_mode_action->set_active (smart);
+}
+
+void
+Editor::logic_tool_menu ()
+{
+	using namespace Gtk::Menu_Helpers;
+
+	if (!_logic_tool_menu) {
+		_logic_tool_menu.reset (new Gtk::Menu);
+		_logic_tool_menu->set_name ("ArdourContextMenu");
+		MenuList& items = _logic_tool_menu->items ();
+
+		/* Logic's Pointer turns into a Marquee on the lower half of a
+		 * region, that is what Ardour calls Smart Mode.
+		 */
+		items.push_back (MenuElem (_("Poin_ter Tool"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_choose_tool), MouseObject, true)));
+		items.push_back (MenuElem (_("_Pencil Tool"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_choose_tool), MouseDraw, false)));
+		items.push_back (MenuElem (_("Sc_issors Tool"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_choose_tool), MouseCut, false)));
+		items.push_back (MenuElem (_("Ma_rquee Tool"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_choose_tool), MouseRange, false)));
+		items.push_back (MenuElem (_("Fle_x Tool"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_choose_tool), MouseTimeFX, false)));
+		items.push_back (MenuElem (_("A_utomation Select Tool"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_choose_tool), MouseContent, false)));
+
+		static char const* const icons[] = { "puntero", "lapiz", "tijeras", "marquee", "flex", "autosel" };
+		size_t n = 0;
+		for (auto& i : items) {
+			g_object_set_data (G_OBJECT (i.gobj ()), "logic-icon", (gpointer) icons[n]);
+			g_object_set_data (G_OBJECT (i.gobj ()), "logic-tall", (gpointer) icons[n++]);
+		}
+	}
+
+	_logic_tool_menu->popup (0, gtk_get_current_event_time ());
+}
+
+/* ---- Cycle ---- */
+
+void
+Editor::logic_ensure_cycle ()
+{
+	if (!_session || transport_loop_location ()) {
+		return;
+	}
+
+	/* same default as an empty Logic project: the first four bars */
+	TempoMap::SharedPtr tmap (TempoMap::use ());
+	set_loop_range (timepos_t (Beats ()), timepos_t (tmap->quarters_at (BBT_Argument (5, 1, 0))), _("create cycle area"));
+}
+
+void
+Editor::logic_cycle_from_selection ()
+{
+	timepos_t start, end;
+
+	if (!_session || !get_selection_extents (start, end)) {
+		return;
+	}
+
+	/* rounded outwards to whole bars */
+	TempoMap::SharedPtr tmap (TempoMap::use ());
+	const BBT_Argument  s (tmap->bbt_at (start));
+	const BBT_Argument  first (s.reference (), s.round_down_to_bar ());
+	const BBT_Argument  last (tmap->round_up_to_bar (tmap->bbt_at (end)));
+
+	set_loop_range (timepos_t (tmap->quarters_at (first)), timepos_t (tmap->quarters_at (last)), _("set cycle by selection"));
+	_session->request_play_loop (true, false);
+}
+
+/* ---- Z: zoom to the selection, or to everything, and back ---- */
+
+void
+Editor::logic_zoom_toggle ()
+{
+	if (!_session) {
+		return;
+	}
+
+	if (_logic_zoomed) {
+		_logic_zoomed = false;
+		undo_visual_state ();
+		return;
+	}
+
+	if (selection->regions.empty () && selection->time.empty ()) {
+		temporal_zoom_session ();
+	} else {
+		/* unlike Ardour's own command, keep what is selected */
+		timepos_t start, end;
+		if (!get_selection_extents (start, end)) {
+			return;
+		}
+		samplepos_t s = start.samples ();
+		samplepos_t e = end.samples ();
+		calc_extra_zoom_edges (s, e);
+		temporal_zoom_by_sample (s, e);
+	}
+	_logic_zoomed = true;
+}
+
+/* ---- M: the selected regions, or else the selected tracks ---- */
+
+void
+Editor::logic_mute ()
+{
+	if (selection->regions.empty ()) {
+		toggle_mute ();
+	} else {
+		toggle_region_mute ();
+	}
+}

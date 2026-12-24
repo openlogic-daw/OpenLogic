@@ -51,10 +51,12 @@
 #include "gtkmm2ext/utils.h"
 
 #include "canvas/debug.h"
+#include "canvas/line.h"
 
 #include "widgets/tooltips.h"
 
 #include "automation_time_axis.h"
+#include "logic_tracks.h"
 #include "automation_streamview.h"
 #include "ghostregion.h"
 #include "gui_thread.h"
@@ -301,6 +303,13 @@ AutomationTimeAxisView::AutomationTimeAxisView (
 		);
 
 	set_velocity_mode (_velocity_mode, true);
+
+	logic_set_header (*manage (new Logic::AutomationHeader (*this)));
+
+	bool over;
+	if (get_gui_property ("logic-over", over) && over) {
+		logic_set_over (true);
+	}
 }
 
 AutomationTimeAxisView::~AutomationTimeAxisView ()
@@ -977,7 +986,7 @@ AutomationTimeAxisView::entered()
 void
 AutomationTimeAxisView::exited ()
 {
-	if (_line) {
+	if (_line && !_logic_over) {
 		_line->track_exited();
 	}
 
@@ -987,6 +996,12 @@ AutomationTimeAxisView::exited ()
 void
 AutomationTimeAxisView::color_handler ()
 {
+	if (_logic_over) {
+		if (_line) {
+			_line->set_colors ();
+		}
+		return;
+	}
 	if (_line) {
 		_line->set_colors();
 	}
@@ -997,6 +1012,83 @@ AutomationTimeAxisView::color_handler ()
 		                                     : "audio automation track fill");
 		_base_rect->set_fill_color (UIConfiguration::instance().color_mod (fill_color_name, "automation track fill"));
 	}
+}
+
+void
+AutomationTimeAxisView::logic_fill ()
+{
+	if (_logic_over) {
+		_base_rect->set_fill_color (0x14141488);
+	} else {
+		color_handler ();
+	}
+}
+
+void
+AutomationTimeAxisView::logic_set_over (bool yn)
+{
+	if (_logic_over == yn) {
+		return;
+	}
+	_logic_over = yn;
+	set_gui_property ("logic-over", yn);
+	logic_fill ();
+	yn ? _ghost_group->hide () : _ghost_group->show ();
+	_base_rect->set_ignore_events (yn);
+	if (!yn && _logic_flat) {
+		delete _logic_flat;
+		_logic_flat = 0;
+	}
+}
+
+void
+AutomationTimeAxisView::logic_poll ()
+{
+	if (!_logic_over || hidden () || !_control || !_line) {
+		return;
+	}
+	/* the regions below take the pointer, except with the tools that
+	 * draw or select points
+	 */
+	const Editing::MouseMode m = _editor.current_mouse_mode ();
+	_base_rect->set_ignore_events (m != Editing::MouseDraw && m != Editing::MouseContent);
+
+	_line->add_visibility (AutomationLine::ControlPoints);
+
+	/* the value goes on after the last point, or everywhere if there is none */
+	const bool empty = _line->npoints () == 0;
+	double     x     = 0;
+	double     y     = 1.5;
+	if (empty) {
+		y += (1. - _line->model_to_view_coord_y (_control->get_value ())) * (height - 2.5);
+	} else {
+		ControlPoint* p = _line->nth (_line->npoints () - 1);
+		x               = p->get_x ();
+		y += p->get_y ();
+	}
+	if (!_logic_flat) {
+		_logic_flat = new ArdourCanvas::Line (_canvas_display);
+		_logic_flat->Event.connect (sigc::mem_fun (*this, &AutomationTimeAxisView::logic_flat_event));
+	}
+	_logic_flat->set_outline_width (empty ? 1.8 : 2);
+	_logic_flat->set_outline_color (empty && !_logic_flat_hover ? 0xe4d86a70 : 0xe4d86aff);
+	if (fabs (_logic_flat->y0 () - y) > .1 || fabs (_logic_flat->x0 () - x) > .1 || _logic_flat->x1 () == 0) {
+		_logic_flat->set (ArdourCanvas::Duple (x, y), ArdourCanvas::Duple (ArdourCanvas::COORD_MAX, y));
+	}
+}
+
+bool
+AutomationTimeAxisView::logic_flat_event (GdkEvent* ev)
+{
+	if (ev->type == GDK_ENTER_NOTIFY || ev->type == GDK_LEAVE_NOTIFY) {
+		_logic_flat_hover = ev->type == GDK_ENTER_NOTIFY;
+		return false;
+	}
+	if (ev->type != GDK_BUTTON_PRESS || ev->button.button != 1) {
+		return false;
+	}
+	add_automation_event (ev, timepos_t (_editor.canvas_event_sample (ev)), ev->button.y, false);
+	return true;
 }
 
 int

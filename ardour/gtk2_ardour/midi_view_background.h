@@ -171,6 +171,10 @@ class MidiViewBackground : public virtual ViewBackground
 	virtual void apply_note_range_to_children () = 0;
 	virtual bool updates_suspended() const { return false; }
 
+  public:
+	/** OpenLogic: this is a lane of the Tracks area, not an editor */
+	virtual bool logic_lane () const { return false; }
+
 	void sync_data_and_visual_range ();
 	void property_change (PBD::PropertyChange const &);
 };

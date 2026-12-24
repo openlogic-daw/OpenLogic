@@ -109,7 +109,7 @@ MidiRegionView::MidiRegionView (ArdourCanvas::Container*      parent,
                                 double                        spu,
                                 uint32_t                      basic_color)
 	: RegionView (parent, tv, r, spu, basic_color)
-	, MidiView (std::dynamic_pointer_cast<MidiTrack> (tv.stripable()), *group, ec, *dynamic_cast<MidiStreamView*>(tv.view()))
+	, MidiView (std::dynamic_pointer_cast<MidiTrack> (tv.stripable()), *_logic_body, ec, *dynamic_cast<MidiStreamView*>(tv.view()))
 {
 	connect_to_diskstream ();
 }
@@ -123,7 +123,7 @@ MidiRegionView::MidiRegionView (ArdourCanvas::Container*      parent,
                                 bool                          recording,
                                 TimeAxisViewItem::Visibility  visibility)
 	: RegionView (parent, tv, r, spu, basic_color, recording, visibility)
-	, MidiView (std::dynamic_pointer_cast<MidiTrack> (tv.stripable()), *group, ec, *dynamic_cast<MidiStreamView*>(tv.view()))
+	, MidiView (std::dynamic_pointer_cast<MidiTrack> (tv.stripable()), *_logic_body, ec, *dynamic_cast<MidiStreamView*>(tv.view()))
 {
 	connect_to_diskstream ();
 }
@@ -164,7 +164,9 @@ MidiRegionView::init (bool /*wfd*/)
 	set_colors ();
 	reset_width_dependent_items (_pixel_width);
 
-	_note_group->parent()->raise_to_top();
+	group->raise_to_top ();
+	if (frame_handle_start) { frame_handle_start->raise_to_top (); }
+	if (frame_handle_end) { frame_handle_end->raise_to_top (); }
 
 	Config->ParameterChanged.connect (*this, invalidator (*this), std::bind (&MidiRegionView::parameter_changed, this, _1), gui_context());
 	connect_to_diskstream ();

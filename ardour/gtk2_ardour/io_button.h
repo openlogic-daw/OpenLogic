@@ -46,6 +46,7 @@ namespace ARDOUR
 }
 
 class RouteUI;
+namespace Logic { class Strip; }
 
 class IOButtonBase : public ArdourWidgets::ArdourButton
 {
@@ -66,6 +67,7 @@ protected:
 class IOButton : public IOButtonBase
 {
 public:
+	friend class Logic::Strip;
 	IOButton (bool input);
 	~IOButton ();
 

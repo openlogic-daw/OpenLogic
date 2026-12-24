@@ -34,6 +34,11 @@
 #ifdef WAF_BUILD
 #include "gtk2ardour-config.h"
 #include "gtk2ardour-version.h"
+
+#ifdef PLATFORM_WINDOWS
+#include <windows.h>
+#include <shellapi.h>
+#endif
 #endif
 
 #include <algorithm>
@@ -152,6 +157,7 @@
 #include "instrument_selector.h"
 #include "io_plugin_window.h"
 #include "keyboard.h"
+#include "logic_glass.h"
 #include "keyeditor.h"
 #include "library_download_dialog.h"
 #include "location_ui.h"
@@ -350,6 +356,8 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 	, nsm_first_session_opened (false)
 	, _loading_session (false)
 {
+	Logic::install_menus ();
+
 	Gtkmm2ext::init (localedir);
 
 	UIConfiguration::instance().post_gui_init ();
@@ -1104,36 +1112,38 @@ ARDOUR_UI::ask_about_scratch_deletion ()
 		return;
 	}
 
-	string path = _session->path();
-
-	ArdourMessageDialog msg (_main_window,
-	                         _("DANGER!"),
-	                         true,
-	                         Gtk::MESSAGE_WARNING,
-	                         Gtk::BUTTONS_NONE, true);
-
-	msg.set_secondary_text (string_compose (_("You have not named this session yet.\n"
-	                                          "You can continue to use it as\n\n"
-	                                          "%1\n\n"
-	                                          "or it will be deleted.\n\n"
-	                                          "Deletion is permanent and irreversible."), _session->name()));
-
-	msg.set_title (_("SCRATCH SESSION - DANGER!"));
-	msg.add_button (_("Delete this session (IRREVERSIBLE!)"), RESPONSE_OK);
-	msg.add_button (_("Do not delete"), RESPONSE_CANCEL);
-	msg.set_default_response (RESPONSE_CANCEL);
-	msg.set_position (UIConfiguration::instance().get_default_window_position());
-
-	int r = msg.run ();
-
-	if (r == Gtk::RESPONSE_OK) {
 #ifdef PLATFORM_WINDOWS
-		_session->close_all_sources ();
-#endif
-		PBD::remove_directory (path);
-	} else {
-		_session->end_unnamed_status ();
+	/* "Don't Save" was the answer already, there is no second question. The
+	 * folder goes to the recycle bin, so that a recording is never lost. */
+	string path = _session->path ();
+	while (!path.empty () && (path[path.length () - 1] == '/' || path[path.length () - 1] == '\\')) {
+		path.erase (path.length () - 1);
 	}
+
+	_session->close_all_sources ();
+
+	gunichar2* w = g_utf8_to_utf16 (Glib::build_filename (Glib::path_get_dirname (path), Glib::path_get_basename (path)).c_str (), -1, 0, 0, 0);
+	if (w) {
+		std::wstring from ((wchar_t const*) w);
+		g_free (w);
+		for (auto& c : from) {
+			if (c == L'/') {
+				c = L'\\';
+			}
+		}
+		from.push_back (L'\0'); /* a list: it ends with two zeros */
+		SHFILEOPSTRUCTW op;
+		memset (&op, 0, sizeof (op));
+		op.wFunc  = FO_DELETE;
+		op.pFrom  = from.c_str ();
+		op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING;
+		if (SHFileOperationW (&op) != 0 || op.fAnyOperationsAborted) {
+			_session->end_unnamed_status ();
+		}
+	}
+#else
+	_session->end_unnamed_status ();
+#endif
 }
 
 void
@@ -1953,6 +1963,8 @@ ARDOUR_UI::toggle_session_auto_loop ()
 	if (!_session) {
 		return;
 	}
+
+	editor->logic_ensure_cycle ();
 
 	Location * looploc = _session->locations()->auto_loop_location();
 

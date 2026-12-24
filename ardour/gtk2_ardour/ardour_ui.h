@@ -169,6 +169,10 @@ class LevelMeterHBox;
 class GUIObjectState;
 class BasicUI;
 
+namespace Logic {
+	class Caption;
+}
+
 namespace ARDOUR {
 	class ControlProtocolInfo;
 	class IO;
@@ -554,6 +558,7 @@ private:
 	Gtk::MenuBar* menu_bar;
 	Gtk::EventBox menu_bar_base;
 	Gtk::HBox     menu_hbox;
+	Logic::Caption* _logic_title = 0;
 
 	void use_menubar_as_top_menubar ();
 	void build_menu_bar ();

@@ -102,6 +102,24 @@ gtk2_ardour_sources = [
         'editor_markers.cc',
         'editor_mixer.cc',
         'editor_mouse.cc',
+        'editor_openlogic.cc',
+        'logic_bar.cc',
+        'logic_browser.cc',
+        'logic_create.cc',
+        'logic_dialogs.cc',
+        'logic_editors.cc',
+        'logic_glass.cc',
+        'logic_loops.cc',
+        'logic_menu.cc',
+        'logic_plugins.cc',
+        'logic_stacks.cc',
+        'logic_takes.cc',
+        'logic_panels.cc',
+        'logic_region.cc',
+        'logic_strip.cc',
+        'logic_tracks.cc',
+        'logic_widgets.cc',
+        'logic_window.cc',
         'editor_ops.cc',
         'editor_regions.cc',
         'editor_routes.cc',
@@ -862,7 +880,7 @@ def build(bld):
         key = font_sym
         font_subst_dict[key] = text
 
-    font_subst_dict['FONTFAMILY'] = ''
+    font_subst_dict['FONTFAMILY'] = 'SF Pro Text,Segoe UI,'
     # RC file
 
     obj              = bld(features = 'subst')
@@ -871,7 +889,7 @@ def build(bld):
     obj.install_path = bld.env['CONFDIR']
     set_subst_dict(obj, font_subst_dict)
 
-    font_subst_dict['FONTFAMILY'] = 'ArdourSans'
+    font_subst_dict['FONTFAMILY'] = 'SF Pro Text,Segoe UI,'
 
     obj              = bld(features = 'subst')
     obj.source       = [ 'clearlooks.rc.in' ]
@@ -985,6 +1003,14 @@ def build(bld):
         a_rule = '%s %s/tools/fmt-bindings.py --platform="%s" --winkey="%s" --accelmap 1 ${SRC[0].abspath()} >${TGT}' % (sys.executable, bld.top_dir, sys.platform, bld.env['WINDOWS_KEY'])
     else:
         a_rule = 'perl %s/tools/fmt-bindings --platform="%s" --winkey="%s" --accelmap 1 ${SRC[0].abspath()} >${TGT}' % (bld.top_dir, sys.platform, bld.env['WINDOWS_KEY'] )
+    if sys.platform == 'win32':
+        # cmd.exe takes the < and > of the winkey argument as redirections
+        def a_rule (task):
+            import subprocess
+            with open (task.outputs[0].abspath (), 'wb') as out:
+                return subprocess.call ([sys.executable, os.path.join (bld.top_dir, 'tools', 'fmt-bindings.py'),
+                                         '--platform=' + sys.platform, '--winkey=' + bld.env['WINDOWS_KEY'],
+                                         '--accelmap', '1', task.inputs[0].abspath ()], stdout = out, cwd = task.get_cwd ().abspath ())
     for b in [ 'ardour' ] :
         obj = bld(
             target = b + '.keys',

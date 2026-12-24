@@ -1479,6 +1479,11 @@ int main () { __int128 x = 0; return 0; }
 
     set_compiler_flags (conf, Options.options)
 
+    if sys.platform == 'win32':
+        # ccache cannot run a link whose arguments are in a response file
+        for v in ('LINK_CC', 'LINK_CXX'):
+            conf.env[v] = [x for x in conf.env[v] if not os.path.basename (x).startswith ('ccache')]
+
     if sys.platform == 'darwin':
         if conf.env['build_host'] in [ 'high_sierra' ]:
             conf.env.append_value('CXXFLAGS_OSX', '-F/System/Library/Frameworks')

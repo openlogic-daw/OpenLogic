@@ -103,7 +103,7 @@ AutomationRegionView::create_line (std::shared_ptr<ARDOUR::AutomationList> list)
 				std::dynamic_pointer_cast<ARDOUR::MidiRegion> (_region),
 				_parameter));
 	_line->set_colors();
-	_line->set_height ((uint32_t)rint(trackview.current_height() - 2.5 - NAME_HIGHLIGHT_SIZE));
+	_line->set_height ((uint32_t)rint(trackview.current_height() - 2.5));
 	_line->set_visibility (EditorAutomationLine::VisibleAspects (EditorAutomationLine::Line));
 	_line->set_maximum_time (timepos_t (_region->length()));
 	_line->set_offset (_region->start ());
@@ -150,7 +150,7 @@ AutomationRegionView::add_automation_event (GdkEvent* ev)
 
 	/* clamp y */
 	y = std::max (y, 0.0);
-	y = std::min (y, _height - NAME_HIGHLIGHT_SIZE);
+	y = std::min (y, _height);
 
 	/* the time domain doesn't matter here, because the automation
 	 * list will force the position to its own time domain when
@@ -275,7 +275,7 @@ AutomationRegionView::set_height (double h)
 	RegionView::set_height(h);
 
 	if (_line) {
-		_line->set_height ((uint32_t)rint(h - 2.5 - NAME_HIGHLIGHT_SIZE));
+		_line->set_height ((uint32_t)rint(h - 2.5));
 	}
 }
 

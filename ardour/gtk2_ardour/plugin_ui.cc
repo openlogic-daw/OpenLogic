@@ -86,6 +86,8 @@ extern VST3PluginUI* create_mac_vst3_gui (std::shared_ptr<ARDOUR::PlugInsertBase
 #include "ardour_window.h"
 #include "gui_thread.h"
 #include "keyboard.h"
+#include "logic_dialogs.h"
+#include "logic_plugins.h"
 #include "timectl_gui.h"
 #include "new_plugin_preset_dialog.h"
 #include "plugin_dspload_ui.h"
@@ -122,9 +124,13 @@ PluginUIWindow::PluginUIWindow (std::shared_ptr<PlugInsertBase> pib,
 #endif
 
 {
-	bool   have_gui = false;
-	Label* label    = manage (new Label ());
-	label->set_markup ("<b>THIS IS THE PLUGIN UI</b>");
+	bool have_gui = false;
+
+	Logic::plain_window (*this);
+	Gtk::Window::add (_logic_all);
+	_logic_all.pack_start (_logic_box, true, true);
+	_logic_all.show ();
+	_logic_box.show ();
 
 	if (editor && pib->plugin ()->has_editor ()) {
 		switch (pib->type ()) {
@@ -168,15 +174,23 @@ PluginUIWindow::PluginUIWindow (std::shared_ptr<PlugInsertBase> pib,
 	}
 
 	if (!have_gui) {
-		GenericPluginUI* pu = new GenericPluginUI (pib, scrollable);
+		Logic::PluginControls* pu = new Logic::PluginControls (pib);
 
 		_pluginui = pu;
-		_pluginui->KeyboardFocused.connect (sigc::mem_fun (*this, &PluginUIWindow::keyboard_focused));
-		add (*pu);
+		_logic_box.add (*pu);
 		set_wmclass (X_("ardour_plugin_editor"), PROGRAM_NAME);
+	}
 
-		signal_map_event ().connect (sigc::mem_fun (*pu, &GenericPluginUI::start_updating));
-		signal_unmap_event ().connect (sigc::mem_fun (*pu, &GenericPluginUI::stop_updating));
+	/* title, settings and name around what the plug-in shows */
+	_pluginui->logic_hide_buttons ();
+	{
+		Gtk::Widget* head = manage (new Logic::PluginHeader (*this, *_pluginui, pib));
+		Gtk::Widget* foot = manage (new Logic::PluginFooter (*this, pib->plugin ()->name (), _pluginui->resizable ()));
+		_logic_all.pack_start (*head, false, false);
+		_logic_all.reorder_child (*head, 0);
+		_logic_all.pack_end (*foot, false, false);
+		head->show ();
+		foot->show ();
 	}
 
 	set_name ("PluginEditor");
@@ -184,8 +198,8 @@ PluginUIWindow::PluginUIWindow (std::shared_ptr<PlugInsertBase> pib,
 
 	pib->DropReferences.connect (death_connection, invalidator (*this), std::bind (&PluginUIWindow::plugin_going_away, this), gui_context ());
 
-	gint h = _pluginui->get_preferred_height ();
-	gint w = _pluginui->get_preferred_width ();
+	gint h = _pluginui->get_preferred_height () + Logic::px (32 + 38 + 27);
+	gint w = std::max<gint> (_pluginui->get_preferred_width (), Logic::px (420));
 
 	if (scrollable) {
 		if (h > 600) {
@@ -281,7 +295,7 @@ PluginUIWindow::create_windows_vst_editor (std::shared_ptr<PlugInsertBase>)
 
 		_pluginui = vpu;
 		_pluginui->KeyboardFocused.connect (sigc::mem_fun (*this, &PluginUIWindow::keyboard_focused));
-		add (*vpu);
+		_logic_box.add (*vpu);
 		vpu->package (*this);
 	}
 
@@ -311,7 +325,7 @@ PluginUIWindow::create_lxvst_editor (std::shared_ptr<PlugInsertBase>)
 
 		_pluginui = lxvpu;
 		_pluginui->KeyboardFocused.connect (sigc::mem_fun (*this, &PluginUIWindow::keyboard_focused));
-		add (*lxvpu);
+		_logic_box.add (*lxvpu);
 		lxvpu->package (*this);
 	}
 
@@ -338,7 +352,7 @@ PluginUIWindow::create_mac_vst_editor (std::shared_ptr<PlugInsertBase>)
 	VSTPluginUI* vpu = create_mac_vst_gui (pib);
 	_pluginui = vpu;
 	_pluginui->KeyboardFocused.connect (sigc::mem_fun (*this, &PluginUIWindow::keyboard_focused));
-	add (*vpu);
+	_logic_box.add (*vpu);
 	vpu->package (*this);
 
 	Application::instance ()->ActivationChanged.connect (mem_fun (*this, &PluginUIWindow::app_activated));
@@ -364,15 +378,15 @@ PluginUIWindow::create_vst3_editor (std::shared_ptr<PlugInsertBase>)
 	} else {
 #ifdef PLATFORM_WINDOWS
 		VST3HWNDPluginUI* pui = new VST3HWNDPluginUI (pib, vst3);
-		add (*pui);
+		_logic_box.add (*pui);
 #elif defined(__APPLE__)
 		VBox*         box;
 		VST3PluginUI* pui = create_mac_vst3_gui (pib, &box);
-		add (*box);
+		_logic_box.add (*box);
 		Application::instance ()->ActivationChanged.connect (mem_fun (*this, &PluginUIWindow::app_activated));
 #else
 		VST3X11PluginUI* pui = new VST3X11PluginUI (pib, vst3);
-		add (*pui);
+		_logic_box.add (*pui);
 #endif
 		_pluginui = pui;
 		pui->package (*this);
@@ -395,7 +409,7 @@ PluginUIWindow::create_audiounit_editor (std::shared_ptr<PlugInsertBase>)
 	VBox* box;
 	_pluginui = create_au_gui (pib, &box);
 	_pluginui->KeyboardFocused.connect (sigc::mem_fun (*this, &PluginUIWindow::keyboard_focused));
-	add (*box);
+	_logic_box.add (*box);
 
 	Application::instance ()->ActivationChanged.connect (mem_fun (*this, &PluginUIWindow::app_activated));
 
@@ -443,7 +457,7 @@ PluginUIWindow::create_lv2_editor (std::shared_ptr<PlugInsertBase> pib)
 	} else {
 		LV2PluginUI* lpu = new LV2PluginUI (pib, vp);
 		_pluginui        = lpu;
-		add (*lpu);
+		_logic_box.add (*lpu);
 		lpu->package (*this);
 		_pluginui->KeyboardFocused.connect (sigc::mem_fun (*this, &PluginUIWindow::keyboard_focused));
 	}
@@ -714,6 +728,18 @@ PlugUIBase::add_common_widgets (Gtk::HBox* b, bool with_focus)
 	}
 	else if (std::dynamic_pointer_cast<ARDOUR::RegionFxPlugin> (_pib)) {
 		b->pack_start (_tailtime_button, false, false, 4);
+	}
+}
+
+void
+PlugUIBase::logic_hide_buttons ()
+{
+	for (Gtk::Widget* w : std::vector<Gtk::Widget*> ({ &_focus_button, &_bypass_button, &_reset_button, &_preset_browser_button, &_delete_button, &_save_button, &_add_button, &_preset_combo, &_preset_modified, &_pin_management_button, &_latency_button, &_tailtime_button })) {
+		w->set_no_show_all ();
+		w->hide ();
+		if (Gtk::Container* c = w->get_parent ()) {
+			c->set_border_width (0);
+		}
 	}
 }
 

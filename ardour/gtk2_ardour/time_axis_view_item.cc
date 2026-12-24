@@ -44,6 +44,8 @@
 #include "ardour/profile.h"
 
 #include "public_editor.h"
+#include "logic_region.h"
+#include "logic_widgets.h"
 #include "time_axis_view_item.h"
 #include "time_axis_view.h"
 #include "ui_config.h"
@@ -96,14 +98,10 @@ TimeAxisViewItem::set_constant_heights ()
 	        Y_OFFSET is measured from the top of the time axis view item.
 	*/
 
-	if (UIConfiguration::instance().get_show_name_highlight()) {
-		NAME_Y_OFFSET = height + 1;
-		NAME_HIGHLIGHT_SIZE = height + 2;
-	} else {
-		NAME_Y_OFFSET = 3;
-		NAME_HIGHLIGHT_SIZE = 0;
-	}
-	NAME_HIGHLIGHT_THRESH = NAME_HIGHLIGHT_SIZE * 3;
+	/* OpenLogic: the name is in a title at the top, see logic_region.cc */
+	NAME_Y_OFFSET = 3;
+	NAME_HIGHLIGHT_SIZE = Logic::region_title ();
+	NAME_HIGHLIGHT_THRESH = NAME_HIGHLIGHT_SIZE + 8;
 }
 
 /**
@@ -187,10 +185,12 @@ TimeAxisViewItem::init (ArdourCanvas::Item* parent, double fpp, uint32_t base_co
 	}
 
 	if (visibility & ShowFrame) {
-		frame = new ArdourCanvas::Rectangle (group,
-		                                     ArdourCanvas::Rect (0.0, 0.0,
-		                                                         trackview.editor().duration_to_pixels (duration),
-		                                                         trackview.current_height()));
+		const ArdourCanvas::Rect r (0.0, 0.0, trackview.editor().duration_to_pixels (duration), trackview.current_height());
+		if (_automation) {
+			frame = new ArdourCanvas::Rectangle (group, r);
+		} else {
+			frame = new Logic::RegionFrame (group, r, *this);
+		}
 
 		frame->set_outline_what (ArdourCanvas::Rectangle::What (ArdourCanvas::Rectangle::LEFT|ArdourCanvas::Rectangle::RIGHT));
 		frame->show ();
@@ -204,20 +204,12 @@ TimeAxisViewItem::init (ArdourCanvas::Item* parent, double fpp, uint32_t base_co
 		}
 	}
 
-	if (UIConfiguration::instance().get_show_name_highlight() && (visibility & ShowNameHighlight)) {
+	name_highlight = 0;
 
-		/* rectangle size will be set in ::manage_name_highlight() */
-		name_highlight = new ArdourCanvas::Rectangle (group);
-		CANVAS_DEBUG_NAME (name_highlight, string_compose ("name highlight for %1", get_item_name()));
-		name_highlight->set_data ("timeaxisviewitem", this);
-		name_highlight->set_outline_what (ArdourCanvas::Rectangle::TOP);
-		name_highlight->set_outline_color (RGBA_TO_UINT (0,0,0,255)); // this should use a theme color
+	_logic_body = new ArdourCanvas::Container (group);
+	CANVAS_DEBUG_NAME (_logic_body, string_compose ("body for %1", get_item_name()));
 
-	} else {
-		name_highlight = 0;
-	}
-
-	if (visibility & ShowNameText) {
+	if (false) {
 		name_text = new ArdourCanvas::Text (group);
 		CANVAS_DEBUG_NAME (name_text, string_compose ("name text for %1", get_item_name()));
 		if (UIConfiguration::instance().get_show_name_highlight()) {
@@ -493,7 +485,7 @@ TimeAxisViewItem::set_selected(bool yn)
 	set_frame_color ();
 	set_name_text_color ();
 
-	if (_selected && frame) {
+	if (_selected && frame && _automation) {
 		if (!selection_frame) {
 			selection_frame = new ArdourCanvas::Rectangle (group);
 			selection_frame->set_fill (false);
@@ -526,6 +518,13 @@ TimeAxisViewItem::get_time_axis_view () const
 void
 TimeAxisViewItem::set_name_text(const string& new_name)
 {
+	if (_logic_name != new_name) {
+		_logic_name = new_name;
+		if (frame) {
+			frame->redraw ();
+		}
+	}
+
 	if (!name_text) {
 		return;
 	}
@@ -547,13 +546,20 @@ TimeAxisViewItem::set_height (double height)
 	_height = height;
 	_effective_height = height;
 
-	if (height >= NAME_HIGHLIGHT_THRESH) {
-		_effective_height -= NAME_HIGHLIGHT_SIZE;
+	if (!_automation) {
+		const double gap = 2 * Logic::scale ();
+		if (height >= NAME_HIGHLIGHT_THRESH + gap) {
+			_logic_body->set_y_position (NAME_HIGHLIGHT_SIZE);
+			_effective_height -= NAME_HIGHLIGHT_SIZE;
+		} else {
+			_logic_body->set_y_position (0);
+		}
+		_effective_height = std::max (1., _effective_height - gap);
 	}
 
 	manage_name_highlight ();
 
-	if (visibility & ShowNameText) {
+	if (name_text) {
 		if (UIConfiguration::instance().get_show_name_highlight()) {
 			name_text->set_y_position (height - NAME_Y_OFFSET);
 		} else {
@@ -708,8 +714,27 @@ TimeAxisViewItem::set_frame_color()
 }
 
 void
+TimeAxisViewItem::logic_look (LogicLook& l) const
+{
+	l.name      = _logic_name.empty () ? item_name : _logic_name;
+	l.color     = fill_color;
+	l.icon      = 0;
+	l.x         = group->position ().x;
+	l.selected  = _selected;
+	l.muted     = false;
+	l.recording = _recregion;
+	l.dragging  = _dragging;
+}
+
+void
 TimeAxisViewItem::set_frame_gradient ()
 {
+	if (!_automation) {
+		/* painted by Logic::RegionFrame */
+		frame->redraw ();
+		return;
+	}
+
 	if (UIConfiguration::instance().get_timeline_item_gradient_depth() == 0.0) {
 		frame->set_gradient (ArdourCanvas::Fill::StopList (), 0);
 		return;

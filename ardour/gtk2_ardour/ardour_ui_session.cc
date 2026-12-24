@@ -70,6 +70,7 @@
 #include "plugin_scan_dialog.h"
 #include "public_editor.h"
 #include "save_as_dialog.h"
+#include "logic_dialogs.h"
 #include "session_dialog.h"
 #include "session_archive_dialog.h"
 #include "timers.h"
@@ -657,8 +658,8 @@ ARDOUR_UI::build_session (const std::string& path, const std::string& snap_name,
 	if (from_startup_fsm && AudioEngine::instance()->running ()) {
 		return build_session_stage_two (path, snap_name, session_template, bus_profile, unnamed, domain);
 	}
-	/* Sample-rate cannot be changed when JACK is running */
-	if (!ARDOUR::AudioEngine::instance()->setup_required () && AudioEngine::instance()->running ()) {
+	/* the project uses the engine as it is */
+	if (AudioEngine::instance()->running ()) {
 		return build_session_stage_two (path, snap_name, session_template, bus_profile, unnamed, domain);
 	}
 
@@ -800,6 +801,7 @@ ARDOUR_UI::build_session_stage_two (std::string const& path, std::string const& 
 	if (meta_session) {
 		meta_session_setup (session_template.substr (11));
 	}
+	Logic::project_created ();
 
 	return 0;
 }
@@ -841,7 +843,7 @@ If you still wish to proceed, please use the\n\n\
 	prompter.add_button (Gtk::Stock::SAVE, Gtk::RESPONSE_ACCEPT);
 	if (switch_to_it) {
 		prompter.set_title (_("Snapshot and switch"));
-		prompter.set_prompt (_("New session name"));
+		prompter.set_prompt (_("Name:"));
 	} else {
 		prompter.set_title (_("Take Snapshot"));
 		prompter.set_prompt (_("Name of new snapshot"));
@@ -889,11 +891,11 @@ ARDOUR_UI::rename_session (bool for_unnamed)
 	prompter.add_button (Gtk::Stock::SAVE, Gtk::RESPONSE_ACCEPT);
 
 	if (for_unnamed) {
-		prompter.set_title (_("Name Session"));
-		prompter.set_prompt (_("Session name"));
+		prompter.set_title (_("Save Project"));
+		prompter.set_prompt (_("Save As:"));
 	} else {
-		prompter.set_title (_("Rename Session"));
-		prompter.set_prompt (_("New session name"));
+		prompter.set_title (_("Rename Project"));
+		prompter.set_prompt (_("Name:"));
 	}
 
   again:
@@ -1199,66 +1201,19 @@ ARDOUR_UI::open_recent_session ()
 int
 ARDOUR_UI::ask_about_saving_session (const vector<string>& actions)
 {
-	ArdourDialog window (_("Unsaved Session"));
-	Gtk::HBox dhbox;  // the hbox for the image and text
-	Gtk::Label  prompt_label;
-	Gtk::Image* dimage = manage (new Gtk::Image(Stock::DIALOG_WARNING,  Gtk::ICON_SIZE_DIALOG));
-
-	string msg;
-
-	assert (actions.size() >= 3);
-
-	window.add_button (actions[0], RESPONSE_REJECT);
-	window.add_button (actions[1], RESPONSE_APPLY);
-	window.add_button (actions[2], RESPONSE_ACCEPT);
-
-	window.set_default_response (RESPONSE_ACCEPT);
-	window.set_keep_above (true);
-
-	Gtk::Button noquit_button (msg);
-	noquit_button.set_name ("EditorGTKButton");
-
-	string prompt;
-
-	if (_session->snap_name() == _session->name()) {
-		prompt = string_compose(_("The session \"%1\"\nhas not been saved.\n\nAny changes made this time\nwill be lost unless you save it.\n\nWhat do you want to do?"),
-					_session->snap_name());
-	} else {
-		prompt = string_compose(_("The snapshot \"%1\"\nhas not been saved.\n\nAny changes made this time\nwill be lost unless you save it.\n\nWhat do you want to do?"),
-					_session->snap_name());
-	}
-
-	prompt_label.set_text (prompt);
-	prompt_label.set_name (X_("PrompterLabel"));
-	prompt_label.set_alignment(ALIGN_START, ALIGN_START);
-
-	dimage->set_alignment(ALIGN_CENTER, ALIGN_START);
-	dhbox.set_homogeneous (false);
-	dhbox.pack_start (*dimage, false, false, 5);
-	dhbox.pack_start (prompt_label, true, false, 5);
-	window.get_vbox()->pack_start (dhbox);
-
-	window.set_name (_("Prompter"));
-	window.set_modal (true);
-	window.set_resizable (false);
-
-	dhbox.show();
-	prompt_label.show();
-	dimage->show();
-	window.show();
-	window.present ();
-
-	ResponseType r = (ResponseType) window.run();
-
-	window.hide ();
-
-	switch (r) {
-	case RESPONSE_ACCEPT: // save and get out of here
-		return 1;
-	case RESPONSE_APPLY:  // get out of here
-		return 0;
-	default:
-		break;
+	/* the words of the system; what each one does is up to who asks */
+	assert (actions.size () >= 3);
+	const bool closing = actions[0] == _("Don't close") || actions[0] == _("Don't quit");
+	switch (Logic::ask_buttons (
+	        string_compose (_("Do you want to save the changes made to the document “%1”?"), _session->snap_name ()),
+	        _("Your changes will be lost if you don’t save them."),
+	        { closing ? std::string (_("Save")) : actions[2], closing ? std::string (_("Don’t Save")) : actions[1], _("Cancel") }, 2)) {
+		case 0: // save and get out of here
+			return 1;
+		case 1: // get out of here
+			return 0;
+		default:
+			break;
 	}
 
 	return -1;

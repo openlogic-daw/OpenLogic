@@ -371,7 +371,7 @@ Text::_size_allocate (Rect const & r)
 
 	if (font_size) {
 		char font_name[32];
-		std::string family = "Sans"; // UIConfiguration::instance().get_ui_font_family();
+		std::string family = "SF Pro Text"; // UIConfiguration::instance().get_ui_font_family();
 		snprintf (font_name, sizeof (font_name), "%s %d", family.c_str(), font_size);
 		Pango::FontDescription pfd (font_name);
 		set_font_description (pfd);

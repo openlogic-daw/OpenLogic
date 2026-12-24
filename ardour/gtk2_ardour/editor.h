@@ -33,6 +33,7 @@
 
 #pragma once
 
+#include <memory>
 #include <cmath>
 #include <list>
 #include <map>
@@ -42,6 +43,7 @@
 
 #include <optional>
 
+#include <ytkmm/menu.h>
 #include <ytkmm/comboboxtext.h>
 #include <ytkmm/layout.h>
 
@@ -66,6 +68,7 @@
 #include "widgets/pane.h"
 
 #include "application_bar.h"
+#include "logic_tracks.h"
 #include "ardour_dialog.h"
 #include "cross_cursor.h"
 #include "public_editor.h"
@@ -103,6 +106,25 @@ namespace ARDOUR {
 	class RouteGroup;
 	class Session;
 	class Track;
+}
+
+namespace Logic {
+	class Browser;
+	class EditorsPanel;
+	class Inspector;
+	class LoopGrid;
+	class Menus;
+	class MidiEditor;
+	class MixerPanel;
+	class NoteGrid;
+	class PianoRoll;
+	class Score;
+	class SidePanel;
+	class SmartTempo;
+	class StepGrid;
+	class TakeLanes;
+	class Sections;
+	class SmartControls;
 }
 
 class AnalysisWindow;
@@ -533,6 +555,60 @@ private:
 
 	Gtk::HBox                    _bottom_hbox;
 	SelectionPropertiesBox*      _properties_box;
+
+	/* OpenLogic, see editor_openlogic.cc */
+	ArdourWidgets::EventBoxExt   _logic_mixer_box;
+	std::unique_ptr<Gtk::Menu>   _logic_tool_menu;
+	Logic::MixerPanel*           _logic_mixer_panel = 0;
+	std::unique_ptr<Gtk::Menu>   _logic_icon_menu;
+	uint32_t                     _logic_playhead_tint = 0;
+	bool                         _logic_zoomed = false;
+	Logic::TracksBar*            _logic_tracks_bar = 0;
+	Logic::RulerCorner*          _logic_corner = 0;
+	Logic::GlobalHeads*          _logic_heads = 0;
+	Logic::Ruler*                _logic_ruler = 0;
+	Logic::EditorsPanel*         _logic_editors = 0;
+	Logic::SmartControls*        _logic_smart = 0;
+	Logic::Inspector*            _logic_inspector = 0;
+	Editing::MouseMode           _logic_second_tool = Editing::MouseRange;
+	enum { LogicEditors, LogicMixer, LogicSmart };
+	int                          _logic_bottom = LogicEditors;
+
+	friend class Logic::TracksBar;
+	friend class Logic::RulerCorner;
+	friend class Logic::GlobalHeads;
+	friend class Logic::Ruler;
+	friend class Logic::Header;
+	friend class Logic::Inspector;
+	friend class Logic::Sections;
+	friend class Logic::EditorsPanel;
+	friend class Logic::SmartControls;
+	friend class Logic::Browser;
+	friend class Logic::LoopGrid;
+	friend class Logic::Menus;
+	friend class Logic::MidiEditor;
+	friend class Logic::NoteGrid;
+	friend class Logic::PianoRoll;
+	friend class Logic::Score;
+	friend class Logic::SidePanel;
+	friend class Logic::SmartTempo;
+	friend class Logic::StepGrid;
+	friend class Logic::TakeLanes;
+	Logic::Browser*              _logic_browser = 0;
+	Logic::LoopGrid*             _logic_loops = 0;
+	Logic::SidePanel*            _logic_side = 0;
+	bool                         _logic_tracks_shown = true;
+	sigc::connection             _logic_timer;
+	void logic_poll ();
+
+	void logic_setup ();
+	void logic_set_session ();
+	void logic_toggle_bottom (int which);
+	void logic_choose_tool (Editing::MouseMode, bool smart);
+	void logic_tool_menu ();
+	void logic_cycle_from_selection ();
+	void logic_zoom_toggle ();
+	void logic_mute ();
 
 	typedef std::pair<TimeAxisView*,XMLNode*> TAVState;
 
@@ -1404,6 +1480,64 @@ private:
 	void set_loop_from_region (bool play);
 
 	void set_loop_range (Temporal::timepos_t const & start, Temporal::timepos_t const & end, std::string cmd);
+	void logic_ensure_cycle ();
+	void logic_toggle_mixer ();
+	void logic_toggle_editors ();
+	bool logic_mixer_shown () const;
+	bool logic_editors_shown () const;
+	void logic_toggle_smart ();
+	bool logic_smart_shown () const;
+	void logic_show_bottom (int which);
+	void logic_toggle_quick_help ();
+	bool logic_quick_help_shown () const;
+	void logic_note_pad ();
+	void logic_metronome_settings ();
+	void logic_set_tempo (double);
+	void logic_set_tempo_at (Temporal::timepos_t const&, double);
+	void logic_set_meter (int, int);
+	void logic_choose_icon (std::shared_ptr<ARDOUR::Route>, Gtk::Widget&);
+	std::string logic_key () const;
+	void logic_set_key (std::string const&);
+	void logic_select_all_none ();
+	bool logic_globals_shown () const;
+	void logic_toggle_globals ();
+	void logic_playhead_color (uint32_t);
+	void logic_ruler_cursor (bool);
+	void logic_signature_dialog ();
+	int  logic_drag_mode () const;
+	void logic_set_drag_mode (int);
+	/** what happens to the regions below those that have been dragged */
+	void logic_resolve_overlaps (std::vector<std::shared_ptr<ARDOUR::Region> > const&);
+	void queue_draw_logic_headers ();
+	void logic_name_by_track ();
+	void logic_track_color ();
+	void logic_bars_changed ();
+public:
+	void logic_toggle_browser ();
+	bool logic_browser_shown () const;
+	void logic_side (int page);
+	bool logic_side_shown (int page) const;
+	void logic_marker_list ();
+	void logic_toggle_loops ();
+	void logic_toggle_tracks ();
+	void logic_show_areas (bool loops, bool tracks);
+	bool logic_loops_shown () const;
+	bool logic_tracks_shown () const { return _logic_tracks_shown; }
+	void logic_create_stack ();
+	void logic_flatten_stack ();
+	void logic_convert_stack ();
+	void logic_remove_from_stack ();
+	void logic_toggle_takes ();
+	void logic_quick_swipe ();
+	void logic_recorded (std::shared_ptr<ARDOUR::Region>);
+	bool logic_tempo_adapts () const;
+	void logic_set_tempo_adapts (bool);
+	void logic_fit_tempo (std::shared_ptr<ARDOUR::Region>, double bpm);
+	void logic_align_downbeat (std::shared_ptr<ARDOUR::Region>, double first);
+	void logic_bounce ();
+	void logic_new_tracks ();
+private:
+	bool own_grid () const { return true; }
 	void set_punch_range (Temporal::timepos_t const & start, Temporal::timepos_t const & end, std::string cmd);
 
 	void add_tempo_from_playhead_cursor ();

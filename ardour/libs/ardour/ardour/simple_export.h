@@ -46,6 +46,7 @@ public:
 	void set_name (std::string const&);
 	void set_folder (std::string const&);
 	void set_range (samplepos_t, samplepos_t);
+	void set_realtime (bool yn) { _realtime = yn; }
 	bool set_preset (std::string const&);
 
 	std::string preset_uuid () const;
@@ -63,6 +64,7 @@ private:
 	std::string _pset_id;
 	samplepos_t _start;
 	samplepos_t _end;
+	bool        _realtime = false;
 };
 
 }

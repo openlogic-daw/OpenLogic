@@ -75,6 +75,12 @@
 #include "audio_streamview.h"
 #include "debug.h"
 #include "enums_convert.h"
+#include "editor.h"
+#include "logic_stacks.h"
+#include "logic_takes.h"
+#include "logic_menu.h"
+#include "logic_menus.h"
+#include "logic_tracks.h"
 #include "route_time_axis.h"
 #include "automation_time_axis.h"
 #include "enums.h"
@@ -332,6 +338,23 @@ RouteTimeAxisView::set_route (std::shared_ptr<Route> rt)
 	route_group_menu = new RouteGroupMenu (_session, plist);
 
 	gm.get_level_meter().signal_scroll_event().connect (sigc::mem_fun (*this, &RouteTimeAxisView::controls_ebox_scroll), false);
+
+	_logic_header = manage (new Logic::Header (*this));
+	logic_set_header (*_logic_header);
+}
+
+void
+RouteTimeAxisView::logic_rename ()
+{
+	_logic_header->rename ();
+}
+
+void
+RouteTimeAxisView::popup_display_menu (int, guint32)
+{
+	conditionally_add_to_selection ();
+	build_display_menu ();
+	Logic::Menus::track (dynamic_cast<Editor&> (_editor), *this, display_menu);
 }
 
 RouteTimeAxisView::~RouteTimeAxisView ()
@@ -680,6 +703,36 @@ RouteTimeAxisView::build_display_menu ()
 		items.push_back (MenuElem (_("Outputs..."), sigc::mem_fun (*this, &RouteUI::edit_output_configuration)));
 
 		items.push_back (SeparatorElem());
+
+		{
+			/* OpenLogic: Track Stacks and take folders */
+			std::shared_ptr<Route> r    = _route;
+			Editor*                e    = dynamic_cast<Editor*> (&_editor);
+			const Logic::Stacks::Kind k = Logic::Stacks::kind (r);
+			items.push_back (MenuElem (_("Create Track Stack…"), [e] () { e->logic_create_stack (); }));
+			if (k != Logic::Stacks::None) {
+				items.push_back (MenuElem (k == Logic::Stacks::Summing ? _("Convert to Folder Stack") : _("Convert to Summing Stack"), [e, r] () { Logic::Stacks::convert (*e, r); }));
+				items.push_back (MenuElem (_("Flatten Stack"), [r] () { Logic::Stacks::flatten (r); }));
+			} else {
+				Menu* m = manage (new Menu);
+				m->set_name ("ArdourContextMenu");
+				for (auto const& s : *_session->get_routes ()) {
+					if (Logic::Stacks::kind (s) != Logic::Stacks::None && s != Logic::Stacks::parent (r)) {
+						m->items ().push_back (MenuElem (s->name (), [s, r] () { Logic::Stacks::add (s, r); }));
+					}
+				}
+				if (!m->items ().empty ()) {
+					items.push_back (MenuElem (_("Move to Track Stack"), *m));
+				}
+				if (Logic::Stacks::parent (r)) {
+					items.push_back (MenuElem (_("Remove from Track Stack"), [r] () { Logic::Stacks::remove (r); }));
+				}
+			}
+			if (is_track () && !Logic::Takes::of (track ()).empty ()) {
+				items.push_back (MenuElem (logic_takes_shown () ? _("Hide Take Folder") : _("Show Take Folder"), [this] () { logic_show_takes (!logic_takes_shown ()); }));
+			}
+			items.push_back (SeparatorElem ());
+		}
 
 		build_size_menu ();
 		items.push_back (MenuElem (_("Height"), *_size_menu));
@@ -1818,6 +1871,126 @@ RouteTimeAxisView::show_touched_automation (std::weak_ptr<PBD::Controllable> wct
 	}
 }
 
+std::shared_ptr<AutomationTimeAxisView>
+RouteTimeAxisView::logic_curve () const
+{
+	for (auto const& c : children) {
+		if (c->logic_over_parent () && c->marked_for_display ()) {
+			return std::dynamic_pointer_cast<AutomationTimeAxisView> (c);
+		}
+	}
+	return std::shared_ptr<AutomationTimeAxisView> ();
+}
+
+void
+RouteTimeAxisView::logic_show_curve (std::shared_ptr<AutomationTimeAxisView> v)
+{
+	if (!v) {
+		return;
+	}
+	for (auto const& c : children) {
+		std::shared_ptr<AutomationTimeAxisView> a = std::dynamic_pointer_cast<AutomationTimeAxisView> (c);
+		if (a && a != v && a->logic_over_parent ()) {
+			a->set_marked_for_display (false);
+			a->hide ();
+			a->logic_set_over (false);
+		}
+	}
+	v->hide ();
+	v->logic_set_over (true);
+	v->set_height (current_height (), OnlySelf, true);
+	v->set_marked_for_display (true);
+	request_redraw ();
+}
+
+void
+RouteTimeAxisView::logic_show_automation (bool yn)
+{
+	/* room for the name, the buttons and the parameter */
+	const uint32_t need = Logic::px (64);
+	uint32_t       before;
+
+	if (!yn) {
+		hide_all_automation ();
+		if (get_gui_property ("logic-height", before) && before) {
+			if (current_height () == need) {
+				set_height (before);
+			}
+			set_gui_property ("logic-height", 0);
+		}
+		return;
+	}
+
+	std::shared_ptr<AutomationTimeAxisView> v;
+	for (auto const& c : children) {
+		if (c->logic_over_parent ()) {
+			v = std::dynamic_pointer_cast<AutomationTimeAxisView> (c);
+		}
+	}
+	const Evoral::Parameter gain (GainAutomation);
+	if (!v && !(v = automation_child (gain))) {
+		create_automation_child (gain, false);
+		v = automation_child (gain);
+	}
+	if (v && current_height () < need) {
+		set_gui_property ("logic-height", current_height ());
+		set_height (need);
+	}
+	logic_show_curve (v);
+}
+
+void
+RouteTimeAxisView::logic_automation_menu (Gtk::Menu& m)
+{
+	using namespace Logic;
+	std::shared_ptr<AutomationTimeAxisView> now = logic_curve ();
+
+	auto own = [&] (std::string const& name, Evoral::Parameter p) {
+		check_item (m, name, now && now->parameter () == p, [this, p] () {
+			std::shared_ptr<AutomationTimeAxisView> v = automation_child (p);
+			if (!v) {
+				create_automation_child (p, false);
+				v = automation_child (p);
+			}
+			logic_show_curve (v);
+		});
+	};
+	own (_("Volume"), Evoral::Parameter (GainAutomation));
+	if (_route->panner () && _route->pannable ()) {
+		ensure_pan_views (false);
+		for (auto const& p : _route->pannable ()->what_can_be_automated ()) {
+			if (automation_child (p)) {
+				own (p.type () == PanAzimuthAutomation ? _("Pan") : _route->pannable ()->describe_parameter (p), p);
+			}
+		}
+	}
+	own (_("Mute"), Evoral::Parameter (MuteAutomation));
+
+	bool first = true;
+	for (auto const& i : processor_automation) {
+		if (!i->valid || i->lines.empty ()) {
+			continue;
+		}
+		if (first) {
+			separator (m);
+			first = false;
+		}
+		Gtk::Menu* sub = submenu (m, effect_name (i->processor->display_name ()));
+		for (auto const& l : i->lines) {
+			std::weak_ptr<Processor> p (i->processor);
+			const Evoral::Parameter  w = l->what;
+			check_item (*sub, i->processor->describe_parameter (w), now && now == l->view, [this, p, w] () {
+				std::shared_ptr<Processor> q = p.lock ();
+				if (!q || !find_processor_automation_node (q, w)) {
+					return;
+				}
+				add_processor_automation_curve (q, w);
+				logic_show_curve (find_processor_automation_node (q, w)->view);
+			});
+		}
+	}
+}
+
 void
 RouteTimeAxisView::hide_all_automation (bool apply_to_selection)
 {
@@ -2695,4 +2868,48 @@ bool
 RouteTimeAxisView::set_marked_for_display (bool yn)
 {
 	return RouteUI::mark_hidden (!yn);
+}
+
+/* ---- OpenLogic: take folder ---- */
+
+void
+RouteTimeAxisView::logic_show_takes (bool yn)
+{
+	if (yn == logic_takes_shown () || !is_track ()) {
+		return;
+	}
+	if (yn) {
+		if (Logic::Takes::of (track ()).empty ()) {
+			return;
+		}
+		_logic_takes.reset (new Logic::TakesView (_session, _editor, *this, parent_canvas));
+		add_child (_logic_takes);
+		_logic_takes->set_marked_for_display (true);
+	} else {
+		remove_child (_logic_takes);
+		_logic_takes.reset ();
+	}
+	ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", _route->id ()), X_("takes"), std::string (yn ? "1" : ""));
+	request_redraw ();
+}
+
+void
+RouteTimeAxisView::logic_restore_takes ()
+{
+	if (!ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", _route->id ()), X_("takes")).empty ()) {
+		logic_show_takes (true);
+	}
+}
+
+void
+RouteTimeAxisView::logic_poll_takes ()
+{
+	if (!_logic_takes) {
+		return;
+	}
+	if (Logic::Takes::of (track ()).empty ()) {
+		logic_show_takes (false);
+	} else {
+		_logic_takes->poll ();
+	}
 }

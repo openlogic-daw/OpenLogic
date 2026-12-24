@@ -31,6 +31,7 @@
 #include "ardour_ui.h"
 #include "ardour_window.h"
 #include "window_manager.h"
+#include "plugin_ui.h"
 #include "processor_box.h"
 
 #include "pbd/i18n.h"
@@ -113,6 +114,8 @@ Manager::window_proxy_was_unmapped (ProxyBase* proxy)
 void
 Manager::remove (const ProxyBase* info)
 {
+	_hidden_plugin_windows.remove (const_cast<ProxyBase*> (info));
+
 	for (Windows::iterator i = _windows.begin(); i != _windows.end(); ++i) {
 		if ((*i) == info) {
 			_windows.erase (i);
@@ -138,6 +141,33 @@ Manager::toggle_window (ProxyBase* proxy)
 	} else {
 		proxy->hide ();
 	}
+}
+
+/** Hide every plugin window, or bring back the ones hidden before (V in Logic) */
+void
+Manager::toggle_plugin_windows ()
+{
+	Windows shown;
+
+	for (auto const& w : _windows) {
+		if (dynamic_cast<PluginUIWindow*> (w->get ()) && w->visible ()) {
+			shown.push_back (w);
+		}
+	}
+
+	if (!shown.empty ()) {
+		_hidden_plugin_windows = shown;
+		for (auto const& w : shown) {
+			w->hide ();
+		}
+		return;
+	}
+
+	/* proxies remove themselves in Manager::remove() when the plugin goes away */
+	for (auto const& w : Windows (_hidden_plugin_windows)) {
+		w->present ();
+	}
+	_hidden_plugin_windows.clear ();
 }
 
 void

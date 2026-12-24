@@ -182,7 +182,7 @@ SimpleExport::run_export ()
 	}
 
 	ts.front ()->timespans->front ()->set_name (_name);
-	ts.front ()->timespans->front ()->set_realtime (false);
+	ts.front ()->timespans->front ()->set_realtime (_realtime);
 	ts.front ()->timespans->front ()->set_range (_start, _end);
 
 	/* Now update filename(s) for each format */

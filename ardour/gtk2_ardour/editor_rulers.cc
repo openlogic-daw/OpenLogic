@@ -177,16 +177,13 @@ Editor::initialize_rulers ()
 	using namespace Box_Helpers;
 	BoxList & lab_children =  time_bars_vbox.children();
 
-	lab_children.push_back (Element(_ruler_box_minsec, PACK_SHRINK, PACK_START));
-	lab_children.push_back (Element(_ruler_box_timecode, PACK_SHRINK, PACK_START));
-	lab_children.push_back (Element(_ruler_box_samples, PACK_SHRINK, PACK_START));
-	lab_children.push_back (Element(_ruler_box_bbt, PACK_SHRINK, PACK_START));
-	lab_children.push_back (Element(_ruler_box_tempo, PACK_SHRINK, PACK_START));
-	lab_children.push_back (Element(_ruler_box_meter, PACK_SHRINK, PACK_START));
-	lab_children.push_back (Element(_ruler_box_range, PACK_SHRINK, PACK_START));
-	lab_children.push_back (Element(_ruler_box_marker, PACK_SHRINK, PACK_START));
-	lab_children.push_back (Element(_ruler_box_section, PACK_SHRINK, PACK_START));
+	/* OpenLogic: buttons at the left of the ruler, then the heads of the global tracks */
+	_logic_corner = manage (new Logic::RulerCorner (*this));
+	_logic_heads  = manage (new Logic::GlobalHeads (*this));
+	lab_children.push_back (Element(*_logic_corner, PACK_SHRINK, PACK_START));
+	lab_children.push_back (Element(*_logic_heads, PACK_SHRINK, PACK_START));
 	lab_children.push_back (Element(_ruler_box_videotl, PACK_SHRINK, PACK_START));
+	_logic_corner->show ();
 
 	/* 1 event handler to bind them all ... */
 
@@ -478,184 +475,39 @@ Editor::restore_ruler_visibility ()
 void
 Editor::update_ruler_visibility ()
 {
-	int visible_timebars = 0;
-	bool have_timebar = false;
-
 	if (no_ruler_shown_update) {
 		return;
 	}
 
-	/* the order of the timebars is fixed, so we have to go through each one
-	 * and adjust its position depending on what is shown.
-	 *
-	 * Order: minsec, timecode, samples, bbt, meter, tempo, ranges,
-	 * loop/punch, cd markers, location markers
+	/* OpenLogic: there is one ruler, which also paints the global tracks.
+	 * Ardour's own rulers and marker bars stay hidden.
 	 */
 
-	double tbpos = 0.0;
-	double old_unit_pos;
+	for (auto* r : { minsec_ruler, timecode_ruler, samples_ruler, bbt_ruler }) {
+		r->hide ();
+	}
+	for (auto* g : { tempo_group, meter_group, range_marker_group, marker_group, section_marker_group }) {
+		g->hide ();
+	}
+	_selection_marker_group->hide ();
+	update_marker_display ();
 
-#ifdef __APPLE__
-	/* gtk update probs require this (damn) */
-	_ruler_box_tempo.hide();
-	_ruler_box_meter.hide();
-	_ruler_box_range.hide();
-	_ruler_box_marker.hide();
-	_ruler_box_section.hide();
-	_ruler_box_videotl.hide();
-#endif
-
-	if (ruler_minsec_action->get_active()) {
-		old_unit_pos = minsec_ruler->position().y;
-		if (tbpos != old_unit_pos) {
-			minsec_ruler->move (ArdourCanvas::Duple (0.0, tbpos - old_unit_pos));
-		}
-		minsec_ruler->show();
-		_ruler_box_minsec.show();
-		tbpos += timebar_height;
-
-		visible_timebars++;
-		have_timebar = true;
+	const bool globals = logic_globals_shown ();
+	_logic_ruler->set_globals (globals);
+	_logic_corner->set_globals (globals);
+	if (globals) {
+		_logic_heads->show ();
 	} else {
-		minsec_ruler->hide();
-		_ruler_box_minsec.hide();
+		_logic_heads->hide ();
 	}
 
-	if (ruler_timecode_action->get_active()) {
-		old_unit_pos = timecode_ruler->position().y;
-		if (tbpos != old_unit_pos) {
-			timecode_ruler->move (ArdourCanvas::Duple (0.0, tbpos - old_unit_pos));
-		}
-		timecode_ruler->show();
-		_ruler_box_timecode.show();
-		tbpos += timebar_height;
-		visible_timebars++;
-		have_timebar = true;
-	} else {
-		timecode_ruler->hide();
-		_ruler_box_timecode.hide();
-	}
-
-	if (ruler_samples_action->get_active()) {
-		old_unit_pos = samples_ruler->position().y;
-		if (tbpos != old_unit_pos) {
-			samples_ruler->move (ArdourCanvas::Duple (0.0, tbpos - old_unit_pos));
-		}
-		samples_ruler->show();
-		_ruler_box_samples.show();
-		tbpos += timebar_height;
-		visible_timebars++;
-		have_timebar = true;
-	} else {
-		samples_ruler->hide();
-		_ruler_box_samples.hide();
-	}
-
-	if (ruler_bbt_action->get_active()) {
-		old_unit_pos = bbt_ruler->position().y;
-		if (tbpos != old_unit_pos) {
-			bbt_ruler->move (ArdourCanvas::Duple (0.0, tbpos - old_unit_pos));
-		}
-		bbt_ruler->show();
-		_ruler_box_bbt.show();
-		tbpos += timebar_height;
-		visible_timebars++;
-		have_timebar = true;
-	} else {
-		bbt_ruler->hide();
-		_ruler_box_bbt.hide();
-	}
-
-	if (ruler_tempo_action->get_active()) {
-		old_unit_pos = tempo_group->position().y;
-		if (tbpos != old_unit_pos) {
-			tempo_group->move (ArdourCanvas::Duple (0.0, tbpos - old_unit_pos));
-		}
-		tempo_group->show();
-		_ruler_box_tempo.show();
-		tbpos += timebar_height;
-		visible_timebars++;
-	} else {
-		tempo_group->hide();
-		_ruler_box_tempo.hide();
-	}
-
-	if (ruler_meter_action->get_active()) {
-		old_unit_pos = meter_group->position().y;
-		if (tbpos != old_unit_pos) {
-			meter_group->move (ArdourCanvas::Duple (0.0, tbpos - old_unit_pos));
-		}
-		meter_group->show();
-		_ruler_box_meter.show();
-		tbpos += timebar_height;
-		visible_timebars++;
-	} else {
-		meter_group->hide();
-		_ruler_box_meter.hide();
-	}
-
-	if (ruler_range_action->get_active()) {
-		old_unit_pos = range_marker_group->position().y;
-		if (tbpos != old_unit_pos) {
-			range_marker_group->move (ArdourCanvas::Duple (0.0, tbpos - old_unit_pos));
-		}
-		range_marker_group->show();
-		_ruler_box_range.show();
-
-		range_marker_bar->set_outline (true);
-
-		tbpos += timebar_height;
-		visible_timebars++;
-	} else {
-		range_marker_group->hide();
-		_ruler_box_range.hide();
-	}
-
-	if (ruler_marker_action->get_active()) {
-		old_unit_pos = marker_group->position().y;
-		if (tbpos != old_unit_pos) {
-			marker_group->move (ArdourCanvas::Duple (0.0, tbpos - old_unit_pos));
-		}
-		marker_group->show();
-		_ruler_box_marker.show();
-
-		marker_bar->set_outline (true);
-
-		tbpos += timebar_height;
-		visible_timebars++;
-	} else {
-		marker_group->hide();
-		_ruler_box_marker.hide();
-	}
-
-	if (!Profile->get_livetrax() && ruler_section_action->get_active()) {
-		old_unit_pos = section_marker_group->position().y;
-		if (tbpos != old_unit_pos) {
-			section_marker_group->move (ArdourCanvas::Duple (0.0, tbpos - old_unit_pos));
-		}
-		section_marker_group->show();
-		_ruler_box_section.show();
-
-		section_marker_bar->set_outline (true);
-
-		tbpos += timebar_height;
-		visible_timebars++;
-		update_marker_display();
-	} else {
-		section_marker_group->hide();
-		_ruler_box_section.hide();
-		update_marker_display();
-	}
+	double height = _logic_ruler->height ();
 
 	if (ruler_video_action->get_active()) {
-		old_unit_pos = videotl_group->position().y;
-		if (tbpos != old_unit_pos) {
-			videotl_group->move (ArdourCanvas::Duple (0.0, tbpos - old_unit_pos));
-		}
+		videotl_group->set_y_position (height);
 		videotl_group->show();
 		_ruler_box_videotl.show();
-		tbpos += timebar_height * videotl_bar_height;
-		visible_timebars+=videotl_bar_height;
+		height += timebar_height * videotl_bar_height;
 		queue_visual_videotimeline_update();
 	} else {
 		videotl_group->hide();
@@ -663,19 +515,11 @@ Editor::update_ruler_visibility ()
 		update_video_timeline(true);
 	}
 
-	if (have_timebar && UIConfiguration::instance().get_show_selection_marker ()) {
-		_selection_marker_group->show ();
-	} else {
-		_selection_marker_group->hide ();
-	}
-
-	int ruler_separator_y = std::max(1, (int)(timebar_height * visible_timebars) - 1);
-	ruler_separator->set_y_position (ruler_separator_y);
-	time_bars_vbox.set_size_request (-1, ruler_separator_y);
+	time_bars_vbox.set_size_request (-1, height);
 
 	/* move hv_scroll_group (trackviews) to the end of the timebars */
 
-	hv_scroll_group->set_y_position (ruler_separator_y);
+	hv_scroll_group->set_y_position (height);
 
 	compute_fixed_ruler_scale ();
 	update_fixed_rulers();

@@ -1,0 +1,64 @@
+{
+  "_nota": "Medido sobre capturas de video comprimido; valores aproximados.",
+  "superficies": {
+    "barra_control": "#202425",
+    "panel": "#222222",
+    "caja_inspector": "#1a1a1a",
+    "linea_tiempo": "#2a2a2a",
+    "pistas_globales": "#0d0d0d",
+    "regla": "#161616",
+    "lcd": "#101012",
+    "mezclador": "#262626",
+    "ranura_vacia": "#333333",
+    "riel_fader": "#151515",
+    "lista_par": "#171717",
+    "lista_impar": "#141414",
+    "menu": "#545453"
+  },
+  "seleccion": {
+    "pista": "#383838",
+    "canal_mezclador": "#414141",
+    "menu": "#1451bd",
+    "control_activo": "#025ca1",
+    "panel_abierto": "#4f5457",
+    "borde_foco": "#55647a"
+  },
+  "estados": {
+    "reproducir": "#0e743a",
+    "grabar": "#ff3b3b",
+    "ciclo": "#917305",
+    "ciclo_regla": "#907501",
+    "metronomo": "#6a2ca6",
+    "mute": "#157183",
+    "solo": "#947108",
+    "pistas_ocultas": "#b55602",
+    "medidor": "#46b467"
+  },
+  "canal": {
+    "instrumento": "#007118",
+    "efecto": "#0259a7",
+    "automatizacion_read": "#007136"
+  },
+  "regiones": {
+    "cian": "#167c97",
+    "ambar": "#c09a0d",
+    "morado": "#332551",
+    "azul": "#3063a1",
+    "violeta": "#6638a7",
+    "naranja": "#9d4c18",
+    "magenta": "#a01aa0",
+    "rojo": "#c43c11",
+    "muda": "#404040",
+    "cian_titulo_seleccionado": "#b7f2fe",
+    "ambar_titulo_seleccionado": "#fdd508"
+  },
+  "pilas_fondo": {
+    "violeta": "#1b111f",
+    "marron": "#241e19"
+  },
+  "secuenciador": {
+    "paso_activo": "#5935dc",
+    "paso_inactivo": "#1f172e",
+    "paso_automatizacion": "#d54800"
+  }
+}

@@ -1734,6 +1734,12 @@ Editor::region_selection_changed ()
 	if (!selection->regions.empty()) {
 		RegionView* rv = (selection->regions.back ());
 		assert (rv);
+
+		/* OpenLogic: the track of the region is selected with it */
+		if (!selection->selected (&rv->get_time_axis_view ())) {
+			PBD::Unwinder<bool> uw (selection->keep_objects, true);
+			selection->set (&rv->get_time_axis_view ());
+		}
 		maybe_edit_region_in_bottom_pane (*rv);
 
 		std::shared_ptr<MidiRegion> mr (std::dynamic_pointer_cast<MidiRegion> (selection->regions.back()->region()));

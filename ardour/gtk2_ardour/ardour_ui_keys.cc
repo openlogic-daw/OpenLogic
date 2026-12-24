@@ -39,6 +39,7 @@
 #include "ardour_ui.h"
 #include "debug.h"
 #include "keyboard.h"
+#include "logic_editors.h"
 #include "public_editor.h"
 #include "virtual_keyboard_window.h"
 
@@ -75,6 +76,10 @@ ARDOUR_UI::key_event_handler (GdkEventKey* ev, Gtk::Window* event_window)
 	}
 
 	if (event_window == &_main_window) {
+
+		if (!Logic::typing (_main_window) && Logic::editor_key (ev)) {
+			return true;
+		}
 
 		window = event_window;
 

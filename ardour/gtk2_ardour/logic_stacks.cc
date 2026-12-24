@@ -1,0 +1,511 @@
+/*
+ * OpenLogic - Track Stacks
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ */
+
+#include <algorithm>
+#include <cmath>
+
+#include "ardour/audio_port.h"
+#include "ardour/gain_control.h"
+#include "ardour/io.h"
+#include "ardour/mute_control.h"
+#include "ardour/playlist.h"
+#include "ardour/port.h"
+#include "ardour/region.h"
+#include "ardour/route.h"
+#include "ardour/selection.h"
+#include "ardour/session.h"
+#include "ardour/solo_control.h"
+#include "ardour/track.h"
+#include "ardour/vca.h"
+#include "ardour/vca_manager.h"
+
+#include "editor.h"
+#include "logic_dialogs.h"
+#include "logic_menus.h"
+#include "logic_region.h"
+#include "logic_stacks.h"
+#include "route_time_axis.h"
+#include "selection.h"
+
+#include "pbd/i18n.h"
+
+using namespace ARDOUR;
+using namespace PBD;
+using namespace Temporal;
+
+namespace Logic {
+namespace Stacks {
+
+static std::string
+prop (std::shared_ptr<Route> r, char const* name)
+{
+	return ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", r->id ()), name);
+}
+
+static void
+set_prop (std::shared_ptr<Route> r, char const* name, std::string const& v)
+{
+	ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", r->id ()), name, v);
+}
+
+Kind
+kind (std::shared_ptr<Route> r)
+{
+	const std::string s = r ? prop (r, X_("stack")) : std::string ();
+	return s == X_("sum") ? Summing : s == X_("folder") ? Folder : None;
+}
+
+bool
+open (std::shared_ptr<Route> r)
+{
+	return prop (r, X_("closed")).empty ();
+}
+
+std::shared_ptr<Route>
+parent (std::shared_ptr<Route> r)
+{
+	const std::string s = r ? prop (r, X_("in")) : std::string ();
+	return s.empty () ? std::shared_ptr<Route> () : r->session ().route_by_id (PBD::ID (s));
+}
+
+Routes
+children (std::shared_ptr<Route> main)
+{
+	Routes            v;
+	const std::string id  = main->id ().to_s ();
+	RouteList         all = *main->session ().get_routes ();
+	all.sort (Stripable::Sorter ());
+	for (auto const& r : all) {
+		if (prop (r, X_("in")) == id) {
+			v.push_back (r);
+		}
+	}
+	return v;
+}
+
+void
+set_open (std::shared_ptr<Route> r, bool yn)
+{
+	set_prop (r, X_("closed"), yn ? "" : "1");
+	PresentationInfo::ChangeSuspender cs;
+	for (auto const& c : children (r)) {
+		c->presentation_info ().set_hidden (!yn);
+		if (kind (c) != None && open (c)) {
+			for (auto const& g : children (c)) {
+				g->presentation_info ().set_hidden (!yn);
+			}
+		}
+	}
+	r->session ().set_dirty ();
+}
+
+static std::shared_ptr<VCA>
+vca_of (std::shared_ptr<Route> r)
+{
+	const std::string n = prop (r, X_("vca"));
+	return n.empty () ? std::shared_ptr<VCA> () : r->session ().vca_manager ().vca_by_number (atoi (n.c_str ()));
+}
+
+/** @p from plays where the outputs of @p to go, or into @p to */
+static void
+route_into (std::shared_ptr<Route> from, std::shared_ptr<Route> to)
+{
+	std::shared_ptr<IO> out = from->output (), in = to->input ();
+	const uint32_t      n   = in->n_ports ().n_audio ();
+	if (!n || !out->n_ports ().n_audio ()) {
+		return;
+	}
+	out->disconnect ();
+	for (uint32_t i = 0; i < std::max (n, out->n_ports ().n_audio ()); ++i) {
+		std::shared_ptr<Port> o = out->audio (std::min (i, out->n_ports ().n_audio () - 1));
+		std::shared_ptr<Port> d = in->audio (std::min (i, n - 1));
+		out->connect (o, d->name ());
+	}
+}
+
+static void
+route_like (std::shared_ptr<Route> r, std::shared_ptr<Route> model)
+{
+	std::shared_ptr<IO> out = r->output (), m = model->output ();
+	const uint32_t      n   = m->n_ports ().n_audio ();
+	if (!n || !out->n_ports ().n_audio ()) {
+		return;
+	}
+	out->disconnect ();
+	for (uint32_t i = 0; i < std::max (n, out->n_ports ().n_audio ()); ++i) {
+		std::vector<std::string> to;
+		m->audio (std::min (i, n - 1))->get_connections (to);
+		for (auto const& c : to) {
+			out->connect (out->audio (std::min (i, out->n_ports ().n_audio () - 1)), c);
+		}
+	}
+}
+
+/** the subtracks come right after their main track */
+static void
+sort (Session& s)
+{
+	RouteList all = *s.get_routes ();
+	all.sort (Stripable::Sorter ());
+	Routes v;
+	std::function<void (std::shared_ptr<Route>)> put = [&] (std::shared_ptr<Route> r) {
+		v.push_back (r);
+		if (kind (r) != None) {
+			for (auto const& c : children (r)) {
+				put (c);
+			}
+		}
+	};
+	for (auto const& r : all) {
+		if (!r->is_singleton () && !r->is_auditioner () && !parent (r)) {
+			put (r);
+		}
+	}
+	PresentationInfo::ChangeSuspender cs;
+	PresentationInfo::order_t         n = 0;
+	for (auto const& r : v) {
+		r->set_presentation_order (n++);
+	}
+}
+
+void
+add (std::shared_ptr<Route> stack, std::shared_ptr<Route> r)
+{
+	if (stack == r || r->is_singleton () || kind (r) == Summing && kind (stack) == Summing) {
+		return;
+	}
+	if (parent (r)) {
+		remove (r);
+	}
+	set_prop (r, X_("in"), stack->id ().to_s ());
+	if (kind (stack) == Summing) {
+		route_into (r, stack);
+	} else if (std::shared_ptr<VCA> v = vca_of (stack)) {
+		r->assign (v);
+	}
+	r->presentation_info ().set_hidden (!open (stack));
+	sort (r->session ());
+	r->session ().set_dirty ();
+}
+
+void
+remove (std::shared_ptr<Route> r)
+{
+	std::shared_ptr<Route> p = parent (r);
+	set_prop (r, X_("in"), "");
+	if (!p) {
+		return;
+	}
+	if (kind (p) == Summing) {
+		route_like (r, p);
+	} else if (std::shared_ptr<VCA> v = vca_of (p)) {
+		r->unassign (v);
+	}
+	r->presentation_info ().set_hidden (false);
+	sort (r->session ());
+	r->session ().set_dirty ();
+}
+
+static void
+make (Editor& e, Kind k, Routes const& in, std::string name, int color)
+{
+	Session* s = e.session ();
+	if (!s || in.empty ()) {
+		return;
+	}
+	int n = 1;
+	for (auto const& r : *s->get_routes ()) {
+		n += kind (r) == k;
+	}
+	if (name.empty ()) {
+		name = string_compose (k == Summing ? "Sum %1" : "Folder %1", n);
+	}
+	const PresentationInfo::order_t order = in[0]->presentation_info ().order ();
+
+	RouteList made = s->new_audio_route (2, 2, std::shared_ptr<RouteGroup> (), 1, name, PresentationInfo::AudioBus, order);
+	if (made.empty ()) {
+		return;
+	}
+	std::shared_ptr<Route> bus = made.front ();
+	set_prop (bus, X_("stack"), k == Summing ? X_("sum") : X_("folder"));
+	set_prop (bus, X_("closed"), "");
+	if (prop (bus, X_("icon")).empty ()) {
+		set_prop (bus, X_("icon"), k == Summing ? "pistas" : "carpeta");
+	}
+	bus->presentation_info ().set_color (color);
+	if (k == Folder) {
+		VCAList v = s->vca_manager ().create_vca (1, name);
+		if (!v.empty ()) {
+			v.front ()->presentation_info ().set_hidden (true);
+			set_prop (bus, X_("vca"), string_compose ("%1", v.front ()->number ()));
+		}
+	}
+	for (auto const& r : in) {
+		add (bus, r);
+	}
+	sort (*s);
+	s->selection ().select_stripable_and_maybe_group (bus, SelectionSet);
+	s->set_dirty ();
+}
+
+void
+create (Editor& e, Kind k)
+{
+	Routes v;
+	for (auto const& t : e.get_selection ().tracks) {
+		RouteTimeAxisView* r = dynamic_cast<RouteTimeAxisView*> (t);
+		/* a folder can contain summing stacks, nothing else can be nested */
+		if (r && !r->route ()->is_singleton () && !parent (r->route ()) && (kind (r->route ()) == None || (k == Folder && kind (r->route ()) == Summing))) {
+			v.push_back (r->route ());
+		}
+	}
+	std::sort (v.begin (), v.end (), [] (std::shared_ptr<Route> const& a, std::shared_ptr<Route> const& b) { return a->presentation_info ().order () < b->presentation_info ().order (); });
+	if (v.empty ()) {
+		notice (_("Select tracks that aren\u2019t already in a Track Stack"));
+		return;
+	}
+	make (e, k, v, "", 0x2f9b5bff);
+}
+
+void
+create_dialog (Editor& e)
+{
+	if (!e.session ()) {
+		return;
+	}
+	CardDialog d (_("Track Stack"), {
+		{ "carpeta", _("Folder Stack"), _("Mute, Solo and Volume"), 0x3d8bffff },
+		{ "pistas", _("Summing Stack"), _("Plays through one bus"), 0x35c04fff },
+	}, 1, false);
+	if (d.run () == Gtk::RESPONSE_OK) {
+		create (e, d.chosen () ? Summing : Folder);
+	}
+}
+
+void
+flatten (std::shared_ptr<Route> main)
+{
+	if (kind (main) == None) {
+		notice (_("Select the main track of a Track Stack"));
+		return;
+	}
+	Session&             s = main->session ();
+	std::shared_ptr<VCA> v = vca_of (main);
+	for (auto const& r : children (main)) {
+		remove (r);
+	}
+	set_prop (main, X_("stack"), "");
+	set_prop (main, X_("vca"), "");
+	if (v) {
+		s.vca_manager ().remove_vca (v);
+	}
+	s.remove_route (main);
+}
+
+void
+convert (Editor& e, std::shared_ptr<Route> main)
+{
+	const Kind        k = kind (main);
+	const Routes      v = children (main);
+	const std::string n = main->name ();
+	const int         c = main->presentation_info ().color ();
+	if (k == None) {
+		return;
+	}
+	flatten (main);
+	make (e, k == Summing ? Folder : Summing, v, n, c);
+}
+
+void
+poll (Session& s)
+{
+	if (s.deletion_in_progress ()) {
+		return;
+	}
+	for (auto const& r : *s.get_routes ()) {
+		if (kind (r) != Folder) {
+			continue;
+		}
+		std::shared_ptr<VCA> v = vca_of (r);
+		if (!v) {
+			continue;
+		}
+		if (fabs (v->gain_control ()->get_value () - r->gain_control ()->get_value ()) > 1e-5) {
+			v->gain_control ()->set_value (r->gain_control ()->get_value (), Controllable::NoGroup);
+		}
+		if (v->mute_control ()->muted () != r->mute_control ()->muted ()) {
+			v->mute_control ()->set_value (r->mute_control ()->muted () ? 1 : 0, Controllable::NoGroup);
+		}
+		if (v->solo_control ()->self_soloed () != r->solo_control ()->self_soloed ()) {
+			v->solo_control ()->set_value (r->solo_control ()->self_soloed () ? 1 : 0, Controllable::NoGroup);
+		}
+	}
+}
+
+Color
+lane_color (std::shared_ptr<Route> r)
+{
+	std::shared_ptr<Route> m = kind (r) != None ? r : parent (r);
+	if (!m || (m == r && !open (r))) {
+		return 0;
+	}
+	/* 13% of the colour of the stack */
+	const Color c = tones ((Color) m->presentation_info ().color () | 0xff).body, d = 0x1b1b1cff;
+	Color       o = 0xff;
+	for (int s = 8; s <= 24; s += 8) {
+		o |= (Color) rint (((c >> s) & 255) * .13 + ((d >> s) & 255) * .87) << s;
+	}
+	return o;
+}
+
+} // namespace Stacks
+
+StackLane::StackLane (ArdourCanvas::Item* parent, RouteTimeAxisView& v)
+	: Item (parent)
+	, _view (v)
+	, _state (0)
+{
+	set_ignore_events (true);
+}
+
+void
+StackLane::compute_bounding_box () const
+{
+	_bounding_box = ArdourCanvas::Rect (0, 0, ArdourCanvas::COORD_MAX, std::max<uint32_t> (1, _view.current_height ()));
+	set_bbox_clean ();
+}
+
+void
+StackLane::poll ()
+{
+	std::shared_ptr<Route> r = _view.route ();
+	size_t                 h = Stacks::open (r);
+	mix (h, _view.current_height ());
+	mix (h, r->name ());
+	mix (h, r->presentation_info ().color ());
+	mix (h, (int) Stacks::kind (r));
+	for (auto const& c : Stacks::children (r)) {
+		mix (h, c->presentation_info ().color ());
+		std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (c);
+		if (t && t->playlist ()) {
+			t->playlist ()->foreach_region ([&h] (std::shared_ptr<Region> x) {
+				mix (h, x->position_sample ());
+				mix (h, x->length_samples ());
+			});
+		}
+	}
+	if (h != _state) {
+		_state = h;
+		begin_change ();
+		set_bbox_dirty ();
+		end_change ();
+		redraw ();
+	}
+}
+
+void
+StackLane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx) const
+{
+	const double             hh   = _view.current_height ();
+	const ArdourCanvas::Rect self = item_to_window (ArdourCanvas::Rect (0, 0, ArdourCanvas::COORD_MAX, hh));
+	const ArdourCanvas::Rect d    = self.intersection (area);
+	std::shared_ptr<Route>   r    = _view.route ();
+	if (!d || !r || Stacks::kind (r) == Stacks::None) {
+		return;
+	}
+	cairo_t*     cr   = ctx->cobj ();
+	const double s    = scale ();
+	const bool   open = Stacks::open (r);
+	const Tones  t    = tones ((Color) r->presentation_info ().color () | 0xff);
+	cairo_save (cr);
+	cairo_rectangle (cr, d.x0, d.y0, d.width (), d.height ());
+	cairo_clip (cr);
+	fill_rect (cr, d.x0, d.y0, d.width (), d.height (), open ? Stacks::lane_color (r) : r->is_selected () ? 0x303030ff : 0x2a2a2aff);
+	for (double b : bar_lines ()) {
+		fill_rect (cr, b + self.x0, d.y0, 1, d.height (), 0x0a0a0aff);
+	}
+	fill_rect (cr, d.x0, self.y1 - 1, d.width (), 1, 0x1d1d1dff);
+
+	const double h = hh / s;
+	if (open) {
+		cairo_translate (cr, std::max (self.x0, 0.), self.y0);
+		cairo_scale (cr, s, s);
+		text (cr, r->name (), 24, h / 2 - 1, 12.5, t.title, Left, 400);
+		cairo_restore (cr);
+		return;
+	}
+
+	/* stretches of the timeline with regions of any subtrack */
+	struct Bit {
+		double a, b;
+		int    row;
+		Color  c;
+	};
+	std::vector<Bit> bits;
+	int              rows = 0;
+	std::function<void (std::shared_ptr<Route>)> collect = [&] (std::shared_ptr<Route> c) {
+		if (Stacks::kind (c) != Stacks::None) {
+			for (auto const& g : Stacks::children (c)) {
+				collect (g);
+			}
+			return;
+		}
+		std::shared_ptr<Track> k = std::dynamic_pointer_cast<Track> (c);
+		if (k && k->playlist ()) {
+			const Color col = tones ((Color) c->presentation_info ().color () | 0xff).content;
+			k->playlist ()->foreach_region ([&] (std::shared_ptr<Region> x) {
+				bits.push_back ({ self.x0 + _view.editor ().sample_to_pixel (x->position_sample ()), self.x0 + _view.editor ().sample_to_pixel (x->position_sample () + x->length_samples ()), rows, col });
+			});
+		}
+		++rows;
+	};
+	collect (r);
+	std::sort (bits.begin (), bits.end (), [] (Bit const& a, Bit const& b) { return a.a < b.a; });
+	std::vector<std::pair<double, double> > spans;
+	for (auto const& b : bits) {
+		if (!spans.empty () && b.a <= spans.back ().second + 1) {
+			spans.back ().second = std::max (spans.back ().second, b.b);
+		} else {
+			spans.push_back ({ b.a, b.b });
+		}
+	}
+	const double title = std::min (17., h - 2);
+	for (auto const& p : spans) {
+		const double a = std::max (p.first, area.x0 - 40), b = std::min (p.second - s, area.x1 + 40);
+		if (b <= a) {
+			continue;
+		}
+		cairo_save (cr);
+		cairo_translate (cr, a, self.y0);
+		cairo_scale (cr, s, s);
+		const double w = (b - a) / s;
+		rounded (cr, 0, 0, w, h - 2, std::min (4.5, w / 2));
+		cairo_clip (cr);
+		set_color (cr, t.body);
+		cairo_paint_with_alpha (cr, .85);
+		fill_rect (cr, 0, 0, w, 1, 0xffffff26);
+		const double tx = (std::max (p.first, 0.) - a) / s + 5;
+		if (w - tx > 12) {
+			text (cr, "*" + r->name (), tx, title / 2, 12, 0xf3f6f7ff, Left, 300, w - tx - 5);
+		}
+		const double room = h - 4 - title;
+		if (room > 3 && rows) {
+			const double lane = room / rows;
+			for (auto const& i : bits) {
+				if (i.b > a && i.a < b) {
+					fill_rect (cr, (i.a - a) / s + 1, title + i.row * lane, std::max (1., (i.b - i.a) / s - 2), std::max (1., lane - 1), (i.c & 0xffffff00) | 0xb0);
+				}
+			}
+		}
+		cairo_restore (cr);
+	}
+	cairo_restore (cr);
+}
+
+} // namespace Logic

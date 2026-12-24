@@ -148,6 +148,10 @@ Graph::n_threads () const
 void
 Graph::session_going_away ()
 {
+	/* a route that is still held somewhere keeps this object alive, but the
+	 * session is gone: do not listen to the engine any more */
+	engine_connections.drop_connections ();
+
 	drop_threads ();
 
 	/* now drop all references on the nodes. */

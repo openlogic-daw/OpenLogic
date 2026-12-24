@@ -189,6 +189,10 @@ MidiViewBackground::setup_note_lines()
 		return;
 	}
 
+	if (logic_lane ()) {
+		return;
+	}
+
 	double h = note_height();
 	double y;
 	std::shared_ptr<ARDOUR::MidiTrack> mt (midi_track());

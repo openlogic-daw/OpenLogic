@@ -63,6 +63,7 @@ public:
 	void remove (const ProxyBase*);
 	void toggle_window (ProxyBase*);
 	void show_visible () const;
+	void toggle_plugin_windows (); /* OpenLogic */
 	void set_session (ARDOUR::Session*);
 	void add_state (XMLNode&) const;
 
@@ -73,6 +74,7 @@ public:
 private:
 	typedef std::list<ProxyBase*> Windows;
 	Windows _windows;
+	Windows _hidden_plugin_windows;
 	Glib::RefPtr<Gtk::ActionGroup> window_actions;
 	Gtk::Window* current_transient_parent;
 

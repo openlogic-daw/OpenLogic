@@ -240,6 +240,8 @@ public:
 	std::list<std::pair<PBD::ID const, std::list<Evoral::event_id_t> > > pending_midi_note_selection;
 
 	void core_selection_changed (PBD::PropertyChange const & pc);
+	/** OpenLogic: the track of a region can be selected without losing the region */
+	bool keep_objects = false;
 
 private:
 	EditingContext const * editor;

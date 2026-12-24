@@ -128,6 +128,11 @@ public:
 
 	bool has_automation () const;
 
+	/* OpenLogic: the curve over the regions of the track */
+	bool logic_over_parent () const { return _logic_over; }
+	void logic_set_over (bool);
+	void logic_poll ();
+
 	std::shared_ptr<ARDOUR::Stripable> parent_stripable () {
 		return _stripable;
 	}
@@ -151,6 +156,7 @@ public:
 	MergeableLine* make_merger ();
 
 protected:
+	friend class Logic::AutomationHeader;
 	/* Note that for MIDI controller "automation" (in regions), all of these
 	 * may be set.  In this case, _automatable is likely _route so the
 	 * controller will send immediate events out the route's MIDI port. */
@@ -166,6 +172,11 @@ protected:
 	Evoral::Parameter _parameter;
 
 	ArdourCanvas::Rectangle* _base_rect;
+	bool                    _logic_over = false;
+	ArdourCanvas::Line*     _logic_flat = 0; ///< the value, while there are no points
+	bool                    _logic_flat_hover = false;
+	void logic_fill ();
+	bool logic_flat_event (GdkEvent*);
 	std::shared_ptr<EditorAutomationLine> _line;
 
 	std::string _name;

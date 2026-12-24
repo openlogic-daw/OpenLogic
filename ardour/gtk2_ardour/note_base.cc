@@ -30,9 +30,11 @@
 
 #include "canvas/text.h"
 
+#include "ardour/midi_region.h"
 #include "ardour/midi_track.h"
 #include "ardour/rc_configuration.h"
 
+#include "logic_widgets.h"
 #include "note_base.h"
 #include "editing_context.h"
 #include "editing_syms.inc.h"
@@ -232,7 +234,7 @@ NoteBase::set_selected(bool selected)
 	const uint32_t base_col = base_color();
 	set_fill_color (base_col);
 
-	set_outline_color(calculate_outline (base_col, (_flags == Selected)));
+	set_outline_color (_view.midi_context ().logic_lane () ? base_col : calculate_outline (base_col, (_flags == Selected)));
 }
 
 #define SCALE_USHORT_TO_UINT8_T(x) ((x) / 257)
@@ -240,6 +242,12 @@ NoteBase::set_selected(bool selected)
 uint32_t
 NoteBase::base_color ()
 {
+	if (_view.midi_context ().logic_lane ()) {
+		if (_view.midi_region () && _view.midi_region ()->muted ()) {
+			return 0xa5a5a5ff;
+		}
+		return selected () ? 0xffffffff : Logic::tones (_view.midi_track ()->color ()).content;
+	}
 	return base_color (_note->note(), _note->velocity(), _view.midi_context().color_mode(), _view.midi_track()->color(), _note->channel(), selected());
 }
 

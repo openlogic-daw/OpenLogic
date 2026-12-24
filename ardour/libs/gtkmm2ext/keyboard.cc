@@ -135,7 +135,7 @@ guint const Keyboard::SecondaryModifier = GDK_MOD1_MASK;                  // Alt
 guint const Keyboard::TertiaryModifier  = GDK_SHIFT_MASK;                 // Shift
 guint const Keyboard::Level4Modifier    = GDK_MOD4_MASK | GDK_SUPER_MASK; // Mod4/Windows
 
-guint Keyboard::CopyModifier             = GDK_CONTROL_MASK;
+guint Keyboard::CopyModifier             = GDK_MOD1_MASK; /* Option, as in Logic */
 guint Keyboard::RangeSelectModifier      = GDK_SHIFT_MASK;
 guint Keyboard::button2_modifiers        = 0; /* not used */
 guint Keyboard::momentary_push_modifiers = 0; /* not used */
@@ -191,8 +191,8 @@ Keyboard::level4_modifier_short_name ()
 	return _("Win");
 }
 
-guint Keyboard::snap_mod       = Keyboard::SecondaryModifier;
-guint Keyboard::snap_delta_mod = Keyboard::SecondaryModifier | Keyboard::Level4Modifier;
+guint Keyboard::snap_mod       = Keyboard::PrimaryModifier;
+guint Keyboard::snap_delta_mod = Keyboard::PrimaryModifier | Keyboard::Level4Modifier;
 
 #endif
 
@@ -316,13 +316,13 @@ Keyboard::get_state () const
 {
 	XMLNode* node = new XMLNode ("Keyboard");
 
-	node->set_property ("copy-modifier", CopyModifier);
+	node->set_property ("logic-copy-modifier", CopyModifier);
 	node->set_property ("edit-button", edit_but);
 	node->set_property ("edit-modifier", edit_mod);
 	node->set_property ("delete-button", delete_but);
 	node->set_property ("delete-modifier", delete_mod);
-	node->set_property ("snap-modifier", snap_mod);
-	node->set_property ("snap-delta-modifier", snap_delta_mod);
+	node->set_property ("logic-snap-modifier", snap_mod);
+	node->set_property ("logic-snap-delta-modifier", snap_delta_mod);
 	node->set_property ("insert-note-button", insert_note_but);
 	node->set_property ("insert-note-modifier", insert_note_mod);
 
@@ -332,13 +332,14 @@ Keyboard::get_state () const
 int
 Keyboard::set_state (const XMLNode& node, int /*version*/)
 {
-	node.get_property ("copy-modifier", CopyModifier);
+	/* other names than Ardour: Alt copies here, whatever an older file says */
+	node.get_property ("logic-copy-modifier", CopyModifier);
 	node.get_property ("edit-button", edit_but);
 	node.get_property ("edit-modifier", edit_mod);
 	node.get_property ("delete-button", delete_but);
 	node.get_property ("delete-modifier", delete_mod);
-	node.get_property ("snap-modifier", snap_mod);
-	node.get_property ("snap-delta-modifier", snap_delta_mod);
+	node.get_property ("logic-snap-modifier", snap_mod);
+	node.get_property ("logic-snap-delta-modifier", snap_delta_mod);
 	node.get_property ("insert-note-button", insert_note_but);
 	node.get_property ("insert-note-modifier", insert_note_mod);
 

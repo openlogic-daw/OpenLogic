@@ -35,6 +35,7 @@ Pane::Pane (bool h)
 	, did_move (false)
 	, divider_width (5)
 	, check_fract (false)
+	, thin (false)
 {
 	using namespace Gdk;
 
@@ -59,6 +60,45 @@ Pane::~Pane ()
 		}
 	}
 	children.clear ();
+}
+
+void
+Pane::set_thin ()
+{
+	thin          = true;
+	divider_width = 1;
+	for (Dividers::iterator d = dividers.begin(); d != dividers.end(); ++d) {
+		(*d)->thin       = true;
+		(*d)->horizontal = horizontal;
+		/* only an invisible window for the pointer, above the children */
+		(*d)->set_visible_window (false);
+		(*d)->set_above_child (true);
+	}
+	queue_resize ();
+}
+
+/** The window of a thin divider that gets the pointer; get_window() is the
+ * one of the parent
+ */
+GdkWindow*
+Pane::event_window (Divider* d)
+{
+	GdkWindow* w = gtk_widget_get_window (GTK_WIDGET (d->gobj()));
+	if (!w || !d->thin) {
+		return w;
+	}
+	GdkWindow* found = 0;
+	GList*     l     = gdk_window_get_children (w);
+	for (GList* i = l; i; i = i->next) {
+		gpointer data = 0;
+		gdk_window_get_user_data ((GdkWindow*) i->data, &data);
+		if (data == (gpointer) d->gobj()) {
+			found = (GdkWindow*) i->data;
+			break;
+		}
+	}
+	g_list_free (l);
+	return found;
 }
 
 void
@@ -399,8 +439,23 @@ Pane::reallocate (Gtk::Allocation const & alloc)
 			ypos += divider_width;
 		}
 
+		if (thin) {
+			if (horizontal) {
+				divider_allocation.set_x (divider_allocation.get_x() - 3);
+				divider_allocation.set_width (7);
+			} else {
+				divider_allocation.set_y (divider_allocation.get_y() - 3);
+				divider_allocation.set_height (7);
+			}
+		}
+
 		(*div)->size_allocate (divider_allocation);
 		(*div)->show ();
+		if (thin) {
+			if (GdkWindow* w = event_window (*div)) {
+				gdk_window_raise (w);
+			}
+		}
 		++div;
 	}
 
@@ -733,6 +788,8 @@ Pane::Divider::Divider ()
 	, dragging (false)
 	, mode(Relative)
 	, absolute_child_size(-1)
+	, thin (false)
+	, horizontal (true)
 {
 	set_events (Gdk::EventMask (Gdk::BUTTON_PRESS|
 	                            Gdk::BUTTON_RELEASE|
@@ -744,6 +801,19 @@ Pane::Divider::Divider ()
 bool
 Pane::Divider::on_expose_event (GdkEventExpose* ev)
 {
+	if (thin) {
+		Gtk::Allocation a = get_allocation();
+		Cairo::RefPtr<Cairo::Context> cr = get_window()->create_cairo_context ();
+		cr->set_source_rgb (10 / 255., 10 / 255., 10 / 255.);
+		if (horizontal) {
+			cr->rectangle (a.get_x() + 3, a.get_y(), 1, a.get_height());
+		} else {
+			cr->rectangle (a.get_x(), a.get_y() + 3, a.get_width(), 1);
+		}
+		cr->fill ();
+		return true;
+	}
+
 	Gdk::Color c = (dragging ? get_style()->get_bg (Gtk::STATE_ACTIVE) :
 			get_style()->get_bg (get_state()));
 
@@ -759,7 +829,9 @@ Pane::Divider::on_expose_event (GdkEventExpose* ev)
 bool
 Pane::handle_enter_event (GdkEventCrossing*, Divider* d)
 {
-	d->get_window()->set_cursor (drag_cursor);
+	if (GdkWindow* w = event_window (d)) {
+		gdk_window_set_cursor (w, drag_cursor.gobj());
+	}
 	d->set_state (Gtk::STATE_ACTIVE);
 	return true;
 }
@@ -767,7 +839,9 @@ Pane::handle_enter_event (GdkEventCrossing*, Divider* d)
 bool
 Pane::handle_leave_event (GdkEventCrossing*, Divider* d)
 {
-	d->get_window()->set_cursor ();
+	if (GdkWindow* w = event_window (d)) {
+		gdk_window_set_cursor (w, 0);
+	}
 	d->set_state (Gtk::STATE_NORMAL);
 	d->queue_draw ();
 	return true;

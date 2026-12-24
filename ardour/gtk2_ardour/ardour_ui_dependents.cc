@@ -48,6 +48,7 @@
 #include "luainstance.h"
 #include "luawindow.h"
 #include "mixer_ui.h"
+#include "logic_window.h"
 #include "recorder_ui.h"
 #include "trigger_page.h"
 #include "keyboard.h"
@@ -303,13 +304,8 @@ ARDOUR_UI::setup_windows ()
 
 	main_vpacker.pack_start (top_packer, false, false);
 
-	ArdourWidgets::ArdourDropShadow *spacer = manage (new (ArdourWidgets::ArdourDropShadow));
-	spacer->set_size_request( -1, 4 );
-	spacer->show();
-
 	/* now add the transport sample to the top of main window */
 
-	main_vpacker.pack_start ( *spacer, false, false);
 	main_vpacker.pack_start (_tabs, true, true);
 
 	setup_transport();
@@ -332,6 +328,7 @@ ARDOUR_UI::setup_windows ()
 
 	setup_toplevel_window (_main_window, "", this);
 	_main_window.show_all ();
+	Logic::remove_caption (_main_window);
 
 	_tabs.set_show_tabs (false);
 
@@ -354,6 +351,7 @@ ARDOUR_UI::apply_window_settings (bool with_size)
 	const XMLNode* mnode = main_window_settings ();
 
 	if (!mnode) {
+		_main_window.maximize ();
 		return;
 	}
 
@@ -391,6 +389,10 @@ ARDOUR_UI::apply_window_settings (bool with_size)
 
 		if (w > 0 && h > 0) {
 			_main_window.set_default_size (w, h);
+		}
+
+		if ((prop = mnode->property (X_("maximized"))) != 0 && PBD::string_to<bool> (prop->value ())) {
+			_main_window.maximize ();
 		}
 	}
 

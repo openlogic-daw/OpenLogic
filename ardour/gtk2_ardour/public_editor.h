@@ -192,6 +192,30 @@ public:
 	virtual void add_location_mark_with_flag (Temporal::timepos_t const & where, ARDOUR::Location::Flags, int32_t cue_id) = 0;
 	virtual void remove_tracks () = 0;
 	virtual void set_loop_range (Temporal::timepos_t const & start, Temporal::timepos_t const & end, std::string cmd) = 0;
+	virtual void logic_ensure_cycle () = 0;
+	virtual void logic_toggle_mixer () = 0;
+	virtual void logic_toggle_editors () = 0;
+	virtual bool logic_mixer_shown () const = 0;
+	virtual bool logic_editors_shown () const = 0;
+	virtual void logic_toggle_smart () = 0;
+	virtual bool logic_smart_shown () const = 0;
+	virtual void logic_toggle_quick_help () = 0;
+	virtual bool logic_quick_help_shown () const = 0;
+	virtual void logic_note_pad () = 0;
+	virtual void logic_toggle_browser () = 0;
+	virtual bool logic_browser_shown () const = 0;
+	virtual void logic_side (int page) = 0;
+	virtual bool logic_side_shown (int page) const = 0;
+	virtual bool logic_tempo_adapts () const = 0;
+	virtual void logic_set_tempo_adapts (bool) = 0;
+	virtual void logic_bounce () = 0;
+	virtual void logic_new_tracks () = 0;
+	virtual void logic_metronome_settings () = 0;
+	virtual void logic_set_tempo (double) = 0;
+	virtual void logic_set_meter (int, int) = 0;
+	virtual void logic_choose_icon (std::shared_ptr<ARDOUR::Route>, Gtk::Widget&) = 0;
+	virtual std::string logic_key () const = 0;
+	virtual void logic_set_key (std::string const&) = 0;
 	virtual void set_punch_range (Temporal::timepos_t const & start, Temporal::timepos_t const & end, std::string cmd) = 0;
 
 	void jump_forward_to_mark () {

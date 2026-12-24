@@ -174,7 +174,7 @@ public:
 	void leave_internal ();
 	void mouse_mode_changed ();
 
-	int contents_height() const { return (_height - TimeAxisViewItem::NAME_HIGHLIGHT_SIZE - 2); }
+	int contents_height() const { return _effective_height; }
 
 	void connect_to_diskstream ();
 };

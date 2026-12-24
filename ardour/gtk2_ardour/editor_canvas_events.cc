@@ -87,7 +87,7 @@ Editor::track_canvas_scroll (GdkEventScroll* ev)
 
 	switch (direction) {
 	case GDK_SCROLL_UP:
-		if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollZoomHorizontalModifier)) {
+		if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollZoomHorizontalModifier) || Keyboard::modifier_state_equals (ev->state, Keyboard::SecondaryModifier|Keyboard::TertiaryModifier)) {
 			temporal_zoom_step_mouse_focus (false);
 			return true;
 		} else if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollHorizontalModifier)) {
@@ -112,7 +112,7 @@ Editor::track_canvas_scroll (GdkEventScroll* ev)
 		break;
 
 	case GDK_SCROLL_DOWN:
-		if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollZoomHorizontalModifier)) {
+		if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollZoomHorizontalModifier) || Keyboard::modifier_state_equals (ev->state, Keyboard::SecondaryModifier|Keyboard::TertiaryModifier)) {
 			temporal_zoom_step_mouse_focus (true);
 			return true;
 		} else if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollHorizontalModifier)) {

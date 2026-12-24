@@ -674,7 +674,7 @@ ExportGraphBuilder::SFC::set_peak_dbfs (float peak, bool force)
 	if (!config.format->normalize () && !force) {
 		return;
 	}
-	float gain = normalizer->set_peak (peak);
+	float gain = normalizer->set_peak (config.format->only_reduce () ? std::max (1.f, peak) : peak);
 	if (_analyse) {
 		analyser->set_normalization_gain (gain);
 	}

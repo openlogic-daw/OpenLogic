@@ -8801,28 +8801,18 @@ Editor::bring_all_sources_into_session ()
 void
 Editor::toggle_all_existing_automation ()
 {
-	TrackViewList & tvl (selection->tracks.empty() ? track_views : selection->tracks);
-	bool some_automation_shown = false;
-
-	for (TrackViewList::const_iterator t = tvl.begin(); t != tvl.end(); ++t) {
-		TimeAxisView::Children children = (*t)->get_child_list ();
-		for (TimeAxisView::Children::const_iterator c = children.begin(); c != children.end(); ++c) {
-			if (std::dynamic_pointer_cast<AutomationTimeAxisView> (*c)) {
-				some_automation_shown = true;
-				break;
-			}
-		}
-
-		if (some_automation_shown) {
-			break;
+	/* OpenLogic: the curves are drawn over the tracks, all at once */
+	bool shown = false;
+	for (auto const& t : track_views) {
+		RouteTimeAxisView* r = dynamic_cast<RouteTimeAxisView*> (t);
+		shown = shown || (r && r->logic_curve ());
+	}
+	for (auto const& t : track_views) {
+		if (RouteTimeAxisView* r = dynamic_cast<RouteTimeAxisView*> (t)) {
+			r->logic_show_automation (!shown);
 		}
 	}
-
-	if (!some_automation_shown) {
-		tvl.foreach_stripable_time_axis (std::bind (&StripableTimeAxisView::show_existing_automation, _1, false));
-	} else {
-		tvl.foreach_stripable_time_axis (std::bind (&StripableTimeAxisView::hide_all_automation, _1, false));
-	}
+	queue_redisplay_track_views ();
 }
 
 void

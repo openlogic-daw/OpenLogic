@@ -87,6 +87,9 @@ public:
 	void set_samples_per_pixel (double);
 
 	void set_amplitude_above_axis (gdouble spp);
+	void logic_look (LogicLook&) const;
+	/** "Waveform Zoom" button, for all regions */
+	static double logic_wave_zoom;
 
 	void temporarily_hide_envelope (); ///< Dangerous!
 	void unhide_envelope ();           ///< Dangerous!
@@ -195,6 +198,8 @@ protected:
 	std::shared_ptr<RegionFxLine> _fx_line;
 
 	double _amplitude_above_axis;
+	double logic_wave_height (uint32_t channels) const;
+	double logic_wave_top (double height, uint32_t n) const;
 
 	void reset_fade_shapes ();
 	void reset_fade_in_shape ();
