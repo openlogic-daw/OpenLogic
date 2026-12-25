@@ -40,6 +40,7 @@
 #include "logic_browser.h"
 #include "logic_dialogs.h"
 #include "logic_editors.h"
+#include "logic_glass.h"
 #include "logic_loops.h"
 #include "logic_menus.h"
 #include "logic_panels.h"
@@ -179,8 +180,14 @@ Editor::logic_toggle_bottom (int which)
 	}
 	const bool was_visible = _logic_bottom == which && _bottom_hbox.get_mapped ();
 	make_visible ();
-	logic_show_bottom (which);
-	show_att_bottom (!was_visible);
+	if (was_visible || !_bottom_hbox.get_mapped ()) {
+		Logic::slide_panel (GTK_WIDGET (_bottom_hbox.gobj ()), GTK_WIDGET (content_bottom_pane.gobj ()), !was_visible, [this, which, was_visible] () {
+			logic_show_bottom (which);
+			show_att_bottom (!was_visible);
+		});
+	} else {
+		logic_show_bottom (which);
+	}
 }
 
 void
@@ -542,28 +549,45 @@ Editor::logic_set_key (std::string const& k)
 /* ---- Tracks ---- */
 
 void
-Editor::logic_choose_icon (std::shared_ptr<Route> r, Gtk::Widget&)
+Logic::icon_items (Gtk::Menu& m, std::string const& now, std::function<void (std::string const&)> set)
 {
-	static struct {
+	struct Icon {
 		char const* icon;
 		char const* name;
-	} const icons[] = {
-		{ "piano", N_("Piano") }, { "bajo", N_("Bass") }, { "bateria", N_("Drums") }, { "bombo", N_("Kick") }, { "caja", N_("Snare") }, { "charles", N_("Hi-Hat") },
-		{ "tom", N_("Tom") }, { "platillo", N_("Cymbal") }, { "percusion", N_("Percussion") }, { "voz", N_("Vocals") }, { "sinte", N_("Synth") }, { "audio", N_("Audio") }, { "midi", N_("MIDI") },
 	};
-	Gtk::Menu*        m   = Logic::fresh (_logic_icon_menu);
-	const std::string now = Logic::route_icon (r);
-	for (auto const& i : icons) {
-		if (!Logic::have_icon (i.icon)) {
-			continue;
+	static struct {
+		char const*       name;
+		std::vector<Icon> icons;
+	} const groups[] = {
+		{ N_("Keyboards"), { { "piano", N_("Piano") }, { "organo", N_("Organ") }, { "sinte", N_("Synth") }, { "teclas", N_("Keys") } } },
+		{ N_("Drums"), { { "bateria", N_("Drum Kit") }, { "bombo", N_("Kick") }, { "caja", N_("Snare") }, { "charles", N_("Hi-Hat") }, { "tom", N_("Tom") }, { "platillo", N_("Cymbal") }, { "percusion", N_("Percussion") } } },
+		{ N_("Guitars & Strings"), { { "bajo", N_("Guitar / Bass") }, { "cuerdas", N_("Strings") } } },
+		{ N_("Winds"), { { "viento", N_("Brass") } } },
+		{ N_("Vocals"), { { "voz", N_("Vocals") } } },
+		{ N_("Other"), { { "audio", N_("Audio") }, { "midi", N_("MIDI") }, { "disco", N_("Record") }, { "altavoz", N_("Speaker") }, { "estrella", N_("Effects") } } },
+	};
+	item (m, _("Automatic"), [set] () { set (""); });
+	separator (m);
+	for (auto const& g : groups) {
+		Gtk::Menu* s = submenu (m, _(g.name));
+		for (auto const& i : g.icons) {
+			const std::string name = i.icon;
+			if (have_icon (i.icon)) {
+				tool_item (*s, i.icon, _(i.name), now == name, [set, name] () { set (name); });
+			}
 		}
-		const std::string name = i.icon;
-		Logic::check_item (*m, _(i.name), now == name, [this, r, name] () {
-			ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", r->id ()), "icon", name);
-			_session->set_dirty ();
-			queue_draw_logic_headers ();
-		});
 	}
+}
+
+void
+Editor::logic_choose_icon (std::shared_ptr<Route> r, Gtk::Widget&)
+{
+	Gtk::Menu* m = Logic::fresh (_logic_icon_menu);
+	Logic::icon_items (*m, Logic::route_icon (r), [this, r] (std::string const& name) {
+		ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", r->id ()), "icon", name);
+		_session->set_dirty ();
+		queue_draw_logic_headers ();
+	});
 	m->popup (1, gtk_get_current_event_time ());
 }
 

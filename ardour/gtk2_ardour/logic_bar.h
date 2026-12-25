@@ -91,6 +91,7 @@ private:
 	bool    _have_actions;
 	int     _blink;
 	double  _level;
+	double  _beat_light = 0, _needle = 0;
 
 	sigc::connection           _timer;
 	std::unique_ptr<Gtk::Menu> _metro_menu;

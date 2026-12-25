@@ -9,10 +9,23 @@
 
 #pragma once
 
+#include <functional>
+
+typedef struct _GtkWidget GtkWidget;
+
 namespace Logic {
 
 /** All menus of the program are painted by us: dark glass, light glass for
  * those of the menu bar. To be called once, when GTK is ready. */
 void install_menus ();
+
+/** Shows or hides (@p change) a panel at the bottom of @p all, with what was
+ * there going down */
+void slide_panel (GtkWidget* panel, GtkWidget* all, bool open, std::function<void ()> change);
+
+/** Files dragged from another program: @p over with the place in @p canvas
+ * while they pass above it, @p leave when they go. Windows itself only tells
+ * when they are dropped, and that goes the usual way. */
+void watch_files (GtkWidget* canvas, std::function<void (int, int)> over, std::function<void ()> leave);
 
 } // namespace Logic

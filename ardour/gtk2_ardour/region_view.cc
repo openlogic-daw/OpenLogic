@@ -778,6 +778,13 @@ RegionView::logic_look (LogicLook& l) const
 	TimeAxisViewItem::logic_look (l);
 	std::shared_ptr<ARDOUR::Stripable> s = trackview.stripable ();
 	l.muted = _region->muted () || (s && (s->mute_control ()->muted () || s->muted_by_others_soloing ()));
+
+	/* a cell of Live Loops is heard in place of the regions */
+	std::shared_ptr<ARDOUR::Route> r = std::dynamic_pointer_cast<ARDOUR::Route> (s);
+	if (r && r->triggerbox () && r->triggerbox ()->currently_playing ()) {
+		l.muted = true;
+		l.icon  = "rejilla";
+	}
 }
 
 std::string

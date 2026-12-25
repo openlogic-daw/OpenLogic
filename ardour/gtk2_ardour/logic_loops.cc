@@ -53,6 +53,7 @@ LoopGrid::LoopGrid (Editor& e)
 	: Area (5 * cell_w + divider_w, 100)
 	, _editor (e)
 	, _sx (0)
+	, _end ([this] () { queue_draw (); })
 	, _hover (Nothing)
 	, _hover_row (-1)
 	, _hover_col (-1)
@@ -184,6 +185,12 @@ LoopGrid::paint_cell (cairo_t* cr, Row const& row, int col, double x, double y, 
 		if (row.box->armed () && t && t->armed ()) {
 			cairo_arc (cr, x + w / 2, y + h / 2, 7, 0, 2 * M_PI);
 			set_color (cr, fmod (g_get_monotonic_time () / 1e6, 1) < .5 ? 0xe5352dff : 0x7a1d19ff);
+			if (row.box->record_enabled () == Recording) {
+				cairo_new_path (cr);
+				fill_rounded (cr, x, y, w, h, 6, 0xb3262bff);
+				cairo_arc (cr, x + w / 2, y + h / 2, 7, 0, 2 * M_PI);
+				set_color (cr, 0xffffffff);
+			}
 			cairo_fill (cr);
 		} else if (hover) {
 			icon (cr, "mas", x + w / 2 - 7, y + h / 2 - 7, 14, 0x8f8f8fff, 0x353535ff);
@@ -197,7 +204,8 @@ LoopGrid::paint_cell (cairo_t* cr, Row const& row, int col, double x, double y, 
 	cairo_save (cr);
 	rounded (cr, x, y, w, h, 6);
 	cairo_clip (cr);
-	fill_rect (cr, x, y, w, h, c.body);
+	const bool recording = t->armed () && row.box->record_enabled () == Recording;
+	fill_rect (cr, x, y, w, h, recording ? 0xb3262bff : c.body);
 	fill_rect (cr, x, y, w, 1, 0xffffff26);
 
 	auto ring = _rings.find (r->id ());
@@ -243,6 +251,8 @@ LoopGrid::paint (cairo_t* cr, double w, double h)
 {
 	const double gw = grid_w (), y0 = top ();
 	_sx = std::max (0., std::min (n_scenes * cell_w - gw, _sx));
+	const double keep = _sx;
+	_sx += _end.value ();
 	fill_rect (cr, 0, 0, w, h, 0x1c1c1cff);
 
 	const std::vector<Row> v = rows ();
@@ -259,7 +269,7 @@ LoopGrid::paint (cairo_t* cr, double w, double h)
 			if (_hover_row != (int) i) {
 				_hover_col = -1;
 			}
-			for (int k = (int) (_sx / cell_w); k < n_scenes && k * cell_w - _sx < gw; ++k) {
+			for (int k = std::max (0, (int) (_sx / cell_w)); k < n_scenes && k * cell_w - _sx < gw; ++k) {
 				paint_cell (cr, r, k, k * cell_w - _sx + 1.5, r.y + 1.5, cell_w - 3, r.h - 3);
 			}
 			_hover_col = keep;
@@ -269,6 +279,10 @@ LoopGrid::paint (cairo_t* cr, double w, double h)
 		if (r.box) {
 			const bool cell = r.box->currently_playing () != 0;
 			const bool hot  = _hover == Divider && _hover_row == (int) i;
+			if (cell) {
+				/* the regions of this track are silent */
+				fill_rounded (cr, gw + 5, r.y + r.h / 2 - 13, 24, 26, 6, hot ? 0xffffff40 : 0xffffff24);
+			}
 			icon (cr, cell ? "parar" : "derecha", gw + divider_w / 2 - 7, r.y + r.h / 2 - 7, 14, hot ? 0xffffffff : cell ? tones ((Color) r.view->route ()->presentation_info ().color () | 0xff).icon : 0x8a8a8aff, 0x262626ff);
 		}
 		fill_rect (cr, 0, r.y + r.h - 1, w, 1, 0x111111ff);
@@ -295,7 +309,7 @@ LoopGrid::paint (cairo_t* cr, double w, double h)
 	cairo_save (cr);
 	cairo_rectangle (cr, 0, sy, gw, scene_h);
 	cairo_clip (cr);
-	for (int k = (int) (_sx / cell_w); k < n_scenes && k * cell_w - _sx < gw; ++k) {
+	for (int k = std::max (0, (int) (_sx / cell_w)); k < n_scenes && k * cell_w - _sx < gw; ++k) {
 		const double x   = k * cell_w - _sx;
 		const bool   hot = _hover == Scene && _hover_col == k;
 		bool         on  = false;
@@ -308,6 +322,7 @@ LoopGrid::paint (cairo_t* cr, double w, double h)
 		text (cr, string_compose (_("Scene %1"), k + 1), x + 28, sy + 18.5, 11.5, 0xecececff, Left, 300, cell_w - 34);
 	}
 	cairo_restore (cr);
+	_sx = keep;
 	fill_rounded (cr, gw + 5, sy + 6, 24, 24, 5, _hover == StopAll ? 0x404040ff : 0x333333ff);
 	icon (cr, "parar", gw + 11, sy + 12, 12, 0xecececff, 0x333333ff);
 }
@@ -449,6 +464,9 @@ LoopGrid::on_motion_notify_event (GdkEventMotion* ev)
 {
 	const Part old = _hover;
 	_hover         = part_at (ev->x / scale (), ev->y / scale (), _hover_row, _hover_col);
+	const std::vector<Row> v = _hover == Divider ? rows () : std::vector<Row> ();
+	const bool             silent = _hover_row >= 0 && _hover_row < (int) v.size () && v[_hover_row].box && v[_hover_row].box->currently_playing ();
+	set_tip (_hover != Divider ? "" : silent ? _("A cell is playing: the regions of this track are silent. Click to hear them again.") : _("The regions of this track are heard."));
 	if (old != _hover) {
 		set_help (_hover == Scene ? _("Scene Trigger\nStarts all cells of the scene.") : _hover == Divider ? _("Track Activation\nStops the cell, and the regions of the track are heard again.") : _("Cell\nClick to start or stop the cell. Right-click for more options."));
 	}
@@ -469,7 +487,7 @@ bool
 LoopGrid::on_scroll_event (GdkEventScroll* ev)
 {
 	if (ev->direction == GDK_SCROLL_LEFT || ev->direction == GDK_SCROLL_RIGHT || (ev->state & GDK_SHIFT_MASK)) {
-		_sx += (ev->direction == GDK_SCROLL_LEFT || ev->direction == GDK_SCROLL_UP ? -1 : 1) * 46;
+		_end.scroll (_sx, (ev->direction == GDK_SCROLL_LEFT || ev->direction == GDK_SCROLL_UP ? -1 : 1) * 46, 0, n_scenes * cell_w - grid_w ());
 		queue_draw ();
 		return true;
 	}

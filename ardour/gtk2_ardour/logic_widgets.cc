@@ -172,6 +172,35 @@ icon (cairo_t* cr, char const* name, double x, double y, double size, Color fg, 
 }
 
 void
+metronome (cairo_t* cr, double x, double y, double size, Color fg, double fill, double side)
+{
+	static char const* const body = "M9.2 5.2L4 18.4C3.7 19.3 4.2 20.2 5.2 20.2L18.8 20.2C19.8 20.2 20.3 19.3 20 18.4L14.8 5.2C14.6 4.6 14.1 4.2 13.5 4.2L10.5 4.2C9.9 4.2 9.4 4.6 9.2 5.2Z";
+	auto faded = [fg] (double a) { return (fg & 0xffffff00) | (Color) rint ((fg & 0xff) * std::min (1., std::max (0., a))); };
+	cairo_save (cr);
+	cairo_translate (cr, x, y);
+	cairo_scale (cr, size / 24., size / 24.);
+	cairo_set_line_cap (cr, CAIRO_LINE_CAP_ROUND);
+	cairo_set_line_join (cr, CAIRO_LINE_JOIN_ROUND);
+	cairo_set_line_width (cr, 1.7);
+	cairo_new_path (cr);
+	run_path (cr, body);
+	set_color (cr, faded (fill));
+	cairo_fill_preserve (cr);
+	set_color (cr, fg);
+	cairo_stroke (cr);
+	run_path (cr, "M5.6 15.4L18.4 15.4");
+	cairo_stroke (cr);
+	/* the needle does not turn: one fades and the other appears */
+	run_path (cr, "M12.6 15L4 6.4");
+	set_color (cr, faded (1 - side));
+	cairo_stroke (cr);
+	run_path (cr, "M11.4 15L20 6.4");
+	set_color (cr, faded (side));
+	cairo_stroke (cr);
+	cairo_restore (cr);
+}
+
+void
 button_icon (cairo_t* cr, int w, int h, uint32_t color, void* name)
 {
 	const double s = std::min (w, h) * .82;
@@ -585,7 +614,7 @@ Group::push (Item const& i)
 int
 Group::add (std::string const& icon, std::string const& tip, std::function<void ()> clicked, Color on, double width)
 {
-	Item i { icon, "", tip, clicked, {}, {}, on, 0xecececff, 0xecececff, width, false, false, true, {}, {} };
+	Item i { icon, "", tip, clicked, {}, {}, on, 0xecececff, 0xecececff, width, false, false, true, {}, {}, {} };
 	if (_look == Segments) {
 		i.fg_on = 0xffffffff;
 	}
@@ -695,6 +724,12 @@ void
 Group::set_context (int n, std::function<void ()> f)
 {
 	_items[n].context = f;
+}
+
+void
+Group::set_painter (int n, std::function<void (cairo_t*, double, double, double, Color)> f)
+{
+	_items[n].painter = f;
 }
 
 int
@@ -816,7 +851,11 @@ Group::paint (cairo_t* cr, double w, double h)
 		} else {
 			const double all = isize + (i.arrow ? 17 : 0);
 			const double x   = l + (iw - all) * .5;
-			icon (cr, i.icon.c_str (), x, yc - isize * .5, isize, fg, bg);
+			if (i.painter) {
+				i.painter (cr, x, yc - isize * .5, isize, fg);
+			} else {
+				icon (cr, i.icon.c_str (), x, yc - isize * .5, isize, fg, bg);
+			}
 			if (i.arrow) {
 				icon (cr, "abajo", x + isize + 7, yc - 5, 10, fg, bg);
 			}
@@ -1397,6 +1436,77 @@ ask (Gtk::Widget& w, std::string const& title, std::string const& value, std::fu
 	w.get_window ()->get_origin (x, y);
 	asker->move (x + a.get_x (), y + a.get_y () + a.get_height ());
 	asker->present ();
+}
+
+/* ---- elastic ends ---- */
+
+static const double elastic_max = 90, elastic_tau = 62000; /* back in 0.4 s */
+
+Elastic::Elastic (std::function<void ()> redraw)
+	: _redraw (redraw)
+	, _v (0)
+	, _from (0)
+	, _t0 (0)
+{
+}
+
+Elastic::~Elastic ()
+{
+	_timer.disconnect ();
+}
+
+void
+Elastic::reset ()
+{
+	_timer.disconnect ();
+	_v = 0;
+}
+
+void
+Elastic::push (double d)
+{
+	const double room = 1 - std::min (1., fabs (_v) / elastic_max);
+	_v += d * (_v * d >= 0 ? .55 * room : 1);
+	_from = _v;
+	_t0   = g_get_monotonic_time () + 45000; /* waits for the next turn of the wheel */
+	if (!_timer.connected ()) {
+		_timer = Glib::signal_timeout ().connect (sigc::mem_fun (*this, &Elastic::step), 15);
+	}
+	_redraw ();
+}
+
+bool
+Elastic::step ()
+{
+	const double t = (g_get_monotonic_time () - _t0) / elastic_tau;
+	if (t <= 0) {
+		return true;
+	}
+	/* a spring without oscillation */
+	_v              = _from * exp (-t) * (1 + t);
+	const bool more = fabs (_v) > .3;
+	if (!more) {
+		_v = 0;
+	}
+	_redraw ();
+	return more;
+}
+
+void
+Elastic::scroll (double& pos, double d, double lo, double hi)
+{
+	hi = std::max (lo, hi);
+	if (_v * d < 0) {
+		/* first it gives back what it was stretched */
+		const double back = std::min (fabs (_v), fabs (d)) * (d < 0 ? -1 : 1);
+		push (back);
+		d -= back;
+	}
+	const double to = pos + d;
+	pos             = std::min (hi, std::max (lo, to));
+	if (fabs (to - pos) > .01) {
+		push (to - pos);
+	}
 }
 
 } // namespace Logic

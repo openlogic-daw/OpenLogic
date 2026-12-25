@@ -122,6 +122,9 @@ route_name (std::shared_ptr<ARDOUR::Route> r)
 }
 
 /** entry that opens another menu, returns that menu */
+/** the icons for a track, by kind */
+void icon_items (Gtk::Menu&, std::string const& now, std::function<void (std::string const&)> set);
+
 inline Gtk::Menu*
 submenu (Gtk::Menu& m, std::string const& label)
 {

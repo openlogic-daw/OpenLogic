@@ -1254,6 +1254,10 @@ private:
 	Temporal::timecnt_t total_dt (GdkEvent*) const;
 
 	std::vector<AutomationLine*> _dragged_lines;
+
+	/* OpenLogic: the point and its two segments are white */
+	void light (bool);
+	ArdourCanvas::PolyLine* _light = nullptr;
 };
 
 /** Gain or automation line drag */

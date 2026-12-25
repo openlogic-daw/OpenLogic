@@ -64,6 +64,7 @@ private:
 
 	Editor&                                    _editor;
 	double                                     _sx;
+	Elastic                                    _end;
 	Part                                       _hover;
 	int                                        _hover_row, _hover_col;
 	int                                        _q;

@@ -82,6 +82,7 @@ private:
 	Hit    at (double x, double y) const;
 	void   update ();
 	void   draw_slot (cairo_t*, double y, double w, std::string const&, Color bg, Color top, Color fg, bool hover, bool strike = false);
+	friend class MixerPanel;
 	void   draw_empty (cairo_t*, double y, double h, std::string const&, bool hover);
 	void   draw_fader (cairo_t*, double y);
 	void   help (Hit const&) const;
@@ -138,6 +139,9 @@ private:
 	Gtk::ScrolledWindow        _vscroll, _hscroll;
 	Gtk::HBox                  _row, _strips_box;
 	Painter                    _labels;
+	/** the level of every channel at a glance */
+	class Overview;
+	Overview*                  _overview;
 	std::vector<Strip*>        _strips;
 	int                        _nfx, _nsends;
 	View                       _view;

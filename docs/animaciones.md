@@ -2,6 +2,10 @@
 
 Manda lo **medido** en los vídeos del 24-12-2026 (`video-logic13.md`). Lo que no se ve en ellos sigue a criterio propio y va marcado.
 
+## Cambio decidido el 25-12-2026 (hecho)
+
+El usuario quiere **menús y rebotes como en el iPad**. Para ellos mandan los tiempos de `logic-ipad.md`, «Animaciones medidas», y no las reglas 1 y 2 ni las filas de menús de la tabla. Todo lo demás sigue igual. Hecho así: el menú abre con un rebote de unos 290 ms y cierra en 110 ms; el panel inferior se desliza en 250 ms.
+
 ## Reglas
 
 1. **Logic casi no anima.** Lo que cambia la distribución de la ventana lo hace en un fotograma, sin deslizarse.

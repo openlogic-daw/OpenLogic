@@ -1675,7 +1675,8 @@ void
 ARDOUR_UI::transport_goto_zero ()
 {
 	if (_session) {
-		_session->request_locate (0);
+		/* OpenLogic: it goes on playing, as in Logic */
+		_session->request_locate (0, false, _session->transport_state_rolling () ? MustRoll : RollIfAppropriate);
 
 		/* force displayed area in editor to start no matter
 		   what "follow playhead" setting is.

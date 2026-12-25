@@ -274,7 +274,7 @@ poll (Editor& e)
 	const bool now = s->actively_recording ();
 	if (now && !was_recording) {
 		before.clear ();
-		for (auto const& r : *s->get_tracks ()) {
+		for (auto const& r : held (s->get_tracks ())) {
 			std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (r);
 			if (t && t->rec_enable_control ()->get_value () > 0 && t->playlist ()) {
 				std::set<PBD::ID>& ids = before[t->id ()];

@@ -287,7 +287,8 @@ TracksBar::update ()
 			first  = false;
 		}
 		for (auto const& c : r->get_child_list ()) {
-			automation = automation || !c->hidden ();
+			/* takes are children too */
+			automation = automation || (!c->hidden () && std::dynamic_pointer_cast<AutomationTimeAxisView> (c));
 		}
 	}
 	_auto->set_active (0, automation);
@@ -363,6 +364,12 @@ TracksBar::view_menu ()
 	action_item (*m, "Editor", "toggle-all-existing-automation", _auto->get_active (0) ? _("Hide Automation") : _("Show Automation"));
 	separator (*m);
 	check_item (*m, _("Catch Playhead"), _editor.follow_playhead (), [this] () { _editor.toggle_follow_playhead (); });
+	check_item (*m, _("Scroll in Play"), _editor.stationary_playhead (), [this] () {
+		_editor.toggle_stationary_playhead ();
+		if (_editor.stationary_playhead () && !_editor.follow_playhead ()) {
+			_editor.toggle_follow_playhead ();
+		}
+	});
 	_menus->menu_below (*m, _menus->left_of (2));
 }
 
@@ -1531,6 +1538,20 @@ Header::update ()
 	}
 	const double l = db <= -60 ? 0 : std::min (1., (db + 60) / 60);
 	_level         = std::max (l, _level - .02);
+
+	/* the regions are grey while they are not heard */
+	const bool silent = r->mute_control ()->muted () || r->muted_by_others_soloing () || (r->triggerbox () && r->triggerbox ()->currently_playing ());
+	if (silent != _silent) {
+		_silent = silent;
+		if (_view.view ()) {
+			_view.view ()->foreach_regionview ([this] (RegionView* v) {
+				v->set_color (Gtkmm2ext::gdk_color_to_rgba (_view.color ()));
+				if (v->get_canvas_frame ()) {
+					v->get_canvas_frame ()->redraw ();
+				}
+			});
+		}
+	}
 
 	const bool rolling = r->session ().actively_recording ();
 	size_t     h       = 0;

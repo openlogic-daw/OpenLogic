@@ -1752,14 +1752,8 @@ Editor::region_selection_changed ()
 void
 Editor::maybe_edit_region_in_bottom_pane (RegionView&)
 {
-	switch (UIConfiguration::instance().get_region_edit_disposition()) {
-	case OpenBottomPane:
-		show_att_bottom (true);
-		break;
-	default:
-		/* we're good: if it's visible, it's visible */
-		break;
-	}
+	/* OpenLogic: a click only selects, the panel is opened by a double click
+	 * (edit_region) or by its button */
 }
 
 void

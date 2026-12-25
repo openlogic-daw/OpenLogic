@@ -114,7 +114,7 @@ This mode provides many different operations on both regions and control points,
 @trans|Transport/Record|<@PRIMARY@><@SECONDARY@>r|arm global record
 @trans|Transport/Loop|c|cycle mode
 @gmode|Transport/ToggleClick|k|metronome click
-@movp|Transport/GotoStart|Return|go to beginning
+@movp|Transport/GotoZero|Return|go to beginning
 @trans|Transport/RecordCountIn|<@TERTIARY@>k|record with count-in
 @movp|Common/playhead-backward-to-grid|comma|rewind
 @movp|Common/playhead-forward-to-grid|period|forward

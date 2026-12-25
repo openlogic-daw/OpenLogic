@@ -380,7 +380,7 @@ public:
 				_device_out = b->output_device_name ();
 			}
 		}
-		for (auto const& r : *e.session ()->get_routes ()) {
+		for (auto const& r : held (e.session ()->get_routes ())) {
 			if (r->presentation_info ().flags () & PresentationInfo::AudioBus) {
 				_busses.push_back (r);
 			}

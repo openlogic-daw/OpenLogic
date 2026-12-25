@@ -5395,8 +5395,10 @@ Editor::super_rapid_screen_update ()
 	/* snapped cursor stuff (the snapped_cursor shows where an operation is going to occur) */
 	bool ignored;
 	MusicSample where (sample, 0);
-	if (true /* OpenLogic: Logic has no line that follows the pointer */) {
-		_snapped_cursor->hide ();
+	if (true /* OpenLogic: a line only while something is dragged that needs it */) {
+		if (!_drags->active () && !_logic_drop_guide) {
+			_snapped_cursor->hide ();
+		}
 	} else if (_edit_point == EditAtPlayhead && !_dragging_playhead) {
 		/* EditAtPlayhead does not snap */
 	} else if (_edit_point == EditAtSelectedMarker) {
@@ -5472,7 +5474,8 @@ Editor::super_rapid_screen_update ()
 		reset_x_origin_to_follow_playhead ();
 	} else {
 		samplepos_t const sample = _playhead_cursor->current_sample ();
-		double target = ((double)sample - (double)current_page_samples() / 2.0);
+		/* OpenLogic: the playhead stays at a third of the page */
+		double target = ((double)sample - (double)current_page_samples() / 3.0);
 		if (target <= 0.0) {
 			target = 0.0;
 		}

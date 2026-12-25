@@ -62,6 +62,7 @@
 #include "editor_vsummary.h"
 #include "video_timeline.h"
 #include "keyboard.h"
+#include "logic_glass.h"
 #include "editor_cursors.h"
 #include "mouse_cursors.h"
 #include "note_base.h"
@@ -279,6 +280,10 @@ Editor::initialize_canvas ()
 	_track_canvas->signal_button_press_event().connect (sigc::mem_fun (*this, &Editor::track_canvas_button_press_event));
 	_track_canvas->signal_button_release_event().connect (sigc::mem_fun (*this, &Editor::track_canvas_button_release_event));
 	_track_canvas->signal_drag_motion().connect (sigc::mem_fun (*this, &Editor::track_canvas_drag_motion));
+	_track_canvas->signal_drag_leave().connect (sigc::mem_fun (*this, &Editor::logic_drop_leave));
+	_track_canvas->signal_realize().connect ([this] () {
+		Logic::watch_files (GTK_WIDGET (_track_canvas->gobj ()), [this] (int x, int y) { logic_drop_guide (x, y); }, [this] () { logic_drop_leave (Glib::RefPtr<Gdk::DragContext> (), 0); });
+	});
 	_track_canvas->signal_key_press_event().connect (sigc::mem_fun (*this, &Editor::track_canvas_key_press));
 	_track_canvas->signal_key_release_event().connect (sigc::mem_fun (*this, &Editor::track_canvas_key_release));
 

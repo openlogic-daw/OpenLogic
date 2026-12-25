@@ -891,12 +891,13 @@ EditorsPanel::EditorsPanel (Editor& e)
 	}
 	_tabs.Chosen.connect ([this] (int i) { show_page (pages ()[i]); });
 	_roll.ToPattern.connect (sigc::mem_fun (*this, &EditorsPanel::to_pattern));
+	_roll.grid ().Created.connect ([this] (std::shared_ptr<MidiRegion> r, std::shared_ptr<MidiTrack> t) { show_midi (r, t); });
 	_tabs.set_no_show_all ();
 	_info.set_no_show_all ();
 	_wave.set_no_show_all ();
 	_empty.set_no_show_all ();
 	_empty.show ();
-	_timer = Timers::rapid_connect (sigc::mem_fun (*this, &EditorsPanel::poll));
+	_timer = Timers::super_rapid_connect (sigc::mem_fun (*this, &EditorsPanel::poll));
 }
 
 EditorsPanel::~EditorsPanel ()
@@ -922,6 +923,9 @@ EditorsPanel::pages () const
 {
 	switch (_mode) {
 		case Midi:
+			if (_region.expired ()) {
+				return { Roll }; /* a track without regions */
+			}
 			return { Roll, Notation, Steps, Tempo };
 		case Pattern:
 			return { Steps, Roll, Notation };
@@ -986,6 +990,21 @@ EditorsPanel::to_pattern ()
 	}
 }
 
+/** @p r may be null: the first note makes the region */
+void
+EditorsPanel::show_midi (std::shared_ptr<MidiRegion> r, std::shared_ptr<MidiTrack> t)
+{
+	_region = r;
+	_track  = t;
+	_state  = 0;
+	_peaks.clear ();
+	_roll.set_region (r, t);
+	_steps.set_region (r, t);
+	_score.set_region (r, t);
+	_tempo.set_region (r);
+	show_mode (r && StepGrid::is_pattern (r) ? Pattern : Midi);
+}
+
 void
 EditorsPanel::poll ()
 {
@@ -999,8 +1018,15 @@ EditorsPanel::poll ()
 	if (!rs.empty ()) {
 		rv = rs.back ();
 	}
-	if (r && !r->playlist ()) {
-		r.reset (); /* it was deleted */
+	if (r) {
+		std::shared_ptr<Playlist> const pl = r->playlist ();
+		std::shared_ptr<RegionList> const all = pl ? pl->region_list () : std::shared_ptr<RegionList> ();
+		if (!all || std::find (all->begin (), all->end (), r) == all->end ()) {
+			/* it was deleted, or its creation was undone */
+			r.reset ();
+			_region.reset ();
+			_track.reset ();
+		}
 	}
 
 	if (rv && rv->region () != r) {
@@ -1012,18 +1038,33 @@ EditorsPanel::poll ()
 			std::shared_ptr<MidiTrack>  mt = std::dynamic_pointer_cast<MidiTrack> (m->midi_view ()->track ());
 			std::shared_ptr<MidiRegion> mr = std::dynamic_pointer_cast<MidiRegion> (r);
 			if (mt && mr) {
-				_roll.set_region (mr, mt);
-				_steps.set_region (mr, mt);
-				_score.set_region (mr, mt);
-				_tempo.set_region (r);
-				show_mode (StepGrid::is_pattern (mr) ? Pattern : Midi);
+				show_midi (mr, mt);
 			}
 		} else {
+			_track.reset ();
 			_tempo.set_region (r);
 			show_mode (Audio);
 		}
-	} else if (!r && _mode != Empty) {
-		show_mode (Empty);
+	} else if (!rv) {
+		/* no region is selected: the MIDI track that is, with the region at the
+		 * playhead or the first one. If there is none, an empty Piano Roll */
+		RouteTimeAxisView* const   v = _editor.get_selection ().tracks.empty () ? 0 : selected_track (_editor);
+		std::shared_ptr<MidiTrack> t = v ? std::dynamic_pointer_cast<MidiTrack> (v->route ()) : std::shared_ptr<MidiTrack> ();
+		if (t && t->playlist () && (!r || t != _track.lock ())) {
+			std::shared_ptr<MidiRegion> m;
+			const timepos_t             now (_session->transport_sample ());
+			for (auto const& i : held (t->playlist ()->region_list ())) {
+				std::shared_ptr<MidiRegion> k = std::dynamic_pointer_cast<MidiRegion> (i);
+				if (k && (!m || k->covers (now) || (!m->covers (now) && k->position () < m->position ()))) {
+					m = k;
+				}
+			}
+			if (_mode == Empty || _mode == Audio || t != _track.lock () || m != r) {
+				show_midi (m, t);
+			}
+		} else if (!t && !r && _mode != Empty) {
+			show_mode (Empty);
+		}
 	}
 
 	if (_mode != Empty) {
@@ -1086,7 +1127,7 @@ EditorsPanel::paint_empty (cairo_t* cr, double w, double h)
 	fill_rect (cr, 0, 0, w, h, 0x222222ff);
 	fill_rect (cr, 0, 0, w, 1, 0x0a0a0aff);
 	icon (cr, "lapiz", w / 2 - 17, h / 2 - 32, 34, 0x7d7d7dff);
-	text (cr, _("Double-click a region to edit it here"), w / 2, h / 2 + 24, 14, 0x7d7d7dff, Center);
+	text (cr, _("Select an instrument track, or double-click a region to edit it here"), w / 2, h / 2 + 24, 14, 0x7d7d7dff, Center);
 }
 
 void

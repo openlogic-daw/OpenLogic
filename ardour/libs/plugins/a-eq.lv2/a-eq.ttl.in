@@ -303,6 +303,94 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Audio Output 1" ;
     ] ;
 
+    lv2:port [
+        a lv2:InputPort, lv2:ControlPort ;
+        lv2:index 26 ;
+        lv2:name "Low Cut" ;
+        lv2:symbol "lcon" ;
+        lv2:default 0 ;
+        lv2:minimum 0 ;
+        lv2:maximum 1 ;
+        lv2:portProperty lv2:integer, lv2:toggled ;
+    ] ;
+
+    lv2:port [
+        a lv2:InputPort, lv2:ControlPort ;
+        lv2:index 27 ;
+        lv2:name "Frequency LC" ;
+        lv2:symbol "lcfreq" ;
+        lv2:default 30.0 ;
+        lv2:minimum 20.0 ;
+        lv2:maximum 20000.0 ;
+        unit:unit unit:hz0 ;
+        lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ;
+    ] ;
+
+    lv2:port [
+        a lv2:InputPort, lv2:ControlPort ;
+        lv2:index 28 ;
+        lv2:name "Q LC" ;
+        lv2:symbol "lcq" ;
+        lv2:default 0.71 ;
+        lv2:minimum 0.1 ;
+        lv2:maximum 10.0 ;
+    ] ;
+
+    lv2:port [
+        a lv2:InputPort, lv2:ControlPort ;
+        lv2:index 29 ;
+        lv2:name "Order LC" ;
+        lv2:symbol "lcorder" ;
+        lv2:default 2 ;
+        lv2:minimum 1 ;
+        lv2:maximum 4 ;
+        lv2:portProperty lv2:integer ;
+    ] ;
+
+    lv2:port [
+        a lv2:InputPort, lv2:ControlPort ;
+        lv2:index 30 ;
+        lv2:name "High Cut" ;
+        lv2:symbol "hcon" ;
+        lv2:default 0 ;
+        lv2:minimum 0 ;
+        lv2:maximum 1 ;
+        lv2:portProperty lv2:integer, lv2:toggled ;
+    ] ;
+
+    lv2:port [
+        a lv2:InputPort, lv2:ControlPort ;
+        lv2:index 31 ;
+        lv2:name "Frequency HC" ;
+        lv2:symbol "hcfreq" ;
+        lv2:default 17000.0 ;
+        lv2:minimum 20.0 ;
+        lv2:maximum 20000.0 ;
+        unit:unit unit:hz0 ;
+        lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ;
+    ] ;
+
+    lv2:port [
+        a lv2:InputPort, lv2:ControlPort ;
+        lv2:index 32 ;
+        lv2:name "Q HC" ;
+        lv2:symbol "hcq" ;
+        lv2:default 0.71 ;
+        lv2:minimum 0.1 ;
+        lv2:maximum 10.0 ;
+    ] ;
+
+    lv2:port [
+        a lv2:InputPort, lv2:ControlPort ;
+        lv2:index 33 ;
+        lv2:name "Order HC" ;
+        lv2:symbol "hcorder" ;
+        lv2:default 2 ;
+        lv2:minimum 1 ;
+        lv2:maximum 4 ;
+        lv2:portProperty lv2:integer ;
+    ] ;
+
     rdfs:comment """
 A basic 4 band EQ.
 """ ;

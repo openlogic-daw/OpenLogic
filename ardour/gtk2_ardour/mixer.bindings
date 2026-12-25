@@ -21,7 +21,7 @@
    <Binding key="Secondary-Down" action="Mixer/select-next-stripable" group="Window Visibility"/>
    <Binding key="Secondary-Up" action="Mixer/select-prev-stripable" group="Window Visibility"/>
 
-   <Binding key="Return" action="Transport/GotoStart" group="Playhead to Start Marker"/>
+   <Binding key="Return" action="Transport/GotoZero" group="Playhead to Start Marker"/>
 
    <Binding key="Tertiary-l" action="Mixer/ToggleMixerList" group="Window Visibility"/>
    <Binding key="Tertiary-v" action="Mixer/ToggleVCAPane" group="Window Visibility"/>

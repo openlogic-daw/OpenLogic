@@ -567,6 +567,9 @@ draw_eq (cairo_t* cr, double x, double y, double w, double h, std::shared_ptr<Pr
 		double f, g;
 	};
 	std::vector<Band>             bands;
+	struct {
+		double f, on, order;
+	} cuts[2] = { { 0, 0, 1 }, { 1, 0, 1 } };
 	std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (p);
 	if (pi) {
 		std::shared_ptr<Plugin>       plug = pi->plugin ();
@@ -578,6 +581,13 @@ draw_eq (cairo_t* cr, double x, double y, double w, double h, std::shared_ptr<Pr
 			}
 			std::string l = d.label;
 			std::transform (l.begin (), l.end (), l.begin (), [] (unsigned char c) { return std::tolower (c); });
+			for (int k = 0; k < 2; ++k) {
+				if (l == (k ? "high cut" : "low cut")) {
+					cuts[k].on = plug->get_parameter (i);
+				} else if (l == (k ? "order hc" : "order lc")) {
+					cuts[k].order = plug->get_parameter (i);
+				}
+			}
 			for (char const* k : { "frequency", "freq", "gain" }) {
 				const std::string::size_type at = l.find (k);
 				if (at != std::string::npos) {
@@ -594,6 +604,14 @@ draw_eq (cairo_t* cr, double x, double y, double w, double h, std::shared_ptr<Pr
 				bands.push_back ({ log (f.second / 20) / log (1000.), g->second });
 			}
 		}
+		for (int i = 0; i < 2; ++i) {
+			auto f = freqs.find (i ? "hc" : "lc");
+			if (f != freqs.end () && f->second > 0 && cuts[i].on > 0) {
+				cuts[i].f = log (f->second / 20) / log (1000.);
+			} else {
+				cuts[i].on = 0;
+			}
+		}
 	}
 	auto curve = [&] () {
 		for (int i = 0; i <= 40; ++i) {
@@ -601,6 +619,12 @@ draw_eq (cairo_t* cr, double x, double y, double w, double h, std::shared_ptr<Pr
 			double       g = 0;
 			for (Band const& b : bands) {
 				g += b.g * exp (-pow (u - b.f, 2) / .008);
+			}
+			for (int k = 0; k < 2; ++k) {
+				if (cuts[k].on > 0) {
+					/* octaves beyond the frequency */
+					g -= 12 * cuts[k].order * std::max (0., (k ? u - cuts[k].f : cuts[k].f - u) * log2 (1000.));
+				}
 			}
 			const double yy = y + h / 2 - std::min (18., std::max (-18., g)) / 18 * h / 2;
 			i ? cairo_line_to (cr, x + u * w, yy) : cairo_move_to (cr, x, yy);
@@ -1373,6 +1397,78 @@ paint_labels (cairo_t* cr, double w, double h, int fx, int sends)
 	put (r.name + 13, _("Name"));
 }
 
+class MixerPanel::Overview : public Area
+{
+public:
+	Overview (MixerPanel& p)
+		: Area (-1, 34)
+		, _p (p)
+		, _state (0)
+	{
+		_timer = Timers::super_rapid_connect ([this] () {
+			if (!get_mapped ()) {
+				return;
+			}
+			size_t h = _p._strips.size ();
+			for (Strip* s : _p._strips) {
+				mix (h, (int) rint (meter_pos (std::max (s->_level[0], s->_level[1])) * 26 * scale ()));
+				mix (h, s->route () && s->route ()->is_selected ());
+			}
+			mix (h, _p._hscroll.get_hadjustment ()->get_value ());
+			mix (h, _p._hscroll.get_hadjustment ()->get_page_size ());
+			if (h != _state) {
+				_state = h;
+				queue_draw ();
+			}
+		});
+	}
+	~Overview () { _timer.disconnect (); }
+
+private:
+	double each () const { return std::min (14., (design_width () - 16) / std::max<size_t> (1, _p._strips.size ())); }
+	void   paint (cairo_t* cr, double w, double h)
+	{
+		const double     e = each ();
+		Gtk::Adjustment* a = _p._hscroll.get_hadjustment ();
+		fill_rect (cr, 0, 0, w, h, 0x1c1c1cff);
+		fill_rect (cr, 0, h - 1, w, 1, 0x0a0a0aff);
+		if (a->get_upper () > a->get_page_size () + 1) {
+			/* what is seen below */
+			const double all = e * _p._strips.size ();
+			fill_rounded (cr, 8 + a->get_value () / a->get_upper () * all - 1, 2, a->get_page_size () / a->get_upper () * all + 2, h - 5, 4, 0xffffff1c);
+		}
+		for (size_t i = 0; i < _p._strips.size (); ++i) {
+			Strip const* s = _p._strips[i];
+			if (!s->route ()) {
+				continue;
+			}
+			const double x = 8 + i * e, b = std::max (1.5, (e - 3) / 2);
+			for (int c = 0; c < 2; ++c) {
+				const double l = meter_pos (s->_level[c]) * 26;
+				fill_rect (cr, x + c * (b + .5), 4, b, 26, s->route ()->is_selected () ? 0x3d3d3dff : 0x0c0c0cff);
+				fill_rect (cr, x + c * (b + .5), 30 - l, b, l, s->_level[c] > 0 ? 0xe5453bff : s->_level[c] > -6 ? 0xe3cf3cff : 0x3fae5fff);
+			}
+		}
+	}
+	bool on_button_press_event (GdkEventButton* ev)
+	{
+		const int        i = (int) floor ((ev->x / scale () - 8) / each ());
+		Gtk::Adjustment* a = _p._hscroll.get_hadjustment ();
+		if (ev->button == 1 && i >= 0 && i < (int) _p._strips.size ()) {
+			const double at = a->get_upper () * (i + .5) / _p._strips.size () - a->get_page_size () / 2;
+			a->set_value (std::max (0., std::min (a->get_upper () - a->get_page_size (), at)));
+			if (_p._strips[i]->route ()) {
+				_p._session->selection ().select_stripable_and_maybe_group (_p._strips[i]->route (), SelectionSet, false, true);
+			}
+		}
+		return true;
+	}
+
+	MixerPanel&      _p;
+	size_t           _state;
+	sigc::connection _timer;
+};
+
 MixerPanel::MixerPanel ()
 	: _bar (bar_h, 12, 12, 9)
 	, _labels (labels_w, 100, [this] (cairo_t* cr, double w, double h) { paint_labels (cr, w, h, _nfx, _nsends); })
@@ -1445,7 +1541,9 @@ MixerPanel::MixerPanel ()
 		}
 	}, *this));
 
+	_overview = Gtk::manage (new Overview (*this));
 	pack_start (_bar, false, false);
+	pack_start (*_overview, false, false);
 	pack_start (_vscroll, true, true);
 	show_all ();
 	_timer = Timers::rapid_connect (sigc::mem_fun (*this, &MixerPanel::update));
@@ -1626,6 +1724,8 @@ MixerPanel::view_menu ()
 			update ();
 		});
 	}
+	separator (*m);
+	check_item (*m, _("Level Overview"), _overview->get_visible (), [this] () { _overview->get_visible () ? _overview->hide () : _overview->show (); });
 	_menus->menu_below (*m, _menus->left_of (2));
 }
 

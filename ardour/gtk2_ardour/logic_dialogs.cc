@@ -328,6 +328,23 @@ Sheet::~Sheet ()
 {
 }
 
+/** GDK makes every popup topmost, but not a dialog: without this the veil may
+ * end up over its own sheet and take all the clicks. */
+static void
+veil_below (Gtk::Window& veil, Gtk::Window& sheet)
+{
+#ifdef PLATFORM_WINDOWS
+	HWND       v     = (HWND) GDK_WINDOW_HWND (gtk_widget_get_window (GTK_WIDGET (veil.gobj ())));
+	HWND       s     = (HWND) GDK_WINDOW_HWND (gtk_widget_get_window (GTK_WIDGET (sheet.gobj ())));
+	const UINT flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+	SetWindowPos (v, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+	SetWindowPos (s, HWND_TOP, 0, 0, 0, 0, flags);
+	SetWindowPos (v, s, 0, 0, 0, 0, flags | SWP_NOOWNERZORDER);
+#else
+	sheet.get_window ()->raise ();
+#endif
+}
+
 int
 Sheet::run ()
 {
@@ -354,7 +371,10 @@ Sheet::run ()
 	_veil->set_opacity (0);
 	show ();
 	move (at_x, at_y);
+	veil_below (*_veil, *this);
 	fade (0, 1, 170);
+	/* the main window may have been still settling after loading a project */
+	veil_below (*_veil, *this);
 	const int r = Gtk::Dialog::run ();
 	fade (1, 0, 230);
 	hide ();
@@ -576,7 +596,7 @@ create_tracks (Editor& e, TrackKind kind, uint32_t n, PluginInfoPtr const* instr
 		}
 	}
 	int inst = 0, audio = 0, bus = 0;
-	for (auto const& r : *s->get_routes ()) {
+	for (auto const& r : held (s->get_routes ())) {
 		std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (r);
 		if (!t) {
 			bus += !r->is_singleton ();
@@ -872,7 +892,7 @@ bounce_dialog (Editor& e)
 		b = loop->end ();
 	} else {
 		samplepos_t last = 0;
-		for (auto const& r : *s->get_tracks ()) {
+		for (auto const& r : held (s->get_tracks ())) {
 			if (std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (r)) {
 				if (t->playlist () && !t->playlist ()->empty ()) {
 					last = std::max (last, t->playlist ()->get_extent ().second.samples ());

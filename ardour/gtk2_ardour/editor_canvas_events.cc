@@ -57,6 +57,7 @@
 #include "editor_automation_line.h"
 #include "midi_automation_line.h"
 #include "control_point.h"
+#include "editor_cursors.h"
 #include "editor_drag.h"
 #include "midi_time_axis.h"
 #include "editor_regions.h"
@@ -1332,10 +1333,12 @@ Editor::track_canvas_drag_motion (Glib::RefPtr<Gdk::DragContext> const& context,
 	/* assume we're dragging with button 1 */
 	event.motion.state = Gdk::BUTTON1_MASK;
 
-	(void) window_event_sample (&event, &px, &py);
+	timepos_t where (window_event_sample (&event, &px, &py));
 
 	std::pair<TimeAxisView*, int> const tv = trackview_by_y_position (py, false);
 	bool can_drop = false;
+
+	logic_drop_guide (x, y);
 
 	if (tv.first != 0) {
 
@@ -1391,6 +1394,36 @@ Editor::track_canvas_drag_motion (Glib::RefPtr<Gdk::DragContext> const& context,
 	/* no drop here */
 	context->drag_status (Gdk::DragAction (0), time);
 	return false;
+}
+
+/** OpenLogic: a line and a tag where the file would start */
+void
+Editor::logic_drop_guide (int x, int y)
+{
+	if (!_session) {
+		return;
+	}
+	GdkEvent event;
+	double   px, py;
+	event.type         = GDK_MOTION_NOTIFY;
+	event.motion.x     = x;
+	event.motion.y     = y;
+	event.motion.state = Gdk::BUTTON1_MASK;
+	timepos_t where (window_event_sample (&event, &px, &py));
+	snap_to (where);
+	_logic_drop_guide = true;
+	_snapped_cursor->set_position (where.samples ());
+	_snapped_cursor->show ();
+	_verbose_cursor->set_time (where.samples ());
+	_verbose_cursor->show ();
+}
+
+void
+Editor::logic_drop_leave (Glib::RefPtr<Gdk::DragContext> const&, guint)
+{
+	_logic_drop_guide = false;
+	_snapped_cursor->hide ();
+	_verbose_cursor->hide ();
 }
 
 void

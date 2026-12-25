@@ -24,6 +24,21 @@
 
 namespace Logic {
 
+/** A list that is returned by value, alive for the whole loop:
+ * for (x : *f ()) destroys it before the first turn */
+template<typename T> struct Held
+{
+	std::shared_ptr<T> list;
+	auto begin () const { return list->begin (); }
+	auto end () const { return list->end (); }
+};
+
+template<typename T> Held<T>
+held (std::shared_ptr<T> p)
+{
+	return Held<T> { p };
+}
+
 typedef Gtkmm2ext::Color Color; /* 0xRRGGBBAA */
 
 /** ui-scale, never below 1 */
@@ -40,6 +55,9 @@ void fill_rounded (cairo_t*, double x, double y, double w, double h, double r, C
  * @p stroke overrides the width of the lines (in 24ths of the size). */
 void icon (cairo_t*, char const* name, double x, double y, double size, Color fg, Color hole = 0x222222ff, double stroke = 0, double degrees = 0);
 bool have_icon (char const* name);
+/** The metronome of the control bar. @p fill 0..1 is the light of the beat,
+ * @p side goes from 0 (needle at the left) to 1 (right) */
+void metronome (cairo_t*, double x, double y, double size, Color fg, double fill, double side);
 
 /** For ArdourButton::set_icon(); @p name is a static string */
 void button_icon (cairo_t*, int w, int h, uint32_t color, void* name);
@@ -115,6 +133,27 @@ private:
 
 class Bar;
 
+/** What a list gives way when it is pulled beyond its end: less and less, and
+ * it comes back by itself, as on the iPad (docs/logic-ipad.md) */
+class Elastic
+{
+public:
+	Elastic (std::function<void ()> redraw);
+	~Elastic ();
+	void   push (double); ///< design pixels, positive: beyond the end
+	double value () const { return _v; }
+	void   reset ();
+	/** moves @p pos by @p d within the limits, the rest goes to the elastic */
+	void   scroll (double& pos, double d, double lo, double hi);
+
+private:
+	bool step ();
+	std::function<void ()> _redraw;
+	double                 _v, _from;
+	gint64                 _t0;
+	sigc::connection       _timer;
+};
+
 /** Something that lives in a Bar. Coordinates are relative to the piece. */
 class Piece
 {
@@ -176,6 +215,8 @@ public:
 	void set_arrow (int, bool);
 	/** right button */
 	void set_context (int, std::function<void ()>);
+	/** paints the icon of a button: x, y, size and colour */
+	void set_painter (int, std::function<void (cairo_t*, double, double, double, Color)>);
 	double left_of (int) const;
 
 	double width () const;
@@ -195,6 +236,7 @@ private:
 		double                    width;
 		bool                      active, arrow, enabled;
 		sigc::connection          c1, c2;
+		std::function<void (cairo_t*, double, double, double, Color)> painter;
 	};
 
 	int    push (Item const&);

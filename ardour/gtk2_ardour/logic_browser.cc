@@ -59,6 +59,7 @@ RowList::RowList (double rh)
 	, _top (0)
 	, _count (0)
 	, _hover (-1)
+	, _end ([this] () { queue_draw (); })
 {
 }
 
@@ -95,13 +96,16 @@ RowList::paint (cairo_t* cr, double w, double h)
 		text (cr, _message, w / 2, 32, 13, 0x7d7d7dff, Center);
 		return;
 	}
-	for (int i = (int) (_top / _rh); i < _count && i * _rh < _top + h; ++i) {
+	const double keep = _top;
+	_top += _end.value ();
+	for (int i = std::max (0, (int) (_top / _rh)); i < _count && i * _rh < _top + h; ++i) {
 		cairo_save (cr);
 		cairo_rectangle (cr, 0, i * _rh - _top, w, _rh);
 		cairo_clip (cr);
 		paint_row (cr, i, i * _rh - _top, w, i == _hover);
 		cairo_restore (cr);
 	}
+	_top = keep;
 	if (_count * _rh > h) {
 		const double l = std::max (24., h * h / (_count * _rh));
 		fill_rounded (cr, w - 9, 2 + (h - 4 - l) * _top / (_count * _rh - h), 6, l, 3, 0xffffff38);
@@ -145,7 +149,7 @@ RowList::on_leave_notify_event (GdkEventCrossing*)
 bool
 RowList::on_scroll_event (GdkEventScroll* ev)
 {
-	_top += (ev->direction == GDK_SCROLL_UP ? -1 : ev->direction == GDK_SCROLL_DOWN ? 1 : 0) * 60;
+	_end.scroll (_top, (ev->direction == GDK_SCROLL_UP ? -1 : ev->direction == GDK_SCROLL_DOWN ? 1 : 0) * 60, 0, _count * _rh - design_height ());
 	clamp (design_height ());
 	queue_draw ();
 	return true;

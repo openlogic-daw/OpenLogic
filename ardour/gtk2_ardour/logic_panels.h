@@ -153,6 +153,7 @@ public:
 	~EditorsPanel ();
 
 	void set_session (ARDOUR::Session*);
+	void reveal () { _roll.reveal (); }
 
 private:
 	enum Mode { Empty, Midi, Pattern, Audio };
@@ -162,6 +163,7 @@ private:
 	void show_mode (Mode, int page = -1);
 	void show_page (Page);
 	void to_pattern ();
+	void show_midi (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
 	std::vector<Page> pages () const;
 	void paint_info (cairo_t*, double, double);
 	void paint_wave (cairo_t*, double, double);
@@ -178,6 +180,7 @@ private:
 	Mode                                  _mode;
 	Page                                  _page;
 	std::weak_ptr<ARDOUR::Region>         _region;
+	std::weak_ptr<ARDOUR::MidiTrack>      _track;
 	std::vector<std::vector<float> >      _peaks;
 	size_t                                _state;
 	int                                   _head;

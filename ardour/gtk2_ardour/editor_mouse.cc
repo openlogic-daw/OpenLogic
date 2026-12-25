@@ -75,6 +75,7 @@
 #include "selection.h"
 #include "keyboard.h"
 #include "logic_editors.h"
+#include "logic_panels.h"
 #include "editing.h"
 #include "rgb_macros.h"
 #include "editor_drag.h"
@@ -1546,7 +1547,10 @@ Editor::button_release_handler (ArdourCanvas::Item* item, GdkEvent* event, ItemT
 	if (!_drags->active () && Keyboard::is_edit_event (&event->button)) {
 		switch (item_type) {
 		case RegionItem:
-			edit_region_in_dedicated_window ();
+			/* OpenLogic: the editors of the main window */
+			if (clicked_regionview) {
+				edit_region (clicked_regionview);
+			}
 			break;
 		case TempoMarkerItem: {
 			ArdourMarker* marker;
@@ -1966,14 +1970,11 @@ Editor::edit_region (RegionView* rv)
 		maybe_edit_region_in_bottom_pane (*rv);
 		break;
 	case Editing::OpenBottomPane:
-		if (!att_bottom_visible()) {
-			Glib::RefPtr<Gtk::Action> act = bottom_attachment_button.get_related_action();
-			Glib::RefPtr<Gtk::ToggleAction> tact = Glib::RefPtr<Gtk::ToggleAction>::cast_dynamic(act);
-			if (tact) {
-				tact->set_active (true);
-			}
+		/* OpenLogic: the editors, also when the Mixer was there */
+		if (!logic_editors_shown ()) {
+			logic_toggle_bottom (LogicEditors);
 		}
-		maybe_edit_region_in_bottom_pane (*rv);
+		_logic_editors->reveal ();
 		break;
 	case Editing::PreferBottomPane:
 		if (att_bottom_visible()) {

@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,9 @@
 
 #ifdef PLATFORM_WINDOWS
 #include <ydk/gdkwin32.h>
+#include <ole2.h>
+#include <shellapi.h>
+#include <shlobj.h>
 #endif
 
 #include "logic_glass.h"
@@ -249,29 +253,505 @@ static gboolean (*menu_press_0) (GtkWidget*, GdkEventButton*)   = 0;
 static gboolean (*menu_release_0) (GtkWidget*, GdkEventButton*) = 0;
 static gboolean (*menu_key_0) (GtkWidget*, GdkEventKey*)        = 0;
 
-/* ---- closing ---- */
+/** the menus can also be painted in a picture, for the animations */
+static cairo_surface_t* paint_to   = 0;
+static GdkWindow*       paint_base = 0;
+static GdkWindow*       paint_view = 0;
+
+static cairo_t*
+open_cairo (GdkEventExpose* ev)
+{
+	if (!paint_to) {
+		return gdk_cairo_create (ev->window);
+	}
+	int      bx = 0, by = 0, vx = 0, vy = 0, x = 0, y = 0;
+	cairo_t* cr = cairo_create (paint_to);
+	gdk_window_get_origin (paint_base, &bx, &by);
+	gdk_window_get_origin (paint_view, &vx, &vy);
+	gdk_window_get_origin (ev->window, &x, &y);
+	cairo_rectangle (cr, vx - bx, vy - by, gdk_window_get_width (paint_view), gdk_window_get_height (paint_view));
+	cairo_clip (cr);
+	cairo_translate (cr, x - bx, y - by);
+	return cr;
+}
+
+/* ---- the marked item and the light of the pointer ---- */
+
+/** the mark slides from one item to the next, and the glass lights up below the
+ * pointer while the button is pressed (docs/logic-ipad.md) */
+struct Mark {
+	GtkWidget* menu;
+	bool       shown;
+	double     y, h, from_y, from_h, to_y, to_h;
+	gint64     begin;
+	double     glow, gx, gy;
+	bool       pressed;
+	guint      timer;
+};
+static const char* const MarkKey  = "logic-mark";
+static const double      MarkMs   = 80;
+static const double      GlowSize = 62;
+
+static void
+delete_mark (gpointer p)
+{
+	Mark* k = (Mark*) p;
+	if (k->timer) {
+		g_source_remove (k->timer);
+	}
+	delete k;
+}
+
+static Mark*
+mark_of (GtkWidget* menu)
+{
+	Mark* k = (Mark*) g_object_get_data (G_OBJECT (menu), MarkKey);
+	if (!k) {
+		k       = new Mark ();
+		k->menu = menu;
+		g_object_set_data_full (G_OBJECT (menu), MarkKey, k, delete_mark);
+	}
+	return k;
+}
+
+static void
+mark_redraw (Mark* k, double y0, double y1)
+{
+	GdkWindow* w = GTK_MENU (k->menu)->bin_window;
+	if (w && gtk_widget_get_mapped (k->menu)) {
+		GdkRectangle r = { 0, (int) floor (y0) - 1, gdk_window_get_width (w), (int) ceil (y1 - y0) + 3 };
+		gdk_window_invalidate_rect (w, &r, FALSE);
+	}
+}
+
+static gboolean
+mark_step (gpointer p)
+{
+	Mark*      k    = (Mark*) p;
+	bool       more = false;
+	GdkWindow* w    = GTK_MENU (k->menu)->bin_window;
+	if (!w || !gtk_widget_get_mapped (k->menu)) {
+		k->timer = 0;
+		k->glow  = 0;
+		return FALSE;
+	}
+	if (k->shown && (k->y != k->to_y || k->h != k->to_h)) {
+		const double t = std::min (1., (g_get_monotonic_time () - k->begin) / (MarkMs * 1000)), f = 1 - (1 - t) * (1 - t) * (1 - t);
+		const double y = k->y, h = k->h;
+		k->y = t < 1 ? k->from_y + (k->to_y - k->from_y) * f : k->to_y;
+		k->h = t < 1 ? k->from_h + (k->to_h - k->from_h) * f : k->to_h;
+		mark_redraw (k, std::min (y, k->y), std::max (y + h, k->y + k->h));
+		more = t < 1;
+	}
+	int             x = 0, y = 0;
+	GdkModifierType m;
+	gdk_window_get_pointer (w, &x, &y, &m);
+	k->pressed = m & GDK_BUTTON1_MASK;
+	if (k->pressed || k->glow > 0) {
+		const double r = GlowSize * scale (), old = k->gy;
+		if (k->pressed) {
+			k->gx = x;
+			k->gy = y;
+		}
+		k->glow = k->pressed ? std::min (1., k->glow + 15 / 120.) : std::max (0., k->glow - 15 / 350.);
+		mark_redraw (k, std::min (old, k->gy) - r, std::max (old, k->gy) + r);
+		more = true;
+	}
+	if (!more) {
+		k->timer = 0;
+	}
+	return more;
+}
+
+static void
+mark_run (Mark* k)
+{
+	if (!k->timer) {
+		k->timer = g_timeout_add_full (G_PRIORITY_HIGH, 15, mark_step, k, 0);
+	}
+}
+
+/** below the items */
+static void
+mark_paint (GtkWidget* menu, cairo_t* cr, bool light)
+{
+	Mark*         k = mark_of (menu);
+	GtkWidget*    i = GTK_MENU_SHELL (menu)->active_menu_item;
+	const double  s = scale ();
+	GtkAllocation a;
+	const bool    on = i && gtk_widget_is_sensitive (i) && gtk_bin_get_child (GTK_BIN (i)) && gtk_widget_get_state (i) == GTK_STATE_PRELIGHT;
+	if (on) {
+		gtk_widget_get_allocation (i, &a);
+		if (!k->shown) {
+			k->y = k->to_y = a.y;
+			k->h = k->to_h = a.height;
+			k->shown       = true;
+		} else if (k->to_y != a.y || k->to_h != a.height) {
+			k->from_y = k->y;
+			k->from_h = k->h;
+			k->to_y   = a.y;
+			k->to_h   = a.height;
+			k->begin  = g_get_monotonic_time ();
+			mark_run (k);
+		}
+		/* the way to a submenu where the pointer is */
+		GtkWidget* sub  = gtk_menu_item_get_submenu (GTK_MENU_ITEM (i));
+		const bool path = sub && gtk_widget_get_visible (sub) && GTK_MENU_SHELL (sub)->active_menu_item;
+		cairo_save (cr);
+		cairo_scale (cr, s, s);
+		fill_rounded (cr, a.x / s, k->y / s, a.width / s, k->h / s, 6, path ? (light ? 0x00000033 : 0xffffff2b) : 0x2b64f9ff);
+		cairo_restore (cr);
+	} else if (k->shown) {
+		k->shown = false;
+		mark_redraw (k, k->y, k->y + k->h);
+	}
+	if (k->glow > 0) {
+		const double     r = GlowSize * s, o = k->glow * (light ? .55 : .34);
+		cairo_pattern_t* g = cairo_pattern_create_radial (k->gx, k->gy, 0, k->gx, k->gy, r);
+		cairo_pattern_add_color_stop_rgba (g, 0, 1, 1, 1, o);
+		cairo_pattern_add_color_stop_rgba (g, .45, 1, 1, 1, o * .42);
+		cairo_pattern_add_color_stop_rgba (g, 1, 1, 1, 1, 0);
+		cairo_set_source (cr, g);
+		cairo_paint (cr);
+		cairo_pattern_destroy (g);
+	}
+}
+
+/* ---- opening and closing ---- */
 
 #ifdef PLATFORM_WINDOWS
 
-/** what a menu looked like, it fades once the menu has gone */
+/** a window that only shows a picture with transparency, and lets clicks pass */
+struct Layer {
+	HWND             hwnd;
+	HDC              dc;
+	HBITMAP          bmp;
+	HGDIOBJ          old;
+	cairo_surface_t* to;
+	int              x, y, w, h;
+
+	Layer (int x0, int y0, int w0, int h0)
+		: hwnd (0)
+		, dc (0)
+		, bmp (0)
+		, old (0)
+		, to (0)
+		, x (x0)
+		, y (y0)
+		, w (w0)
+		, h (h0)
+	{
+		static bool known = false;
+		if (!known) {
+			WNDCLASSA k;
+			memset (&k, 0, sizeof (k));
+			k.lpfnWndProc   = DefWindowProcA;
+			k.hInstance     = GetModuleHandle (0);
+			k.lpszClassName = "OpenLogicLayer";
+			RegisterClassA (&k);
+			known = true;
+		}
+		hwnd = CreateWindowExA (WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW, "OpenLogicLayer", "", WS_POPUP, x, y, w, h, 0, 0, GetModuleHandle (0), 0);
+		HDC        screen = GetDC (0);
+		BITMAPINFO bi;
+		memset (&bi, 0, sizeof (bi));
+		bi.bmiHeader.biSize     = sizeof (bi.bmiHeader);
+		bi.bmiHeader.biWidth    = w;
+		bi.bmiHeader.biHeight   = -h;
+		bi.bmiHeader.biPlanes   = 1;
+		bi.bmiHeader.biBitCount = 32;
+		void* bits = 0;
+		dc         = CreateCompatibleDC (screen);
+		bmp        = CreateDIBSection (dc, &bi, DIB_RGB_COLORS, &bits, 0, 0);
+		ReleaseDC (0, screen);
+		if (hwnd && bmp) {
+			old = SelectObject (dc, bmp);
+			to  = cairo_image_surface_create_for_data ((unsigned char*) bits, CAIRO_FORMAT_ARGB32, w, h, w * 4);
+		}
+	}
+	~Layer ()
+	{
+		if (hwnd) {
+			DestroyWindow (hwnd);
+		}
+		if (to) {
+			cairo_surface_destroy (to);
+			SelectObject (dc, old);
+		}
+		if (bmp) {
+			DeleteObject (bmp);
+		}
+		DeleteDC (dc);
+	}
+	bool ok () const { return to; }
+	void present (double alpha)
+	{
+		cairo_surface_flush (to);
+		POINT         at = { x, y }, zero = { 0, 0 };
+		SIZE          sz = { w, h };
+		BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE) rint (255 * std::min (1., std::max (0., alpha))), AC_SRC_ALPHA };
+		UpdateLayeredWindow (hwnd, 0, &at, &sz, dc, &zero, 0, &bf, ULW_ALPHA);
+	}
+	void show () { ShowWindow (hwnd, SW_SHOWNOACTIVATE); }
+};
+
+/** what is on the screen now, or in a window that may be covered */
+static cairo_surface_t*
+screen_picture (int x, int y, int width, int height, HWND of = 0)
+{
+	if (of) {
+		POINT o = { 0, 0 };
+		ClientToScreen (of, &o);
+		x -= o.x;
+		y -= o.y;
+	}
+	if (width < 1 || height < 1) {
+		return 0;
+	}
+	HDC        screen = GetDC (of), dc = CreateCompatibleDC (screen);
+	BITMAPINFO bi;
+	memset (&bi, 0, sizeof (bi));
+	bi.bmiHeader.biSize     = sizeof (bi.bmiHeader);
+	bi.bmiHeader.biWidth    = width;
+	bi.bmiHeader.biHeight   = -height;
+	bi.bmiHeader.biPlanes   = 1;
+	bi.bmiHeader.biBitCount = 32;
+	void*            bits = 0;
+	cairo_surface_t* s    = 0;
+	if (HBITMAP bmp = CreateDIBSection (dc, &bi, DIB_RGB_COLORS, &bits, 0, 0)) {
+		HGDIOBJ old = SelectObject (dc, bmp);
+		BitBlt (dc, 0, 0, width, height, screen, x, y, SRCCOPY);
+		GdiFlush ();
+		s = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, width, height);
+		cairo_surface_flush (s);
+		for (int j = 0; j < height; ++j) {
+			uint32_t*       q = (uint32_t*) (cairo_image_surface_get_data (s) + j * cairo_image_surface_get_stride (s));
+			const uint32_t* b = (const uint32_t*) bits + j * width;
+			for (int i = 0; i < width; ++i) {
+				q[i] = b[i] | 0xff000000;
+			}
+		}
+		cairo_surface_mark_dirty (s);
+		SelectObject (dc, old);
+		DeleteObject (bmp);
+	}
+	DeleteDC (dc);
+	ReleaseDC (of, screen);
+	return s;
+}
+
+/** A picture of the menu that flies in a window of its own: it grows from the
+ * pointer and goes a little too far, or shrinks and fades. GTK would redraw the
+ * menu for each step, here the system only gets a picture */
+struct Flight {
+	Layer*           layer;
+	cairo_surface_t* s; ///< the menu
+	int              w, h, margin;
+	double           px, py; ///< the point that does not move
+	gint64           begin;
+	bool             closing;
+	int              left;
+	GtkWidget*       menu; ///< only while it opens
+	GtkWidget*       item;
+	guint            timer;
+};
+static const char* const TraceKey  = "logic-trace";
+static const char* const FlightKey = "logic-flight";
+static const double      OpenMs = 290, CloseMs = 110;
+
+/** what a menu looked like when it may be about to close */
 struct Trace {
 	int              x, y;
 	gint64           begin;
 	cairo_surface_t* s;
-	GtkWidget*       window;
 };
-static const char* const TraceKey = "logic-trace";
-static const double      TraceMs  = 150;
 
 static void
 delete_trace (gpointer p)
 {
 	Trace* t = (Trace*) p;
-	if (t->window) {
-		gtk_widget_destroy (t->window);
-	}
 	cairo_surface_destroy (t->s);
 	delete t;
+}
+
+static bool
+animations ()
+{
+	BOOL yn = TRUE;
+	SystemParametersInfo (0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, &yn, 0);
+	return yn;
+}
+
+/** the corners that the system cuts */
+static void
+round_corners (cairo_surface_t* s, int w, int h)
+{
+	cairo_t* cr = cairo_create (s);
+	cairo_set_operator (cr, CAIRO_OPERATOR_DEST_IN);
+	rounded (cr, 0, 0, w, h, 8 * scale ());
+	cairo_set_source_rgba (cr, 1, 1, 1, 1);
+	cairo_fill (cr);
+	cairo_destroy (cr);
+}
+
+static gboolean menu_expose (GtkWidget*, GdkEventExpose*);
+
+static cairo_surface_t*
+picture_of_menu (GtkWidget* w)
+{
+	GtkMenu*   m   = GTK_MENU (w);
+	GdkWindow* win = gtk_widget_get_window (w);
+	if (!win || !m->bin_window || !m->view_window || paint_to) {
+		return 0;
+	}
+	const int        width = gdk_window_get_width (win), height = gdk_window_get_height (win);
+	cairo_surface_t* s = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, width, height);
+	paint_to   = s;
+	paint_base = win;
+	for (GdkWindow* i : { win, m->bin_window }) {
+		paint_view       = i == win ? win : m->view_window;
+		GdkEvent* ev     = gdk_event_new (GDK_EXPOSE);
+		GdkRectangle all = { 0, 0, gdk_window_get_width (i), gdk_window_get_height (i) };
+		ev->expose.window = (GdkWindow*) g_object_ref (i);
+		ev->expose.area   = all;
+		ev->expose.region = gdk_region_rectangle (&all);
+		menu_expose (w, &ev->expose);
+		gdk_event_free (ev);
+	}
+	paint_to = 0;
+	round_corners (s, width, height);
+	return s;
+}
+
+static void
+flight_paint (Flight* f, double size, double alpha)
+{
+	cairo_t* cr = cairo_create (f->layer->to);
+	cairo_set_operator (cr, CAIRO_OPERATOR_CLEAR);
+	cairo_paint (cr);
+	cairo_set_operator (cr, CAIRO_OPERATOR_OVER);
+	cairo_translate (cr, f->margin + f->px, f->margin + f->py);
+	cairo_scale (cr, size, size);
+	cairo_translate (cr, -f->px, -f->py);
+	/* the shadow is of the system in the real window */
+	for (int i = 1; i <= 6; ++i) {
+		rounded (cr, -i * 1.5, -i * 1.5 + 4, f->w + i * 3, f->h + i * 3, 8 + i * 1.5);
+		cairo_set_source_rgba (cr, 0, 0, 0, .045);
+		cairo_fill (cr);
+	}
+	cairo_set_source_surface (cr, f->s, 0, 0);
+	cairo_pattern_set_filter (cairo_get_source (cr), CAIRO_FILTER_BILINEAR);
+	cairo_paint (cr);
+	cairo_destroy (cr);
+	f->layer->present (alpha);
+}
+
+static void
+flight_end (Flight* f)
+{
+	if (f->timer) {
+		g_source_remove (f->timer);
+	}
+	if (f->menu) {
+		g_object_set_data (G_OBJECT (f->menu), FlightKey, 0);
+		g_object_remove_weak_pointer (G_OBJECT (f->menu), (gpointer*) &f->menu);
+	}
+	delete f->layer;
+	cairo_surface_destroy (f->s);
+	delete f;
+}
+
+static void
+menu_opacity (GtkWidget* menu, double o)
+{
+	gtk_window_set_opacity (GTK_WINDOW (gtk_widget_get_toplevel (menu)), o);
+}
+
+static gboolean
+flight_step (gpointer p)
+{
+	Flight*      f = (Flight*) p;
+	const double t = (g_get_monotonic_time () - f->begin) / 1000.;
+	if (f->closing) {
+		const double k = std::min (1., t / CloseMs);
+		if (k >= 1) {
+			f->timer = 0;
+			flight_end (f);
+			return FALSE;
+		}
+		flight_paint (f, 1 - .16 * k * k, 1 - k * k);
+		return TRUE;
+	}
+	if (!f->menu) {
+		f->timer = 0;
+		flight_end (f);
+		return FALSE;
+	}
+	if (t >= OpenMs) {
+		/* the real one appears below, and then the picture goes */
+		if (f->left == 3) {
+			menu_opacity (f->menu, 1);
+			gtk_widget_queue_draw (f->menu);
+		}
+		if (--f->left == 0) {
+			f->timer = 0;
+			flight_end (f);
+			return FALSE;
+		}
+		return TRUE;
+	}
+	GtkWidget* i = GTK_MENU_SHELL (f->menu)->active_menu_item;
+	if (i != f->item) {
+		f->item = i;
+		if (cairo_surface_t* s = picture_of_menu (f->menu)) {
+			cairo_surface_destroy (f->s);
+			f->s = s;
+		}
+	}
+	/* a spring: at its size in 160 ms, 1.5 % too far at 200 */
+	const double spring = 1 - exp (-.021 * t) * (cos (.0157 * t) + 1.337 * sin (.0157 * t));
+	flight_paint (f, .3 + .7 * spring, .35 + .65 * std::min (1., t / 90));
+	return TRUE;
+}
+
+/** takes @p s */
+static Flight*
+fly (cairo_surface_t* s, int x, int y, double px, double py, bool closing)
+{
+	Flight* f  = new Flight ();
+	f->s       = s;
+	f->w       = cairo_image_surface_get_width (s);
+	f->h       = cairo_image_surface_get_height (s);
+	f->margin  = 16 + (int) ceil (std::max (f->w, f->h) * .02);
+	f->px      = px;
+	f->py      = py;
+	f->closing = closing;
+	f->left    = 3;
+	f->layer   = new Layer (x - f->margin, y - f->margin, f->w + 2 * f->margin, f->h + 2 * f->margin);
+	if (!f->layer->ok ()) {
+		delete f->layer;
+		cairo_surface_destroy (s);
+		delete f;
+		return 0;
+	}
+	f->begin = g_get_monotonic_time ();
+	if (closing) {
+		flight_paint (f, 1, 1);
+	} else {
+		flight_paint (f, .3, .35);
+	}
+	f->layer->show ();
+	if (closing) {
+		/* it must be on the screen before the real one goes */
+		typedef HRESULT (WINAPI * Flush) ();
+		static HMODULE lib   = LoadLibraryA ("dwmapi.dll");
+		static Flush   flush = lib ? (Flush) (void*) GetProcAddress (lib, "DwmFlush") : 0;
+		if (flush) {
+			flush ();
+		}
+	}
+	f->timer = g_timeout_add_full (G_PRIORITY_HIGH, 10, flight_step, f, 0);
+	return f;
 }
 
 /** the menu as it is on the screen now, it may be about to close */
@@ -283,86 +763,61 @@ take_trace (GtkWidget* w)
 		return;
 	}
 	const int width = gdk_window_get_width (win), height = gdk_window_get_height (win);
-	HWND      h     = (HWND) GDK_WINDOW_HWND (win);
 	POINT     o     = { 0, 0 };
-	ClientToScreen (h, &o);
-	HDC        screen = GetDC (0), dc = CreateCompatibleDC (screen);
-	BITMAPINFO bi;
-	memset (&bi, 0, sizeof (bi));
-	bi.bmiHeader.biSize     = sizeof (bi.bmiHeader);
-	bi.bmiHeader.biWidth    = width;
-	bi.bmiHeader.biHeight   = -height;
-	bi.bmiHeader.biPlanes   = 1;
-	bi.bmiHeader.biBitCount = 32;
-	void* bits = 0;
-	if (HBITMAP bmp = CreateDIBSection (dc, &bi, DIB_RGB_COLORS, &bits, 0, 0)) {
-		HGDIOBJ old = SelectObject (dc, bmp);
-		BitBlt (dc, 0, 0, width, height, screen, o.x, o.y, SRCCOPY);
-		GdiFlush ();
-		Trace* t = new Trace;
-		t->window = 0;
-		t->begin  = g_get_monotonic_time ();
-		gdk_window_get_origin (win, &t->x, &t->y);
-		t->s = cairo_image_surface_create (CAIRO_FORMAT_RGB24, width, height);
-		cairo_surface_flush (t->s);
-		for (int y = 0; y < height; ++y) {
-			memcpy (cairo_image_surface_get_data (t->s) + y * cairo_image_surface_get_stride (t->s), (char*) bits + y * width * 4, width * 4);
+	ClientToScreen ((HWND) GDK_WINDOW_HWND (win), &o);
+	cairo_surface_t* s = 0;
+	if (Flight* f = (Flight*) g_object_get_data (G_OBJECT (w), FlightKey)) {
+		/* it was still opening */
+		s = cairo_surface_reference (f->s);
+	} else {
+		s = screen_picture (o.x, o.y, width, height);
+		if (s) {
+			round_corners (s, width, height);
 		}
-		cairo_surface_mark_dirty (t->s);
-		SelectObject (dc, old);
-		DeleteObject (bmp);
+	}
+	if (s) {
+		Trace* t = new Trace;
+		t->begin = g_get_monotonic_time ();
+		t->x     = o.x;
+		t->y     = o.y;
+		t->s     = s;
 		g_object_set_data_full (G_OBJECT (w), TraceKey, t, delete_trace);
 	}
-	DeleteDC (dc);
-	ReleaseDC (0, screen);
 }
 
-static gboolean
-trace_expose (GtkWidget* w, GdkEventExpose*, gpointer p)
+static void
+close_flight (GtkWidget* w)
 {
-	cairo_t* cr = gdk_cairo_create (gtk_widget_get_window (w));
-	cairo_set_source_surface (cr, ((Trace*) p)->s, 0, 0);
-	cairo_paint (cr);
-	cairo_destroy (cr);
-	return TRUE;
-}
-
-static gboolean
-trace_step (gpointer p)
-{
-	Trace*       t = (Trace*) p;
-	const double o = 1 - (g_get_monotonic_time () - t->begin) / (TraceMs * 1000);
-	if (o <= 0) {
-		delete_trace (t);
-		return FALSE;
+	if (Flight* f = (Flight*) g_object_get_data (G_OBJECT (w), FlightKey)) {
+		flight_end (f);
 	}
-	gtk_window_set_opacity (GTK_WINDOW (t->window), o);
-	return TRUE;
+	Trace* t = (Trace*) g_object_get_data (G_OBJECT (w), TraceKey);
+	if (t && g_get_monotonic_time () - t->begin < 120000 && animations ()) {
+		fly (cairo_surface_reference (t->s), t->x, t->y, cairo_image_surface_get_width (t->s) / 2., cairo_image_surface_get_height (t->s) / 2., true);
+	}
+	g_object_set_data (G_OBJECT (w), TraceKey, 0);
+}
+
+static void (*menu_deactivate_0) (GtkMenuShell*) = 0;
+
+/** before the window goes */
+static void
+menu_deactivate (GtkMenuShell* m)
+{
+	if (gtk_widget_get_mapped (GTK_WIDGET (m))) {
+		close_flight (GTK_WIDGET (m));
+	}
+	menu_deactivate_0 (m);
 }
 
 static void
 menu_unmap (GtkWidget* w)
 {
-	Trace* t = (Trace*) g_object_get_data (G_OBJECT (w), TraceKey);
-	if (t && g_get_monotonic_time () - t->begin < 120000) {
-		g_object_steal_data (G_OBJECT (w), TraceKey);
-		t->window = gtk_window_new (GTK_WINDOW_POPUP);
-		gtk_widget_set_app_paintable (t->window, TRUE);
-		g_signal_connect (t->window, "expose-event", G_CALLBACK (trace_expose), t);
-		gtk_window_resize (GTK_WINDOW (t->window), cairo_image_surface_get_width (t->s), cairo_image_surface_get_height (t->s));
-		gtk_window_move (GTK_WINDOW (t->window), t->x, t->y);
-		gtk_widget_realize (t->window);
-		prepare_window (gtk_widget_get_window (t->window));
-		/* the pointer goes through */
-		HWND h = (HWND) GDK_WINDOW_HWND (gtk_widget_get_window (t->window));
-		SetWindowLongPtr (h, GWL_EXSTYLE, GetWindowLongPtr (h, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE);
-		gtk_window_set_opacity (GTK_WINDOW (t->window), 1);
-		gtk_widget_show (t->window);
-		gdk_window_process_updates (gtk_widget_get_window (t->window), TRUE);
-		t->begin = g_get_monotonic_time ();
-		g_timeout_add (15, trace_step, t);
-	}
+	close_flight (w);
 	menu_unmap_0 (w);
+	if (GTK_IS_WINDOW (gtk_widget_get_toplevel (w))) {
+		menu_opacity (w, 1);
+	}
 }
 
 /** all the open menus of a chain close at once */
@@ -379,6 +834,7 @@ static gboolean
 menu_press (GtkWidget* w, GdkEventButton* ev)
 {
 	take_traces (w);
+	mark_run (mark_of (w));
 	return menu_press_0 ? menu_press_0 (w, ev) : FALSE;
 }
 
@@ -422,6 +878,26 @@ menu_map (GtkWidget* w)
 			g_object_set_data_full (G_OBJECT (w), Key, g, delete_glass);
 		}
 		prepare_window (gtk_widget_get_window (top));
+		menu_map_0 (w);
+		mark_of (w)->shown = false;
+		mark_run (mark_of (w));
+		if (animations ()) {
+			if (cairo_surface_t* s = picture_of_menu (w)) {
+				/* it can already be used, but it is not seen yet */
+				menu_opacity (w, 1.5 / 255);
+				POINT o = { x + GetSystemMetrics (SM_XVIRTUALSCREEN), y + GetSystemMetrics (SM_YVIRTUALSCREEN) }, m = o;
+				GetCursorPos (&m);
+				Flight* f = fly (s, o.x, o.y, std::min<double> (a.width, std::max<double> (0, m.x - o.x)), std::min<double> (a.height, std::max<double> (0, m.y - o.y)), false);
+				if (f) {
+					f->menu = w;
+					g_object_add_weak_pointer (G_OBJECT (w), (gpointer*) &f->menu);
+					g_object_set_data (G_OBJECT (w), FlightKey, f);
+				} else {
+					menu_opacity (w, 1);
+				}
+			}
+		}
+		return;
 	}
 #endif
 	menu_map_0 (w);
@@ -444,7 +920,7 @@ menu_expose (GtkWidget* w, GdkEventExpose* ev)
 	GtkAllocation a;
 	gtk_widget_get_allocation (w, &a);
 	Glass const* g  = (Glass const*) g_object_get_data (G_OBJECT (w), Key);
-	cairo_t*     cr = gdk_cairo_create (ev->window);
+	cairo_t*     cr = open_cairo (ev);
 	gdk_cairo_rectangle (cr, &ev->area);
 	cairo_clip (cr);
 	const bool light = is_light (w);
@@ -454,6 +930,9 @@ menu_expose (GtkWidget* w, GdkEventExpose* ev)
 	} else {
 		set_color (cr, light ? 0x909090ff : 0x3b3b3bff);
 		cairo_paint (cr);
+	}
+	if (ev->window == m->bin_window) {
+		mark_paint (w, cr, light);
 	}
 	if (ev->window == gtk_widget_get_window (w)) {
 		const double s = scale ();
@@ -468,7 +947,15 @@ menu_expose (GtkWidget* w, GdkEventExpose* ev)
 	}
 	cairo_destroy (cr);
 
-	if (ev->window == m->bin_window) {
+	if (ev->window == m->bin_window && paint_to) {
+		/* GTK sends no expose events while the window is not seen */
+		for (GList* l = GTK_MENU_SHELL (w)->children; l; l = l->next) {
+			GtkWidget* i = GTK_WIDGET (l->data);
+			if (gtk_widget_get_visible (i) && gtk_widget_get_window (i) == ev->window) {
+				GTK_WIDGET_GET_CLASS (i)->expose_event (i, ev);
+			}
+		}
+	} else if (ev->window == m->bin_window) {
 		GtkWidgetClass* k = GTK_WIDGET_CLASS (g_type_class_peek (GTK_TYPE_CONTAINER));
 		k->expose_event (w, ev);
 	}
@@ -589,7 +1076,7 @@ item_expose (GtkWidget* w, GdkEventExpose* ev, gboolean (*orig) (GtkWidget*, Gdk
 		const double  s = scale ();
 		GtkAllocation a;
 		gtk_widget_get_allocation (w, &a);
-		cairo_t* cr = gdk_cairo_create (ev->window);
+		cairo_t* cr = open_cairo (ev);
 		gdk_cairo_rectangle (cr, &ev->area);
 		cairo_clip (cr);
 		cairo_translate (cr, a.x, a.y);
@@ -610,7 +1097,7 @@ item_expose (GtkWidget* w, GdkEventExpose* ev, gboolean (*orig) (GtkWidget*, Gdk
 	const double  s = scale ();
 	GtkAllocation a;
 	gtk_widget_get_allocation (w, &a);
-	cairo_t* cr = gdk_cairo_create (ev->window);
+	cairo_t* cr = open_cairo (ev);
 	gdk_cairo_rectangle (cr, &ev->area);
 	cairo_clip (cr);
 	cairo_translate (cr, a.x, a.y);
@@ -630,7 +1117,7 @@ item_expose (GtkWidget* w, GdkEventExpose* ev, gboolean (*orig) (GtkWidget*, Gdk
 	if (hot) {
 		/* the way to the submenu where the pointer is */
 		const bool path = sub && gtk_widget_get_visible (sub) && GTK_MENU_SHELL (sub)->active_menu_item;
-		fill_rounded (cr, 0, 0, W, H, 6, path ? (light ? 0x00000033 : 0xffffff2b) : 0x2b64f9ff);
+		/* the mark is painted by the menu */
 		hot = !path;
 	}
 	const Color fg  = off ? (light ? 0x00000085 : 0xffffff91) : hot || !light ? 0xffffffff : 0x141414ff;
@@ -696,6 +1183,8 @@ install_menus ()
 	menu_release_0          = m->button_release_event;
 	menu_key_0              = m->key_press_event;
 	m->unmap                = menu_unmap;
+	menu_deactivate_0       = GTK_MENU_SHELL_CLASS (m)->deactivate;
+	GTK_MENU_SHELL_CLASS (m)->deactivate = menu_deactivate;
 	m->button_press_event   = menu_press;
 	m->button_release_event = menu_release;
 	m->key_press_event      = menu_key;
@@ -726,6 +1215,294 @@ install_menus ()
 	for (GtkWidgetClass* k : { i, c, r, s, p }) {
 		GTK_MENU_ITEM_CLASS (k)->toggle_size_request = toggle_size;
 	}
+}
+
+/* ---- panels ---- */
+
+#ifdef PLATFORM_WINDOWS
+
+/** a panel goes down and what it covered is below, or it comes up over that */
+struct Slide {
+	Layer*           layer;
+	cairo_surface_t* s;
+	cairo_surface_t* in;    ///< the panel that comes
+	GtkWidget*       panel; ///< while its size is not known
+	int              x, y, top;
+	gint64           begin;
+};
+static Slide*       sliding = 0;
+static guint        slide_timer = 0;
+static const double SlideMs = 250;
+
+static void
+slide_end ()
+{
+	if (slide_timer) {
+		g_source_remove (slide_timer);
+		slide_timer = 0;
+	}
+	if (sliding) {
+		if (sliding->panel) {
+			g_object_remove_weak_pointer (G_OBJECT (sliding->panel), (gpointer*) &sliding->panel);
+		}
+		delete sliding->layer;
+		cairo_surface_destroy (sliding->s);
+		if (sliding->in) {
+			cairo_surface_destroy (sliding->in);
+		}
+		delete sliding;
+		sliding = 0;
+	}
+}
+
+static bool
+place_of (GtkWidget* w, RECT& r)
+{
+	GdkWindow* win = gtk_widget_get_window (w);
+	if (!win || !gtk_widget_get_mapped (w)) {
+		return false;
+	}
+	GtkAllocation a = { 0, 0, 0, 0 };
+	gtk_widget_get_allocation (w, &a);
+	POINT o = { 0, 0 };
+	/* the window of GDK may have no handle of its own */
+	int x = 0, y = 0;
+	gdk_window_get_origin (win, &x, &y);
+	o.x = x + GetSystemMetrics (SM_XVIRTUALSCREEN);
+	o.y = y + GetSystemMetrics (SM_YVIRTUALSCREEN);
+	if (!gtk_widget_get_has_window (w)) {
+		o.x += a.x;
+		o.y += a.y;
+	}
+	r.left   = o.x;
+	r.top    = o.y;
+	r.right  = o.x + a.width;
+	r.bottom = o.y + a.height;
+	return a.width > 1 && a.height > 1;
+}
+
+static void
+slide_paint (double k)
+{
+	Layer*   l  = sliding->layer;
+	cairo_t* cr = cairo_create (l->to);
+	cairo_set_operator (cr, CAIRO_OPERATOR_SOURCE);
+	cairo_set_source_rgba (cr, 0, 0, 0, 0);
+	cairo_paint (cr);
+	if (sliding->in) {
+		cairo_set_source_surface (cr, sliding->s, 0, 0);
+		cairo_paint (cr);
+		cairo_set_operator (cr, CAIRO_OPERATOR_OVER); /* or it would clear the rest */
+		cairo_set_source_surface (cr, sliding->in, 0, rint (sliding->top + (l->h - sliding->top) * (1 - k)));
+	} else {
+		cairo_set_source_surface (cr, sliding->s, 0, rint (l->h * k));
+	}
+	cairo_paint (cr);
+	cairo_destroy (cr);
+	l->present (1);
+}
+
+static gboolean
+slide_step (gpointer)
+{
+	const double t = std::min (1., (g_get_monotonic_time () - sliding->begin) / (SlideMs * 1000));
+	if (t >= 1) {
+		slide_timer = 0;
+		slide_end ();
+		return FALSE;
+	}
+	slide_paint (1 - pow (1 - t, 3));
+	return TRUE;
+}
+
+/** after the window has been laid out and painted again */
+static gboolean
+slide_begin (gpointer)
+{
+	RECT r;
+	slide_timer = 0;
+	if (sliding->panel) {
+		if (!place_of (sliding->panel, r) || r.top <= sliding->y) {
+			slide_end ();
+			return FALSE;
+		}
+		sliding->top = r.top - sliding->y;
+		sliding->in  = screen_picture (r.left, r.top, r.right - r.left, r.bottom - r.top, (HWND) GDK_WINDOW_HWND (gtk_widget_get_window (gtk_widget_get_toplevel (sliding->panel))));
+		if (!sliding->in) {
+			slide_end ();
+			return FALSE;
+		}
+	}
+	sliding->begin = g_get_monotonic_time ();
+	slide_timer    = g_timeout_add_full (G_PRIORITY_HIGH, 10, slide_step, 0, 0);
+	return FALSE;
+}
+
+#endif
+
+void
+slide_panel (GtkWidget* panel, GtkWidget* all, bool open, std::function<void ()> change)
+{
+#ifdef PLATFORM_WINDOWS
+	slide_end ();
+	RECT r;
+	if (animations () && place_of (open ? all : panel, r)) {
+		cairo_surface_t* s = screen_picture (r.left, r.top, r.right - r.left, r.bottom - r.top);
+		Layer*           l = s ? new Layer (r.left, r.top, r.right - r.left, r.bottom - r.top) : 0;
+		if (l && l->ok ()) {
+			sliding    = new Slide ();
+			sliding->s = s;
+			sliding->y = r.top;
+			sliding->layer = l;
+			if (open) {
+				sliding->panel = panel;
+				g_object_add_weak_pointer (G_OBJECT (panel), (gpointer*) &sliding->panel);
+			}
+			slide_paint (0);
+			l->show ();
+			change ();
+			slide_timer = g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, slide_begin, 0, 0);
+			return;
+		}
+		delete l;
+		if (s) {
+			cairo_surface_destroy (s);
+		}
+	}
+#endif
+	change ();
+}
+
+/* ---- files from other programs ---- */
+
+#ifdef PLATFORM_WINDOWS
+
+class Files : public IDropTarget
+{
+public:
+	Files (HWND w, GtkWidget* c, std::function<void (int, int)> o, std::function<void ()> l)
+	        : _window (w), _canvas (c), _over (o), _leave (l) {}
+
+	STDMETHODIMP QueryInterface (REFIID id, void** p)
+	{
+		if (IsEqualIID (id, IID_IUnknown) || IsEqualIID (id, IID_IDropTarget)) {
+			*p = static_cast<IDropTarget*> (this);
+			return S_OK;
+		}
+		*p = nullptr;
+		return E_NOINTERFACE;
+	}
+
+	/* it lives as long as the program */
+	STDMETHODIMP_(ULONG) AddRef () { return 1; }
+	STDMETHODIMP_(ULONG) Release () { return 1; }
+
+	STDMETHODIMP DragEnter (IDataObject* d, DWORD k, POINTL p, DWORD* e)
+	{
+		FORMATETC f = format ();
+		_files      = d->QueryGetData (&f) == S_OK;
+		return DragOver (k, p, e);
+	}
+
+	STDMETHODIMP DragOver (DWORD, POINTL p, DWORD* e)
+	{
+		*e = _files ? *e & DROPEFFECT_COPY : DROPEFFECT_NONE;
+		if (!_files) {
+			return S_OK;
+		}
+		POINT        q = { p.x, p.y };
+		GdkWindow*   w = gtk_widget_get_window (_canvas);
+		GtkAllocation a;
+		gtk_widget_get_allocation (_canvas, &a);
+		if (w && gtk_widget_get_mapped (_canvas) && ScreenToClient ((HWND) GDK_WINDOW_HWND (w), &q) && q.x >= 0 && q.y >= 0 && q.x < a.width && q.y < a.height) {
+			_in = true;
+			_over (q.x, q.y);
+		} else {
+			out ();
+		}
+		return S_OK;
+	}
+
+	STDMETHODIMP DragLeave ()
+	{
+		out ();
+		return S_OK;
+	}
+
+	STDMETHODIMP Drop (IDataObject* d, DWORD, POINTL p, DWORD* e)
+	{
+		out ();
+		FORMATETC f = format ();
+		STGMEDIUM m;
+		if (!_files || d->GetData (&f, &m) != S_OK) {
+			*e = DROPEFFECT_NONE;
+			return S_OK;
+		}
+		/* GDK takes it from here, as if Windows had sent it */
+		const SIZE_T n    = GlobalSize (m.hGlobal);
+		HGLOBAL      copy = GlobalAlloc (GMEM_MOVEABLE, n);
+		void*        from = GlobalLock (m.hGlobal);
+		DROPFILES*   to   = copy ? (DROPFILES*) GlobalLock (copy) : nullptr;
+		if (from && to) {
+			memcpy (to, from, n);
+			to->pt.x = p.x;
+			to->pt.y = p.y;
+			to->fNC  = FALSE;
+			ScreenToClient (_window, &to->pt);
+			GlobalUnlock (copy);
+			if (!PostMessage (_window, WM_DROPFILES, (WPARAM) copy, 0)) {
+				GlobalFree (copy);
+			}
+		} else if (copy) {
+			GlobalFree (copy);
+		}
+		if (from) {
+			GlobalUnlock (m.hGlobal);
+		}
+		ReleaseStgMedium (&m);
+		*e &= DROPEFFECT_COPY;
+		return S_OK;
+	}
+
+private:
+	static FORMATETC format ()
+	{
+		FORMATETC f = { CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+		return f;
+	}
+
+	void out ()
+	{
+		if (_in) {
+			_in = false;
+			_leave ();
+		}
+	}
+
+	HWND                            _window;
+	GtkWidget*                      _canvas;
+	std::function<void (int, int)>  _over;
+	std::function<void ()>          _leave;
+	bool                            _files = false;
+	bool                            _in    = false;
+};
+
+#endif
+
+void
+watch_files (GtkWidget* canvas, std::function<void (int, int)> over, std::function<void ()> leave)
+{
+#ifdef PLATFORM_WINDOWS
+	GdkWindow* w = gtk_widget_get_window (gtk_widget_get_toplevel (canvas));
+	if (!w || FAILED (OleInitialize (nullptr))) {
+		return;
+	}
+	HWND   h = (HWND) GDK_WINDOW_HWND (w);
+	Files* f = new Files (h, canvas, over, leave);
+	if (FAILED (RegisterDragDrop (h, f))) {
+		delete f; // files are still taken when dropped
+	}
+#endif
 }
 
 } // namespace Logic

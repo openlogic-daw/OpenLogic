@@ -90,7 +90,18 @@ typedef enum {
 	AEQ_ENABLE,
 	AEQ_INPUT,
 	AEQ_OUTPUT,
+	/* OpenLogic: cuts, after the ports that were already there */
+	AEQ_LC_ON,
+	AEQ_LC_FREQ,
+	AEQ_LC_Q,
+	AEQ_LC_ORDER,
+	AEQ_HC_ON,
+	AEQ_HC_FREQ,
+	AEQ_HC_Q,
+	AEQ_HC_ORDER,
 } PortIndex;
+
+#define CUT_STAGES 4
 
 static inline double
 to_dB(double g) {
@@ -126,6 +137,14 @@ static void linear_svf_protect(struct linear_svf *self)
 	}
 }
 
+/* a Butterworth filter of 12 to 48 dB/oct; 0: low cut, 1: high cut */
+typedef struct {
+	float *on, *freq, *q, *order;
+	struct linear_svf stage[CUT_STAGES];
+	float  v_mix, v_freq, v_q;
+	int    v_order;
+} Cut;
+
 typedef struct {
 	float* f0[BANDS];
 	float* g[BANDS];
@@ -139,6 +158,8 @@ typedef struct {
 
 	float* input;
 	float* output;
+
+	Cut cut[2];
 
 	struct linear_svf v_filter[BANDS];
 	float v_g[BANDS];
@@ -271,6 +292,22 @@ connect_port(LV2_Handle instance,
 	case AEQ_OUTPUT:
 		aeq->output = (float*)data;
 		break;
+	case AEQ_LC_ON:
+	case AEQ_HC_ON:
+		aeq->cut[port == AEQ_HC_ON].on = (float*)data;
+		break;
+	case AEQ_LC_FREQ:
+	case AEQ_HC_FREQ:
+		aeq->cut[port == AEQ_HC_FREQ].freq = (float*)data;
+		break;
+	case AEQ_LC_Q:
+	case AEQ_HC_Q:
+		aeq->cut[port == AEQ_HC_Q].q = (float*)data;
+		break;
+	case AEQ_LC_ORDER:
+	case AEQ_HC_ORDER:
+		aeq->cut[port == AEQ_HC_ORDER].order = (float*)data;
+		break;
 	}
 }
 
@@ -282,6 +319,10 @@ activate(LV2_Handle instance)
 
 	for (i = 0; i < BANDS; i++)
 		linear_svf_reset(&aeq->v_filter[i]);
+	for (i = 0; i < CUT_STAGES; i++) {
+		linear_svf_reset(&aeq->cut[0].stage[i]);
+		linear_svf_reset(&aeq->cut[1].stage[i]);
+	}
 }
 
 // SVF filters
@@ -342,6 +383,26 @@ static void linear_svf_set_lowshelf(struct linear_svf *self, float gdb, float sa
 	self->m[0] = 1.0;
 	self->m[1] = self->k * (A - 1.0);
 	self->m[2] = A * A - 1.0;
+}
+
+static void set_cut(Cut* c, bool high, float sample_rate)
+{
+	const double f0 = fmin (c->v_freq, sample_rate * .49);
+	for (int i = 0; i < c->v_order; ++i) {
+		struct linear_svf* s = &c->stage[i];
+		double q = 1.0 / (2.0 * cos ((2 * i + 1) * M_PI / (4.0 * c->v_order)));
+		if (i == c->v_order - 1) {
+			q *= c->v_q / 0.7071068; /* the resonance is of the last one */
+		}
+		s->g = tan (M_PI * (f0 / sample_rate));
+		s->k = 1.0 / q;
+		s->a[0] = 1.0 / (1.0 + s->g * (s->g + s->k));
+		s->a[1] = s->g * s->a[0];
+		s->a[2] = s->g * s->a[1];
+		s->m[0] = high ? 0.0 : 1.0;
+		s->m[1] = high ? 0.0 : -s->k;
+		s->m[2] = high ? 1.0 : -1.0;
+	}
 }
 
 static float run_linear_svf(struct linear_svf *self, float in)
@@ -440,6 +501,51 @@ run(LV2_Handle instance, uint32_t n_samples)
 			}
 		}
 
+		for (int i = 0; i < 2; ++i) {
+			Cut* c = &aeq->cut[i];
+			if (!c->on) {
+				continue;
+			}
+			const float mix = (*c->on > 0 && *aeq->enable > 0) ? 1.f : 0.f;
+			int order = (int) rintf (*c->order);
+			order = order < 1 ? 1 : order > CUT_STAGES ? CUT_STAGES : order;
+			bool changed = false;
+			if (c->v_mix <= 0 && mix > 0) {
+				/* begins from silence, and with its values */
+				for (int k = 0; k < CUT_STAGES; ++k) {
+					linear_svf_reset (&c->stage[k]);
+				}
+				c->v_freq = *c->freq;
+				c->v_q = *c->q;
+				changed = true;
+			}
+			if (c->v_order != order) {
+				for (int k = c->v_order; k < order; ++k) {
+					linear_svf_reset (&c->stage[k]);
+				}
+				c->v_order = order;
+				changed = true;
+			}
+			if (!is_eq (c->v_freq, *c->freq, 0.1)) {
+				c->v_freq += tau * (*c->freq - c->v_freq);
+				changed = true;
+			}
+			if (!is_eq (c->v_q, *c->q, 0.001)) {
+				c->v_q += tau * (*c->q - c->v_q);
+				changed = true;
+			}
+			if (changed) {
+				set_cut (c, i == 1, aeq->srate);
+			}
+			if (!is_eq (c->v_mix, mix, 0.002)) {
+				c->v_mix += tau * (mix - c->v_mix);
+				changed = true;
+			} else {
+				c->v_mix = mix;
+			}
+			any_changed |= changed;
+		}
+
 		if (any_changed) {
 			aeq->need_expose = true;
 			block = MIN (64, n_samples);
@@ -452,6 +558,16 @@ run(LV2_Handle instance, uint32_t n_samples)
 			for (uint32_t j = 0; j < BANDS; j++) {
 				out = run_linear_svf(&aeq->v_filter[j], out);
 			}
+			for (uint32_t j = 0; j < 2; j++) {
+				Cut* c = &aeq->cut[j];
+				if (c->v_mix > 0) {
+					float wet = out;
+					for (int k = 0; k < c->v_order; ++k) {
+						wet = run_linear_svf(&c->stage[k], wet);
+					}
+					out += c->v_mix * (wet - out);
+				}
+			}
 			output[i + offset] = out * from_dB(aeq->v_master);
 		}
 		n_samples -= block;
@@ -460,6 +576,10 @@ run(LV2_Handle instance, uint32_t n_samples)
 
 	for (uint32_t j = 0; j < BANDS; j++) {
 		linear_svf_protect(&aeq->v_filter[j]);
+	}
+	for (uint32_t j = 0; j < CUT_STAGES; j++) {
+		linear_svf_protect(&aeq->cut[0].stage[j]);
+		linear_svf_protect(&aeq->cut[1].stage[j]);
 	}
 
 #ifdef LV2_EXTENDED

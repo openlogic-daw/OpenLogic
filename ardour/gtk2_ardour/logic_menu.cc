@@ -282,7 +282,7 @@ Menus::navigate (Gtk::Menu& m)
 	action_item (m, "Editor", "logic-cycle-from-selection", _("Set Locators by Selection and Enable Cycle"));
 	separator (m);
 	Gtk::Menu& g = submenu (m, _("Go To"), s != 0);
-	action_item (g, "Transport", "GotoStart", _("Beginning"));
+	action_item (g, "Transport", "GotoZero", _("Beginning"));
 	action_item (g, "Transport", "focus-on-clock", _("Position…"));
 	if (s) {
 		std::vector<std::pair<timepos_t, std::string>> marks;
@@ -382,7 +382,7 @@ Menus::mix (Gtk::Menu& m)
 	item (d, _("Delete All Track Automation"), [] () {
 		if (Session* s = ed ().session ()) {
 			std::vector<std::shared_ptr<Route>> l;
-			for (auto const& r : *s->get_routes ()) {
+			for (auto const& r : held (s->get_routes ())) {
 				l.push_back (r);
 			}
 			clear_automation (l);
@@ -398,13 +398,13 @@ Menus::mix (Gtk::Menu& m)
 	action_item (m, "Window", "toggle-audio-connection-manager", _("I/O Assignments…"));
 	bool pre = s != 0;
 	if (s) {
-		for (auto const& r : *s->get_tracks ()) {
+		for (auto const& r : held (s->get_tracks ())) {
 			pre = pre && r->meter_point () == MeterPreFader;
 		}
 	}
 	check_item (m, _("Pre-Fader Metering"), pre, [pre] () {
 		if (Session* s = ed ().session ()) {
-			for (auto const& r : *s->get_routes ()) {
+			for (auto const& r : held (s->get_routes ())) {
 				if (!r->is_singleton ()) {
 					r->set_meter_point (pre ? MeterPostFader : MeterPreFader);
 				}
@@ -672,25 +672,13 @@ Menus::track (Editor& e, RouteTimeAxisView& v, Gtk::Menu* more)
 	separator (c);
 	action_item (c, "Editor", "logic-track-color", _("Other…"));
 
-	static struct {
-		char const* icon;
-		char const* name;
-	} const icons[] = {
-		{ "piano", N_("Piano") }, { "bajo", N_("Bass") }, { "bateria", N_("Drums") }, { "bombo", N_("Kick") }, { "caja", N_("Snare") }, { "voz", N_("Vocals") },
-		{ "percusion", N_("Percussion") }, { "sinte", N_("Synth") }, { "audio", N_("Audio") }, { "midi", N_("MIDI") },
-	};
-	Gtk::Menu& s = submenu (*m, _("Assign Track Icon…"));
-	for (auto const& i : icons) {
-		const std::string name = i.icon;
-		item (s, _(i.name), [&e, name] () {
-			for (auto const& t : chosen (e)) {
-				ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", t->route ()->id ()), "icon", name);
-			}
-			e.session ()->set_dirty ();
-			e.queue_draw_logic_headers ();
-		});
-		g_object_set_data (G_OBJECT (s.items ().back ().gobj ()), "logic-icon", (gpointer) i.icon);
-	}
+	icon_items (submenu (*m, _("Assign Track Icon…")), route_icon (r), [&e] (std::string const& name) {
+		for (auto const& t : chosen (e)) {
+			ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", t->route ()->id ()), "icon", name);
+		}
+		e.session ()->set_dirty ();
+		e.queue_draw_logic_headers ();
+	});
 	separator (*m);
 	HeaderConfig& h = HeaderConfig::get ();
 	Gtk::Menu&    p = submenu (*m, _("Track Header Components"));

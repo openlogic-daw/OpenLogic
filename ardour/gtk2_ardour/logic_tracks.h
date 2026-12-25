@@ -222,6 +222,7 @@ private:
 	size_t             _state;
 	bool               _inside;
 	bool               _has_takes, _restored;
+	bool               _silent = false;
 	bool               _auto = false; ///< the automation is shown
 	StackLane*         _lane; ///< belongs to the canvas
 	sigc::connection   _timer;

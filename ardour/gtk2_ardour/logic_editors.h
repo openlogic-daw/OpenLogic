@@ -10,6 +10,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -62,7 +63,6 @@ public:
 	void select_all ();
 	void remove_selected ();
 	void transpose (int);
-	void quantize (double step, double strength, double swing);
 	void humanize ();
 	void set_velocity (std::vector<std::pair<Note, int> > const&);
 	bool any_selected () const { return !_selected.empty (); }
@@ -87,6 +87,8 @@ protected:
 	Temporal::Beats source_beats (double) const;
 	/** beats since the start of the region, or -1 */
 	double playhead () const;
+	/** the same, also out of the region */
+	double head () const;
 	Tones  colors () const;
 	int    beats_per_bar () const;
 
@@ -114,12 +116,27 @@ public:
 	NoteGrid (Editor&);
 
 	void set_region (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
+	/** scrolls to the notes of the region */
+	void reveal ();
 	void set_zoom (double); ///< pixels in a quarter note
 	double zoom () const { return _z; }
 	void set_tool (Tool);
 	Tool tool () const { return _tool; }
 	void set_catch (bool yn) { _catch = yn; }
 	void run_quantize ();
+	enum Snap { SnapSmart, SnapBar, SnapBeat, SnapDivision, SnapNone };
+	void set_snap (Snap s) { _snap = s; }
+	Snap snap_to () const { return _snap; }
+	void set_scroll (bool yn) { _scroll = yn; }
+	bool scroll_in_play () const { return _scroll; }
+	void copy_selected ();
+	void cut_selected ();
+	void paste ();
+	static bool can_paste () { return !_clipboard.empty (); }
+
+	/** the first note of an empty track has made a region */
+	sigc::signal<void, std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack> > Created;
+
 	void set_scale_quantize (bool yn) { _in_scale = yn; }
 	bool scale_quantize () const { return _in_scale; }
 
@@ -141,7 +158,17 @@ private:
 	double grid_y () const { return 40; }
 	double view_w () const;
 	double view_h () const;
+	double low () const;
+	double high () const;
 	void   clamp ();
+	double step () const;
+	double grid () const;
+	double shown_at (Note const&) const;
+	double touched_at (Note const&) const;
+	double quantized (double b) const;
+	void   load_quantize ();
+	void   save_quantize ();
+	std::shared_ptr<ARDOUR::MidiRegion> make_room (double at, double end, bool& created);
 	void   paint_inspector (cairo_t*, double h);
 	void   paint_keys (cairo_t*, double h);
 	void   paint_ruler (cairo_t*, double w);
@@ -159,7 +186,9 @@ private:
 
 	double _z, _sx, _sy;
 	Tool   _tool;
-	bool   _catch, _in_scale, _center;
+	bool   _catch, _in_scale, _center, _scroll;
+	Snap   _snap;
+	Elastic _ex, _ey;
 	int    _q;
 	double _strength, _swing;
 
@@ -174,6 +203,20 @@ private:
 	double                             _new_at, _new_len;
 	int                                _new_pitch, _new_velocity;
 	std::vector<std::pair<double, int> > _painted;
+
+	/** where a note was played, and where quantizing has put it */
+	struct Touched {
+		int64_t           played;
+		std::vector<int64_t> results;
+	};
+	std::map<int, Touched> _touched;
+
+	struct Copied {
+		double at, length;
+		int    pitch, velocity, channel;
+	};
+	static std::vector<Copied> _clipboard;
+	static double              _clipboard_at;
 };
 
 class PianoRoll : public Gtk::VBox
@@ -181,20 +224,23 @@ class PianoRoll : public Gtk::VBox
 public:
 	PianoRoll (Editor&);
 	void set_region (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
+	void reveal () { _grid.reveal (); }
 	void poll ();
 
 	sigc::signal<void> ToPattern;
+	NoteGrid& grid () { return _grid; }
 
 private:
 	void edit_menu ();
 	void functions_menu ();
 	void view_menu ();
 	void tool_menu ();
+	void snap_menu ();
 
 	Editor&                    _editor;
 	Bar                        _bar;
 	NoteGrid                   _grid;
-	Group *                    _menus, *_catch, *_tools;
+	Group *                    _menus, *_catch, *_tools, *_snap;
 	Slider*                    _zoom;
 	std::unique_ptr<Gtk::Menu> _menu;
 };

@@ -2878,6 +2878,13 @@ gdk_event_translate (MSG  *msg,
 	    new_window = NULL;
 	}
 
+      /* OpenLogic: when a grab ends while another window is over the pointer,
+       * GDK forgets our toplevel. The mouse never left it for us, so there
+       * would be no other enter event, and the wheel would be dropped. */
+      if (grab == NULL && new_window != NULL && new_window == mouse_window &&
+	  _gdk_display->pointer_info.toplevel_under_pointer == NULL)
+	assign_object (&mouse_window, NULL);
+
       if (mouse_window != new_window)
 	{
 	  GDK_NOTE (EVENTS, g_print (" mouse_sinwod %p -> %p",

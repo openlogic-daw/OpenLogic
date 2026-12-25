@@ -64,6 +64,7 @@ private:
 	double _rh, _top;
 	int    _count, _hover;
 	std::string _message;
+	Elastic _end;
 };
 
 /** Plug-ins by category, their settings, and files */

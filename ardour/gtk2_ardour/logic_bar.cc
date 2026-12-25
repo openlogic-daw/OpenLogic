@@ -625,11 +625,11 @@ ControlBar::actions_ready ()
 	_transport->add ("avanzar", _("Forward\nMoves the playhead forward by one bar."), [this] () { step (1); }, 0, 43);
 	_transport->add ("inicio", _("Go to Beginning / Stop\nStops playback, or moves the playhead to the beginning."), [this] () {
 		if (_session) {
-			Logic::activate ("Transport", _session->transport_state_rolling () ? "Stop" : "GotoStart");
+			Logic::activate ("Transport", _session->transport_state_rolling () ? "Stop" : "GotoZero");
 		}
 	}, 0, 43);
 	_transport->add ("reproducir", _("Play\nStarts playback from the playhead or cycle area."), act ("Transport", "Roll"), 0x0e743aff, 43);
-	_transport->add ("grabar", _("Record\nRecords on the record-enabled tracks."), act ("Transport", "Record"), 0xb01f24ff, 43);
+	_transport->add ("grabar", _("Record\nRecords on the record-enabled tracks."), act ("Transport", "record-roll"), 0xb01f24ff, 43);
 	_transport->set_icon_color (4, 0xff3b3bff, 0xffffffff);
 	_transport->add ("ciclo", _("Cycle\nRepeats the cycle area in the ruler."), act ("Transport", "Loop"), 0x917305ff, 43);
 
@@ -651,6 +651,7 @@ ControlBar::actions_ready ()
 	_count->set_on_color (0, 0x6a2ca6ff);
 	_count->add ("metronomo", _("Metronome Click\nPlays a click on each beat."), act ("Transport", "ToggleClick"), 0x6a2ca6ff);
 	_count->set_context (1, sigc::mem_fun (*this, &ControlBar::metronome_menu));
+	_count->set_painter (1, [this] (cairo_t* cr, double x, double y, double size, Color fg) { metronome (cr, x, y, size, fg, _beat_light, _needle); });
 
 	_right->add ("lista", _("List Editors\nEvents, markers, tempo and signature changes in lists."), [] () { PublicEditor::instance ().logic_side (0); });
 	_right->add ("notas", _("Note Pad\nNotes about the project and the selected track."), [] () { PublicEditor::instance ().logic_side (1); });
@@ -785,6 +786,24 @@ ControlBar::update ()
 	_modes->set_active (0, _session->config.get_record_mode () == RecNonLayered);
 	_modes->set_active (3, _session->soloing () || _session->listening ());
 	_count->set_active (0, _session->config.get_count_in ());
+
+	/* on each beat the metronome lights up and its needle changes side */
+	double light = 0, needle = 0;
+	if (rolling && _count->get_active (1)) {
+		const timepos_t   now (std::max<samplepos_t> (0, _session->audible_sample ()));
+		const TempoMetric tm (TempoMap::use ()->metric_at (now));
+		const BBT_Time    b    = TempoMap::use ()->bbt_at (now);
+		const double      secs = b.ticks / 1920. * 60 / std::max (1., tm.tempo ().note_types_per_minute () * tm.meter ().note_value () / tm.tempo ().note_type ());
+		const bool        odd  = (b.bars * (int) tm.meter ().divisions_per_bar () + b.beats) % 2;
+		const double      f    = std::min (1., secs / .16), s = f * f * (3 - 2 * f);
+		light                  = std::max (0., 1 - secs / .28);
+		needle                 = odd ? s : 1 - s;
+	}
+	if (fabs (light - _beat_light) > .004 || fabs (needle - _needle) > .004) {
+		_beat_light = light;
+		_needle     = needle;
+		_count->redraw ();
+	}
 
 	std::shared_ptr<Route> m = _session->master_out ();
 	if (m) {

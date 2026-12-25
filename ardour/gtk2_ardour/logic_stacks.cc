@@ -220,7 +220,7 @@ make (Editor& e, Kind k, Routes const& in, std::string name, int color)
 		return;
 	}
 	int n = 1;
-	for (auto const& r : *s->get_routes ()) {
+	for (auto const& r : held (s->get_routes ())) {
 		n += kind (r) == k;
 	}
 	if (name.empty ()) {
@@ -328,7 +328,7 @@ poll (Session& s)
 	if (s.deletion_in_progress ()) {
 		return;
 	}
-	for (auto const& r : *s.get_routes ()) {
+	for (auto const& r : held (s.get_routes ())) {
 		if (kind (r) != Folder) {
 			continue;
 		}

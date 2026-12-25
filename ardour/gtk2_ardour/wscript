@@ -729,6 +729,7 @@ def build(bld):
     if bld.env['build_target'] == 'mingw' or bld.env['build_target'] == 'msvc':
         obj.use += [ 'PANGOFT2' ]
         obj.linkflags += bld.env['compiler_flags_dict']['mwindows']
+        obj.lib = [ 'ole32', 'uuid' ] # OpenLogic: files dragged over the tracks
 
     if bld.is_defined('HAVE_SUIL'):
         obj.source += [ 'lv2_plugin_ui.cc' ]

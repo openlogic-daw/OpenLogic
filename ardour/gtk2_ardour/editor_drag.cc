@@ -447,6 +447,10 @@ Drag::end_grab (GdkEvent* event)
 	finished (event, _starting_point_passed);
 
 	editing_context.verbose_cursor().hide ();
+	if (editing_context.snapped_cursor ()) {
+		/* OpenLogic: the guide line goes with the drag, also if the selection moved it */
+		editing_context.snapped_cursor ()->hide ();
+	}
 
 	return _starting_point_passed;
 }
@@ -5054,6 +5058,38 @@ ControlPointDrag::ControlPointDrag (EditingContext& e, ArdourCanvas::Item* i)
 	set_time_domain (_point->line ().the_list ()->time_domain ());
 }
 
+void
+ControlPointDrag::light (bool yn)
+{
+	if (!yn) {
+		delete _light;
+		_light = nullptr;
+		editing_context.snapped_cursor ()->hide ();
+		return;
+	}
+	AutomationLine& l = _point->line ();
+	if (!_light) {
+		_light = new ArdourCanvas::PolyLine (&l.canvas_group ());
+		_light->set_outline_color (0xffffffff);
+		_light->set_outline_width (2);
+		_light->set_ignore_events (true);
+	}
+	const uint32_t n = _point->view_index ();
+	ArdourCanvas::Points p;
+	if (n > 0 && l.nth (n - 1)) {
+		p.push_back (ArdourCanvas::Duple (l.nth (n - 1)->get_x (), l.nth (n - 1)->get_y ()));
+	}
+	p.push_back (ArdourCanvas::Duple (_point->get_x (), _point->get_y ()));
+	if (n + 1 < l.npoints () && l.nth (n + 1)) {
+		p.push_back (ArdourCanvas::Duple (l.nth (n + 1)->get_x (), l.nth (n + 1)->get_y ()));
+	}
+	if (p.size () > 1) {
+		_light->set (p);
+	}
+	_point->item ().raise_to_top ();
+	dynamic_cast<ArdourCanvas::Rectangle&> (_point->item ()).set_fill_color (0xffffffff);
+}
+
 Temporal::timecnt_t
 ControlPointDrag::total_dt (GdkEvent* event) const
 {
@@ -5171,6 +5207,9 @@ ControlPointDrag::motion (GdkEvent* event, bool first_motion)
 	timepos_t const offset = _point->line ().get_origin ().shift_earlier (_point->line ().offset ());
 	double px = _point->get_x () + editing_context.time_to_pixel_unrounded (offset);
 	editing_context.set_snapped_cursor_position (timepos_t (editing_context.pixel_to_sample (px)));
+	light (true);
+	editing_context.snapped_cursor ()->set_position (editing_context.pixel_to_sample (px));
+	editing_context.snapped_cursor ()->show ();
 
 	/* move other selected lines, if any */
 	for (std::vector<AutomationLine*>::iterator line = _dragged_lines.begin (); line != _dragged_lines.end (); ++line) {
@@ -5184,6 +5223,10 @@ ControlPointDrag::motion (GdkEvent* event, bool first_motion)
 void
 ControlPointDrag::finished (GdkEvent* event, bool movement_occurred)
 {
+	if (_light) {
+		light (false);
+		_point->set_color ();
+	}
 	if (!movement_occurred) {
 		/* just a click */
 		if (Keyboard::modifier_state_equals (event->button.state, Keyboard::ModifierMask (Keyboard::TertiaryModifier))) {
@@ -5204,6 +5247,9 @@ ControlPointDrag::finished (GdkEvent* event, bool movement_occurred)
 void
 ControlPointDrag::aborted (bool)
 {
+	if (_light) {
+		light (false);
+	}
 	for (std::vector<AutomationLine*>::iterator line = _dragged_lines.begin (); line != _dragged_lines.end (); ++line) {
 		(*line)->reset ();
 	}

@@ -561,6 +561,9 @@ private:
 	std::unique_ptr<Gtk::Menu>   _logic_tool_menu;
 	Logic::MixerPanel*           _logic_mixer_panel = 0;
 	std::unique_ptr<Gtk::Menu>   _logic_icon_menu;
+	bool                         _logic_drop_guide = false; ///< a file is over the tracks
+	void logic_drop_guide (int x, int y);
+	void logic_drop_leave (Glib::RefPtr<Gdk::DragContext> const&, guint);
 	uint32_t                     _logic_playhead_tint = 0;
 	bool                         _logic_zoomed = false;
 	Logic::TracksBar*            _logic_tracks_bar = 0;
