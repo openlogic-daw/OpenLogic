@@ -80,7 +80,8 @@ Gain maestra 0 dB [±15] · Analyzer (Post) · Q-Couple · HQ · Processing Ster
 ### Linear Phase EQ
 Igual que Channel EQ, sin HQ; fondo gris. Difieren: paramétricas 100 / 250 / 750 / 2500 Hz con Q 0.60; estante de agudos Q 0.71.
 ### Match EQ
-Fases Current (Learn) → Reference (Learn) → EQ Curve (Match) · Analyzer Pre · Smoothing 4.0 · Channel L&R · Hide Others · Channel Link 100 % · Phase Linear · Fade Extremes · Apply +100 % · cadena lateral. Admite arrastrar archivos de audio.
+Fases Current (Learn) → Reference (Learn) → EQ Curve (Match) · Analyzer Pre · Smoothing 4.0 · Channel L&R · Hide Others · Channel Link 100 % · Phase Linear ✓ / Minimal / Minimal Zero Latency · Apply +100 % · View Current Material · cadena lateral. Admite arrastrar archivos de audio.
+- Fade Extremes (apagado): LF Bottom Min, LF Top 100 Hz, HF Bottom 10020 Hz, HF Top 20000 Hz · Analyzer Top 0 dB
 ### Single Band EQ
 Modo Low Cut ✓ · Low Shelf · Parametric · High Shelf · High Cut. Frequency 1000 Hz [20…20k] · Slope 24 dB/Oct [6…48] · Q 0.71 [0.10…100].
 ### Vintage Console EQ
@@ -134,12 +135,50 @@ Bright · canal I/II · Gain · EQ On + Bass, Mid (1·2·3), Treble, selectores 
 Área de pedales vacía («arrastra pedales aquí»), zona de enrutamiento encima, navegador a la derecha con filtro Show All e Import Mode, panel de macros desplegable (›).
 Filtro del navegador: Show All ✓ · Distortion · Pitch · Modulation · Delay · Filter · Dynamics · Utility.
 ### Stompboxes (pedales sueltos, insertables como plugin)
-- Delay: Blue Echo, Spring Box, Tie Dye Delay, Tru-Tape Delay
-- Distortion: Candy Fuzz, Double Dragon, Fuzz Machine, Grinder, Grit, Happy Face Fuzz, Hi-Drive, Monster Fuzz, OctaFuzz, Rawk! Distortion, Tube Burner, Vintage Drive
-- Dynamics: Squash Compressor
-- Filter: Auto-Funk, Classic Wah, Graphic EQ, Modern Wah
-- Modulation: Flange Factory, Heavenly Chorus, Phase Tripper, Phaze 2, Retro Chorus, Robo Flanger, Roswell Ringer, Roto Phase, Spin Box, The Vibe, Total Tremolo, Trem-O-Tone
-- Pitch: Dr. Octave, Wham
+Valores al insertarlos. Los rangos entre corchetes son **estimados** por la posición del mando, no leídos. `d` = con puntillo, `t` = tresillo. Con Sync, el tiempo es un valor de nota; sin él, ms o Hz. Se anota el que se vio.
+- **Delay**
+  - Blue Echo: Sync On · Time 1/8 · Repeats 73 % [0…200] · Mix 20 % [0…100] · Tone Cut Off / Low ✓ / High · Mute Off
+  - Spring Box: Time Short / Medium ✓ / Long · Tone 0 [-50…50] · Style Boutique ✓ / Simple / Vintage / Bright / Resonant · Mix 38 % [0…100]
+  - Tie Dye Delay: Sync On · Time 1/8d · Feedback 81 % [0…200] · Mix 20 % [0…100] · Tone 65 % [0…100] · Type Dark / Bright ✓ · Input Listen Off
+  - Tru-Tape Delay: Sync On · Time 1/4 · Feedback 68 % [0…200] · Mix 19.5 % [0…100] · Hi Cut 1600 Hz [200…20000] · Lo Cut 170 Hz [20…500] · Dirt 82 % [0…100] · Flutter 80 % [0…100] · Mode Normal ✓ / Reverse
+- **Distortion**
+  - Candy Fuzz: Drive 6 dB [0…24] · Level -8.1 dB [-20…4]
+  - Double Dragon: Input 0 dB [-20…20] · Drive 19.2 dB [0…32] · Tone 74 % [0…100] · Squash 65 % [0…100] · Contour 41 % [0…100] · Mix 79 % [0…100] · Level 0 dB [-20…20] · Mode Fat ✓ / Bright
+  - Fuzz Machine: Fuzz 45.6 dB [0…60] · Tone 0.69 [0…1] · Level 2 dB [-16…20]
+  - Grinder: Grind 39.2 dB [0…60] · Filter 460 Hz [100…4000] · Level -5 dB [-20…16] · Mode Full / Scoop ✓
+  - Grit: Distortion 15 dB [0…60] · Filter 5900 Hz [500…20000] · Volume -10.4 dB [-20…8]
+  - Happy Face Fuzz: Fuzz 30 dB [0…30] · Volume -20 dB [-40…0]
+  - Hi-Drive: Level 16.4 dB [0…20] · Boost Mode Treble ✓ / Full
+  - Monster Fuzz: Roar 37 dB [0…40] · Growl 14.6 dB [0…20] · Tone 35 % [0…100] · Texture 23 % [0…100] · Grain 47 % [0…100] · Level -9 dB [-30…20]
+  - OctaFuzz: Fuzz 28.6 dB [0…30] · Level -5.1 dB [-10…30] · Tone 46 % [0…100]
+  - Rawk! Distortion: Crunch 32 dB [0…50] · Tone 38 % [0…100] · Level 2 dB [-5…30]
+  - Tube Burner: Drive 22.7 dB [0…30] · Low -3.7 dB [-15…15] · Mid Freq 530 Hz [400…8000] · Mid Gain 3.2 dB [-15…15] · High -5.7 dB [-15…15] · Tone 4721.6 Hz [1000…18000] · Bias 0 % [0…100] · Squash 10 % [0…100] · Fat On · Output -6 dB [-30…15]
+  - Vintage Drive: Drive 30 dB [0…60] · Tone 2000 Hz [300…5000] · Level -1 dB [-20…20] · Fat On
+- **Dynamics**
+  - Squash Compressor: Sustain -16.5 dB [-60…0] · Level 4 dB [-20…10] · Attack Fast / Slow ✓
+- **Filter**
+  - Auto-Funk: Cutoff 26 % [0…100] · Sensitivity -16 dB [-16…20] · BP/LP BP / LP ✓ · Up/Down Up ✓ / Down · Hi/Lo Hi / Lo ✓
+  - Classic Wah: Pedal Position 0.517 [0…1]
+  - Graphic EQ: 0.1 kHz -2.52 dB [-12…12] · 0.2 kHz -0.84 dB [-12…12] · 0.4 kHz 1.656 dB [-12…12] · 0.8 kHz -1.128 dB [-12…12] · 1.6 kHz 1.944 dB [-12…12] · 3.2 kHz 2.496 dB [-12…12] · 6.4 kHz 5.016 dB [-12…12] · Level 2.496 dB [-12…12]
+  - Modern Wah: Pedal Position 0.172 [0…1] · Mode Retro Wah / Modern Wah ✓ / Opto Wah 1 / Opto Wah 2 / Volume · Q 0 [-50…50]
+- **Modulation**
+  - Flange Factory: Sync Off · Rate 0.69 Hz [0.01…5] · Depth 10 % [0…100] · Reso 0 % [0…100] · Mix 59.7 % [0…100] · Wave Sine ✓ / Tri / Up / Down · Shape 0 [-100…100] · Curve 0 % [-100…100] · Manual 2.8 ms [0.1…30] · Low 20 Hz [20…2000] · High 6000 Hz [200…20000]
+  - Heavenly Chorus: Sync Off · Rate 0.17 Hz [0.05…5] · Depth 67 % [0…100] · Feedback 0 % [0…100] · Density 71 % [0…100] · Bright On
+  - Phase Tripper: Sync Off · Rate 0.14 Hz [0.01…6] · Feedback 30 % [0…100] · Depth 67 % [0…100]
+  - Phaze 2: Sync On · Phaser 1 Rate 1.5 Bars · Phaser 1 Order 9 [4…12] · Phaser 1 Feedback 29 % [0…100] · Phaser 1 Sweep Floor 66 Hz [20…20000] · Phaser 1 Sweep Ceiling 550 Hz [20…20000] · Phaser 1 Tone 1 [-100…100] · Phaser 2 Rate 1/2 · Phaser 2 Order 7 [4…12] · Phaser 2 Feedback 20 % [0…100] · Phaser 2 Sweep Floor 650 Hz [20…20000] · Phaser 2 Sweep Ceiling 20000 Hz [20…20000] · Phaser 2 Tone -1 [-100…100] · Output Mix 55 % [0…100]
+  - Retro Chorus: Sync Off · Rate 5.4 Hz [0.1…15] · Depth 67 % [0…100]
+  - Robo Flanger: Sync Off · Rate 0.37 Hz [0.01…3] · Depth 28.5 % [0…100] · Feedback 32 % [0…100] · Manual 7.4 ms [0.1…30]
+  - Roswell Ringer: Type Linear / Exp ✓ · Freq Coarse -48 [-100…100] · Freq Fine -0.2 [-1…1] · Feedback 48 % [0…100] · Mix 100 % [0…100]
+  - Roto Phase: Sync Off · Rate 2.1 Hz [0.05…8] · Intensity 49 % [0…100] · Type Vintage ✓ / Modern
+  - Spin Box: Speed Slow / Brake / Fast ✓ · Response 1.35 [0.5…3] · Fast Rate 6 Hz [3…7] · Drive 7.1 dB [0…12] · Cabinet Wood / Proline ✓ / Single / Split · Bright Off
+  - The Vibe: Sync Off · Rate 1.7 Hz [0.1…10] · Depth 100 % [0…100] · Type V1 / C1 / V2 ✓ / C2 / V3 / C3
+  - Total Tremolo: Sync On · Rate 1/4t · Depth 80 % [0…100] · Wave 8 [0…100] · Smoothing 30 % [0…100] · Volume 3 dB [-12…12] · Speed Half / Normal / Double ✓ · Speed Up Off · Slow Down Off
+  - Trem-O-Tone: Sync On · Rate 1/8 · Depth 100 % [0…100] · Level 2 dB [-12…12]
+- **Pitch**
+  - Dr. Octave: Direct 61.7 % [0…100] · Octave 1 76.9 % [0…100] · Octave 2 37.1 % [0…100] · Drive 68.6 % [0…100]
+  - Wham: Pedal Position 1 [0…1] · Tune 24 [-24…24, 32 valores] · Mix 100 % [0…100]
+
+Por verificar: nombres de los estilos de Spring Box (solo se vio Boutique).
 
 ## Distortion
 ### Bitcrusher
@@ -226,20 +265,27 @@ Sync ✓ · Rate 1/4 · Depth 100 % · Smoothing 100 % · Offset 0° · Symmetry
 
 ## Multi Effects
 ### Beat Breaker
-Editores Time ✓ / Repeat / Volume · Length 4 Beats · De-click 50 % · Mix 100 % · menú ⋯. Gráfica entrada→salida en tiempos con marcadores de corte arrastrables y cursor de reproducción animado.
+Editores Time ✓ / Repeat / Volume · Length 4 Beats · De-click 50 % · Mix 100 % · menú ⋯ · Number of Slices 8. Gráfica entrada→salida en tiempos con marcadores de corte arrastrables y cursor de reproducción animado.
 Patrones: Pattern Off · Custom ✓ · Half Time · Instant Triplet · Reverse End · Skip Around · Sleight of Hand · Hold Back · Scratch Back · Gate & Repeat · Instant Fill · lápiz para editar la lista.
+Por corte: Input Beat y Output Beat (de medio en medio tiempo) · Speed 100 % · Input Time Curve 0 · Repeats 1 · Volume 0 dB · Volume Slope 0 % · Volume Curve 0 %.
 ### Phat FX (cadena lateral)
 - Bandpass Classic: Low 20 Hz, High 20000 Hz, Low Res, Reject Mix, High Res · Filter LP 12dB Edgy (apagado): Cutoff, Res, Drive, Mix · Distortion en tres etapas: Bit Crush 0 %, Sat 15 %, Vari Drive 5 % · Mod FX Soft (apagado): Mix, Rate · Bass Enhancer Warm: Amount, Tune · Compressor Vintage VCA: Amount, Release
+- Tipos — Bandpass: Classic ✓, Smooth, Edgy, Rich, Sharp, Gritty · Distortion: Soft Saturation, Diode, Tube, Scream, Vari Drive, Squared, Dirt, Grit, Bit Crusher, Downsampler, Exciter · Mod FX: Classic, Soft ✓, Doubler, Heavy · Bass Enhancer: Warm ✓, Classic, Clip · Compressor: Classic, Clip, Platinum, Studio VCA, Studio FET, Classic VCA, Vintage VCA ✓, Vintage FET, Vintage Opto · Limiter: Off, Hard Clipping, Soft Limiting ✓
+- Filter: LP 12dB, BP 6dB y HP 12dB en Sharp, Smooth, Edgy, Rich, Clean, Gritty; LP 24dB, BP 12dB y HP 24dB en Edgy, Rich; Comb Neg, Comb PM, Comb Pos, Notch, Peaking; sigue con Bit Crusher, Dirt… (lista sin ver hasta el final)
+- Valores: Low Res y High Res 35 % · Cutoff 632.5 Hz · Mod FX 50 %, 0.40 Hz · Bass 50 %, 90 Hz · Compressor -6 dB, 150 ms · Output -7.4 dB · Env Attack 0.25 s, Release 0.50 s, Depth 200 % · LFO 1/4, Depth 100 %
 - Pad XY: X → BP Low Cut 75 % · Y → BP High Cut -75 % (dos destinos por eje)
 - Env Follower, LFO 1, LFO 2 (Sine) con Target y Depth, apagados
 - Master: Limiter Soft Limiting, Input, Mix, Output
 - Orden de la cadena reordenable abajo: Bandpass → Bit Crush → Sat → Filter → Mod FX → Drive → Bass Enhancer → Compressor → Band Reject
 ### Remix FX
 Pads XY Filter (Cutoff / Resonance) y Repeater (Rate / Mix), ambos con candado · tiras Gater y Bitcrusher/Downsampler · botones Reverse, Scratch, Tape Stop · ajustes · Reset.
+- Todo apagado al insertarlo. Filter Cutoff -1.00 (dos sentidos), Resonance 0.05, Drive 0, Mode SVF ✓ / Phat · Wobble 4 Bars, Depth 0.91 · Orbit 2 Bars, Depth 0, Mode Phaser & Flanger · Repeater 1/1, Mix 0 · Reverb Time 1.0, Mix 0, Tone Medium · Delay 1/4d, Feedback 0 · Gater 1/8, Noise ✓ · Downsampler 81, Mode Classic ✓ / Extreme · Reverse 1/8 · Scratch 0.85 · Tape Stop 1/4
 ### Step FX
 - Mod FX (apagado): Delay, Rate, Depth, Feedback, Mix · Filter LP 24dB Edgy ✓: Cutoff, Res, Mix · Distortion (apagado): Exciter, Dirt · Reverb Hall ✓: Time, Mix · Delay LP+LoCut (apagado): Feedback, Cutoff, Mix, Time L/R sync
 - Pad XY: X → Step Mod 1 Depth -40 % · Y → Filter Resonance 25 %
 - 3 Step Modulators (Filt Cut ✓, Gate Mix, Pan) de 16 pasos con altura por paso, ligaduras entre pasos, longitud ajustable · Depth, Rate, Swing · envolvente A 2 %, H 20 %, R 75 % · patrón Custom ‹ ›
+- Valores: Cutoff 20 Hz, Res 30 % · Mod FX 15.1 ms, 0.40 Hz, Depth 50 %, Mix 50 % · Delay L 1/4, R 1/8d, Cutoff 6223 Hz, Mix 50 % · Reverb 1250 ms, Mix 25 % · Output +5 dB
+- Step Mod 1: 1/16, 100 · 67.7 · 44.9 · 100 · 65.3 · 44.2 · 100 · 47.1 · 100 · 62.4 · 46.2 · 100 · 62.7 · 41 · 100 · 45.7, ligados 4-5 y 9-10. Step Mod 2 (Gate Mix): todos a 100. Step Mod 3 (Pan): un seno, 50 es el centro. Estos dos, A 50 %, H 0 %, R 50 %
 - Cadena: Gate → Pan → Filter → Exciter → Dirt → Mod FX → Delay → Reverb. Master: Input, Mix, Output
 
 ## Pitch
