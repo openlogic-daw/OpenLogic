@@ -17,6 +17,7 @@
 #include "ardour/automation_list.h"
 #include "ardour/dB.h"
 #include "ardour/gain_control.h"
+#include "ardour/internal_send.h"
 #include "ardour/io.h"
 #include "ardour/meter.h"
 #include "ardour/monitor_control.h"
@@ -37,6 +38,7 @@
 #include "editor.h"
 #include "logic_dialogs.h"
 #include "logic_menus.h"
+#include "logic_sends.h"
 #include "logic_stacks.h"
 #include "logic_strip.h"
 #include "mixer_strip.h"
@@ -160,6 +162,7 @@ Strip::set_route (std::shared_ptr<Route> r, bool master)
 	_held[0] = _held[1] = -200;
 	_grab     = { Nothing, 0 };
 	_state    = 0;
+	_grab_control.reset ();
 	queue_draw ();
 }
 
@@ -201,7 +204,33 @@ Strip::gain () const
 	if (!r) {
 		return std::shared_ptr<GainControl> ();
 	}
-	return _master && r->volume_control () ? r->volume_control () : r->gain_control ();
+	return _master && r->volume_control () ? r->volume_control () : fader_of (r);
+}
+
+bool
+Strip::shows_send () const
+{
+	std::shared_ptr<Route> r = _route.lock ();
+	return _where == Mixer && !_master && r && is_strip_track (r) && Sends::on_faders ();
+}
+
+std::shared_ptr<GainControl>
+Strip::fader_of (std::shared_ptr<Route> r) const
+{
+	/* an Aux and the outputs keep their faders */
+	std::shared_ptr<Route> to = _where == Mixer && is_strip_track (r) ? Sends::on_faders () : std::shared_ptr<Route> ();
+	if (!to) {
+		return r->gain_control ();
+	}
+	std::shared_ptr<Send> s = r->internal_send_for (to);
+	return s ? s->gain_control () : std::shared_ptr<GainControl> ();
+}
+
+std::shared_ptr<AutomationControl>
+Strip::send_pan () const
+{
+	std::shared_ptr<Route> r = _route.lock ();
+	return r && shows_send () ? Sends::pan (r->internal_send_for (Sends::on_faders ())) : std::shared_ptr<AutomationControl> ();
 }
 
 static std::vector<std::shared_ptr<Processor> >
@@ -334,6 +363,27 @@ io_label (std::string s, bool input, bool midi)
 	return s;
 }
 
+std::string
+Strip::send_name (std::shared_ptr<Processor> p) const
+{
+	std::shared_ptr<InternalSend> i = std::dynamic_pointer_cast<InternalSend> (p);
+	const int                     n = i ? Buses::number (i->target_route ()) : 0;
+	return n ? Buses::name (n) : p->display_name ();
+}
+
+std::string
+Strip::output_name () const
+{
+	std::shared_ptr<Route> r = _route.lock ();
+	MixerStrip*            b = backend ();
+	if (!r || !b) {
+		return io_label ("", false, false);
+	}
+	const std::string s = b->output_button.get_text ();
+	const int         n = Buses::number (r->session ().route_by_name (s));
+	return n ? Buses::name (n) : io_label (s, false, r->presentation_info ().flags () & PresentationInfo::MidiTrack);
+}
+
 bool
 is_strip_track (std::shared_ptr<Route> r)
 {
@@ -457,9 +507,18 @@ Strip::update ()
 	}
 	int k = 0;
 	for (auto const& p : sends ()) {
-		mix (h, p->display_name ());
+		mix (h, send_name (p));
 		mix (h, p->enabled ());
 		mix (h, rint (control_db (send_level (k++)) * 100));
+		if (std::shared_ptr<Send> s = std::dynamic_pointer_cast<Send> (p)) {
+			mix (h, (int) Sends::tap (r, s));
+			mix (h, Sends::independent (s));
+		}
+	}
+	mix (h, shows_send ());
+	mix (h, gain () != 0);
+	if (std::shared_ptr<AutomationControl> c = send_pan ()) {
+		mix (h, c->get_value ());
 	}
 	if (r->the_instrument ()) {
 		mix (h, r->the_instrument ()->display_name ());
@@ -540,8 +599,14 @@ Strip::draw_fader (cairo_t* cr, double y)
 	cairo_pattern_t* g = cairo_pattern_create_linear (0, cy, 0, cy + cap_h);
 	const bool       h = _hover.part == Fader || _grab.part == Fader;
 	const double     k = h ? 1.12 : 1;
-	cairo_pattern_add_color_stop_rgb (g, 0, 0xa2 / 255. * k, 0xa2 / 255. * k, 0xa2 / 255. * k);
-	cairo_pattern_add_color_stop_rgb (g, 1, 0x6d / 255. * k, 0x6d / 255. * k, 0x6d / 255. * k);
+	if (shows_send ()) {
+		/* gold: this is the level of a send */
+		cairo_pattern_add_color_stop_rgb (g, 0, 0xd8 / 255. * k, 0xb0 / 255. * k, 0x45 / 255. * k);
+		cairo_pattern_add_color_stop_rgb (g, 1, 0x94 / 255. * k, 0x72 / 255. * k, 0x1e / 255. * k);
+	} else {
+		cairo_pattern_add_color_stop_rgb (g, 0, 0xa2 / 255. * k, 0xa2 / 255. * k, 0xa2 / 255. * k);
+		cairo_pattern_add_color_stop_rgb (g, 1, 0x6d / 255. * k, 0x6d / 255. * k, 0x6d / 255. * k);
+	}
 	cairo_set_source (cr, g);
 	cairo_paint (cr);
 	cairo_pattern_destroy (g);
@@ -691,6 +756,7 @@ Strip::paint (cairo_t* cr, double w, double h)
 	const bool  out  = r->is_master ();
 	const bool  trk  = is_strip_track (r);
 	const Color fg   = 0xecececff;
+	const bool  snd  = shows_send ();
 
 	double cx0, cy0, cx1, cy1;
 	cairo_clip_extents (cr, &cx0, &cy0, &cx1, &cy1);
@@ -708,7 +774,9 @@ Strip::paint (cairo_t* cr, double w, double h)
 		if (cx0 >= fader_left () + 50 && cy0 >= rw.fader - 1 && cy1 <= rw.fader + fader_h + 1) {
 			return;
 		}
-		draw_fader (cr, rw.fader);
+		if (gain ()) {
+			draw_fader (cr, rw.fader);
+		}
 	}
 
 	if (!_master && seen (0, rw.pan)) {
@@ -734,7 +802,11 @@ Strip::paint (cairo_t* cr, double w, double h)
 			}
 		} else {
 			draw_slot (cr, rw.input, in, "", 0x323232ff, 0x393939ff, fg, _hover.part == Input);
-			const std::string s  = trk || b ? io_label (b ? b->input_button.get_text () : "", true, false) : "";
+			std::string       s  = trk || b ? io_label (b ? b->input_button.get_text () : "", true, false) : "";
+			const int         bn = s == _("No Input") ? Buses::number (r) : 0;
+			if (bn) {
+				s = Buses::name (bn);
+			}
 			const double      tw = std::min (in - 4 - 18, text_width (s, 11));
 			const bool        bare = out || s == _("No Input");
 			const double      ix = bare ? x + (in - 13) / 2 : x + (in - 18 - tw) / 2;
@@ -760,9 +832,26 @@ Strip::paint (cairo_t* cr, double w, double h)
 		if (!out) {
 			i = 0;
 			for (auto const& p : sends ()) {
-				const double y = rw.sends + 21 * i;
-				draw_slot (cr, y, in - 21, p->display_name (), p->enabled () ? 0x0d5295ff : 0x2c3540ff, p->enabled () ? 0x2a69a6ff : 0, p->enabled () ? fg : 0x7c8894ff, _hover == Hit { SendSlot, i }, !p->enabled ());
-				knob (cr, x + in - 18, y + 1, 18, db_to_pos (control_db (send_level (i))), false, _hover == Hit { SendKnob, i });
+				const double          y    = rw.sends + 21 * i;
+				std::shared_ptr<Send> s    = std::dynamic_pointer_cast<Send> (p);
+				const Sends::Tap      t    = s ? Sends::tap (r, s) : Sends::PostFader;
+				const bool            pre  = t == Sends::PreFader;
+				const bool            over = _hover == Hit { SendSlot, i } || _hover == Hit { SendPower, i };
+				const Color           sbg  = p->enabled () ? 0x0d5295ff : 0x2c3540ff, sfg = p->enabled () ? fg : 0x7c8894ff;
+				/* before the fader the knob goes at the other side */
+				cairo_save (cr);
+				cairo_translate (cr, pre ? 21 : 0, 0);
+				draw_slot (cr, y, in - 21, over ? "" : send_name (p), sbg, p->enabled () ? 0x2a69a6ff : 0, sfg, over, !p->enabled ());
+				if (over) {
+					/* the name gives way to what can be clicked: power and menu */
+					const double half = (in - 21) / 2;
+					icon (cr, "encendido", x + half / 2 - 6, y + 4, 12, _hover.part == SendPower ? 0xffffffff : sfg, sbg);
+					fill_rect (cr, x + half, y + 4, 1, 12, 0xffffff40);
+					icon (cr, "sube_baja", x + half * 1.5 - 6, y + 4, 12, _hover.part == SendSlot ? 0xffffffff : sfg, sbg);
+				}
+				cairo_restore (cr);
+				const double v = db_to_pos (control_db (send_level (i)));
+				dial (cr, pre ? x : x + in - 18, y + 1, 18, v, 0, v, Sends::color (t, s && Sends::independent (s)), _hover == Hit { SendKnob, i });
 				++i;
 			}
 			if (trk) {
@@ -771,7 +860,7 @@ Strip::paint (cairo_t* cr, double w, double h)
 		}
 
 		if (!out) {
-			draw_slot (cr, rw.output, in, io_label (b ? b->output_button.get_text () : "", false, midi), 0x323232ff, 0x393939ff, fg, _hover.part == Output);
+			draw_slot (cr, rw.output, in, output_name (), 0x323232ff, 0x393939ff, fg, _hover.part == Output);
 		}
 		if (std::shared_ptr<RouteGroup> g = r->route_group ()) {
 			draw_slot (cr, rw.group, in, g->name (), 0x323232ff, 0x393939ff, fg, _hover.part == GroupSlot);
@@ -787,7 +876,10 @@ Strip::paint (cairo_t* cr, double w, double h)
 		if (mix) {
 			icon (cr, _master ? "audio" : route_icon (r).c_str (), x + in / 2 - 11.5, rw.icon + 2.5, 23, t.icon, bg);
 		}
-		if (!_master && r->pan_azimuth_control ()) {
+		if (std::shared_ptr<AutomationControl> c = send_pan ()) {
+			const double v = c->get_value ();
+			dial (cr, x + in / 2 - 16.5, rw.pan + 4.5, 33, v, std::min (.5, v), std::max (.5, v), Sends::color (Sends::PostFader, true), _hover.part == Pan || _grab.part == Pan);
+		} else if (!snd && !_master && r->pan_azimuth_control ()) {
 			const double v = r->pan_azimuth_control ()->get_value ();
 			const int    n = (int) rint ((v - .5) * 128);
 			char         buf[8];
@@ -797,7 +889,9 @@ Strip::paint (cairo_t* cr, double w, double h)
 
 		const double bw = (in - 3) / 2;
 		fill_rounded (cr, x, rw.db + .5, bw, 20, 4, 0x141414ff);
-		text (cr, db_text (control_db (gain ())), x + bw / 2, rw.db + 10.5, 11.5, fg, Center, 300, bw, Tabular);
+		if (gain ()) {
+			text (cr, db_text (control_db (gain ())), x + bw / 2, rw.db + 10.5, 11.5, snd ? 0xe8c33aff : fg, Center, 300, bw, Tabular);
+		}
 		Color pb = 0x141414ff, pc = 0x46d068ff;
 		if (_peak > 0) {
 			pb = out ? 0xc3272bff : 0xc4661bff;

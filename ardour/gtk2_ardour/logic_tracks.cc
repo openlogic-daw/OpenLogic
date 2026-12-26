@@ -52,6 +52,7 @@
 #include "logic_takes.h"
 #include "logic_region.h"
 #include "logic_tracks.h"
+#include "logic_transform.h"
 #include "route_time_axis.h"
 #include "selection.h"
 #include "tempo_map_change.h"
@@ -345,6 +346,7 @@ TracksBar::functions_menu ()
 	action_item (*m, "Region", "strip-region-silence", _("Remove Silence from Audio Region…"));
 	action_item (*m, "Region", "normalize-region", _("Normalize Region Gain…"));
 	action_item (*m, "Region", "quantize-region", _("Quantize…"));
+	Transform::presets (*submenu (*m, _("MIDI Transform")), _editor);
 	separator (*m);
 	action_item (*m, "Editor", "logic-create-stack", _("Create Track Stack…"));
 	action_item (*m, "Editor", "logic-flatten-stack", _("Flatten Stack"));

@@ -587,15 +587,18 @@ private:
 	void logic_section (ARDOUR::SectionOperation);
 	void logic_join (bool across);
 	void logic_select_same_position ();
+	enum LogicSelection { AllFollowing, FollowingSameTrack, InsideLocators, OverlappedRegions, EmptyRegions };
+	void logic_select_by (LogicSelection);
 	void logic_invert ();
 	void logic_flex ();
 	void logic_piano_roll ();
 	void logic_remove_silence ();
 	void logic_capture ();
 	void logic_audio_to_midi ();
+	void logic_separate_notes (bool by_pitch);
 	void logic_to_sampler ();
 	std::shared_ptr<ARDOUR::AudioRegion> logic_audio_region ();
-	MidiTimeAxisView* logic_track_from (ARDOUR::AudioRegion const&, Logic::Capture::Pass const&, ARDOUR::PluginInfoPtr const* instrument, std::string const& command, std::function<void ()> also = std::function<void ()> ());
+	MidiTimeAxisView* logic_track_from (ARDOUR::Region const&, Logic::Capture::Pass const&, ARDOUR::PluginInfoPtr const* instrument, std::string const& command, std::function<void ()> also = std::function<void ()> ());
 	enum { LogicEditors, LogicMixer, LogicSmart };
 	int                          _logic_bottom = LogicEditors;
 

@@ -48,6 +48,8 @@ void choose (Editor&, std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Pl
 void flatten (std::shared_ptr<ARDOUR::Track>);
 void new_comp (std::shared_ptr<ARDOUR::Track>);
 void unpack (Editor&, std::shared_ptr<ARDOUR::Track>);
+/** a take in a track of its own, below. @return false if it could not be made */
+bool export_take (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>);
 void remove (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>);
 
 /** the regions that are not @p old become takes, if they lie over others */

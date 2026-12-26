@@ -140,31 +140,39 @@ new_comp (std::shared_ptr<Track> t)
 	t->session ().set_dirty ();
 }
 
-void
-unpack (Editor& e, std::shared_ptr<Track> t)
+bool
+export_take (std::shared_ptr<Track> t, std::shared_ptr<Playlist> p)
 {
-	Session& s = t->session ();
+	Session&               s = t->session ();
+	const std::string      n = string_compose ("%1 %2", t->name (), name (t, p));
+	std::shared_ptr<Track> k;
+	if (t->data_type () == DataType::MIDI) {
+		auto l = s.new_midi_track (t->input ()->n_ports (), t->output ()->n_ports (), true, std::shared_ptr<PluginInfo> (), 0, std::shared_ptr<RouteGroup> (), 1, n, t->presentation_info ().order () + 1, Normal, true);
+		if (!l.empty ()) {
+			k = l.front ();
+		}
+	} else {
+		auto l = s.new_audio_track (t->input ()->n_ports ().n_audio (), 2, std::shared_ptr<RouteGroup> (), 1, n, t->presentation_info ().order () + 1);
+		if (!l.empty ()) {
+			k = std::dynamic_pointer_cast<Track> (l.front ());
+		}
+	}
+	if (!k) {
+		return false;
+	}
+	p->foreach_region ([&] (std::shared_ptr<Region> r) {
+		k->playlist ()->add_region (RegionFactory::create (std::shared_ptr<Region const> (r), true), r->position ());
+	});
+	return true;
+}
+
+void
+unpack (Editor&, std::shared_ptr<Track> t)
+{
 	for (auto const& p : of (t)) {
-		const std::string      n = string_compose ("%1 %2", t->name (), name (t, p));
-		std::shared_ptr<Track> k;
-		if (t->data_type () == DataType::MIDI) {
-			auto l = s.new_midi_track (t->input ()->n_ports (), t->output ()->n_ports (), true, std::shared_ptr<PluginInfo> (), 0, std::shared_ptr<RouteGroup> (), 1, n, t->presentation_info ().order () + 1, Normal, true);
-			if (!l.empty ()) {
-				k = l.front ();
-			}
-		} else {
-			auto l = s.new_audio_track (t->input ()->n_ports ().n_audio (), 2, std::shared_ptr<RouteGroup> (), 1, n, t->presentation_info ().order () + 1);
-			if (!l.empty ()) {
-				k = std::dynamic_pointer_cast<Track> (l.front ());
-			}
+		if (export_take (t, p)) {
+			remove (t, p);
 		}
-		if (!k) {
-			continue;
-		}
-		p->foreach_region ([&] (std::shared_ptr<Region> r) {
-			k->playlist ()->add_region (RegionFactory::create (std::shared_ptr<Region const> (r), true), r->position ());
-		});
-		remove (t, p);
 	}
 }
 
@@ -687,6 +695,13 @@ TakesHeader::on_button_press_event (GdkEventButton* ev)
 	check_item (*m, _("Quick Swipe Comping"), Takes::quick_swipe, [] () { Takes::quick_swipe = !Takes::quick_swipe; });
 	item (*m, _("New Comp"), [t] () { Takes::new_comp (t); });
 	item (*m, _("Flatten"), [t] () { Takes::flatten (t); });
+	separator (*m);
+	item (*m, _("Export Take to New Track"), [t, p] () { Takes::export_take (t, p); });
+	item (*m, _("Move Take to New Track"), [t, p] () {
+		if (Takes::export_take (t, p)) {
+			Takes::remove (t, p);
+		}
+	});
 	item (*m, _("Unpack to New Tracks"), [e, t] () { Takes::unpack (*e, t); });
 	m->popup (ev->button, ev->time);
 	return true;

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ardour/mute_control.h"
 #include "ardour/rc_configuration.h"
 #include "ardour/route.h"
 #include "ardour/selection.h"
@@ -19,6 +20,7 @@
 #include "editor.h"
 #include "logic_dialogs.h"
 #include "logic_menus.h"
+#include "logic_sends.h"
 #include "logic_strip.h"
 #include "timers.h"
 
@@ -142,6 +144,23 @@ MixerPanel::MixerPanel ()
 	_menus->add_text (_("Edit"), "", sigc::mem_fun (*this, &MixerPanel::edit_menu), true);
 	_menus->add_text (_("Options"), "", sigc::mem_fun (*this, &MixerPanel::options_menu), true);
 	_menus->add_text (_("View"), "", sigc::mem_fun (*this, &MixerPanel::view_menu), true);
+	_sends = _bar.add (new Group (Group::Segments));
+	_sends->add ("encendido", _("Sends on Faders\nThe faders show the level of a send. Tracks without that send have no fader."), [this] () {
+		if (Sends::on_faders ()) {
+			Sends::set_on_faders (std::shared_ptr<Route> ());
+		} else if (_session) {
+			const Buses::Map       used = Sends::used (*_session);
+			std::shared_ptr<Route> last = _last_send.lock ();
+			for (auto const& b : used) {
+				if (!Sends::on_faders () || b.second == last) {
+					Sends::set_on_faders (b.second);
+				}
+			}
+		}
+		update ();
+	}, 0xa07c1eff);
+	_sends->add_text (_("Sends on Faders"), "", sigc::mem_fun (*this, &MixerPanel::sends_menu), true);
+	_sends->set_min_bar (900);
 	_bar.add_space ();
 	_view_group = _bar.add (new Group (Group::Segments));
 	char const* const views[] = { _("Single"), _("Tracks"), _("All") };
@@ -217,6 +236,7 @@ MixerPanel::set_session (Session* s)
 {
 	SessionHandlePtr::set_session (s);
 	_shape = 0;
+	Sends::set_on_faders (std::shared_ptr<Route> ());
 	if (!s) {
 		for (Strip* k : _strips) {
 			k->set_route (std::shared_ptr<Route> ());
@@ -253,6 +273,12 @@ MixerPanel::update ()
 	for (int i = 0; i < 3; ++i) {
 		_view_group->set_active (i, _view == i);
 	}
+	std::shared_ptr<Route> to = Sends::on_faders ();
+	if (to && to != _last_send.lock ()) {
+		_last_send = to;
+	}
+	_sends->set_active (0, to != 0);
+	_sends->set_text (1, to ? Buses::name (Buses::number (to)) : std::string (_("Sends on Faders")));
 	if (!_session || _session->deletion_in_progress () || !get_mapped ()) {
 		return;
 	}
@@ -356,6 +382,29 @@ MixerPanel::edit_menu ()
 			}
 		}
 	});
+	item (*m, _("Deselect All"), [this] () {
+		if (_session) {
+			_session->selection ().clear_stripables ();
+		}
+	});
+	item (*m, _("Invert Selection"), [this] () { select ([] (std::shared_ptr<Route> r) { return !r->is_selected (); }); });
+	separator (*m);
+	auto flag = [] (PresentationInfo::Flag f) { return [f] (std::shared_ptr<Route> r) { return (r->presentation_info ().flags () & f) != 0; }; };
+	item (*m, _("Select Audio Channel Strips"), [this, flag] () { select (flag (PresentationInfo::AudioTrack)); });
+	item (*m, _("Select Instrument Channel Strips"), [this, flag] () { select (flag (PresentationInfo::MidiTrack)); });
+	item (*m, _("Select Auxiliary Channel Strips"), [this] () { select ([] (std::shared_ptr<Route> r) { return !is_strip_track (r) && !r->is_master (); }); });
+	item (*m, _("Select Output Channel Strips"), [this] () { select ([] (std::shared_ptr<Route> r) { return r->is_master (); }); });
+	item (*m, _("Select Equal-Colored Channel Strips"), [this] () {
+		std::vector<uint32_t> colors;
+		for (Strip* s : _strips) {
+			if (s->route () && s->route ()->is_selected ()) {
+				colors.push_back (s->route ()->presentation_info ().color ());
+			}
+		}
+		select ([colors] (std::shared_ptr<Route> r) { return std::find (colors.begin (), colors.end (), r->presentation_info ().color ()) != colors.end (); });
+	});
+	item (*m, _("Select Muted Channel Strips"), [this] () { select ([] (std::shared_ptr<Route> r) { return r->mute_control ()->muted_by_self (); }); });
+	separator (*m);
 	item (*m, _("Clear Overload Flag"), [] () { Strip::reset_peaks (); });
 	_menus->menu_below (*m);
 }
@@ -364,11 +413,70 @@ void
 MixerPanel::options_menu ()
 {
 	Gtk::Menu* m = fresh (_menu);
-	item (*m, _("Create New Auxiliary Channel Strip…"), [] () { create_tracks (static_cast<Editor&> (PublicEditor::instance ()), Busses, 1); });
+	item (*m, _("Create New Auxiliary Channel Strip"), [this] () {
+		if (!_session) {
+			return;
+		}
+		/* it listens to the first bus that is free */
+		const Buses::Map used = Buses::all (*_session);
+		int              n    = 1;
+		while (used.count (n)) {
+			++n;
+		}
+		if (n <= Buses::count) {
+			Buses::create (*_session, n);
+		}
+	}, _session != 0);
+	action_item (*m, "Editor", "logic-create-stack", _("Create Track Stack for Selected Channel Strips…"));
 	separator (*m);
+	action_item (*m, "Window", "toggle-bundle-manager", _("I/O Labels…"));
 	action_item (*m, "Main", "cancel-solo", _("Solo Off"));
 	action_item (*m, "Window", "toggle-audio-midi-setup", _("Audio/MIDI Setup…"));
 	_menus->menu_below (*m, _menus->left_of (1));
+}
+
+void
+MixerPanel::select (std::function<bool (std::shared_ptr<Route>)> f)
+{
+	if (!_session) {
+		return;
+	}
+	/* first the list: the selection changes what is asked for */
+	std::vector<std::shared_ptr<Route>> l;
+	for (Strip* s : _strips) {
+		if (s->route () && !s->is_master_channel () && f (s->route ())) {
+			l.push_back (s->route ());
+		}
+	}
+	_session->selection ().clear_stripables ();
+	for (auto const& r : l) {
+		_session->selection ().select_stripable_and_maybe_group (r, SelectionAdd, false, true);
+	}
+}
+
+void
+MixerPanel::sends_menu ()
+{
+	Gtk::Menu*             m   = fresh (_menu);
+	std::shared_ptr<Route> now = Sends::on_faders ();
+	check_item (*m, _("Off"), !now, [this] () {
+		Sends::set_on_faders (std::shared_ptr<Route> ());
+		update ();
+	});
+	separator (*m);
+	const Buses::Map used = _session ? Sends::used (*_session) : Buses::Map ();
+	for (auto const& b : used) {
+		std::weak_ptr<Route> w (b.second);
+		check_item (*m, Buses::name (b.first) + " \u2192 " + b.second->name (), b.second == now, [this, w] () {
+			Sends::set_on_faders (w.lock ());
+			update ();
+		});
+		dynamic_cast<Gtk::MenuItem&> (m->items ().back ()).set_use_underline (false);
+	}
+	if (used.empty ()) {
+		item (*m, _("No sends"), [] () {}, false);
+	}
+	_sends->menu_below (*m, _sends->left_of (1));
 }
 
 void

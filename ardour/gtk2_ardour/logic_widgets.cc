@@ -214,10 +214,15 @@ ask (Gtk::Widget& w, std::string const& title, std::string const& value, std::fu
 	if (top) {
 		asker->set_transient_for (*top);
 	}
-	int x, y;
-	Gtk::Allocation a = w.get_allocation ();
-	w.get_window ()->get_origin (x, y);
-	asker->move (x + a.get_x (), y + a.get_y () + a.get_height ());
+	if (top == &w) {
+		/* there is nothing to open it below */
+		asker->set_position (Gtk::WIN_POS_CENTER_ON_PARENT);
+	} else {
+		int x, y;
+		Gtk::Allocation a = w.get_allocation ();
+		w.get_window ()->get_origin (x, y);
+		asker->move (x + a.get_x (), y + a.get_y () + a.get_height ());
+	}
 	asker->present ();
 }
 

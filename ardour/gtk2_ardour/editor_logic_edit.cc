@@ -8,6 +8,7 @@
  * (at your option) any later version.
  */
 
+#include <map>
 #include <set>
 
 #include "pbd/memento_command.h"
@@ -18,6 +19,8 @@
 #include "ardour/automation_control.h"
 #include "ardour/automation_list.h"
 #include "ardour/location.h"
+#include "ardour/midi_model.h"
+#include "ardour/midi_region.h"
 #include "ardour/playlist.h"
 #include "ardour/region.h"
 #include "ardour/session.h"
@@ -108,6 +111,57 @@ Editor::logic_select_same_position ()
 	}
 	if (!places.empty ()) {
 		logic_select ([&] (RegionPtr r) { return places.count (Logic::place_in_bar (r->position ())) > 0; }, _("select equal subpositions"));
+	}
+}
+
+/** Edit > Select. What needs a selection or a cycle area does nothing without it */
+void
+Editor::logic_select_by (LogicSelection what)
+{
+	const RegionList      now   = selection->regions.regionlist ();
+	Location const* const cycle = transport_loop_location ();
+
+	if (what == AllFollowing || what == FollowingSameTrack) {
+		/* from the first of the selected ones, in each track or in all of them */
+		std::map<std::shared_ptr<Playlist>, timepos_t> from;
+		for (auto const& r : now) {
+			const std::shared_ptr<Playlist> p = what == AllFollowing ? std::shared_ptr<Playlist> () : r->playlist ();
+			auto                            i = from.find (p);
+			if (i == from.end ()) {
+				from.insert (std::make_pair (p, r->position ()));
+			} else if (r->position () < i->second) {
+				i->second = r->position ();
+			}
+		}
+		if (from.empty ()) {
+			return;
+		}
+		logic_select ([&] (RegionPtr r) {
+			auto i = from.find (what == AllFollowing ? std::shared_ptr<Playlist> () : r->playlist ());
+			return i != from.end () && r->position () >= i->second;
+		}, _("select all following"));
+	} else if (what == InsideLocators) {
+		if (!cycle) {
+			Logic::notice (_("Set a cycle area first"));
+			return;
+		}
+		const timepos_t a = cycle->start (), b = cycle->end ();
+		logic_select ([&] (RegionPtr r) { return r->position () < b && r->end_position () > a; }, _("select inside locators"));
+	} else if (what == OverlappedRegions) {
+		logic_select ([] (RegionPtr r) {
+			bool found = false;
+			if (std::shared_ptr<Playlist> p = r->playlist ()) {
+				p->foreach_region ([&] (RegionPtr o) {
+					found = found || (o != r && o->position () < r->end_position () && r->position () < o->end_position ());
+				});
+			}
+			return found;
+		}, _("select overlapped regions"));
+	} else {
+		logic_select ([] (RegionPtr r) {
+			std::shared_ptr<MidiRegion> m = std::dynamic_pointer_cast<MidiRegion> (r);
+			return m && m->model () && m->model ()->notes ().empty ();
+		}, _("select empty regions"));
 	}
 }
 

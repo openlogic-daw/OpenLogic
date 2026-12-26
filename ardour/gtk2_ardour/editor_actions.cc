@@ -57,6 +57,7 @@
 #include "logic_dialogs.h"
 #include "logic_menu.h"
 #include "logic_tracks.h"
+#include "logic_transform.h"
 #include "time_axis_view.h"
 #include "ui_config.h"
 #include "utils.h"
@@ -239,6 +240,21 @@ Editor::register_actions ()
 	reg_sens (editor_actions, "logic-invert", _("Invert Selection"), sigc::mem_fun (*this, &Editor::logic_invert));
 	reg_sens (editor_actions, "logic-same-position", _("Select Equal Subpositions"), sigc::mem_fun (*this, &Editor::logic_select_same_position));
 	reg_sens (editor_actions, "logic-select-muted", _("Select Muted Regions"), [this] () { logic_select ([] (std::shared_ptr<Region> r) { return r->muted (); }, _("select muted regions")); });
+	reg_sens (editor_actions, "logic-select-following", _("Select All Following"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_select_by), AllFollowing));
+	reg_sens (editor_actions, "logic-select-following-track", _("Select All Following of Same Track"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_select_by), FollowingSameTrack));
+	reg_sens (editor_actions, "logic-select-inside-locators", _("Select All Inside Locators"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_select_by), InsideLocators));
+	reg_sens (editor_actions, "logic-select-overlapped", _("Select Overlapped Regions"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_select_by), OverlappedRegions));
+	reg_sens (editor_actions, "logic-select-empty", _("Select Empty Regions"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_select_by), EmptyRegions));
+	reg_sens (editor_actions, "logic-separate-pitch", _("Separate MIDI Events by Note Pitch"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_separate_notes), true));
+	reg_sens (editor_actions, "logic-separate-channel", _("Separate MIDI Events by MIDI Channel"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_separate_notes), false));
+	reg_sens (editor_actions, "logic-locators-forward", _("Move Locators Forward by Cycle Length"), [this] () { Logic::Commands::move_locators (*this, 1); });
+	reg_sens (editor_actions, "logic-locators-back", _("Move Locators Backwards by Cycle Length"), [this] () { Logic::Commands::move_locators (*this, -1); });
+	reg_sens (editor_actions, "logic-name-track-by-region", _("Name Tracks by Region Name"), [this] () { Logic::Commands::name_tracks_by_region (*this); });
+	reg_sens (editor_actions, "logic-markers-from-regions", _("Create Markers for Selected Regions"), [this] () { Logic::Commands::markers_from_regions (*this); });
+	reg_sens (editor_actions, "logic-selection-start", _("Go to Selection Start"), [this] () { Logic::Commands::go_to_selection (*this, false); });
+	reg_sens (editor_actions, "logic-selection-end", _("Go to Selection End"), [this] () { Logic::Commands::go_to_selection (*this, true); });
+	reg_sens (editor_actions, "logic-automation-1-point", _("Create 1 Automation Point at Region Borders"), [this] () { Logic::Commands::points_at_borders (*this, 1); });
+	reg_sens (editor_actions, "logic-automation-2-points", _("Create 2 Automation Points at Region Borders"), [this] () { Logic::Commands::points_at_borders (*this, 2); });
 	reg_sens (editor_actions, "logic-mute-regions", _("Mute Regions On/Off"), sigc::mem_fun (*this, &Editor::logic_mute));
 	reg_sens (editor_actions, "logic-join", _("Join Regions Per Track"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_join), false));
 	reg_sens (editor_actions, "logic-join-tracks", _("Join Regions Across Tracks"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_join), true));
