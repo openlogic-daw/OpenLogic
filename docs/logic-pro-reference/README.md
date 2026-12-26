@@ -33,4 +33,4 @@ Recorrido por la interfaz real de Logic Pro 11.0.0 en español, en macOS 15, hec
 
 **Sonido**: se documentan controles y valores visibles, no los algoritmos internos ni la respuesta de audio.
 
-**Comparación con OpenLogic**: hecha para el Mixer, los menús Edit, Navigate, Mix y Functions, el clic derecho en una región y las carpetas de tomas (sección «Envíos, buses y comandos de Logic 11» de `docs/ardour-cambios.md`). El resto de esta referencia no se ha contrastado con el código.
+**Comparación con OpenLogic**: hecha para el Mixer, los menús Edit, Navigate, Mix y Functions, el clic derecho en una región y las carpetas de tomas (sección «Envíos, buses y comandos de Logic 11» de `docs/ardour-cambios.md`). También para los efectos de audio (sección «Efectos de Logic»). El resto de esta referencia no se ha contrastado con el código.
