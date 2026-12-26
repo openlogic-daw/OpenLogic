@@ -27,7 +27,7 @@ Encontrados el 25-12-2026 probando la última compilación (18:50). **Todos tien
 ## Menores
 6. Faltan Settings y Key Commands en los menús (el nombre OpenLogic ya no está en la barra). Alt K y Ctrl , tampoco abren nada.
 7. Menú contextual de una zona vacía de pista: es el de Ardour (Play, Select, Nudge).
-8. Menú de Audio FX: es el de Ardour (Favorites, By Popularity, By Creator).
+8. Menú de Audio FX: era el de Ardour. Cambiado por el de familias de Logic, sin compilar ni probar.
 9. Diálogos de Ardour con ventana de Windows: salir, recuperar tras un cierre y teclado virtual, que además tapa las pistas.
 10. Smart Controls dice "Insert a plug-in to control it here" aunque hay instrumento y EQ.
 11. Regiones grabadas con nombres como "Take6_Inst 1-4.1".

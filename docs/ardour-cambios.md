@@ -128,14 +128,36 @@ Escrito en un Mac sin compilador a partir de `logic-pro-reference/`, el recorrid
 - **Atajos:** los comandos nuevos son acciones de `Editor`, sin tecla asignada.
 - **No está:** crear VCA desde el Mixer, que no dibuja canales VCA.
 
+## Efectos de Logic (26-12-2026, sin compilar)
+Los 61 efectos de `ardour/libs/plugins/logic.lv2`, un paquete LV2 propio. Los parámetros, rangos y valores iniciales salen de `logic-pro-reference/05-plugins-efectos.md`; los algoritmos son nuestros, con técnicas conocidas. **No suenan igual que los de Logic:** hacen lo mismo, con otro carácter.
+- **Qué se comprobó:** las fórmulas, pasadas a JavaScript y medidas con señales de prueba (umbrales, curvas, tiempos, latencia, afinación, sonoridad) y con valores al azar. **Qué no:** que compile, que Ardour lo cargue, el gasto de procesador ni cómo suena con música.
+- **Archivos:** `effect.h` (piezas comunes: filtros, retardos, seguidores, sobremuestreo), `voice.h` (altura de una voz y PSOLA), `fft.h`, `tank.h` (reverb de ocho retardos), un `.cc` por familia y `plugin.cc` (el enlace con LV2).
+- **Añadir o cambiar un control:** va en `ports.h` y en el `.ttl.in` de su familia, en el mismo orden y en las dos versiones, estéreo y `#mono`. Si no coinciden, cada mando mueve otro parámetro.
+- **Mono:** cada efecto está dos veces, porque uno de dos entradas en una pista mono solo suena a la izquierda. El menú elige la versión.
+- **Menú Audio FX:** por familias, como en Logic. `Other Plug-ins…` abre el de Ardour, con los VST. Channel EQ sigue siendo `a-eq`.
+- **Ventana** (`logic_effects.cc`): los mandos en grupos y, encima, lo que el efecto mide. El Compressor tiene pestañas con sus siete circuitos y aguja de reducción; el Tuner, nota y aguja. Los plug-ins ajenos sin ventana propia enseñan ahora también sus medidores.
+- **Cadena lateral:** se enciende con `Side Chain` y se conecta en `Side Chain and Connections…`.
+- **Latencia:** Linear Phase EQ 6144 muestras, Spectral Gate 2048, EnVerb y Space Designer 1024, Vocal Transformer y Pitch Correction 50 ms. Ardour la compensa.
+
+| Efecto | Qué le falta frente a Logic |
+|---|---|
+| Space Designer | solo sus reverbs sintetizadas; no lee respuestas grabadas |
+| Delay Designer | 8 repeticiones, no 26, y sin su pantalla |
+| Amp Designer, Bass Amp Designer | modelos aproximados, no medidos en amplificadores; un solo micrófono |
+| EVOC 20 Filterbank | curvas fijas en vez de un fader por banda |
+| ChromaVerb, Phaser, AutoFilter y los demás con pantalla | mandos sin gráfico |
+| Pitch Correction | sin elegir notas sueltas en el teclado |
+
+**No están:** Pedalboard y los pedales sueltos, Multi Effects (Beat Breaker, Phat FX, Remix FX, Step FX), Match EQ, MultiMeter, Binaural Post-Processing, Auto Sampler, I/O y los efectos MIDI.
+
 ## Diferencias con Logic
 - Choose a Project: sin `Sound Library` (no hay biblioteca); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.
 - Create New Track: sin `Load Default Patch`, por lo mismo.
-- Channel EQ tiene 6 bandas (las de a-EQ, el EQ de Ardour), no 8, y no muestra el espectro.
+- Channel EQ usa a-EQ, el EQ de Ardour: 8 bandas, como en Logic, con otras curvas.
 - Bounce ofrece FLAC en lugar de AAC.
 - El botón `Track` de la automatización no cambia a automatización de región.
 - Los menús `More` no existen en Logic. Los elementos sin función están apagados (Page Setup, Print) o no aparecen (Undo History, Dolby Atmos).
 - Las esquinas de los diálogos las redondea Windows 11, a 8 px y no a 15.
 - Las ventanas propias de los VST se ven como las hizo cada fabricante; solo el marco es de OpenLogic.
 - Los diálogos menos usados de Ardour conservan su distribución, con los colores del tema.
-- Fuera de alcance: samples, loops, sonidos, afinación, el motor real de los Session Players y separación de pistas.
+- Fuera de alcance: samples, loops, sonidos, Flex Pitch, el motor real de los Session Players y separación de pistas.
