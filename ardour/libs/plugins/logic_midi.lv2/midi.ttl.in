@@ -1,0 +1,616 @@
+@prefix atom:  <http://lv2plug.in/ns/ext/atom#> .
+@prefix doap:  <http://usefulinc.com/ns/doap#> .
+@prefix foaf:  <http://xmlns.com/foaf/0.1/> .
+@prefix lv2:   <http://lv2plug.in/ns/lv2core#> .
+@prefix midi:  <http://lv2plug.in/ns/ext/midi#> .
+@prefix pprop: <http://lv2plug.in/ns/ext/port-props#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix state: <http://lv2plug.in/ns/ext/state#> .
+@prefix time:  <http://lv2plug.in/ns/ext/time#> .
+@prefix unit:  <http://lv2plug.in/ns/extensions/units#> .
+@prefix urid:  <http://lv2plug.in/ns/ext/urid#> .
+
+<https://github.com/zuih01/OpenLogic>
+	a foaf:Project ;
+	foaf:name "OpenLogic" .
+
+<urn:openlogic:midi:arpeggiator>
+	a lv2:Plugin, doap:Project, lv2:MIDIPlugin ;
+	doap:name "Arpeggiator" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:requiredFeature urid:map ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "play" ; lv2:name "Play" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "silent_capture" ; lv2:name "Silent Capture" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "latch" ; lv2:name "Latch" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "latch_mode" ; lv2:name "Latch Mode" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 5 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Reset" ; rdf:value 0 ] , [ rdfs:label "Transpose" ; rdf:value 1 ] , [ rdfs:label "Gated Transpose" ; rdf:value 2 ] , [ rdfs:label "Add" ; rdf:value 3 ] , [ rdfs:label "Add Temporarily" ; rdf:value 4 ] , [ rdfs:label "Through" ; rdf:value 5 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "delete_last" ; lv2:name "Delete Last" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "clear" ; lv2:name "Clear" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "rate" ; lv2:name "Rate" ; lv2:default 12 ; lv2:minimum 0 ; lv2:maximum 21 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "1/1" ; rdf:value 0 ] , [ rdfs:label "1/2 Dotted" ; rdf:value 1 ] , [ rdfs:label "1/1 Triplet" ; rdf:value 2 ] , [ rdfs:label "1/2" ; rdf:value 3 ] , [ rdfs:label "1/4 Dotted" ; rdf:value 4 ] , [ rdfs:label "1/2 Triplet" ; rdf:value 5 ] , [ rdfs:label "1/4" ; rdf:value 6 ] , [ rdfs:label "1/8 Dotted" ; rdf:value 7 ] , [ rdfs:label "1/4 Triplet" ; rdf:value 8 ] , [ rdfs:label "1/8" ; rdf:value 9 ] , [ rdfs:label "1/16 Dotted" ; rdf:value 10 ] , [ rdfs:label "1/8 Triplet" ; rdf:value 11 ] , [ rdfs:label "1/16" ; rdf:value 12 ] , [ rdfs:label "1/32 Dotted" ; rdf:value 13 ] , [ rdfs:label "1/16 Triplet" ; rdf:value 14 ] , [ rdfs:label "1/32" ; rdf:value 15 ] , [ rdfs:label "1/64 Dotted" ; rdf:value 16 ] , [ rdfs:label "1/32 Triplet" ; rdf:value 17 ] , [ rdfs:label "1/64" ; rdf:value 18 ] , [ rdfs:label "1/128 Dotted" ; rdf:value 19 ] , [ rdfs:label "1/64 Triplet" ; rdf:value 20 ] , [ rdfs:label "1/128" ; rdf:value 21 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "double_rate" ; lv2:name "Double Rate" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "halve_rate" ; lv2:name "Halve Rate" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "input_snap" ; lv2:name "Input Snap" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "None" ; rdf:value 0 ] , [ rdfs:label "Link to Rate" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "note_order" ; lv2:name "Note Order" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 5 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Up" ; rdf:value 0 ] , [ rdfs:label "Down" ; rdf:value 1 ] , [ rdfs:label "Up & Down" ; rdf:value 2 ] , [ rdfs:label "Outside-In" ; rdf:value 3 ] , [ rdfs:label "Random" ; rdf:value 4 ] , [ rdfs:label "As Played" ; rdf:value 5 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "note_order_variation" ; lv2:name "Note Order Variation" ; lv2:default 1 ; lv2:minimum 1 ; lv2:maximum 4 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "octave_range" ; lv2:name "Octave Range" ; lv2:default 1 ; lv2:minimum 1 ; lv2:maximum 4 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "octaving_mode" ; lv2:name "Octaving Mode" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Octaves" ; rdf:value 0 ] , [ rdfs:label "Inversions" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "note_length" ; lv2:name "Note Length" ; lv2:default 90.0 ; lv2:minimum 1.0 ; lv2:maximum 150.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "note_length_random" ; lv2:name "Note Length Random" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "swing" ; lv2:name "Swing" ; lv2:default 50.0 ; lv2:minimum 50.0 ; lv2:maximum 99.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "cycle_length" ; lv2:name "Cycle Length" ; lv2:default 33 ; lv2:minimum 0 ; lv2:maximum 33 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Grid" ; rdf:value 0 ] , [ rdfs:label "1" ; rdf:value 1 ] , [ rdfs:label "2" ; rdf:value 2 ] , [ rdfs:label "3" ; rdf:value 3 ] , [ rdfs:label "4" ; rdf:value 4 ] , [ rdfs:label "5" ; rdf:value 5 ] , [ rdfs:label "6" ; rdf:value 6 ] , [ rdfs:label "7" ; rdf:value 7 ] , [ rdfs:label "8" ; rdf:value 8 ] , [ rdfs:label "9" ; rdf:value 9 ] , [ rdfs:label "10" ; rdf:value 10 ] , [ rdfs:label "11" ; rdf:value 11 ] , [ rdfs:label "12" ; rdf:value 12 ] , [ rdfs:label "13" ; rdf:value 13 ] , [ rdfs:label "14" ; rdf:value 14 ] , [ rdfs:label "15" ; rdf:value 15 ] , [ rdfs:label "16" ; rdf:value 16 ] , [ rdfs:label "17" ; rdf:value 17 ] , [ rdfs:label "18" ; rdf:value 18 ] , [ rdfs:label "19" ; rdf:value 19 ] , [ rdfs:label "20" ; rdf:value 20 ] , [ rdfs:label "21" ; rdf:value 21 ] , [ rdfs:label "22" ; rdf:value 22 ] , [ rdfs:label "23" ; rdf:value 23 ] , [ rdfs:label "24" ; rdf:value 24 ] , [ rdfs:label "25" ; rdf:value 25 ] , [ rdfs:label "26" ; rdf:value 26 ] , [ rdfs:label "27" ; rdf:value 27 ] , [ rdfs:label "28" ; rdf:value 28 ] , [ rdfs:label "29" ; rdf:value 29 ] , [ rdfs:label "30" ; rdf:value 30 ] , [ rdfs:label "31" ; rdf:value 31 ] , [ rdfs:label "32" ; rdf:value 32 ] , [ rdfs:label "As Played" ; rdf:value 33 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "velocity_base" ; lv2:name "Velocity Base" ; lv2:default 80 ; lv2:minimum 1 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 19 ; lv2:symbol "velocity_range" ; lv2:name "Velocity Range" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 20 ; lv2:symbol "velocity_alteration" ; lv2:name "Velocity Alteration" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Random" ; rdf:value 0 ] , [ rdfs:label "(De-)Crescendo" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 21 ; lv2:symbol "velocity_random" ; lv2:name "Velocity Random" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 22 ; lv2:symbol "de_crescendo" ; lv2:name "(De-)Crescendo" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 23 ; lv2:symbol "key" ; lv2:name "Key" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 11 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "C" ; rdf:value 0 ] , [ rdfs:label "C#" ; rdf:value 1 ] , [ rdfs:label "D" ; rdf:value 2 ] , [ rdfs:label "D#" ; rdf:value 3 ] , [ rdfs:label "E" ; rdf:value 4 ] , [ rdfs:label "F" ; rdf:value 5 ] , [ rdfs:label "F#" ; rdf:value 6 ] , [ rdfs:label "G" ; rdf:value 7 ] , [ rdfs:label "G#" ; rdf:value 8 ] , [ rdfs:label "A" ; rdf:value 9 ] , [ rdfs:label "A#" ; rdf:value 10 ] , [ rdfs:label "B" ; rdf:value 11 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 24 ; lv2:symbol "scale_type" ; lv2:name "Scale Type" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 16 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Chromatic" ; rdf:value 0 ] , [ rdfs:label "Major" ; rdf:value 1 ] , [ rdfs:label "Major Pentatonic" ; rdf:value 2 ] , [ rdfs:label "Major Blues" ; rdf:value 3 ] , [ rdfs:label "Lydian" ; rdf:value 4 ] , [ rdfs:label "Mixolydian" ; rdf:value 5 ] , [ rdfs:label "Phrygian Dominant" ; rdf:value 6 ] , [ rdfs:label "Minor Pentatonic" ; rdf:value 7 ] , [ rdfs:label "Minor Blues" ; rdf:value 8 ] , [ rdfs:label "Japanese" ; rdf:value 9 ] , [ rdfs:label "Natural Minor" ; rdf:value 10 ] , [ rdfs:label "Harmonic Minor" ; rdf:value 11 ] , [ rdfs:label "Melodic Minor" ; rdf:value 12 ] , [ rdfs:label "Dorian" ; rdf:value 13 ] , [ rdfs:label "Phrygian" ; rdf:value 14 ] , [ rdfs:label "Locrian" ; rdf:value 15 ] , [ rdfs:label "South-East Asian" ; rdf:value 16 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 25 ; lv2:symbol "keyboard_split" ; lv2:name "Keyboard Split" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 26 ; lv2:symbol "arpeggio_range_start" ; lv2:name "Arpeggio Range Start" ; lv2:default 41 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 27 ; lv2:symbol "arpeggio_range_end" ; lv2:name "Arpeggio Range End" ; lv2:default 108 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 28 ; lv2:symbol "remote_range_start" ; lv2:name "Remote Range Start" ; lv2:default 36 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 29 ; lv2:symbol "remote_range_end" ; lv2:name "Remote Range End" ; lv2:default 40 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 30 ; lv2:symbol "midi_controller_a" ; lv2:name "MIDI Controller A" ; lv2:default 32 ; lv2:minimum 0 ; lv2:maximum 87 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Off" ; rdf:value 0 ] , [ rdfs:label "1 Mod Wheel" ; rdf:value 1 ] , [ rdfs:label "2 Breath" ; rdf:value 2 ] , [ rdfs:label "3" ; rdf:value 3 ] , [ rdfs:label "4 Foot" ; rdf:value 4 ] , [ rdfs:label "5 Portamento Time" ; rdf:value 5 ] , [ rdfs:label "6 Data Entry" ; rdf:value 6 ] , [ rdfs:label "7 Volume" ; rdf:value 7 ] , [ rdfs:label "8 Balance" ; rdf:value 8 ] , [ rdfs:label "9" ; rdf:value 9 ] , [ rdfs:label "10 Panorama" ; rdf:value 10 ] , [ rdfs:label "11 Expression" ; rdf:value 11 ] , [ rdfs:label "12" ; rdf:value 12 ] , [ rdfs:label "13" ; rdf:value 13 ] , [ rdfs:label "14" ; rdf:value 14 ] , [ rdfs:label "15" ; rdf:value 15 ] , [ rdfs:label "16 General Purpose 1" ; rdf:value 16 ] , [ rdfs:label "17 General Purpose 2" ; rdf:value 17 ] , [ rdfs:label "18 General Purpose 3" ; rdf:value 18 ] , [ rdfs:label "19 General Purpose 4" ; rdf:value 19 ] , [ rdfs:label "20" ; rdf:value 20 ] , [ rdfs:label "21" ; rdf:value 21 ] , [ rdfs:label "22" ; rdf:value 22 ] , [ rdfs:label "23" ; rdf:value 23 ] , [ rdfs:label "24" ; rdf:value 24 ] , [ rdfs:label "25" ; rdf:value 25 ] , [ rdfs:label "26" ; rdf:value 26 ] , [ rdfs:label "27" ; rdf:value 27 ] , [ rdfs:label "28" ; rdf:value 28 ] , [ rdfs:label "29" ; rdf:value 29 ] , [ rdfs:label "30" ; rdf:value 30 ] , [ rdfs:label "31" ; rdf:value 31 ] , [ rdfs:label "64 Sustain" ; rdf:value 32 ] , [ rdfs:label "65 Portamento" ; rdf:value 33 ] , [ rdfs:label "66 Sostenuto" ; rdf:value 34 ] , [ rdfs:label "67 Soft" ; rdf:value 35 ] , [ rdfs:label "68" ; rdf:value 36 ] , [ rdfs:label "69" ; rdf:value 37 ] , [ rdfs:label "70" ; rdf:value 38 ] , [ rdfs:label "71" ; rdf:value 39 ] , [ rdfs:label "72" ; rdf:value 40 ] , [ rdfs:label "73" ; rdf:value 41 ] , [ rdfs:label "74" ; rdf:value 42 ] , [ rdfs:label "75" ; rdf:value 43 ] , [ rdfs:label "76" ; rdf:value 44 ] , [ rdfs:label "77" ; rdf:value 45 ] , [ rdfs:label "78" ; rdf:value 46 ] , [ rdfs:label "79" ; rdf:value 47 ] , [ rdfs:label "80" ; rdf:value 48 ] , [ rdfs:label "81" ; rdf:value 49 ] , [ rdfs:label "82" ; rdf:value 50 ] , [ rdfs:label "83" ; rdf:value 51 ] , [ rdfs:label "84" ; rdf:value 52 ] , [ rdfs:label "85" ; rdf:value 53 ] , [ rdfs:label "86" ; rdf:value 54 ] , [ rdfs:label "87" ; rdf:value 55 ] , [ rdfs:label "88" ; rdf:value 56 ] , [ rdfs:label "89" ; rdf:value 57 ] , [ rdfs:label "90" ; rdf:value 58 ] , [ rdfs:label "91" ; rdf:value 59 ] , [ rdfs:label "92" ; rdf:value 60 ] , [ rdfs:label "93" ; rdf:value 61 ] , [ rdfs:label "94" ; rdf:value 62 ] , [ rdfs:label "95" ; rdf:value 63 ] , [ rdfs:label "96" ; rdf:value 64 ] , [ rdfs:label "97" ; rdf:value 65 ] , [ rdfs:label "98" ; rdf:value 66 ] , [ rdfs:label "99" ; rdf:value 67 ] , [ rdfs:label "100" ; rdf:value 68 ] , [ rdfs:label "101" ; rdf:value 69 ] , [ rdfs:label "102" ; rdf:value 70 ] , [ rdfs:label "103" ; rdf:value 71 ] , [ rdfs:label "104" ; rdf:value 72 ] , [ rdfs:label "105" ; rdf:value 73 ] , [ rdfs:label "106" ; rdf:value 74 ] , [ rdfs:label "107" ; rdf:value 75 ] , [ rdfs:label "108" ; rdf:value 76 ] , [ rdfs:label "109" ; rdf:value 77 ] , [ rdfs:label "110" ; rdf:value 78 ] , [ rdfs:label "111" ; rdf:value 79 ] , [ rdfs:label "112" ; rdf:value 80 ] , [ rdfs:label "113" ; rdf:value 81 ] , [ rdfs:label "114" ; rdf:value 82 ] , [ rdfs:label "115" ; rdf:value 83 ] , [ rdfs:label "116" ; rdf:value 84 ] , [ rdfs:label "117" ; rdf:value 85 ] , [ rdfs:label "118" ; rdf:value 86 ] , [ rdfs:label "119" ; rdf:value 87 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 31 ; lv2:symbol "controller_destination_a" ; lv2:name "Controller Destination A" ; lv2:default 7 ; lv2:minimum 0 ; lv2:maximum 8 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "None" ; rdf:value 0 ] , [ rdfs:label "Note Length" ; rdf:value 1 ] , [ rdfs:label "Note Length Random" ; rdf:value 2 ] , [ rdfs:label "Velocity Range" ; rdf:value 3 ] , [ rdfs:label "Velocity Base" ; rdf:value 4 ] , [ rdfs:label "Velocity Random" ; rdf:value 5 ] , [ rdfs:label "(De-)Crescendo" ; rdf:value 6 ] , [ rdfs:label "Latch" ; rdf:value 7 ] , [ rdfs:label "Silent Capture" ; rdf:value 8 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 32 ; lv2:symbol "midi_controller_b" ; lv2:name "MIDI Controller B" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 87 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Off" ; rdf:value 0 ] , [ rdfs:label "1 Mod Wheel" ; rdf:value 1 ] , [ rdfs:label "2 Breath" ; rdf:value 2 ] , [ rdfs:label "3" ; rdf:value 3 ] , [ rdfs:label "4 Foot" ; rdf:value 4 ] , [ rdfs:label "5 Portamento Time" ; rdf:value 5 ] , [ rdfs:label "6 Data Entry" ; rdf:value 6 ] , [ rdfs:label "7 Volume" ; rdf:value 7 ] , [ rdfs:label "8 Balance" ; rdf:value 8 ] , [ rdfs:label "9" ; rdf:value 9 ] , [ rdfs:label "10 Panorama" ; rdf:value 10 ] , [ rdfs:label "11 Expression" ; rdf:value 11 ] , [ rdfs:label "12" ; rdf:value 12 ] , [ rdfs:label "13" ; rdf:value 13 ] , [ rdfs:label "14" ; rdf:value 14 ] , [ rdfs:label "15" ; rdf:value 15 ] , [ rdfs:label "16 General Purpose 1" ; rdf:value 16 ] , [ rdfs:label "17 General Purpose 2" ; rdf:value 17 ] , [ rdfs:label "18 General Purpose 3" ; rdf:value 18 ] , [ rdfs:label "19 General Purpose 4" ; rdf:value 19 ] , [ rdfs:label "20" ; rdf:value 20 ] , [ rdfs:label "21" ; rdf:value 21 ] , [ rdfs:label "22" ; rdf:value 22 ] , [ rdfs:label "23" ; rdf:value 23 ] , [ rdfs:label "24" ; rdf:value 24 ] , [ rdfs:label "25" ; rdf:value 25 ] , [ rdfs:label "26" ; rdf:value 26 ] , [ rdfs:label "27" ; rdf:value 27 ] , [ rdfs:label "28" ; rdf:value 28 ] , [ rdfs:label "29" ; rdf:value 29 ] , [ rdfs:label "30" ; rdf:value 30 ] , [ rdfs:label "31" ; rdf:value 31 ] , [ rdfs:label "64 Sustain" ; rdf:value 32 ] , [ rdfs:label "65 Portamento" ; rdf:value 33 ] , [ rdfs:label "66 Sostenuto" ; rdf:value 34 ] , [ rdfs:label "67 Soft" ; rdf:value 35 ] , [ rdfs:label "68" ; rdf:value 36 ] , [ rdfs:label "69" ; rdf:value 37 ] , [ rdfs:label "70" ; rdf:value 38 ] , [ rdfs:label "71" ; rdf:value 39 ] , [ rdfs:label "72" ; rdf:value 40 ] , [ rdfs:label "73" ; rdf:value 41 ] , [ rdfs:label "74" ; rdf:value 42 ] , [ rdfs:label "75" ; rdf:value 43 ] , [ rdfs:label "76" ; rdf:value 44 ] , [ rdfs:label "77" ; rdf:value 45 ] , [ rdfs:label "78" ; rdf:value 46 ] , [ rdfs:label "79" ; rdf:value 47 ] , [ rdfs:label "80" ; rdf:value 48 ] , [ rdfs:label "81" ; rdf:value 49 ] , [ rdfs:label "82" ; rdf:value 50 ] , [ rdfs:label "83" ; rdf:value 51 ] , [ rdfs:label "84" ; rdf:value 52 ] , [ rdfs:label "85" ; rdf:value 53 ] , [ rdfs:label "86" ; rdf:value 54 ] , [ rdfs:label "87" ; rdf:value 55 ] , [ rdfs:label "88" ; rdf:value 56 ] , [ rdfs:label "89" ; rdf:value 57 ] , [ rdfs:label "90" ; rdf:value 58 ] , [ rdfs:label "91" ; rdf:value 59 ] , [ rdfs:label "92" ; rdf:value 60 ] , [ rdfs:label "93" ; rdf:value 61 ] , [ rdfs:label "94" ; rdf:value 62 ] , [ rdfs:label "95" ; rdf:value 63 ] , [ rdfs:label "96" ; rdf:value 64 ] , [ rdfs:label "97" ; rdf:value 65 ] , [ rdfs:label "98" ; rdf:value 66 ] , [ rdfs:label "99" ; rdf:value 67 ] , [ rdfs:label "100" ; rdf:value 68 ] , [ rdfs:label "101" ; rdf:value 69 ] , [ rdfs:label "102" ; rdf:value 70 ] , [ rdfs:label "103" ; rdf:value 71 ] , [ rdfs:label "104" ; rdf:value 72 ] , [ rdfs:label "105" ; rdf:value 73 ] , [ rdfs:label "106" ; rdf:value 74 ] , [ rdfs:label "107" ; rdf:value 75 ] , [ rdfs:label "108" ; rdf:value 76 ] , [ rdfs:label "109" ; rdf:value 77 ] , [ rdfs:label "110" ; rdf:value 78 ] , [ rdfs:label "111" ; rdf:value 79 ] , [ rdfs:label "112" ; rdf:value 80 ] , [ rdfs:label "113" ; rdf:value 81 ] , [ rdfs:label "114" ; rdf:value 82 ] , [ rdfs:label "115" ; rdf:value 83 ] , [ rdfs:label "116" ; rdf:value 84 ] , [ rdfs:label "117" ; rdf:value 85 ] , [ rdfs:label "118" ; rdf:value 86 ] , [ rdfs:label "119" ; rdf:value 87 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 33 ; lv2:symbol "controller_destination_b" ; lv2:name "Controller Destination B" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 8 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "None" ; rdf:value 0 ] , [ rdfs:label "Note Length" ; rdf:value 1 ] , [ rdfs:label "Note Length Random" ; rdf:value 2 ] , [ rdfs:label "Velocity Range" ; rdf:value 3 ] , [ rdfs:label "Velocity Base" ; rdf:value 4 ] , [ rdfs:label "Velocity Random" ; rdf:value 5 ] , [ rdfs:label "(De-)Crescendo" ; rdf:value 6 ] , [ rdfs:label "Latch" ; rdf:value 7 ] , [ rdfs:label "Silent Capture" ; rdf:value 8 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 34 ; lv2:symbol "midi_controller_c" ; lv2:name "MIDI Controller C" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 87 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Off" ; rdf:value 0 ] , [ rdfs:label "1 Mod Wheel" ; rdf:value 1 ] , [ rdfs:label "2 Breath" ; rdf:value 2 ] , [ rdfs:label "3" ; rdf:value 3 ] , [ rdfs:label "4 Foot" ; rdf:value 4 ] , [ rdfs:label "5 Portamento Time" ; rdf:value 5 ] , [ rdfs:label "6 Data Entry" ; rdf:value 6 ] , [ rdfs:label "7 Volume" ; rdf:value 7 ] , [ rdfs:label "8 Balance" ; rdf:value 8 ] , [ rdfs:label "9" ; rdf:value 9 ] , [ rdfs:label "10 Panorama" ; rdf:value 10 ] , [ rdfs:label "11 Expression" ; rdf:value 11 ] , [ rdfs:label "12" ; rdf:value 12 ] , [ rdfs:label "13" ; rdf:value 13 ] , [ rdfs:label "14" ; rdf:value 14 ] , [ rdfs:label "15" ; rdf:value 15 ] , [ rdfs:label "16 General Purpose 1" ; rdf:value 16 ] , [ rdfs:label "17 General Purpose 2" ; rdf:value 17 ] , [ rdfs:label "18 General Purpose 3" ; rdf:value 18 ] , [ rdfs:label "19 General Purpose 4" ; rdf:value 19 ] , [ rdfs:label "20" ; rdf:value 20 ] , [ rdfs:label "21" ; rdf:value 21 ] , [ rdfs:label "22" ; rdf:value 22 ] , [ rdfs:label "23" ; rdf:value 23 ] , [ rdfs:label "24" ; rdf:value 24 ] , [ rdfs:label "25" ; rdf:value 25 ] , [ rdfs:label "26" ; rdf:value 26 ] , [ rdfs:label "27" ; rdf:value 27 ] , [ rdfs:label "28" ; rdf:value 28 ] , [ rdfs:label "29" ; rdf:value 29 ] , [ rdfs:label "30" ; rdf:value 30 ] , [ rdfs:label "31" ; rdf:value 31 ] , [ rdfs:label "64 Sustain" ; rdf:value 32 ] , [ rdfs:label "65 Portamento" ; rdf:value 33 ] , [ rdfs:label "66 Sostenuto" ; rdf:value 34 ] , [ rdfs:label "67 Soft" ; rdf:value 35 ] , [ rdfs:label "68" ; rdf:value 36 ] , [ rdfs:label "69" ; rdf:value 37 ] , [ rdfs:label "70" ; rdf:value 38 ] , [ rdfs:label "71" ; rdf:value 39 ] , [ rdfs:label "72" ; rdf:value 40 ] , [ rdfs:label "73" ; rdf:value 41 ] , [ rdfs:label "74" ; rdf:value 42 ] , [ rdfs:label "75" ; rdf:value 43 ] , [ rdfs:label "76" ; rdf:value 44 ] , [ rdfs:label "77" ; rdf:value 45 ] , [ rdfs:label "78" ; rdf:value 46 ] , [ rdfs:label "79" ; rdf:value 47 ] , [ rdfs:label "80" ; rdf:value 48 ] , [ rdfs:label "81" ; rdf:value 49 ] , [ rdfs:label "82" ; rdf:value 50 ] , [ rdfs:label "83" ; rdf:value 51 ] , [ rdfs:label "84" ; rdf:value 52 ] , [ rdfs:label "85" ; rdf:value 53 ] , [ rdfs:label "86" ; rdf:value 54 ] , [ rdfs:label "87" ; rdf:value 55 ] , [ rdfs:label "88" ; rdf:value 56 ] , [ rdfs:label "89" ; rdf:value 57 ] , [ rdfs:label "90" ; rdf:value 58 ] , [ rdfs:label "91" ; rdf:value 59 ] , [ rdfs:label "92" ; rdf:value 60 ] , [ rdfs:label "93" ; rdf:value 61 ] , [ rdfs:label "94" ; rdf:value 62 ] , [ rdfs:label "95" ; rdf:value 63 ] , [ rdfs:label "96" ; rdf:value 64 ] , [ rdfs:label "97" ; rdf:value 65 ] , [ rdfs:label "98" ; rdf:value 66 ] , [ rdfs:label "99" ; rdf:value 67 ] , [ rdfs:label "100" ; rdf:value 68 ] , [ rdfs:label "101" ; rdf:value 69 ] , [ rdfs:label "102" ; rdf:value 70 ] , [ rdfs:label "103" ; rdf:value 71 ] , [ rdfs:label "104" ; rdf:value 72 ] , [ rdfs:label "105" ; rdf:value 73 ] , [ rdfs:label "106" ; rdf:value 74 ] , [ rdfs:label "107" ; rdf:value 75 ] , [ rdfs:label "108" ; rdf:value 76 ] , [ rdfs:label "109" ; rdf:value 77 ] , [ rdfs:label "110" ; rdf:value 78 ] , [ rdfs:label "111" ; rdf:value 79 ] , [ rdfs:label "112" ; rdf:value 80 ] , [ rdfs:label "113" ; rdf:value 81 ] , [ rdfs:label "114" ; rdf:value 82 ] , [ rdfs:label "115" ; rdf:value 83 ] , [ rdfs:label "116" ; rdf:value 84 ] , [ rdfs:label "117" ; rdf:value 85 ] , [ rdfs:label "118" ; rdf:value 86 ] , [ rdfs:label "119" ; rdf:value 87 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 35 ; lv2:symbol "controller_destination_c" ; lv2:name "Controller Destination C" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 8 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "None" ; rdf:value 0 ] , [ rdfs:label "Note Length" ; rdf:value 1 ] , [ rdfs:label "Note Length Random" ; rdf:value 2 ] , [ rdfs:label "Velocity Range" ; rdf:value 3 ] , [ rdfs:label "Velocity Base" ; rdf:value 4 ] , [ rdfs:label "Velocity Random" ; rdf:value 5 ] , [ rdfs:label "(De-)Crescendo" ; rdf:value 6 ] , [ rdfs:label "Latch" ; rdf:value 7 ] , [ rdfs:label "Silent Capture" ; rdf:value 8 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 36 ; lv2:symbol "midi_controller_d" ; lv2:name "MIDI Controller D" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 87 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Off" ; rdf:value 0 ] , [ rdfs:label "1 Mod Wheel" ; rdf:value 1 ] , [ rdfs:label "2 Breath" ; rdf:value 2 ] , [ rdfs:label "3" ; rdf:value 3 ] , [ rdfs:label "4 Foot" ; rdf:value 4 ] , [ rdfs:label "5 Portamento Time" ; rdf:value 5 ] , [ rdfs:label "6 Data Entry" ; rdf:value 6 ] , [ rdfs:label "7 Volume" ; rdf:value 7 ] , [ rdfs:label "8 Balance" ; rdf:value 8 ] , [ rdfs:label "9" ; rdf:value 9 ] , [ rdfs:label "10 Panorama" ; rdf:value 10 ] , [ rdfs:label "11 Expression" ; rdf:value 11 ] , [ rdfs:label "12" ; rdf:value 12 ] , [ rdfs:label "13" ; rdf:value 13 ] , [ rdfs:label "14" ; rdf:value 14 ] , [ rdfs:label "15" ; rdf:value 15 ] , [ rdfs:label "16 General Purpose 1" ; rdf:value 16 ] , [ rdfs:label "17 General Purpose 2" ; rdf:value 17 ] , [ rdfs:label "18 General Purpose 3" ; rdf:value 18 ] , [ rdfs:label "19 General Purpose 4" ; rdf:value 19 ] , [ rdfs:label "20" ; rdf:value 20 ] , [ rdfs:label "21" ; rdf:value 21 ] , [ rdfs:label "22" ; rdf:value 22 ] , [ rdfs:label "23" ; rdf:value 23 ] , [ rdfs:label "24" ; rdf:value 24 ] , [ rdfs:label "25" ; rdf:value 25 ] , [ rdfs:label "26" ; rdf:value 26 ] , [ rdfs:label "27" ; rdf:value 27 ] , [ rdfs:label "28" ; rdf:value 28 ] , [ rdfs:label "29" ; rdf:value 29 ] , [ rdfs:label "30" ; rdf:value 30 ] , [ rdfs:label "31" ; rdf:value 31 ] , [ rdfs:label "64 Sustain" ; rdf:value 32 ] , [ rdfs:label "65 Portamento" ; rdf:value 33 ] , [ rdfs:label "66 Sostenuto" ; rdf:value 34 ] , [ rdfs:label "67 Soft" ; rdf:value 35 ] , [ rdfs:label "68" ; rdf:value 36 ] , [ rdfs:label "69" ; rdf:value 37 ] , [ rdfs:label "70" ; rdf:value 38 ] , [ rdfs:label "71" ; rdf:value 39 ] , [ rdfs:label "72" ; rdf:value 40 ] , [ rdfs:label "73" ; rdf:value 41 ] , [ rdfs:label "74" ; rdf:value 42 ] , [ rdfs:label "75" ; rdf:value 43 ] , [ rdfs:label "76" ; rdf:value 44 ] , [ rdfs:label "77" ; rdf:value 45 ] , [ rdfs:label "78" ; rdf:value 46 ] , [ rdfs:label "79" ; rdf:value 47 ] , [ rdfs:label "80" ; rdf:value 48 ] , [ rdfs:label "81" ; rdf:value 49 ] , [ rdfs:label "82" ; rdf:value 50 ] , [ rdfs:label "83" ; rdf:value 51 ] , [ rdfs:label "84" ; rdf:value 52 ] , [ rdfs:label "85" ; rdf:value 53 ] , [ rdfs:label "86" ; rdf:value 54 ] , [ rdfs:label "87" ; rdf:value 55 ] , [ rdfs:label "88" ; rdf:value 56 ] , [ rdfs:label "89" ; rdf:value 57 ] , [ rdfs:label "90" ; rdf:value 58 ] , [ rdfs:label "91" ; rdf:value 59 ] , [ rdfs:label "92" ; rdf:value 60 ] , [ rdfs:label "93" ; rdf:value 61 ] , [ rdfs:label "94" ; rdf:value 62 ] , [ rdfs:label "95" ; rdf:value 63 ] , [ rdfs:label "96" ; rdf:value 64 ] , [ rdfs:label "97" ; rdf:value 65 ] , [ rdfs:label "98" ; rdf:value 66 ] , [ rdfs:label "99" ; rdf:value 67 ] , [ rdfs:label "100" ; rdf:value 68 ] , [ rdfs:label "101" ; rdf:value 69 ] , [ rdfs:label "102" ; rdf:value 70 ] , [ rdfs:label "103" ; rdf:value 71 ] , [ rdfs:label "104" ; rdf:value 72 ] , [ rdfs:label "105" ; rdf:value 73 ] , [ rdfs:label "106" ; rdf:value 74 ] , [ rdfs:label "107" ; rdf:value 75 ] , [ rdfs:label "108" ; rdf:value 76 ] , [ rdfs:label "109" ; rdf:value 77 ] , [ rdfs:label "110" ; rdf:value 78 ] , [ rdfs:label "111" ; rdf:value 79 ] , [ rdfs:label "112" ; rdf:value 80 ] , [ rdfs:label "113" ; rdf:value 81 ] , [ rdfs:label "114" ; rdf:value 82 ] , [ rdfs:label "115" ; rdf:value 83 ] , [ rdfs:label "116" ; rdf:value 84 ] , [ rdfs:label "117" ; rdf:value 85 ] , [ rdfs:label "118" ; rdf:value 86 ] , [ rdfs:label "119" ; rdf:value 87 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 37 ; lv2:symbol "controller_destination_d" ; lv2:name "Controller Destination D" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 8 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "None" ; rdf:value 0 ] , [ rdfs:label "Note Length" ; rdf:value 1 ] , [ rdfs:label "Note Length Random" ; rdf:value 2 ] , [ rdfs:label "Velocity Range" ; rdf:value 3 ] , [ rdfs:label "Velocity Base" ; rdf:value 4 ] , [ rdfs:label "Velocity Random" ; rdf:value 5 ] , [ rdfs:label "(De-)Crescendo" ; rdf:value 6 ] , [ rdfs:label "Latch" ; rdf:value 7 ] , [ rdfs:label "Silent Capture" ; rdf:value 8 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 38 ; lv2:symbol "grid_control" ; lv2:name "Grid Control" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 39 ; lv2:symbol "grid_length" ; lv2:name "Grid Length" ; lv2:default 16 ; lv2:minimum 1 ; lv2:maximum 16 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 40 ; lv2:symbol "step_1" ; lv2:name "Step 1" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 41 ; lv2:symbol "step_2" ; lv2:name "Step 2" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 42 ; lv2:symbol "step_3" ; lv2:name "Step 3" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 43 ; lv2:symbol "step_4" ; lv2:name "Step 4" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 44 ; lv2:symbol "step_5" ; lv2:name "Step 5" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 45 ; lv2:symbol "step_6" ; lv2:name "Step 6" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 46 ; lv2:symbol "step_7" ; lv2:name "Step 7" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 47 ; lv2:symbol "step_8" ; lv2:name "Step 8" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 48 ; lv2:symbol "step_9" ; lv2:name "Step 9" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 49 ; lv2:symbol "step_10" ; lv2:name "Step 10" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 50 ; lv2:symbol "step_11" ; lv2:name "Step 11" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 51 ; lv2:symbol "step_12" ; lv2:name "Step 12" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 52 ; lv2:symbol "step_13" ; lv2:name "Step 13" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 53 ; lv2:symbol "step_14" ; lv2:name "Step 14" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 54 ; lv2:symbol "step_15" ; lv2:name "Step 15" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 55 ; lv2:symbol "step_16" ; lv2:name "Step 16" ; lv2:default 100 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 56 ; lv2:symbol "tie_1" ; lv2:name "Tie 1" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 57 ; lv2:symbol "tie_2" ; lv2:name "Tie 2" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 58 ; lv2:symbol "tie_3" ; lv2:name "Tie 3" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 59 ; lv2:symbol "tie_4" ; lv2:name "Tie 4" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 60 ; lv2:symbol "tie_5" ; lv2:name "Tie 5" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 61 ; lv2:symbol "tie_6" ; lv2:name "Tie 6" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 62 ; lv2:symbol "tie_7" ; lv2:name "Tie 7" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 63 ; lv2:symbol "tie_8" ; lv2:name "Tie 8" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 64 ; lv2:symbol "tie_9" ; lv2:name "Tie 9" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 65 ; lv2:symbol "tie_10" ; lv2:name "Tie 10" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 66 ; lv2:symbol "tie_11" ; lv2:name "Tie 11" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 67 ; lv2:symbol "tie_12" ; lv2:name "Tie 12" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 68 ; lv2:symbol "tie_13" ; lv2:name "Tie 13" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 69 ; lv2:symbol "tie_14" ; lv2:name "Tie 14" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 70 ; lv2:symbol "tie_15" ; lv2:name "Tie 15" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 71 ; lv2:symbol "tie_16" ; lv2:name "Tie 16" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 72 ; lv2:symbol "chord_1" ; lv2:name "Chord 1" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 73 ; lv2:symbol "chord_2" ; lv2:name "Chord 2" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 74 ; lv2:symbol "chord_3" ; lv2:name "Chord 3" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 75 ; lv2:symbol "chord_4" ; lv2:name "Chord 4" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 76 ; lv2:symbol "chord_5" ; lv2:name "Chord 5" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 77 ; lv2:symbol "chord_6" ; lv2:name "Chord 6" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 78 ; lv2:symbol "chord_7" ; lv2:name "Chord 7" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 79 ; lv2:symbol "chord_8" ; lv2:name "Chord 8" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 80 ; lv2:symbol "chord_9" ; lv2:name "Chord 9" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 81 ; lv2:symbol "chord_10" ; lv2:name "Chord 10" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 82 ; lv2:symbol "chord_11" ; lv2:name "Chord 11" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 83 ; lv2:symbol "chord_12" ; lv2:name "Chord 12" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 84 ; lv2:symbol "chord_13" ; lv2:name "Chord 13" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 85 ; lv2:symbol "chord_14" ; lv2:name "Chord 14" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 86 ; lv2:symbol "chord_15" ; lv2:name "Chord 15" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 87 ; lv2:symbol "chord_16" ; lv2:name "Chord 16" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 88 ; lv2:symbol "m_step" ; lv2:name "Step" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 32.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 89 ; lv2:symbol "keys_1" ; lv2:name "Keys 1" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 90 ; lv2:symbol "keys_2" ; lv2:name "Keys 2" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 91 ; lv2:symbol "keys_3" ; lv2:name "Keys 3" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 92 ; lv2:symbol "keys_4" ; lv2:name "Keys 4" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 93 ; lv2:symbol "keys_5" ; lv2:name "Keys 5" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 94 ; lv2:symbol "keys_6" ; lv2:name "Keys 6" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 95 ; lv2:symbol "tempo" ; lv2:name "Tempo" ; lv2:default 120.0 ; lv2:minimum 1.0 ; lv2:maximum 999.0 ; lv2:designation time:beatsPerMinute ; lv2:portProperty pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 96 ; lv2:symbol "enabled" ; lv2:name "Enabled" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:designation lv2:enabled ; lv2:portProperty lv2:integer, lv2:toggled, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, atom:AtomPort ; lv2:index 97 ; lv2:symbol "midi_in" ; lv2:name "MIDI In" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent, time:Position ; lv2:designation lv2:control
+	] , [
+		a lv2:OutputPort, atom:AtomPort ; lv2:index 98 ; lv2:symbol "midi_out" ; lv2:name "MIDI Out" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent
+	] .
+
+<urn:openlogic:midi:chord-trigger>
+	a lv2:Plugin, doap:Project, lv2:MIDIPlugin ;
+	doap:name "Chord Trigger" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:requiredFeature urid:map ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:extensionData state:interface ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "mode" ; lv2:name "Mode" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Single" ; rdf:value 0 ] , [ rdfs:label "Multi" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "range_low" ; lv2:name "Range Low" ; lv2:default 21 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "range_high" ; lv2:name "Range High" ; lv2:default 108 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "learn" ; lv2:name "Learn" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "learn_remote" ; lv2:name "Learn Remote" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote ;
+		lv2:scalePoint [ rdfs:label "Off" ; rdf:value 0 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "clear" ; lv2:name "Clear" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "clear_all" ; lv2:name "Clear All" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "chord_transpose" ; lv2:name "Chord Transpose" ; lv2:default 0 ; lv2:minimum -48 ; lv2:maximum 48 ; unit:unit unit:semitone12TET ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "m_learning" ; lv2:name "Learning" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 1.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "m_trigger_key" ; lv2:name "Trigger Key" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 127.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "keys_1" ; lv2:name "Keys 1" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "keys_2" ; lv2:name "Keys 2" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "keys_3" ; lv2:name "Keys 3" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "keys_4" ; lv2:name "Keys 4" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "keys_5" ; lv2:name "Keys 5" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "keys_6" ; lv2:name "Keys 6" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "tempo" ; lv2:name "Tempo" ; lv2:default 120.0 ; lv2:minimum 1.0 ; lv2:maximum 999.0 ; lv2:designation time:beatsPerMinute ; lv2:portProperty pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "enabled" ; lv2:name "Enabled" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:designation lv2:enabled ; lv2:portProperty lv2:integer, lv2:toggled, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, atom:AtomPort ; lv2:index 18 ; lv2:symbol "midi_in" ; lv2:name "MIDI In" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent, time:Position ; lv2:designation lv2:control
+	] , [
+		a lv2:OutputPort, atom:AtomPort ; lv2:index 19 ; lv2:symbol "midi_out" ; lv2:name "MIDI Out" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent
+	] .
+
+<urn:openlogic:midi:modifier>
+	a lv2:Plugin, doap:Project, lv2:MIDIPlugin ;
+	doap:name "Modifier" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:requiredFeature urid:map ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "thru" ; lv2:name "Thru" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "input_event" ; lv2:name "Input Event" ; lv2:default 2 ; lv2:minimum 0 ; lv2:maximum 96 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Off" ; rdf:value 0 ] , [ rdfs:label "Note Number" ; rdf:value 1 ] , [ rdfs:label "Velocity" ; rdf:value 2 ] , [ rdfs:label "Release Velocity" ; rdf:value 3 ] , [ rdfs:label "Aftertouch" ; rdf:value 4 ] , [ rdfs:label "Poly Aftertouch" ; rdf:value 5 ] , [ rdfs:label "Pitchbend" ; rdf:value 6 ] , [ rdfs:label "Pitchbend Up" ; rdf:value 7 ] , [ rdfs:label "Pitchbend Down" ; rdf:value 8 ] , [ rdfs:label "Program Change" ; rdf:value 9 ] , [ rdfs:label "1 Mod Wheel" ; rdf:value 10 ] , [ rdfs:label "2 Breath" ; rdf:value 11 ] , [ rdfs:label "3" ; rdf:value 12 ] , [ rdfs:label "4 Foot" ; rdf:value 13 ] , [ rdfs:label "5 Portamento Time" ; rdf:value 14 ] , [ rdfs:label "6 Data Entry" ; rdf:value 15 ] , [ rdfs:label "7 Volume" ; rdf:value 16 ] , [ rdfs:label "8 Balance" ; rdf:value 17 ] , [ rdfs:label "9" ; rdf:value 18 ] , [ rdfs:label "10 Panorama" ; rdf:value 19 ] , [ rdfs:label "11 Expression" ; rdf:value 20 ] , [ rdfs:label "12" ; rdf:value 21 ] , [ rdfs:label "13" ; rdf:value 22 ] , [ rdfs:label "14" ; rdf:value 23 ] , [ rdfs:label "15" ; rdf:value 24 ] , [ rdfs:label "16 General Purpose 1" ; rdf:value 25 ] , [ rdfs:label "17 General Purpose 2" ; rdf:value 26 ] , [ rdfs:label "18 General Purpose 3" ; rdf:value 27 ] , [ rdfs:label "19 General Purpose 4" ; rdf:value 28 ] , [ rdfs:label "20" ; rdf:value 29 ] , [ rdfs:label "21" ; rdf:value 30 ] , [ rdfs:label "22" ; rdf:value 31 ] , [ rdfs:label "23" ; rdf:value 32 ] , [ rdfs:label "24" ; rdf:value 33 ] , [ rdfs:label "25" ; rdf:value 34 ] , [ rdfs:label "26" ; rdf:value 35 ] , [ rdfs:label "27" ; rdf:value 36 ] , [ rdfs:label "28" ; rdf:value 37 ] , [ rdfs:label "29" ; rdf:value 38 ] , [ rdfs:label "30" ; rdf:value 39 ] , [ rdfs:label "31" ; rdf:value 40 ] , [ rdfs:label "64 Sustain" ; rdf:value 41 ] , [ rdfs:label "65 Portamento" ; rdf:value 42 ] , [ rdfs:label "66 Sostenuto" ; rdf:value 43 ] , [ rdfs:label "67 Soft" ; rdf:value 44 ] , [ rdfs:label "68" ; rdf:value 45 ] , [ rdfs:label "69" ; rdf:value 46 ] , [ rdfs:label "70" ; rdf:value 47 ] , [ rdfs:label "71" ; rdf:value 48 ] , [ rdfs:label "72" ; rdf:value 49 ] , [ rdfs:label "73" ; rdf:value 50 ] , [ rdfs:label "74" ; rdf:value 51 ] , [ rdfs:label "75" ; rdf:value 52 ] , [ rdfs:label "76" ; rdf:value 53 ] , [ rdfs:label "77" ; rdf:value 54 ] , [ rdfs:label "78" ; rdf:value 55 ] , [ rdfs:label "79" ; rdf:value 56 ] , [ rdfs:label "80" ; rdf:value 57 ] , [ rdfs:label "81" ; rdf:value 58 ] , [ rdfs:label "82" ; rdf:value 59 ] , [ rdfs:label "83" ; rdf:value 60 ] , [ rdfs:label "84" ; rdf:value 61 ] , [ rdfs:label "85" ; rdf:value 62 ] , [ rdfs:label "86" ; rdf:value 63 ] , [ rdfs:label "87" ; rdf:value 64 ] , [ rdfs:label "88" ; rdf:value 65 ] , [ rdfs:label "89" ; rdf:value 66 ] , [ rdfs:label "90" ; rdf:value 67 ] , [ rdfs:label "91" ; rdf:value 68 ] , [ rdfs:label "92" ; rdf:value 69 ] , [ rdfs:label "93" ; rdf:value 70 ] , [ rdfs:label "94" ; rdf:value 71 ] , [ rdfs:label "95" ; rdf:value 72 ] , [ rdfs:label "96" ; rdf:value 73 ] , [ rdfs:label "97" ; rdf:value 74 ] , [ rdfs:label "98" ; rdf:value 75 ] , [ rdfs:label "99" ; rdf:value 76 ] , [ rdfs:label "100" ; rdf:value 77 ] , [ rdfs:label "101" ; rdf:value 78 ] , [ rdfs:label "102" ; rdf:value 79 ] , [ rdfs:label "103" ; rdf:value 80 ] , [ rdfs:label "104" ; rdf:value 81 ] , [ rdfs:label "105" ; rdf:value 82 ] , [ rdfs:label "106" ; rdf:value 83 ] , [ rdfs:label "107" ; rdf:value 84 ] , [ rdfs:label "108" ; rdf:value 85 ] , [ rdfs:label "109" ; rdf:value 86 ] , [ rdfs:label "110" ; rdf:value 87 ] , [ rdfs:label "111" ; rdf:value 88 ] , [ rdfs:label "112" ; rdf:value 89 ] , [ rdfs:label "113" ; rdf:value 90 ] , [ rdfs:label "114" ; rdf:value 91 ] , [ rdfs:label "115" ; rdf:value 92 ] , [ rdfs:label "116" ; rdf:value 93 ] , [ rdfs:label "117" ; rdf:value 94 ] , [ rdfs:label "118" ; rdf:value 95 ] , [ rdfs:label "119" ; rdf:value 96 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "re_assign_to" ; lv2:name "Re-Assign To" ; lv2:default 10 ; lv2:minimum 0 ; lv2:maximum 96 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Off" ; rdf:value 0 ] , [ rdfs:label "Note Number" ; rdf:value 1 ] , [ rdfs:label "Velocity" ; rdf:value 2 ] , [ rdfs:label "Release Velocity" ; rdf:value 3 ] , [ rdfs:label "Aftertouch" ; rdf:value 4 ] , [ rdfs:label "Poly Aftertouch" ; rdf:value 5 ] , [ rdfs:label "Pitchbend" ; rdf:value 6 ] , [ rdfs:label "Pitchbend Up" ; rdf:value 7 ] , [ rdfs:label "Pitchbend Down" ; rdf:value 8 ] , [ rdfs:label "Program Change" ; rdf:value 9 ] , [ rdfs:label "1 Mod Wheel" ; rdf:value 10 ] , [ rdfs:label "2 Breath" ; rdf:value 11 ] , [ rdfs:label "3" ; rdf:value 12 ] , [ rdfs:label "4 Foot" ; rdf:value 13 ] , [ rdfs:label "5 Portamento Time" ; rdf:value 14 ] , [ rdfs:label "6 Data Entry" ; rdf:value 15 ] , [ rdfs:label "7 Volume" ; rdf:value 16 ] , [ rdfs:label "8 Balance" ; rdf:value 17 ] , [ rdfs:label "9" ; rdf:value 18 ] , [ rdfs:label "10 Panorama" ; rdf:value 19 ] , [ rdfs:label "11 Expression" ; rdf:value 20 ] , [ rdfs:label "12" ; rdf:value 21 ] , [ rdfs:label "13" ; rdf:value 22 ] , [ rdfs:label "14" ; rdf:value 23 ] , [ rdfs:label "15" ; rdf:value 24 ] , [ rdfs:label "16 General Purpose 1" ; rdf:value 25 ] , [ rdfs:label "17 General Purpose 2" ; rdf:value 26 ] , [ rdfs:label "18 General Purpose 3" ; rdf:value 27 ] , [ rdfs:label "19 General Purpose 4" ; rdf:value 28 ] , [ rdfs:label "20" ; rdf:value 29 ] , [ rdfs:label "21" ; rdf:value 30 ] , [ rdfs:label "22" ; rdf:value 31 ] , [ rdfs:label "23" ; rdf:value 32 ] , [ rdfs:label "24" ; rdf:value 33 ] , [ rdfs:label "25" ; rdf:value 34 ] , [ rdfs:label "26" ; rdf:value 35 ] , [ rdfs:label "27" ; rdf:value 36 ] , [ rdfs:label "28" ; rdf:value 37 ] , [ rdfs:label "29" ; rdf:value 38 ] , [ rdfs:label "30" ; rdf:value 39 ] , [ rdfs:label "31" ; rdf:value 40 ] , [ rdfs:label "64 Sustain" ; rdf:value 41 ] , [ rdfs:label "65 Portamento" ; rdf:value 42 ] , [ rdfs:label "66 Sostenuto" ; rdf:value 43 ] , [ rdfs:label "67 Soft" ; rdf:value 44 ] , [ rdfs:label "68" ; rdf:value 45 ] , [ rdfs:label "69" ; rdf:value 46 ] , [ rdfs:label "70" ; rdf:value 47 ] , [ rdfs:label "71" ; rdf:value 48 ] , [ rdfs:label "72" ; rdf:value 49 ] , [ rdfs:label "73" ; rdf:value 50 ] , [ rdfs:label "74" ; rdf:value 51 ] , [ rdfs:label "75" ; rdf:value 52 ] , [ rdfs:label "76" ; rdf:value 53 ] , [ rdfs:label "77" ; rdf:value 54 ] , [ rdfs:label "78" ; rdf:value 55 ] , [ rdfs:label "79" ; rdf:value 56 ] , [ rdfs:label "80" ; rdf:value 57 ] , [ rdfs:label "81" ; rdf:value 58 ] , [ rdfs:label "82" ; rdf:value 59 ] , [ rdfs:label "83" ; rdf:value 60 ] , [ rdfs:label "84" ; rdf:value 61 ] , [ rdfs:label "85" ; rdf:value 62 ] , [ rdfs:label "86" ; rdf:value 63 ] , [ rdfs:label "87" ; rdf:value 64 ] , [ rdfs:label "88" ; rdf:value 65 ] , [ rdfs:label "89" ; rdf:value 66 ] , [ rdfs:label "90" ; rdf:value 67 ] , [ rdfs:label "91" ; rdf:value 68 ] , [ rdfs:label "92" ; rdf:value 69 ] , [ rdfs:label "93" ; rdf:value 70 ] , [ rdfs:label "94" ; rdf:value 71 ] , [ rdfs:label "95" ; rdf:value 72 ] , [ rdfs:label "96" ; rdf:value 73 ] , [ rdfs:label "97" ; rdf:value 74 ] , [ rdfs:label "98" ; rdf:value 75 ] , [ rdfs:label "99" ; rdf:value 76 ] , [ rdfs:label "100" ; rdf:value 77 ] , [ rdfs:label "101" ; rdf:value 78 ] , [ rdfs:label "102" ; rdf:value 79 ] , [ rdfs:label "103" ; rdf:value 80 ] , [ rdfs:label "104" ; rdf:value 81 ] , [ rdfs:label "105" ; rdf:value 82 ] , [ rdfs:label "106" ; rdf:value 83 ] , [ rdfs:label "107" ; rdf:value 84 ] , [ rdfs:label "108" ; rdf:value 85 ] , [ rdfs:label "109" ; rdf:value 86 ] , [ rdfs:label "110" ; rdf:value 87 ] , [ rdfs:label "111" ; rdf:value 88 ] , [ rdfs:label "112" ; rdf:value 89 ] , [ rdfs:label "113" ; rdf:value 90 ] , [ rdfs:label "114" ; rdf:value 91 ] , [ rdfs:label "115" ; rdf:value 92 ] , [ rdfs:label "116" ; rdf:value 93 ] , [ rdfs:label "117" ; rdf:value 94 ] , [ rdfs:label "118" ; rdf:value 95 ] , [ rdfs:label "119" ; rdf:value 96 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "scale" ; lv2:name "Scale" ; lv2:default 200.0 ; lv2:minimum -200.0 ; lv2:maximum 200.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "add" ; lv2:name "Add" ; lv2:default 0 ; lv2:minimum -126 ; lv2:maximum 126 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "tempo" ; lv2:name "Tempo" ; lv2:default 120.0 ; lv2:minimum 1.0 ; lv2:maximum 999.0 ; lv2:designation time:beatsPerMinute ; lv2:portProperty pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "enabled" ; lv2:name "Enabled" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:designation lv2:enabled ; lv2:portProperty lv2:integer, lv2:toggled, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, atom:AtomPort ; lv2:index 7 ; lv2:symbol "midi_in" ; lv2:name "MIDI In" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent, time:Position ; lv2:designation lv2:control
+	] , [
+		a lv2:OutputPort, atom:AtomPort ; lv2:index 8 ; lv2:symbol "midi_out" ; lv2:name "MIDI Out" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent
+	] .
+
+<urn:openlogic:midi:modulator>
+	a lv2:Plugin, doap:Project, lv2:MIDIPlugin ;
+	doap:name "Modulator" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:requiredFeature urid:map ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "lfo_on" ; lv2:name "LFO On" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "lfo_shape" ; lv2:name "LFO Shape" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 3 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Triangle" ; rdf:value 0 ] , [ rdfs:label "Sine" ; rdf:value 1 ] , [ rdfs:label "Pulse" ; rdf:value 2 ] , [ rdfs:label "Random" ; rdf:value 3 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "lfo_symmetry" ; lv2:name "LFO Symmetry" ; lv2:default 0.0 ; lv2:minimum -1.0 ; lv2:maximum 1.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "lfo_sync" ; lv2:name "LFO Sync" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "lfo_rate" ; lv2:name "LFO Rate" ; lv2:default 12 ; lv2:minimum 0 ; lv2:maximum 27 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "32 Bars" ; rdf:value 0 ] , [ rdfs:label "16 Bars" ; rdf:value 1 ] , [ rdfs:label "8 Bars" ; rdf:value 2 ] , [ rdfs:label "4 Bars" ; rdf:value 3 ] , [ rdfs:label "2 Bars" ; rdf:value 4 ] , [ rdfs:label "1/1 Dotted" ; rdf:value 5 ] , [ rdfs:label "1/1" ; rdf:value 6 ] , [ rdfs:label "1/2 Dotted" ; rdf:value 7 ] , [ rdfs:label "1/1 Triplet" ; rdf:value 8 ] , [ rdfs:label "1/2" ; rdf:value 9 ] , [ rdfs:label "1/4 Dotted" ; rdf:value 10 ] , [ rdfs:label "1/2 Triplet" ; rdf:value 11 ] , [ rdfs:label "1/4" ; rdf:value 12 ] , [ rdfs:label "1/8 Dotted" ; rdf:value 13 ] , [ rdfs:label "1/4 Triplet" ; rdf:value 14 ] , [ rdfs:label "1/8" ; rdf:value 15 ] , [ rdfs:label "1/16 Dotted" ; rdf:value 16 ] , [ rdfs:label "1/8 Triplet" ; rdf:value 17 ] , [ rdfs:label "1/16" ; rdf:value 18 ] , [ rdfs:label "1/32 Dotted" ; rdf:value 19 ] , [ rdfs:label "1/16 Triplet" ; rdf:value 20 ] , [ rdfs:label "1/32" ; rdf:value 21 ] , [ rdfs:label "1/64 Dotted" ; rdf:value 22 ] , [ rdfs:label "1/32 Triplet" ; rdf:value 23 ] , [ rdfs:label "1/64" ; rdf:value 24 ] , [ rdfs:label "1/128 Dotted" ; rdf:value 25 ] , [ rdfs:label "1/64 Triplet" ; rdf:value 26 ] , [ rdfs:label "1/128" ; rdf:value 27 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "lfo_speed" ; lv2:name "LFO Speed" ; lv2:default 2.0 ; lv2:minimum 0.01 ; lv2:maximum 100.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "steps_per_lfo_cycle" ; lv2:name "Steps per LFO Cycle" ; lv2:default 101 ; lv2:minimum 2 ; lv2:maximum 101 ; lv2:portProperty lv2:integer ;
+		lv2:scalePoint [ rdfs:label "∞" ; rdf:value 101 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "lfo_trigger" ; lv2:name "LFO Trigger" ; lv2:default 2 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Single (First Note)" ; rdf:value 0 ] , [ rdfs:label "Multi (Any Note)" ; rdf:value 1 ] , [ rdfs:label "Free" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "lfo_trigger_phase" ; lv2:name "LFO Trigger Phase" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 1.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "lfo_to" ; lv2:name "LFO To" ; lv2:default 3 ; lv2:minimum 0 ; lv2:maximum 89 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Off" ; rdf:value 0 ] , [ rdfs:label "Aftertouch" ; rdf:value 1 ] , [ rdfs:label "Pitchbend" ; rdf:value 2 ] , [ rdfs:label "1 Mod Wheel" ; rdf:value 3 ] , [ rdfs:label "2 Breath" ; rdf:value 4 ] , [ rdfs:label "3" ; rdf:value 5 ] , [ rdfs:label "4 Foot" ; rdf:value 6 ] , [ rdfs:label "5 Portamento Time" ; rdf:value 7 ] , [ rdfs:label "6 Data Entry" ; rdf:value 8 ] , [ rdfs:label "7 Volume" ; rdf:value 9 ] , [ rdfs:label "8 Balance" ; rdf:value 10 ] , [ rdfs:label "9" ; rdf:value 11 ] , [ rdfs:label "10 Panorama" ; rdf:value 12 ] , [ rdfs:label "11 Expression" ; rdf:value 13 ] , [ rdfs:label "12" ; rdf:value 14 ] , [ rdfs:label "13" ; rdf:value 15 ] , [ rdfs:label "14" ; rdf:value 16 ] , [ rdfs:label "15" ; rdf:value 17 ] , [ rdfs:label "16 General Purpose 1" ; rdf:value 18 ] , [ rdfs:label "17 General Purpose 2" ; rdf:value 19 ] , [ rdfs:label "18 General Purpose 3" ; rdf:value 20 ] , [ rdfs:label "19 General Purpose 4" ; rdf:value 21 ] , [ rdfs:label "20" ; rdf:value 22 ] , [ rdfs:label "21" ; rdf:value 23 ] , [ rdfs:label "22" ; rdf:value 24 ] , [ rdfs:label "23" ; rdf:value 25 ] , [ rdfs:label "24" ; rdf:value 26 ] , [ rdfs:label "25" ; rdf:value 27 ] , [ rdfs:label "26" ; rdf:value 28 ] , [ rdfs:label "27" ; rdf:value 29 ] , [ rdfs:label "28" ; rdf:value 30 ] , [ rdfs:label "29" ; rdf:value 31 ] , [ rdfs:label "30" ; rdf:value 32 ] , [ rdfs:label "31" ; rdf:value 33 ] , [ rdfs:label "64 Sustain" ; rdf:value 34 ] , [ rdfs:label "65 Portamento" ; rdf:value 35 ] , [ rdfs:label "66 Sostenuto" ; rdf:value 36 ] , [ rdfs:label "67 Soft" ; rdf:value 37 ] , [ rdfs:label "68" ; rdf:value 38 ] , [ rdfs:label "69" ; rdf:value 39 ] , [ rdfs:label "70" ; rdf:value 40 ] , [ rdfs:label "71" ; rdf:value 41 ] , [ rdfs:label "72" ; rdf:value 42 ] , [ rdfs:label "73" ; rdf:value 43 ] , [ rdfs:label "74" ; rdf:value 44 ] , [ rdfs:label "75" ; rdf:value 45 ] , [ rdfs:label "76" ; rdf:value 46 ] , [ rdfs:label "77" ; rdf:value 47 ] , [ rdfs:label "78" ; rdf:value 48 ] , [ rdfs:label "79" ; rdf:value 49 ] , [ rdfs:label "80" ; rdf:value 50 ] , [ rdfs:label "81" ; rdf:value 51 ] , [ rdfs:label "82" ; rdf:value 52 ] , [ rdfs:label "83" ; rdf:value 53 ] , [ rdfs:label "84" ; rdf:value 54 ] , [ rdfs:label "85" ; rdf:value 55 ] , [ rdfs:label "86" ; rdf:value 56 ] , [ rdfs:label "87" ; rdf:value 57 ] , [ rdfs:label "88" ; rdf:value 58 ] , [ rdfs:label "89" ; rdf:value 59 ] , [ rdfs:label "90" ; rdf:value 60 ] , [ rdfs:label "91" ; rdf:value 61 ] , [ rdfs:label "92" ; rdf:value 62 ] , [ rdfs:label "93" ; rdf:value 63 ] , [ rdfs:label "94" ; rdf:value 64 ] , [ rdfs:label "95" ; rdf:value 65 ] , [ rdfs:label "96" ; rdf:value 66 ] , [ rdfs:label "97" ; rdf:value 67 ] , [ rdfs:label "98" ; rdf:value 68 ] , [ rdfs:label "99" ; rdf:value 69 ] , [ rdfs:label "100" ; rdf:value 70 ] , [ rdfs:label "101" ; rdf:value 71 ] , [ rdfs:label "102" ; rdf:value 72 ] , [ rdfs:label "103" ; rdf:value 73 ] , [ rdfs:label "104" ; rdf:value 74 ] , [ rdfs:label "105" ; rdf:value 75 ] , [ rdfs:label "106" ; rdf:value 76 ] , [ rdfs:label "107" ; rdf:value 77 ] , [ rdfs:label "108" ; rdf:value 78 ] , [ rdfs:label "109" ; rdf:value 79 ] , [ rdfs:label "110" ; rdf:value 80 ] , [ rdfs:label "111" ; rdf:value 81 ] , [ rdfs:label "112" ; rdf:value 82 ] , [ rdfs:label "113" ; rdf:value 83 ] , [ rdfs:label "114" ; rdf:value 84 ] , [ rdfs:label "115" ; rdf:value 85 ] , [ rdfs:label "116" ; rdf:value 86 ] , [ rdfs:label "117" ; rdf:value 87 ] , [ rdfs:label "118" ; rdf:value 88 ] , [ rdfs:label "119" ; rdf:value 89 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "lfo_output_level" ; lv2:name "LFO Output Level" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "lfo_output_offset" ; lv2:name "LFO Output Offset" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "env_on" ; lv2:name "ENV On" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "env_delay" ; lv2:name "ENV Delay" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 10000.0 ; unit:unit unit:ms
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "env_attack" ; lv2:name "ENV Attack" ; lv2:default 1000.0 ; lv2:minimum 0.0 ; lv2:maximum 10000.0 ; unit:unit unit:ms
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "env_hold" ; lv2:name "ENV Hold" ; lv2:default 1000.0 ; lv2:minimum 0.0 ; lv2:maximum 10000.0 ; unit:unit unit:ms
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "env_release" ; lv2:name "ENV Release" ; lv2:default 1000.0 ; lv2:minimum 0.0 ; lv2:maximum 10000.0 ; unit:unit unit:ms
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "env_sync" ; lv2:name "ENV Sync" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "env_trigger" ; lv2:name "ENV Trigger" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Single (First Note)" ; rdf:value 0 ] , [ rdfs:label "Multi (Any Note)" ; rdf:value 1 ] , [ rdfs:label "LFO" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 19 ; lv2:symbol "steps_per_env_pass" ; lv2:name "Steps per ENV Pass" ; lv2:default 100 ; lv2:minimum 2 ; lv2:maximum 100 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 20 ; lv2:symbol "env_to_lfo_rate" ; lv2:name "ENV to LFO Rate" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 21 ; lv2:symbol "env_to_lfo_amp" ; lv2:name "ENV to LFO Amp" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 22 ; lv2:symbol "env_to" ; lv2:name "ENV To" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 89 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Off" ; rdf:value 0 ] , [ rdfs:label "Aftertouch" ; rdf:value 1 ] , [ rdfs:label "Pitchbend" ; rdf:value 2 ] , [ rdfs:label "1 Mod Wheel" ; rdf:value 3 ] , [ rdfs:label "2 Breath" ; rdf:value 4 ] , [ rdfs:label "3" ; rdf:value 5 ] , [ rdfs:label "4 Foot" ; rdf:value 6 ] , [ rdfs:label "5 Portamento Time" ; rdf:value 7 ] , [ rdfs:label "6 Data Entry" ; rdf:value 8 ] , [ rdfs:label "7 Volume" ; rdf:value 9 ] , [ rdfs:label "8 Balance" ; rdf:value 10 ] , [ rdfs:label "9" ; rdf:value 11 ] , [ rdfs:label "10 Panorama" ; rdf:value 12 ] , [ rdfs:label "11 Expression" ; rdf:value 13 ] , [ rdfs:label "12" ; rdf:value 14 ] , [ rdfs:label "13" ; rdf:value 15 ] , [ rdfs:label "14" ; rdf:value 16 ] , [ rdfs:label "15" ; rdf:value 17 ] , [ rdfs:label "16 General Purpose 1" ; rdf:value 18 ] , [ rdfs:label "17 General Purpose 2" ; rdf:value 19 ] , [ rdfs:label "18 General Purpose 3" ; rdf:value 20 ] , [ rdfs:label "19 General Purpose 4" ; rdf:value 21 ] , [ rdfs:label "20" ; rdf:value 22 ] , [ rdfs:label "21" ; rdf:value 23 ] , [ rdfs:label "22" ; rdf:value 24 ] , [ rdfs:label "23" ; rdf:value 25 ] , [ rdfs:label "24" ; rdf:value 26 ] , [ rdfs:label "25" ; rdf:value 27 ] , [ rdfs:label "26" ; rdf:value 28 ] , [ rdfs:label "27" ; rdf:value 29 ] , [ rdfs:label "28" ; rdf:value 30 ] , [ rdfs:label "29" ; rdf:value 31 ] , [ rdfs:label "30" ; rdf:value 32 ] , [ rdfs:label "31" ; rdf:value 33 ] , [ rdfs:label "64 Sustain" ; rdf:value 34 ] , [ rdfs:label "65 Portamento" ; rdf:value 35 ] , [ rdfs:label "66 Sostenuto" ; rdf:value 36 ] , [ rdfs:label "67 Soft" ; rdf:value 37 ] , [ rdfs:label "68" ; rdf:value 38 ] , [ rdfs:label "69" ; rdf:value 39 ] , [ rdfs:label "70" ; rdf:value 40 ] , [ rdfs:label "71" ; rdf:value 41 ] , [ rdfs:label "72" ; rdf:value 42 ] , [ rdfs:label "73" ; rdf:value 43 ] , [ rdfs:label "74" ; rdf:value 44 ] , [ rdfs:label "75" ; rdf:value 45 ] , [ rdfs:label "76" ; rdf:value 46 ] , [ rdfs:label "77" ; rdf:value 47 ] , [ rdfs:label "78" ; rdf:value 48 ] , [ rdfs:label "79" ; rdf:value 49 ] , [ rdfs:label "80" ; rdf:value 50 ] , [ rdfs:label "81" ; rdf:value 51 ] , [ rdfs:label "82" ; rdf:value 52 ] , [ rdfs:label "83" ; rdf:value 53 ] , [ rdfs:label "84" ; rdf:value 54 ] , [ rdfs:label "85" ; rdf:value 55 ] , [ rdfs:label "86" ; rdf:value 56 ] , [ rdfs:label "87" ; rdf:value 57 ] , [ rdfs:label "88" ; rdf:value 58 ] , [ rdfs:label "89" ; rdf:value 59 ] , [ rdfs:label "90" ; rdf:value 60 ] , [ rdfs:label "91" ; rdf:value 61 ] , [ rdfs:label "92" ; rdf:value 62 ] , [ rdfs:label "93" ; rdf:value 63 ] , [ rdfs:label "94" ; rdf:value 64 ] , [ rdfs:label "95" ; rdf:value 65 ] , [ rdfs:label "96" ; rdf:value 66 ] , [ rdfs:label "97" ; rdf:value 67 ] , [ rdfs:label "98" ; rdf:value 68 ] , [ rdfs:label "99" ; rdf:value 69 ] , [ rdfs:label "100" ; rdf:value 70 ] , [ rdfs:label "101" ; rdf:value 71 ] , [ rdfs:label "102" ; rdf:value 72 ] , [ rdfs:label "103" ; rdf:value 73 ] , [ rdfs:label "104" ; rdf:value 74 ] , [ rdfs:label "105" ; rdf:value 75 ] , [ rdfs:label "106" ; rdf:value 76 ] , [ rdfs:label "107" ; rdf:value 77 ] , [ rdfs:label "108" ; rdf:value 78 ] , [ rdfs:label "109" ; rdf:value 79 ] , [ rdfs:label "110" ; rdf:value 80 ] , [ rdfs:label "111" ; rdf:value 81 ] , [ rdfs:label "112" ; rdf:value 82 ] , [ rdfs:label "113" ; rdf:value 83 ] , [ rdfs:label "114" ; rdf:value 84 ] , [ rdfs:label "115" ; rdf:value 85 ] , [ rdfs:label "116" ; rdf:value 86 ] , [ rdfs:label "117" ; rdf:value 87 ] , [ rdfs:label "118" ; rdf:value 88 ] , [ rdfs:label "119" ; rdf:value 89 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 23 ; lv2:symbol "env_output_level" ; lv2:name "ENV Output Level" ; lv2:default 50.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 24 ; lv2:symbol "env_output_offset" ; lv2:name "ENV Output Offset" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 25 ; lv2:symbol "midi_channel" ; lv2:name "MIDI Channel" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 16 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Auto" ; rdf:value 0 ] , [ rdfs:label "1" ; rdf:value 1 ] , [ rdfs:label "2" ; rdf:value 2 ] , [ rdfs:label "3" ; rdf:value 3 ] , [ rdfs:label "4" ; rdf:value 4 ] , [ rdfs:label "5" ; rdf:value 5 ] , [ rdfs:label "6" ; rdf:value 6 ] , [ rdfs:label "7" ; rdf:value 7 ] , [ rdfs:label "8" ; rdf:value 8 ] , [ rdfs:label "9" ; rdf:value 9 ] , [ rdfs:label "10" ; rdf:value 10 ] , [ rdfs:label "11" ; rdf:value 11 ] , [ rdfs:label "12" ; rdf:value 12 ] , [ rdfs:label "13" ; rdf:value 13 ] , [ rdfs:label "14" ; rdf:value 14 ] , [ rdfs:label "15" ; rdf:value 15 ] , [ rdfs:label "16" ; rdf:value 16 ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 26 ; lv2:symbol "m_lfo_output" ; lv2:name "LFO Output" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 127.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 27 ; lv2:symbol "m_env_output" ; lv2:name "ENV Output" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 127.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 28 ; lv2:symbol "tempo" ; lv2:name "Tempo" ; lv2:default 120.0 ; lv2:minimum 1.0 ; lv2:maximum 999.0 ; lv2:designation time:beatsPerMinute ; lv2:portProperty pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 29 ; lv2:symbol "enabled" ; lv2:name "Enabled" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:designation lv2:enabled ; lv2:portProperty lv2:integer, lv2:toggled, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, atom:AtomPort ; lv2:index 30 ; lv2:symbol "midi_in" ; lv2:name "MIDI In" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent, time:Position ; lv2:designation lv2:control
+	] , [
+		a lv2:OutputPort, atom:AtomPort ; lv2:index 31 ; lv2:symbol "midi_out" ; lv2:name "MIDI Out" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent
+	] .
+
+<urn:openlogic:midi:note-repeater>
+	a lv2:Plugin, doap:Project, lv2:MIDIPlugin ;
+	doap:name "Note Repeater" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:requiredFeature urid:map ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "thru" ; lv2:name "Thru" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "sync" ; lv2:name "Sync" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "delay" ; lv2:name "Delay" ; lv2:default 11 ; lv2:minimum 0 ; lv2:maximum 22 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "2 Bars" ; rdf:value 0 ] , [ rdfs:label "1/1 Dotted" ; rdf:value 1 ] , [ rdfs:label "1/1" ; rdf:value 2 ] , [ rdfs:label "1/2 Dotted" ; rdf:value 3 ] , [ rdfs:label "1/1 Triplet" ; rdf:value 4 ] , [ rdfs:label "1/2" ; rdf:value 5 ] , [ rdfs:label "1/4 Dotted" ; rdf:value 6 ] , [ rdfs:label "1/2 Triplet" ; rdf:value 7 ] , [ rdfs:label "1/4" ; rdf:value 8 ] , [ rdfs:label "1/8 Dotted" ; rdf:value 9 ] , [ rdfs:label "1/4 Triplet" ; rdf:value 10 ] , [ rdfs:label "1/8" ; rdf:value 11 ] , [ rdfs:label "1/16 Dotted" ; rdf:value 12 ] , [ rdfs:label "1/8 Triplet" ; rdf:value 13 ] , [ rdfs:label "1/16" ; rdf:value 14 ] , [ rdfs:label "1/32 Dotted" ; rdf:value 15 ] , [ rdfs:label "1/16 Triplet" ; rdf:value 16 ] , [ rdfs:label "1/32" ; rdf:value 17 ] , [ rdfs:label "1/64 Dotted" ; rdf:value 18 ] , [ rdfs:label "1/32 Triplet" ; rdf:value 19 ] , [ rdfs:label "1/64" ; rdf:value 20 ] , [ rdfs:label "1/128 Dotted" ; rdf:value 21 ] , [ rdfs:label "1/64 Triplet" ; rdf:value 22 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "delay_time" ; lv2:name "Delay Time" ; lv2:default 250.0 ; lv2:minimum 1.0 ; lv2:maximum 10000.0 ; unit:unit unit:ms ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "repeats" ; lv2:name "Repeats" ; lv2:default 3 ; lv2:minimum 0 ; lv2:maximum 99 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "transpose" ; lv2:name "Transpose" ; lv2:default 0 ; lv2:minimum -24 ; lv2:maximum 24 ; unit:unit unit:semitone12TET ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "velocity_ramp" ; lv2:name "Velocity Ramp" ; lv2:default 100.0 ; lv2:minimum 1.0 ; lv2:maximum 200.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "note_range_min" ; lv2:name "Note Range Min" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "note_range_max" ; lv2:name "Note Range Max" ; lv2:default 127 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "keys_1" ; lv2:name "Keys 1" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "keys_2" ; lv2:name "Keys 2" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "keys_3" ; lv2:name "Keys 3" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "keys_4" ; lv2:name "Keys 4" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "keys_5" ; lv2:name "Keys 5" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "keys_6" ; lv2:name "Keys 6" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "tempo" ; lv2:name "Tempo" ; lv2:default 120.0 ; lv2:minimum 1.0 ; lv2:maximum 999.0 ; lv2:designation time:beatsPerMinute ; lv2:portProperty pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "enabled" ; lv2:name "Enabled" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:designation lv2:enabled ; lv2:portProperty lv2:integer, lv2:toggled, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, atom:AtomPort ; lv2:index 17 ; lv2:symbol "midi_in" ; lv2:name "MIDI In" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent, time:Position ; lv2:designation lv2:control
+	] , [
+		a lv2:OutputPort, atom:AtomPort ; lv2:index 18 ; lv2:symbol "midi_out" ; lv2:name "MIDI Out" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent
+	] .
+
+<urn:openlogic:midi:randomizer>
+	a lv2:Plugin, doap:Project, lv2:MIDIPlugin ;
+	doap:name "Randomizer" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:requiredFeature urid:map ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "event_type" ; lv2:name "Event Type" ; lv2:default 2 ; lv2:minimum 0 ; lv2:maximum 96 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Off" ; rdf:value 0 ] , [ rdfs:label "Note Number" ; rdf:value 1 ] , [ rdfs:label "Velocity" ; rdf:value 2 ] , [ rdfs:label "Release Velocity" ; rdf:value 3 ] , [ rdfs:label "Aftertouch" ; rdf:value 4 ] , [ rdfs:label "Poly Aftertouch" ; rdf:value 5 ] , [ rdfs:label "Pitchbend" ; rdf:value 6 ] , [ rdfs:label "Pitchbend Up" ; rdf:value 7 ] , [ rdfs:label "Pitchbend Down" ; rdf:value 8 ] , [ rdfs:label "Program Change" ; rdf:value 9 ] , [ rdfs:label "1 Mod Wheel" ; rdf:value 10 ] , [ rdfs:label "2 Breath" ; rdf:value 11 ] , [ rdfs:label "3" ; rdf:value 12 ] , [ rdfs:label "4 Foot" ; rdf:value 13 ] , [ rdfs:label "5 Portamento Time" ; rdf:value 14 ] , [ rdfs:label "6 Data Entry" ; rdf:value 15 ] , [ rdfs:label "7 Volume" ; rdf:value 16 ] , [ rdfs:label "8 Balance" ; rdf:value 17 ] , [ rdfs:label "9" ; rdf:value 18 ] , [ rdfs:label "10 Panorama" ; rdf:value 19 ] , [ rdfs:label "11 Expression" ; rdf:value 20 ] , [ rdfs:label "12" ; rdf:value 21 ] , [ rdfs:label "13" ; rdf:value 22 ] , [ rdfs:label "14" ; rdf:value 23 ] , [ rdfs:label "15" ; rdf:value 24 ] , [ rdfs:label "16 General Purpose 1" ; rdf:value 25 ] , [ rdfs:label "17 General Purpose 2" ; rdf:value 26 ] , [ rdfs:label "18 General Purpose 3" ; rdf:value 27 ] , [ rdfs:label "19 General Purpose 4" ; rdf:value 28 ] , [ rdfs:label "20" ; rdf:value 29 ] , [ rdfs:label "21" ; rdf:value 30 ] , [ rdfs:label "22" ; rdf:value 31 ] , [ rdfs:label "23" ; rdf:value 32 ] , [ rdfs:label "24" ; rdf:value 33 ] , [ rdfs:label "25" ; rdf:value 34 ] , [ rdfs:label "26" ; rdf:value 35 ] , [ rdfs:label "27" ; rdf:value 36 ] , [ rdfs:label "28" ; rdf:value 37 ] , [ rdfs:label "29" ; rdf:value 38 ] , [ rdfs:label "30" ; rdf:value 39 ] , [ rdfs:label "31" ; rdf:value 40 ] , [ rdfs:label "64 Sustain" ; rdf:value 41 ] , [ rdfs:label "65 Portamento" ; rdf:value 42 ] , [ rdfs:label "66 Sostenuto" ; rdf:value 43 ] , [ rdfs:label "67 Soft" ; rdf:value 44 ] , [ rdfs:label "68" ; rdf:value 45 ] , [ rdfs:label "69" ; rdf:value 46 ] , [ rdfs:label "70" ; rdf:value 47 ] , [ rdfs:label "71" ; rdf:value 48 ] , [ rdfs:label "72" ; rdf:value 49 ] , [ rdfs:label "73" ; rdf:value 50 ] , [ rdfs:label "74" ; rdf:value 51 ] , [ rdfs:label "75" ; rdf:value 52 ] , [ rdfs:label "76" ; rdf:value 53 ] , [ rdfs:label "77" ; rdf:value 54 ] , [ rdfs:label "78" ; rdf:value 55 ] , [ rdfs:label "79" ; rdf:value 56 ] , [ rdfs:label "80" ; rdf:value 57 ] , [ rdfs:label "81" ; rdf:value 58 ] , [ rdfs:label "82" ; rdf:value 59 ] , [ rdfs:label "83" ; rdf:value 60 ] , [ rdfs:label "84" ; rdf:value 61 ] , [ rdfs:label "85" ; rdf:value 62 ] , [ rdfs:label "86" ; rdf:value 63 ] , [ rdfs:label "87" ; rdf:value 64 ] , [ rdfs:label "88" ; rdf:value 65 ] , [ rdfs:label "89" ; rdf:value 66 ] , [ rdfs:label "90" ; rdf:value 67 ] , [ rdfs:label "91" ; rdf:value 68 ] , [ rdfs:label "92" ; rdf:value 69 ] , [ rdfs:label "93" ; rdf:value 70 ] , [ rdfs:label "94" ; rdf:value 71 ] , [ rdfs:label "95" ; rdf:value 72 ] , [ rdfs:label "96" ; rdf:value 73 ] , [ rdfs:label "97" ; rdf:value 74 ] , [ rdfs:label "98" ; rdf:value 75 ] , [ rdfs:label "99" ; rdf:value 76 ] , [ rdfs:label "100" ; rdf:value 77 ] , [ rdfs:label "101" ; rdf:value 78 ] , [ rdfs:label "102" ; rdf:value 79 ] , [ rdfs:label "103" ; rdf:value 80 ] , [ rdfs:label "104" ; rdf:value 81 ] , [ rdfs:label "105" ; rdf:value 82 ] , [ rdfs:label "106" ; rdf:value 83 ] , [ rdfs:label "107" ; rdf:value 84 ] , [ rdfs:label "108" ; rdf:value 85 ] , [ rdfs:label "109" ; rdf:value 86 ] , [ rdfs:label "110" ; rdf:value 87 ] , [ rdfs:label "111" ; rdf:value 88 ] , [ rdfs:label "112" ; rdf:value 89 ] , [ rdfs:label "113" ; rdf:value 90 ] , [ rdfs:label "114" ; rdf:value 91 ] , [ rdfs:label "115" ; rdf:value 92 ] , [ rdfs:label "116" ; rdf:value 93 ] , [ rdfs:label "117" ; rdf:value 94 ] , [ rdfs:label "118" ; rdf:value 95 ] , [ rdfs:label "119" ; rdf:value 96 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "input_range_low" ; lv2:name "Input Range Low" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "input_range_high" ; lv2:name "Input Range High" ; lv2:default 127 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "random_amount" ; lv2:name "Random Amount" ; lv2:default 127 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "weight" ; lv2:name "Weight" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "output_offset" ; lv2:name "Output Offset" ; lv2:default 0 ; lv2:minimum -127 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "probability" ; lv2:name "Probability" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "seed" ; lv2:name "Seed" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 50 ; lv2:portProperty lv2:integer ;
+		lv2:scalePoint [ rdfs:label "Random" ; rdf:value 0 ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "keys_1" ; lv2:name "Keys 1" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "keys_2" ; lv2:name "Keys 2" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "keys_3" ; lv2:name "Keys 3" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "keys_4" ; lv2:name "Keys 4" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "keys_5" ; lv2:name "Keys 5" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "keys_6" ; lv2:name "Keys 6" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "tempo" ; lv2:name "Tempo" ; lv2:default 120.0 ; lv2:minimum 1.0 ; lv2:maximum 999.0 ; lv2:designation time:beatsPerMinute ; lv2:portProperty pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "enabled" ; lv2:name "Enabled" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:designation lv2:enabled ; lv2:portProperty lv2:integer, lv2:toggled, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, atom:AtomPort ; lv2:index 16 ; lv2:symbol "midi_in" ; lv2:name "MIDI In" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent, time:Position ; lv2:designation lv2:control
+	] , [
+		a lv2:OutputPort, atom:AtomPort ; lv2:index 17 ; lv2:symbol "midi_out" ; lv2:name "MIDI Out" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent
+	] .
+
+<urn:openlogic:midi:transposer>
+	a lv2:Plugin, doap:Project, lv2:MIDIPlugin ;
+	doap:name "Transposer" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:requiredFeature urid:map ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "transpose" ; lv2:name "Transpose" ; lv2:default 0 ; lv2:minimum -24 ; lv2:maximum 24 ; unit:unit unit:semitone12TET ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "root" ; lv2:name "Root" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 11 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "C" ; rdf:value 0 ] , [ rdfs:label "C#" ; rdf:value 1 ] , [ rdfs:label "D" ; rdf:value 2 ] , [ rdfs:label "D#" ; rdf:value 3 ] , [ rdfs:label "E" ; rdf:value 4 ] , [ rdfs:label "F" ; rdf:value 5 ] , [ rdfs:label "F#" ; rdf:value 6 ] , [ rdfs:label "G" ; rdf:value 7 ] , [ rdfs:label "G#" ; rdf:value 8 ] , [ rdfs:label "A" ; rdf:value 9 ] , [ rdfs:label "A#" ; rdf:value 10 ] , [ rdfs:label "B" ; rdf:value 11 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "scale" ; lv2:name "Scale" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 17 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Chromatic" ; rdf:value 0 ] , [ rdfs:label "Major" ; rdf:value 1 ] , [ rdfs:label "Major Pentatonic" ; rdf:value 2 ] , [ rdfs:label "Major Blues" ; rdf:value 3 ] , [ rdfs:label "Lydian" ; rdf:value 4 ] , [ rdfs:label "Mixolydian" ; rdf:value 5 ] , [ rdfs:label "Phrygian Dominant" ; rdf:value 6 ] , [ rdfs:label "Minor Pentatonic" ; rdf:value 7 ] , [ rdfs:label "Minor Blues" ; rdf:value 8 ] , [ rdfs:label "Japanese" ; rdf:value 9 ] , [ rdfs:label "Natural Minor" ; rdf:value 10 ] , [ rdfs:label "Harmonic Minor" ; rdf:value 11 ] , [ rdfs:label "Melodic Minor" ; rdf:value 12 ] , [ rdfs:label "Dorian" ; rdf:value 13 ] , [ rdfs:label "Phrygian" ; rdf:value 14 ] , [ rdfs:label "Locrian" ; rdf:value 15 ] , [ rdfs:label "South-East Asian" ; rdf:value 16 ] , [ rdfs:label "User" ; rdf:value 17 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "processing_order" ; lv2:name "Processing Order" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Transpose > Scale" ; rdf:value 0 ] , [ rdfs:label "Scale > Transpose" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "retrigger_held_notes" ; lv2:name "Retrigger Held Notes" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "c" ; lv2:name "C" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "c_sharp" ; lv2:name "C#" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "d" ; lv2:name "D" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "d_sharp" ; lv2:name "D#" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "e" ; lv2:name "E" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "f" ; lv2:name "F" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "f_sharp" ; lv2:name "F#" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "g" ; lv2:name "G" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "g_sharp" ; lv2:name "G#" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "a" ; lv2:name "A" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "a_sharp" ; lv2:name "A#" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "b" ; lv2:name "B" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "keys_1" ; lv2:name "Keys 1" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "keys_2" ; lv2:name "Keys 2" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 19 ; lv2:symbol "keys_3" ; lv2:name "Keys 3" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 20 ; lv2:symbol "keys_4" ; lv2:name "Keys 4" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 21 ; lv2:symbol "keys_5" ; lv2:name "Keys 5" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 22 ; lv2:symbol "keys_6" ; lv2:name "Keys 6" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4194303 ; lv2:portProperty lv2:integer, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 23 ; lv2:symbol "tempo" ; lv2:name "Tempo" ; lv2:default 120.0 ; lv2:minimum 1.0 ; lv2:maximum 999.0 ; lv2:designation time:beatsPerMinute ; lv2:portProperty pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 24 ; lv2:symbol "enabled" ; lv2:name "Enabled" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:designation lv2:enabled ; lv2:portProperty lv2:integer, lv2:toggled, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, atom:AtomPort ; lv2:index 25 ; lv2:symbol "midi_in" ; lv2:name "MIDI In" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent, time:Position ; lv2:designation lv2:control
+	] , [
+		a lv2:OutputPort, atom:AtomPort ; lv2:index 26 ; lv2:symbol "midi_out" ; lv2:name "MIDI Out" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent
+	] .
+
+<urn:openlogic:midi:velocity-processor>
+	a lv2:Plugin, doap:Project, lv2:MIDIPlugin ;
+	doap:name "Velocity Processor" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:requiredFeature urid:map ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "note_on" ; lv2:name "Note On" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "note_off" ; lv2:name "Note Off" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "mode" ; lv2:name "Mode" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Compress or Expand" ; rdf:value 0 ] , [ rdfs:label "Value or Range" ; rdf:value 1 ] , [ rdfs:label "Add and Scale" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "note_range_min" ; lv2:name "Note Range Min" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "note_range_max" ; lv2:name "Note Range Max" ; lv2:default 127 ; lv2:minimum 0 ; lv2:maximum 127 ; lv2:portProperty lv2:integer ; unit:unit unit:midiNote
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "threshold" ; lv2:name "Threshold" ; lv2:default 62 ; lv2:minimum 1 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "ratio" ; lv2:name "Ratio" ; lv2:default 1.75 ; lv2:minimum 0.125 ; lv2:maximum 8.0 ; unit:unit [ rdfs:label "ratio" ; unit:symbol ":1" ; unit:render "%f:1" ] ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "make_up" ; lv2:name "Make Up" ; lv2:default 1 ; lv2:minimum -126 ; lv2:maximum 126 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "auto_gain" ; lv2:name "Auto Gain" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "value_or_range" ; lv2:name "Value or Range" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Value" ; rdf:value 0 ] , [ rdfs:label "Range" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "value" ; lv2:name "Value" ; lv2:default 32 ; lv2:minimum 1 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "minimum" ; lv2:name "Minimum" ; lv2:default 1 ; lv2:minimum 1 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "maximum" ; lv2:name "Maximum" ; lv2:default 127 ; lv2:minimum 1 ; lv2:maximum 127 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "scale" ; lv2:name "Scale" ; lv2:default 50.0 ; lv2:minimum 0.0 ; lv2:maximum 200.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "add" ; lv2:name "Add" ; lv2:default 0 ; lv2:minimum -126 ; lv2:maximum 126 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "m_input" ; lv2:name "Input" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 127.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "m_output" ; lv2:name "Output" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 127.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "tempo" ; lv2:name "Tempo" ; lv2:default 120.0 ; lv2:minimum 1.0 ; lv2:maximum 999.0 ; lv2:designation time:beatsPerMinute ; lv2:portProperty pprop:notOnGUI
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "enabled" ; lv2:name "Enabled" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:designation lv2:enabled ; lv2:portProperty lv2:integer, lv2:toggled, pprop:notOnGUI
+	] , [
+		a lv2:InputPort, atom:AtomPort ; lv2:index 19 ; lv2:symbol "midi_in" ; lv2:name "MIDI In" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent, time:Position ; lv2:designation lv2:control
+	] , [
+		a lv2:OutputPort, atom:AtomPort ; lv2:index 20 ; lv2:symbol "midi_out" ; lv2:name "MIDI Out" ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent
+	] .

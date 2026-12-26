@@ -1,0 +1,42 @@
+@prefix lv2:  <http://lv2plug.in/ns/lv2core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<urn:openlogic:midi:arpeggiator>
+	a lv2:Plugin ;
+	lv2:binary <logic_midi@LIB_EXT@> ;
+	rdfs:seeAlso <midi.ttl> .
+
+<urn:openlogic:midi:chord-trigger>
+	a lv2:Plugin ;
+	lv2:binary <logic_midi@LIB_EXT@> ;
+	rdfs:seeAlso <midi.ttl> .
+
+<urn:openlogic:midi:modifier>
+	a lv2:Plugin ;
+	lv2:binary <logic_midi@LIB_EXT@> ;
+	rdfs:seeAlso <midi.ttl> .
+
+<urn:openlogic:midi:modulator>
+	a lv2:Plugin ;
+	lv2:binary <logic_midi@LIB_EXT@> ;
+	rdfs:seeAlso <midi.ttl> .
+
+<urn:openlogic:midi:note-repeater>
+	a lv2:Plugin ;
+	lv2:binary <logic_midi@LIB_EXT@> ;
+	rdfs:seeAlso <midi.ttl> .
+
+<urn:openlogic:midi:randomizer>
+	a lv2:Plugin ;
+	lv2:binary <logic_midi@LIB_EXT@> ;
+	rdfs:seeAlso <midi.ttl> .
+
+<urn:openlogic:midi:transposer>
+	a lv2:Plugin ;
+	lv2:binary <logic_midi@LIB_EXT@> ;
+	rdfs:seeAlso <midi.ttl> .
+
+<urn:openlogic:midi:velocity-processor>
+	a lv2:Plugin ;
+	lv2:binary <logic_midi@LIB_EXT@> ;
+	rdfs:seeAlso <midi.ttl> .
