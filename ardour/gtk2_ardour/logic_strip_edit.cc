@@ -39,6 +39,7 @@
 #include "editor.h"
 #include "logic_dialogs.h"
 #include "logic_menus.h"
+#include "logic_plugins.h"
 #include "logic_sends.h"
 #include "logic_stacks.h"
 #include "logic_strip.h"
@@ -201,8 +202,7 @@ Strip::plugin_menu (guint32 time)
 	if (!b) {
 		return;
 	}
-	PluginSelector* ps = Mixer_UI::instance ()->plugin_selector ();
-	ProcessorBox&   pb = b->processor_box;
+	ProcessorBox& pb = b->processor_box;
 	/* after the other effects, but before the fader and what is sent before it */
 	int place = 0;
 	bool found = false;
@@ -217,13 +217,63 @@ Strip::plugin_menu (guint32 time)
 			++place;
 		}
 	});
-	pb._placement      = found ? place : -1;
-	ps->set_interested_object (pb);
+	pb._placement = found ? place : -1;
+
+	Gtk::Menu* m = fresh (_menu);
+	effects_menu (*m, sigc::mem_fun (*this, &Strip::insert_effect));
+	separator (*m);
+	/* it is a menu of its own, that has to outlive this one */
+	item (*m, _("Other Plug-ins…"), [this] () { Glib::signal_idle ().connect_once (sigc::mem_fun (*this, &Strip::other_plugins)); });
+	m->popup (1, time);
+}
+
+void
+Strip::other_plugins ()
+{
+	MixerStrip* b = backend ();
+	if (!b) {
+		return;
+	}
+	PluginSelector* ps = Mixer_UI::instance ()->plugin_selector ();
+	ps->set_interested_object (b->processor_box);
 	Gtk::Menu* m = ps->plugin_menu ();
 	if (m->get_attach_widget ()) {
 		m->detach ();
 	}
-	m->popup (1, time);
+	m->popup (0, GDK_CURRENT_TIME);
+}
+
+/** where _placement says: plugin_menu () has set it */
+void
+Strip::insert_effect (std::string const& id)
+{
+	MixerStrip*            b = backend ();
+	std::shared_ptr<Route> r = _route.lock ();
+	if (!b || !r ) {
+		return;
+	}
+	/* the channels that get there: an instrument makes its own */
+	uint32_t  channels = r->input ()->n_ports ().n_audio ();
+	const int place    = b->processor_box._placement;
+	int       n        = 0;
+	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
+		std::shared_ptr<Processor> p = w.lock ();
+		if (!p || !p->display_to_user () || (place >= 0 && n >= place)) {
+			return;
+		}
+		++n;
+		if (std::dynamic_pointer_cast<PluginInsert> (p)) {
+			channels = p->output_streams ().n_audio ();
+		}
+	});
+	PluginPtr p = find_plugin (r->session (), channels == 1 && has_mono (id) ? id + "#mono" : id, ARDOUR::LV2);
+	if (!p) {
+		notice (_("This effect is not installed"));
+		return;
+	}
+	SelectedPlugins l;
+	l.push_back (p);
+	b->processor_box.use_plugins (l);
 }
 
 void
@@ -488,7 +538,9 @@ Strip::on_button_press_event (GdkEventButton* ev)
 			} else if (i) {
 				b->processor_box.edit_processor (i);
 			} else {
-				plugin_menu (ev->time);
+				/* the instrument goes first */
+				b->processor_box._placement = 0;
+				other_plugins ();
 			}
 		} else {
 			b->input_button.button_press (ev);

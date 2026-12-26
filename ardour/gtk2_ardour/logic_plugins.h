@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -104,10 +105,17 @@ private:
 	class Eq;
 
 	static Face*       channel_eq (std::shared_ptr<ARDOUR::PlugInsertBase>);
+	static Face*       knobs (std::shared_ptr<ARDOUR::PlugInsertBase>);
 	static std::string value_text (Control);
 
 	Face*            _face;
 	sigc::connection _timer;
 };
+
+/** The effects by families, as in the Audio FX menu of Logic. @p insert has the
+ * unique id of the chosen one, the one for two channels */
+void effects_menu (Gtk::Menu&, std::function<void (std::string const&)> insert);
+/** there is another one for a single channel */
+bool has_mono (std::string const& unique_id);
 
 } // namespace Logic

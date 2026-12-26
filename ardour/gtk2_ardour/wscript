@@ -115,6 +115,7 @@ gtk2_ardour_sources = [
         'logic_dialogs.cc',
         'logic_draw.cc',
         'logic_editors.cc',
+        'logic_effects.cc',
         'logic_eq.cc',
         'logic_glass.cc',
         'logic_drop.cc',

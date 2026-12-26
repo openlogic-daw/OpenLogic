@@ -99,6 +99,8 @@ private:
 	void   mode_menu ();
 	void   fx_menu (std::shared_ptr<ARDOUR::Processor>);
 	void   plugin_menu (guint32 time);
+	void   other_plugins ();
+	void   insert_effect (std::string const&);
 	void   send_menu (std::shared_ptr<ARDOUR::Processor>);
 	void   output_menu ();
 	void   set_db (double);

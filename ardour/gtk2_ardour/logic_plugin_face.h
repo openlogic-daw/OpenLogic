@@ -30,6 +30,7 @@ public:
 		for (auto const& c : _all) {
 			mix (h, c->get_value ());
 		}
+		measure (h);
 		if (h != _state) {
 			_state = h;
 			queue_draw ();
@@ -37,6 +38,8 @@ public:
 	}
 
 protected:
+	/** adds to the state what else is painted */
+	virtual void measure (size_t&) {}
 	/** switched off: grey and darker, like .apagado in the mock-up */
 	void veil (cairo_t* cr, double w, double h)
 	{
