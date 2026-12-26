@@ -108,6 +108,26 @@ El resto está en `ardour/gtk2_ardour/ardour.keys.in`, bloque de OpenLogic.
 - **Recuperar un archivo:** `git checkout HEAD -- <ruta>`.
 - **Más ligeros:** List Editors, los Track Stacks cerrados y las tomas ya no rehacen su contenido en cada dibujo o consulta.
 
+## Envíos, buses y comandos de Logic 11 (26-12-2026, sin compilar ni probar)
+Escrito en un Mac sin compilador a partir de `logic-pro-reference/`, el recorrido por Logic Pro 11. Hay que compilarlo antes de darlo por bueno.
+- **Buses** (`logic_sends.cc`): numerados del 1 al 256. Un bus es una pista auxiliar de Ardour con su número guardado en la interfaz (`logic <id>`, propiedad `bus`); los que no tienen reciben el menor libre. El menú enseña del 1 al 32 y el resto en grupos de 32; los usados dicen `Bus 3 → Reverb`. Elegir uno libre crea su `Aux N`. Se apagan los que harían un circuito.
+- **Envíos:** `Post Pan`, `Post Fader`, `Pre Fader` e `Independent Pan`. Anillo verde tras el panorama, azul antes de él, amarillo con panorama propio; en `Pre Fader` la perilla va a la izquierda. Al pasar el puntero, el nombre cambia por encendido y menú. Cambiar de bus conserva nivel y modo.
+- **De dónde sale el modo:** no se guarda aparte, se lee del motor. `Post Pan` = panorama enlazado; `Post Fader` = panorama en *bypass*; `Pre Fader` = además, antes del fader; `Independent Pan` = panorama sin enlazar.
+- **Copiar:** `Copy Fader to Send` y `Copy Pan to Send`.
+- **Salida:** `Stereo Out`, `No Output`, `Bus` y `Other Outputs…` (la matriz de Ardour), para todos los canales seleccionados. Una subpista de una pila de suma sale de ella al cambiar de salida.
+- **Sends on Faders:** botón y menú en la barra del Mixer. Faders dorados con el nivel del envío elegido; las pistas sin ese envío se quedan sin fader; el panorama solo aparece si el envío tiene el suyo. Los auxiliares y Stereo Out no cambian, el inspector tampoco.
+- **Mixer:** `Edit` selecciona por tipo, color o silencio e invierte; `Options` crea un auxiliar, una pila y abre `I/O Labels…`.
+- **Motor** (`internal_send.cc`): sin panorama, un envío mono solo llegaba al canal izquierdo del bus; ahora llega a todos.
+- **Edit:** `Select` añade `All Following`, `All Following of Same Track`, `All Inside Locators`, `Empty Regions` y `Overlapped Regions`; `Move`, `Nudge Left/Right`; y el menú `Trim`. **Navigate:** `Go To` con localizadores y marcadores.
+- **Tomas:** `Export Take to New Track` y `Move Take to New Track`.
+- **MIDI Transform** (`logic_transform.cc`; menú `Functions` y clic derecho en una región): 17 de los 18 preajustes de Logic, sobre las notas de las regiones elegidas. Los que llevan `…` piden un número. Las regiones que son copia de otra comparten notas, así que cambian una sola vez. Las cantidades al azar son nuestras: Logic no las documenta. Falta la ventana con condiciones y operaciones, y el preajuste de *pitch bend*.
+- **Eventos MIDI:** `Delete MIDI Events` (duplicados, dentro o fuera de los localizadores) y `Separate MIDI Events` (por nota o por canal). Separar crea una pista de instrumento por nota, 32 como mucho, y silencia la región original.
+- **Pistas:** `Select Tracks` (todas, silenciadas, en solo, mismo color, audio, instrumento, auxiliares) y `Name Tracks by Region Name`.
+- **Navigate:** mover los localizadores la longitud del ciclo, ir al inicio o al final de la selección, marcadores de las regiones elegidas y borrar el marcador del cabezal.
+- **Mix:** `Create Track Automation` pone 1 o 2 puntos de volumen y panorama en los bordes de las regiones, sin cambiar la curva.
+- **Atajos:** los comandos nuevos son acciones de `Editor`, sin tecla asignada.
+- **No está:** crear VCA desde el Mixer, que no dibuja canales VCA.
+
 ## Diferencias con Logic
 - Choose a Project: sin `Sound Library` (no hay biblioteca); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.
 - Create New Track: sin `Load Default Patch`, por lo mismo.
