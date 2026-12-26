@@ -319,6 +319,8 @@ InternalSend::run (BufferSet& bufs, samplepos_t start_sample, samplepos_t end_sa
 		 *    (ignore excess channels)
 		 * 2: if desination has more channels than the source:
 		 *    silence additional channels.
+		 * 3: a mono source goes to all the channels of the bus,
+		 *    not only to the left one (OpenLogic)
 		 *
 		 * The following assert() would go off in case of (1)
 		 */
@@ -330,7 +332,9 @@ InternalSend::run (BufferSet& bufs, samplepos_t start_sample, samplepos_t end_sa
 			/* iterate over outputs */
 			BufferSet::iterator i = bufs.begin (*t);
 			for (BufferSet::iterator o = mixbufs.begin (*t); o != mixbufs.end (*t); ++o) {
-				if (i == bufs.end (*t)) {
+				if (i == bufs.end (*t) && *t == DataType::AUDIO && bufs.count ().n_audio () == 1) {
+					o->read_from (bufs.get_audio (0), nframes);
+				} else if (i == bufs.end (*t)) {
 					o->silence (nframes, 0);
 				} else {
 					o->read_from (*i, nframes);
