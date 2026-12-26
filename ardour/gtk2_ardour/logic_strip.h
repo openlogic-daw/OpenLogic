@@ -52,18 +52,25 @@ public:
 	std::shared_ptr<ARDOUR::Route> route () const { return _route.lock (); }
 	bool is_master_channel () const { return _master; }
 
-	void set_rows (int fx, int sends);
-	static void count (std::shared_ptr<ARDOUR::Route>, int& fx, int& sends);
-	static double height_for (Where, int fx, int sends);
+	/** how many places there are for the effects and the sends. Without instrument
+	 * tracks there is none for MIDI effects */
+	struct Slots {
+		int  midi, fx, sends;
+		bool operator== (Slots const& o) const { return midi == o.midi && fx == o.fx && sends == o.sends; }
+	};
+	void set_rows (Slots const&);
+	/** makes room for what this channel strip has */
+	static void count (std::shared_ptr<ARDOUR::Route>, Slots&);
+	static double height_for (Where, Slots const&);
 	static void reset_peaks ();
 	/** Open the Channel EQ of a channel strip, inserting it if there is none */
 	static void open_channel_eq (std::shared_ptr<ARDOUR::Route>);
 
 	/** vertical positions, shared with the labels of the Mixer */
 	struct Rows {
-		double setting, eq, input, fx, sends, output, group, mode, icon, pan, db, fader, rec, mute, name, end;
+		double setting, eq, midi, input, fx, sends, output, group, mode, icon, pan, db, fader, rec, mute, name, end;
 	};
-	static Rows rows (Where, int fx, int sends);
+	static Rows rows (Where, Slots const&);
 	static constexpr double fader_h = 146, cap_h = 36;
 	/** height of a level in the meter, 0 to 1 */
 	static double meter_pos (double db);
@@ -77,7 +84,7 @@ protected:
 	bool on_scroll_event (GdkEventScroll*);
 
 private:
-	enum Part { Nothing, Setting, Eq, Input, Fx, FxEmpty, SendSlot, SendPower, SendKnob, SendEmpty, Output, GroupSlot, Mode, Icon, Pan, Db, Peak, Fader, Rec, Monitor, Bounce, Mute, Solo, Stack, Name };
+	enum Part { Nothing, Setting, Eq, MidiFx, MidiFxEmpty, Input, Fx, FxEmpty, SendSlot, SendPower, SendKnob, SendEmpty, Output, GroupSlot, Mode, Icon, Pan, Db, Peak, Fader, Rec, Monitor, Bounce, Mute, Solo, Stack, Name };
 	struct Hit {
 		Part part;
 		int  index;
@@ -98,7 +105,10 @@ private:
 	double fader_left () const;
 	void   mode_menu ();
 	void   fx_menu (std::shared_ptr<ARDOUR::Processor>);
-	void   plugin_menu (guint32 time);
+	/** @param midi those that go before the instrument */
+	void   plugin_menu (guint32 time, bool midi);
+	/** the place, for the ProcessorBox, that comes after the MIDI effects */
+	int    after_midi () const;
 	void   other_plugins ();
 	void   insert_effect (std::string const&);
 	void   send_menu (std::shared_ptr<ARDOUR::Processor>);
@@ -114,6 +124,7 @@ private:
 	std::string send_name (std::shared_ptr<ARDOUR::Processor>) const;
 	std::string output_name () const;
 	std::vector<std::shared_ptr<ARDOUR::Processor> > effects () const;
+	std::vector<std::shared_ptr<ARDOUR::Processor> > midi_effects () const;
 	std::vector<std::shared_ptr<ARDOUR::Processor> > sends () const;
 	std::shared_ptr<ARDOUR::Processor> equalizer () const;
 	std::shared_ptr<ARDOUR::AutomationControl> send_level (int) const;
@@ -121,7 +132,7 @@ private:
 	Where                         _where;
 	bool                          _divider, _master;
 	std::weak_ptr<ARDOUR::Route>  _route;
-	int                           _nfx, _nsends;
+	Slots                         _slots;
 	Hit                           _hover, _grab;
 	PanKnob                       _pan;
 	double                        _grab_y, _grab_value;
@@ -168,7 +179,7 @@ private:
 	class Overview;
 	Overview*                  _overview;
 	std::vector<Strip*>        _strips;
-	int                        _nfx, _nsends;
+	Strip::Slots               _slots;
 	View                       _view;
 	size_t                     _shape;
 	bool                       _bottom;

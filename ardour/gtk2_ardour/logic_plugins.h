@@ -24,7 +24,9 @@
 namespace ARDOUR {
 	class AutomationControl;
 	class PlugInsertBase;
+	class Plugin;
 	class PluginInsert;
+	class Session;
 }
 
 namespace Logic {
@@ -115,7 +117,11 @@ private:
 /** The effects by families, as in the Audio FX menu of Logic. @p insert has the
  * unique id of the chosen one, the one for two channels */
 void effects_menu (Gtk::Menu&, std::function<void (std::string const&)> insert);
-/** there is another one for a single channel */
-bool has_mono (std::string const& unique_id);
+/** as in the MIDI FX menu of Logic */
+void midi_effects_menu (Gtk::Menu&, std::function<void (std::string const&)> insert);
+/** @param id what one of the menus has given
+ * @param mono there is only one channel
+ * @return 0 if it is not installed */
+std::shared_ptr<ARDOUR::Plugin> load_effect (ARDOUR::Session&, std::string const& id, bool mono);
 
 } // namespace Logic

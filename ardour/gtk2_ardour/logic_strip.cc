@@ -85,16 +85,17 @@ Strip::meter_pos (double db)
 /* ---- */
 
 Strip::Rows
-Strip::rows (Where w, int fx, int sends)
+Strip::rows (Where w, Slots const& n)
 {
 	Rows   r;
 	double y  = w == Mixer ? 10 : 0;
 	r.setting = y;
 	r.eq      = y + 33;
-	r.input   = y + 66;
-	r.fx      = y + 89;
-	r.sends   = r.fx + fx * 21 + 3;
-	r.output  = r.sends + sends * 21 + 3;
+	r.midi    = y + 66;
+	r.input   = r.midi + (n.midi > 0 ? n.midi * 21 + 3 : 0);
+	r.fx      = r.input + 23;
+	r.sends   = r.fx + n.fx * 21 + 3;
+	r.output  = r.sends + n.sends * 21 + 3;
 	r.group   = r.output + 23;
 	r.mode    = r.group + 23;
 	r.icon    = r.mode + 23;
@@ -109,18 +110,17 @@ Strip::rows (Where w, int fx, int sends)
 }
 
 double
-Strip::height_for (Where w, int fx, int sends)
+Strip::height_for (Where w, Slots const& n)
 {
-	return rows (w, fx, sends).end;
+	return rows (w, n).end;
 }
 
 Strip::Strip (Where w, bool divider)
-	: Area (w == Mixer ? channel_w : 118, height_for (w, 2, 1))
+	: Area (w == Mixer ? channel_w : 118, height_for (w, Slots { 0, 2, 1 }))
 	, _where (w)
 	, _divider (divider)
 	, _master (false)
-	, _nfx (2)
-	, _nsends (1)
+	, _slots ({ 0, 2, 1 })
 	, _hover ({ Nothing, 0 })
 	, _grab ({ Nothing, 0 })
 	, _grab_y (0)
@@ -167,14 +167,13 @@ Strip::set_route (std::shared_ptr<Route> r, bool master)
 }
 
 void
-Strip::set_rows (int fx, int sends)
+Strip::set_rows (Slots const& n)
 {
-	if (fx == _nfx && sends == _nsends) {
+	if (n == _slots) {
 		return;
 	}
-	_nfx    = fx;
-	_nsends = sends;
-	set_design_size (_where == Mixer ? channel_w : 118, height_for (_where, fx, sends));
+	_slots = n;
+	set_design_size (_where == Mixer ? channel_w : 118, height_for (_where, n));
 	queue_draw ();
 }
 
@@ -233,17 +232,20 @@ Strip::send_pan () const
 	return r && shows_send () ? Sends::pan (r->internal_send_for (Sends::on_faders ())) : std::shared_ptr<AutomationControl> ();
 }
 
+/** @param midi those that are before the instrument: they have no audio yet */
 static std::vector<std::shared_ptr<Processor> >
-route_effects (std::shared_ptr<Route> r)
+route_effects (std::shared_ptr<Route> r, bool midi = false)
 {
 	std::vector<std::shared_ptr<Processor> > v;
+	const bool track = r->presentation_info ().flags () & PresentationInfo::MidiTrack;
 	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
 		std::shared_ptr<Processor> p = w.lock ();
 		if (!p || !p->display_to_user ()) {
 			return;
 		}
 		std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (p);
-		if ((pi && !pi->is_instrument ()) || std::dynamic_pointer_cast<PortInsert> (p)) {
+		const bool before = track && pi && !pi->is_instrument () && p->output_streams ().n_audio () == 0 && p->output_streams ().n_midi () > 0;
+		if (before == midi && ((pi && !pi->is_instrument ()) || std::dynamic_pointer_cast<PortInsert> (p))) {
 			v.push_back (p);
 		}
 	});
@@ -272,6 +274,13 @@ Strip::effects () const
 }
 
 std::vector<std::shared_ptr<Processor> >
+Strip::midi_effects () const
+{
+	std::shared_ptr<Route> r = _route.lock ();
+	return r && !_master ? route_effects (r, true) : std::vector<std::shared_ptr<Processor> > ();
+}
+
+std::vector<std::shared_ptr<Processor> >
 Strip::sends () const
 {
 	std::shared_ptr<Route> r = _route.lock ();
@@ -279,10 +288,13 @@ Strip::sends () const
 }
 
 void
-Strip::count (std::shared_ptr<Route> r, int& fx, int& sends)
+Strip::count (std::shared_ptr<Route> r, Slots& n)
 {
-	fx    = std::max<int> (fx, route_effects (r).size () + 1);
-	sends = std::max<int> (sends, route_sends (r).size () + 1);
+	if (r->presentation_info ().flags () & PresentationInfo::MidiTrack) {
+		n.midi = std::max<int> (n.midi, route_effects (r, true).size () + 1);
+	}
+	n.fx    = std::max<int> (n.fx, route_effects (r).size () + 1);
+	n.sends = std::max<int> (n.sends, route_sends (r).size () + 1);
 }
 
 static std::shared_ptr<Processor>
@@ -440,7 +452,7 @@ Strip::update_meter ()
 		now[1] += v;
 	}
 
-	const Rows            rw   = rows (_where, _nfx, _nsends);
+	const Rows            rw   = rows (_where, _slots);
 	const double          s    = scale ();
 	const Gtk::Allocation a    = get_allocation ();
 	auto                  part = [&] (double x, double y, double w, double h) {
@@ -501,9 +513,12 @@ Strip::update ()
 	mix (h, std::string (mode_name (r)));
 	mix (h, has_automation (r));
 	mix (h, r->route_group () ? r->route_group ()->name () : std::string ());
-	for (auto const& p : effects ()) {
-		mix (h, p->display_name ());
-		mix (h, p->enabled ());
+	for (auto const& l : { midi_effects (), effects () }) {
+		mix (h, l.size ());
+		for (auto const& p : l) {
+			mix (h, p->display_name ());
+			mix (h, p->enabled ());
+		}
 	}
 	int k = 0;
 	for (auto const& p : sends ()) {
@@ -747,7 +762,7 @@ Strip::paint (cairo_t* cr, double w, double h)
 	if (!r) {
 		return;
 	}
-	const Rows  rw   = rows (_where, _nfx, _nsends);
+	const Rows  rw   = rows (_where, _slots);
 	const bool  mix  = _where == Mixer;
 	const bool  sel  = mix && r->is_selected () && !_master;
 	const Color bg   = sel ? 0x414141ff : mix ? 0x262626ff : 0x222222ff;
@@ -793,6 +808,15 @@ Strip::paint (cairo_t* cr, double w, double h)
 
 		const bool midi = r->presentation_info ().flags () & PresentationInfo::MidiTrack;
 		if (midi) {
+			int m = 0;
+			for (auto const& p : midi_effects ()) {
+				const bool on = p->enabled ();
+				draw_slot (cr, rw.midi + 21 * m, in, effect_name (p->display_name ()), on ? 0x007118ff : 0x2b3a2eff, 0, on ? fg : 0x7c9482ff, _hover == Hit { MidiFx, m }, !on);
+				++m;
+			}
+			if (m < _slots.midi) {
+				draw_empty (cr, rw.midi + 21 * m, 20, mix ? "" : _("MIDI FX"), _hover.part == MidiFxEmpty);
+			}
 			std::shared_ptr<Processor> i = r->the_instrument ();
 			if (i) {
 				draw_slot (cr, rw.input, in, effect_name (i->display_name ()), 0x007118ff, 0, fg, _hover.part == Input);
@@ -827,7 +851,7 @@ Strip::paint (cairo_t* cr, double w, double h)
 			}
 			++i;
 		}
-		draw_empty (cr, rw.fx + 21 * i, fx.empty () ? std::min (_nfx, 2) * 20 : 20, fx.empty () && !mix ? _("Audio FX") : "", _hover.part == FxEmpty);
+		draw_empty (cr, rw.fx + 21 * i, fx.empty () ? std::min (_slots.fx, 2) * 20 : 20, fx.empty () && !mix ? _("Audio FX") : "", _hover.part == FxEmpty);
 
 		if (!out) {
 			i = 0;

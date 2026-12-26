@@ -37,13 +37,16 @@ static const double labels_w  = 84;
 static const double channel_w = 75;
 
 static void
-paint_labels (cairo_t* cr, double w, double h, int fx, int sends)
+paint_labels (cairo_t* cr, double w, double h, Strip::Slots const& n)
 {
-	const Strip::Rows r = Strip::rows (Strip::Mixer, fx, sends);
+	const Strip::Rows r = Strip::rows (Strip::Mixer, n);
 	fill_rect (cr, 0, 0, w, h, 0x222222ff);
 	auto put = [&] (double yc, char const* s) { text (cr, s, w - 9, yc, 11.5, 0x9b9b9bff, Right); };
 	put (r.setting + 10, _("Setting"));
 	put (r.eq + 15, _("EQ"));
+	if (n.midi > 0) {
+		put (r.midi + 10, _("MIDI FX"));
+	}
 	put (r.input + 10, _("Input"));
 	put (r.fx + 10, _("Audio FX"));
 	put (r.sends + 10, _("Sends"));
@@ -131,9 +134,8 @@ private:
 
 MixerPanel::MixerPanel ()
 	: _bar (bar_h, 12, 12, 9)
-	, _labels (labels_w, 100, [this] (cairo_t* cr, double w, double h) { paint_labels (cr, w, h, _nfx, _nsends); })
-	, _nfx (3)
-	, _nsends (2)
+	, _labels (labels_w, 100, [this] (cairo_t* cr, double w, double h) { paint_labels (cr, w, h, _slots); })
+	, _slots ({ 0, 3, 2 })
 	, _view (All)
 	, _shape (0)
 	, _bottom (true)
@@ -328,24 +330,24 @@ MixerPanel::rebuild ()
 		}
 	}
 
-	int    fx = 3, sends = 2;
-	size_t h = 0;
+	Strip::Slots n = { 0, 3, 2 };
+	size_t       h = 0;
 	for (auto const& c : v) {
 		if (!c.master) {
-			Strip::count (c.r, fx, sends);
+			Strip::count (c.r, n);
 		}
 		mix (h, c.r->id ().to_s ());
 		mix (h, c.master);
 	}
-	mix (h, fx);
-	mix (h, sends);
+	mix (h, n.midi);
+	mix (h, n.fx);
+	mix (h, n.sends);
 	mix (h, v.size ());
 	if (h == _shape) {
 		return;
 	}
-	_shape  = h;
-	_nfx    = fx;
-	_nsends = sends;
+	_shape = h;
+	_slots = n;
 
 	while (_strips.size () > v.size ()) {
 		_strips_box.remove (*_strips.back ());
@@ -359,10 +361,10 @@ MixerPanel::rebuild ()
 		_strips.push_back (s);
 	}
 	for (size_t i = 0; i < v.size (); ++i) {
-		_strips[i]->set_rows (fx, sends);
+		_strips[i]->set_rows (n);
 		_strips[i]->set_route (v[i].r, v[i].master);
 	}
-	_labels.set_design_size (labels_w, Strip::height_for (Strip::Mixer, fx, sends));
+	_labels.set_design_size (labels_w, Strip::height_for (Strip::Mixer, n));
 	_labels.queue_draw ();
 }
 

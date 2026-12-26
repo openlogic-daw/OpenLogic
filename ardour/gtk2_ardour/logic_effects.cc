@@ -18,6 +18,7 @@
 #include "ardour/plug_insert_base.h"
 #include "ardour/plugin.h"
 #include "ardour/plugin_insert.h"
+#include "ardour/plugin_manager.h"
 #include "ardour/session.h"
 
 #include "logic_menus.h"
@@ -125,10 +126,35 @@ knob_name (int pedal, int knob)
 	return pedal >= 0 && pedal < (int) (sizeof (all) / sizeof (all[0])) ? all[pedal][knob] : "";
 }
 
-bool
-has_mono (std::string const& id)
+static bool
+is_ours (std::string const& id)
 {
 	return id.compare (0, strlen (ours), ours) == 0;
+}
+
+static bool
+is_midi (std::string const& id)
+{
+	return is_ours (id) && id.compare (strlen (ours), 5, "midi:") == 0;
+}
+
+/** the script in share/scripts/logic_scripter.lua */
+static char const* const scripter = "Scripter";
+
+std::shared_ptr<Plugin>
+load_effect (Session& s, std::string const& id, bool mono)
+{
+	if (id != scripter) {
+		/* ours have another one for a single channel */
+		return find_plugin (s, mono && is_ours (id) && !is_midi (id) ? id + "#mono" : id, ARDOUR::LV2);
+	}
+	/* the id of a script changes with its text */
+	for (auto const& i : PluginManager::instance ().lua_plugin_info ()) {
+		if (i->name == scripter) {
+			return i->load (s);
+		}
+	}
+	return std::shared_ptr<Plugin> ();
 }
 
 static void
@@ -150,6 +176,26 @@ void
 effects_menu (Gtk::Menu& m, std::function<void (std::string const&)> insert)
 {
 	fill (m, families (), insert);
+}
+
+void
+midi_effects_menu (Gtk::Menu& m, std::function<void (std::string const&)> insert)
+{
+	static char const* const all[][2] = {
+		{ "Arpeggiator", "arpeggiator" },
+		{ "Chord Trigger", "chord-trigger" },
+		{ "Modifier", "modifier" },
+		{ "Modulator", "modulator" },
+		{ "Note Repeater", "note-repeater" },
+		{ "Randomizer", "randomizer" },
+		{ "Scripter", 0 },
+		{ "Transposer", "transposer" },
+		{ "Velocity Processor", "velocity-processor" },
+	};
+	for (auto const& e : all) {
+		const std::string id = e[1] ? std::string (ours) + "midi:" + e[1] : scripter;
+		item (m, e[0], [insert, id] () { insert (id); });
+	}
 }
 
 /* ---- window ---- */
@@ -174,6 +220,13 @@ rows_of (std::string const& id)
 		{ "graphic-eq", "8" },
 		{ "linear-phase-eq", "434444341" },
 		{ "match-eq", "445" },
+		{ "midi:arpeggiator", "A8CAstt" },
+		{ "midi:chord-trigger", "8" },
+		{ "midi:modulator", "6677" },
+		{ "midi:note-repeater", "45" },
+		{ "midi:randomizer", "44" },
+		{ "midi:transposer", "557" },
+		{ "midi:velocity-processor", "546" },
 		{ "multipressor", "3656565653" },
 		{ "pedalboard", "CCCC2" },
 		{ "phat-fx", "EACC6E" },
@@ -214,7 +267,8 @@ public:
 	{
 		std::shared_ptr<Plugin> g  = p->plugin ();
 		std::string             id = g->unique_id ();
-		_own = has_mono (id);
+		_own  = is_ours (id);
+		_midi = is_midi (id);
 		if (_own) {
 			id.erase (0, strlen (ours));
 			id = id.substr (0, id.find ('#'));
@@ -223,7 +277,8 @@ public:
 		for (uint32_t i = 0; i < g->parameter_count (); ++i) {
 			bool           ok = false;
 			const uint32_t n  = g->nth_parameter (i, ok);
-			if (!ok || !g->parameter_is_control (n)) {
+			/* the power button of the window is for all of them */
+			if (!ok || !g->parameter_is_control (n) || (_midi && n == g->designated_bypass_port ())) {
 				continue;
 			}
 			if (g->parameter_is_output (n)) {
@@ -256,10 +311,17 @@ private:
 		Look   look;
 	};
 
-	static constexpr double row_h = 128;
+	static constexpr double row_h = 128, keys_h = 44;
 
 	double column () const { return _own ? 604 / 7. : 496 / 6.; }
-	static bool choice (Control c) { return c->desc ().toggled || c->desc ().enumeration || (c->desc ().scale_points && !c->desc ().scale_points->empty ()); }
+	/** a single name is only that of a special value */
+	static bool choice (Control c) { return c->desc ().toggled || c->desc ().enumeration || (c->desc ().scale_points && c->desc ().scale_points->size () > 1); }
+	/** it does something when it is pressed, and goes back */
+	bool button (size_t i) const
+	{
+		const std::string l = _all[i]->desc ().label;
+		return _midi && (l == "Delete Last" || l == "Clear All" || (l == "Clear" && _all.size () > 16));
+	}
 
 	/** how many controls a letter of rows_of () says */
 	static size_t in_row (char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'E' ? c - 'A' + 10 : 0; }
@@ -279,6 +341,10 @@ private:
 	{
 		ParameterDescriptor d;
 		if (g->get_parameter_descriptor (n, d) != 0 || d.label.empty () || d.label == "Latency" || d.label == "latency") {
+			return;
+		}
+		if (_midi && d.label.compare (0, 5, "Keys ") == 0) {
+			_keys.push_back (std::make_pair (n, 0));
 			return;
 		}
 		Meter m;
@@ -340,12 +406,18 @@ private:
 			}
 			y += row.empty () ? 0 : row_h;
 		}
+		_keys_y = y - 8;
+		y += _keys.empty () ? 0 : keys_h + 14;
 		set_design_size (w, _all.empty () && _meters.empty () ? 172 : _all.empty () ? y : _own ? y - 12 : y + 10);
 	}
 
 	void measure (size_t& h)
 	{
 		std::shared_ptr<Plugin> g = _pib->plugin ();
+		for (auto& k : _keys) {
+			k.second = (int) g->get_parameter (k.first);
+			mix (h, k.second);
+		}
 		for (auto& m : _meters) {
 			const double v = g->get_parameter (m.port);
 			if (std::isfinite (v)) {
@@ -396,7 +468,7 @@ private:
 	static std::string number (Meter const& m)
 	{
 		char b[64];
-		if (m.name == "Note Number") {
+		if (m.name == "Note Number" || m.name == "Trigger Key") {
 			static char const* const names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 			const int                n = (int) lrint (m.value);
 			/* Logic calls 60 C3 */
@@ -540,7 +612,34 @@ private:
 				control (cr, i);
 			}
 		}
+		if (!_keys.empty ()) {
+			keyboard (cr, w);
+		}
 		veil (cr, w, h);
+	}
+
+	/** the notes that the effect plays, on the 128 keys */
+	void keyboard (cairo_t* cr, double w)
+	{
+		static const int black[] = { 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0 };
+		const double     kw = (w - 32) / 75;
+		/* first the white ones: the others are on top */
+		for (int b = 0; b < 2; ++b) {
+			int white = 0;
+			for (int k = 0; k < 128; ++k) {
+				white += black[k % 12] ? 0 : 1;
+				if (black[k % 12] != b) {
+					continue;
+				}
+				const size_t port = k / 22;
+				const bool   on   = port < _keys.size () && (_keys[port].second >> (k % 22) & 1);
+				if (b) {
+					fill_rect (cr, 16 + (white - .3) * kw, _keys_y, kw * .6, keys_h * .6, on ? 0x43c759ff : 0x17191dff);
+				} else {
+					fill_rect (cr, 16 + (white - 1) * kw, _keys_y, kw - 1, keys_h, on ? 0x43c759ff : 0xc8c8c8ff);
+				}
+			}
+		}
 	}
 
 	void control (cairo_t* cr, size_t i)
@@ -554,6 +653,12 @@ private:
 		}
 		if (name_of (i).empty ()) {
 			/* this pedal has no more knobs */
+			return;
+		}
+		if (button (i)) {
+			const bool on = c->get_value () > .5;
+			fill_rounded (cr, cx - 38, y + 17, 76, 24, 5, on ? 0x2b64f9ff : hot ? 0x474747ff : 0x3a3a3aff);
+			text (cr, name_of (i), cx, y + 29, 12, 0xecececff, Center, 300, 72);
 			return;
 		}
 		if (c->desc ().toggled) {
@@ -582,6 +687,11 @@ private:
 		Place const& p = _places[i];
 		if (p.look == Place::Tie) {
 			fill_rounded (cr, p.x + 2, p.y + 2, p.w - 4, 12, 3, v > .5 ? 0xff8a3cff : hot ? 0x474747ff : 0x2b2b2bff);
+			if (_midi && p.w > 40) {
+				/* there are two rows of them */
+				const std::string l = _all[i]->desc ().label;
+				text (cr, l.substr (0, l.find (' ')), p.x + p.w / 2, p.y + 8, 9, v > .5 ? 0x000000ff : 0x8a8a8aff, Center);
+			}
 			return;
 		}
 		fill_rounded (cr, p.x + 2, p.y, p.w - 4, p.h, 3, 0x0d0e10ff);
@@ -623,7 +733,7 @@ private:
 			return true;
 		}
 		Control c = _all[i];
-		if (ev->button == 3) {
+		if (ev->button == 3 && !button (i)) {
 			ask (*this, name_of (i), value_text (c), [c] (std::string const& s) {
 				if (!s.empty ()) {
 					c->set_value (std::max (c->lower (), std::min (c->upper (), atof (s.c_str ()))), Controllable::NoGroup);
@@ -631,6 +741,11 @@ private:
 			});
 		} else if (ev->button != 1) {
 			return true;
+		} else if (button (i)) {
+			if (ev->type == GDK_BUTTON_PRESS) {
+				_pressed = c;
+				c->set_value (1, Controllable::NoGroup);
+			}
 		} else if (c->desc ().toggled) {
 			if (ev->type == GDK_BUTTON_PRESS) {
 				c->set_value (c->get_value () > (c->lower () + c->upper ()) / 2 ? c->lower () : c->upper (), Controllable::NoGroup);
@@ -669,6 +784,10 @@ private:
 	}
 	bool on_button_release_event (GdkEventButton*)
 	{
+		if (_pressed) {
+			_pressed->set_value (0, Controllable::NoGroup);
+			_pressed.reset ();
+		}
 		if (_grab >= 0) {
 			touch (_all[_grab], false);
 			_grab = -1;
@@ -707,6 +826,11 @@ private:
 	std::vector<Place>         _places;
 	/** one of ours: wider, and its controls may go in groups */
 	bool                       _own;
+	/** a MIDI effect; the ports that tell which keys sound, and what they say */
+	bool                       _midi;
+	std::vector<std::pair<uint32_t, int> > _keys;
+	double                     _keys_y;
+	Control                    _pressed;
 	/** Pedalboard */
 	bool                       _board;
 	/** with a needle instead of bars */

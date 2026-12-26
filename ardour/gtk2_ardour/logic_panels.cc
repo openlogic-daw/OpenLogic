@@ -743,16 +743,18 @@ Inspector::poll ()
 	const bool             m   = r == out && out && out->volume_control ();
 	_left.set_route (r);
 	_right.set_route (out, m);
-	int fx = 2, sends = 1;
+	Strip::Slots n = { 0, 2, 1 };
 	if (r) {
-		Strip::count (r, fx, sends);
+		Strip::count (r, n);
 	}
 	if (out && !m) {
-		int none = 1;
-		Strip::count (out, fx, none);
+		/* the sends of the output are not shown */
+		Strip::Slots o = n;
+		Strip::count (out, o);
+		n.fx = o.fx;
 	}
-	_left.set_rows (fx, sends);
-	_right.set_rows (fx, sends);
+	_left.set_rows (n);
+	_right.set_rows (n);
 }
 
 /* ---- tabs ---- */

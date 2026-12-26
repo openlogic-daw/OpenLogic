@@ -68,7 +68,7 @@ Strip::at (double px, double y) const
 	if (!r) {
 		return none;
 	}
-	const Rows   rw = rows (_where, _nfx, _nsends);
+	const Rows   rw = rows (_where, _slots);
 	const double x  = px - left (), in = inner ();
 	const bool   trk = is_strip_track (r), out = r->is_master ();
 
@@ -87,12 +87,16 @@ Strip::at (double px, double y) const
 	if (!_master) {
 		if (row (rw.setting, 20)) { return { Setting, 0 }; }
 		if (row (rw.eq, 30)) { return { Eq, 0 }; }
+		if (row (rw.midi, _slots.midi * 21) && (r->presentation_info ().flags () & PresentationInfo::MidiTrack)) {
+			const int i = (y - rw.midi) / 21, n = midi_effects ().size ();
+			return i < n ? Hit { MidiFx, i } : i == n ? Hit { MidiFxEmpty, 0 } : none;
+		}
 		if (row (rw.input, 20)) { return { Input, 0 }; }
-		if (row (rw.fx, _nfx * 21)) {
+		if (row (rw.fx, _slots.fx * 21)) {
 			const int i = (y - rw.fx) / 21, n = effects ().size ();
 			return i < n ? Hit { Fx, i } : i == n || (n == 0 && i == 1) ? Hit { FxEmpty, 0 } : none;
 		}
-		if (row (rw.sends, _nsends * 21) && !out) {
+		if (row (rw.sends, _slots.sends * 21) && !out) {
 			const int i = (y - rw.sends) / 21, n = sends ().size ();
 			if (i >= n) {
 				return i == n && trk ? Hit { SendEmpty, 0 } : none;
@@ -129,6 +133,8 @@ Strip::help (Hit const& h) const
 	switch (h.part) {
 		case Setting: s = _("Setting\nChoose, copy or save the settings of the channel strip."); break;
 		case Eq: s = _("Channel EQ\nClick to open it."); break;
+		case MidiFx: s = _("MIDI Effect slot\nThe notes go through it before they get to the instrument. Click to open its window. Alt-click to bypass it. Right-click for more options."); break;
+		case MidiFxEmpty: s = _("MIDI Effect slot\nClick to insert a MIDI effect before the instrument."); break;
 		case Input: s = _("Input slot\nClick to choose the input or the instrument."); break;
 		case Fx: s = _("Audio Effect slot\nClick to open the plug-in window. Alt-click to bypass it. Right-click for more options."); break;
 		case FxEmpty: s = _("Audio Effect slot\nClick to insert a plug-in."); break;
@@ -195,8 +201,28 @@ Strip::set_db (double db)
 	}
 }
 
+int
+Strip::after_midi () const
+{
+	const auto l     = midi_effects ();
+	int        place = 0, n = 0;
+	if (std::shared_ptr<Route> r = _route.lock ()) {
+		r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
+			std::shared_ptr<Processor> p = w.lock ();
+			if (!p || !p->display_to_user ()) {
+				return;
+			}
+			++n;
+			if (!l.empty () && p == l.back ()) {
+				place = n;
+			}
+		});
+	}
+	return place;
+}
+
 void
-Strip::plugin_menu (guint32 time)
+Strip::plugin_menu (guint32 time, bool midi)
 {
 	MixerStrip* b = backend ();
 	if (!b) {
@@ -217,10 +243,14 @@ Strip::plugin_menu (guint32 time)
 			++place;
 		}
 	});
-	pb._placement = found ? place : -1;
+	pb._placement = midi ? after_midi () : found ? place : -1;
 
 	Gtk::Menu* m = fresh (_menu);
-	effects_menu (*m, sigc::mem_fun (*this, &Strip::insert_effect));
+	if (midi) {
+		midi_effects_menu (*m, sigc::mem_fun (*this, &Strip::insert_effect));
+	} else {
+		effects_menu (*m, sigc::mem_fun (*this, &Strip::insert_effect));
+	}
 	separator (*m);
 	/* it is a menu of its own, that has to outlive this one */
 	item (*m, _("Other Plug-ins…"), [this] () { Glib::signal_idle ().connect_once (sigc::mem_fun (*this, &Strip::other_plugins)); });
@@ -266,7 +296,7 @@ Strip::insert_effect (std::string const& id)
 			channels = p->output_streams ().n_audio ();
 		}
 	});
-	PluginPtr p = find_plugin (r->session (), channels == 1 && has_mono (id) ? id + "#mono" : id, ARDOUR::LV2);
+	PluginPtr p = load_effect (r->session (), id, channels == 1);
 	if (!p) {
 		notice (_("This effect is not installed"));
 		return;
@@ -289,7 +319,11 @@ Strip::fx_menu (std::shared_ptr<Processor> p)
 	item (*m, _("Controls"), [b, p] () { b->processor_box.generic_edit_processor (p); });
 	item (*m, p->enabled () ? _("Bypass") : _("Turn On"), [p] () { p->enable (!p->enabled ()); });
 	separator (*m);
-	auto fx = effects ();
+	/* it moves among those of its kind */
+	auto fx = midi_effects ();
+	if (std::find (fx.begin (), fx.end (), p) == fx.end ()) {
+		fx = effects ();
+	}
 	for (size_t i = 0; i < fx.size (); ++i) {
 		if (fx[i] != p) {
 			continue;
@@ -447,7 +481,7 @@ Strip::output_menu ()
 			}
 		});
 	});
-	popup_below (*m, *this, left (), rows (_where, _nfx, _nsends).output + 20);
+	popup_below (*m, *this, left (), rows (_where, _slots).output + 20);
 }
 
 void
@@ -485,7 +519,7 @@ Strip::mode_menu ()
 			});
 		});
 	}
-	popup_below (*m, *this, left (), rows (_where, _nfx, _nsends).mode + 20);
+	popup_below (*m, *this, left (), rows (_where, _slots).mode + 20);
 }
 
 bool
@@ -538,16 +572,17 @@ Strip::on_button_press_event (GdkEventButton* ev)
 			} else if (i) {
 				b->processor_box.edit_processor (i);
 			} else {
-				/* the instrument goes first */
-				b->processor_box._placement = 0;
+				/* only the MIDI effects go before the instrument */
+				b->processor_box._placement = after_midi ();
 				other_plugins ();
 			}
 		} else {
 			b->input_button.button_press (ev);
 		}
 		return true;
+	case MidiFx:
 	case Fx: {
-		auto fx = effects ();
+		auto fx = h.part == MidiFx ? midi_effects () : effects ();
 		if (twice || h.index >= (int) fx.size ()) {
 			return true;
 		}
@@ -561,9 +596,10 @@ Strip::on_button_press_event (GdkEventButton* ev)
 		}
 		return true;
 	}
+	case MidiFxEmpty:
 	case FxEmpty:
 		if (!twice) {
-			plugin_menu (ev->time);
+			plugin_menu (ev->time, h.part == MidiFxEmpty);
 		}
 		return true;
 	case SendSlot:
@@ -662,7 +698,7 @@ Strip::on_button_press_event (GdkEventButton* ev)
 			queue_draw ();
 			return true;
 		}
-		_pan.press (r, ev, x - left () - inner () / 2, y - rows (_where, _nfx, _nsends).pan - 21, 33);
+		_pan.press (r, ev, x - left () - inner () / 2, y - rows (_where, _slots).pan - 21, 33);
 		queue_draw ();
 		return true;
 	case SendKnob:
@@ -767,7 +803,7 @@ Strip::on_motion_notify_event (GdkEventMotion* ev)
 	const double fine = ev->state & GDK_SHIFT_MASK ? .15 : 1;
 	gdk_event_request_motions (ev);
 	if (_pan.grabbed ()) {
-		_pan.drag (x - left () - inner () / 2, y - rows (_where, _nfx, _nsends).pan - 21, ev->state & GDK_SHIFT_MASK);
+		_pan.drag (x - left () - inner () / 2, y - rows (_where, _slots).pan - 21, ev->state & GDK_SHIFT_MASK);
 		return true;
 	}
 	switch (_grab.part) {
