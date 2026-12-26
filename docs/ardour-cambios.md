@@ -129,15 +129,18 @@ Escrito en un Mac sin compilador a partir de `logic-pro-reference/`, el recorrid
 - **No está:** crear VCA desde el Mixer, que no dibuja canales VCA.
 
 ## Efectos de Logic (26-12-2026, sin compilar)
-Los 61 efectos de `ardour/libs/plugins/logic.lv2`, un paquete LV2 propio. Los parámetros, rangos y valores iniciales salen de `logic-pro-reference/05-plugins-efectos.md`; los algoritmos son nuestros, con técnicas conocidas. **No suenan igual que los de Logic:** hacen lo mismo, con otro carácter.
+Los 103 efectos de `ardour/libs/plugins/logic.lv2`, un paquete LV2 propio. Los parámetros, rangos y valores iniciales salen de `logic-pro-reference/05-plugins-efectos.md`; los algoritmos son nuestros, con técnicas conocidas. **No suenan igual que los de Logic:** hacen lo mismo, con otro carácter.
 - **Qué se comprobó:** las fórmulas, pasadas a JavaScript y medidas con señales de prueba (umbrales, curvas, tiempos, latencia, afinación, sonoridad) y con valores al azar. **Qué no:** que compile, que Ardour lo cargue, el gasto de procesador ni cómo suena con música.
-- **Archivos:** `effect.h` (piezas comunes: filtros, retardos, seguidores, sobremuestreo), `voice.h` (altura de una voz y PSOLA), `fft.h`, `tank.h` (reverb de ocho retardos), un `.cc` por familia y `plugin.cc` (el enlace con LV2).
-- **Añadir o cambiar un control:** va en `ports.h` y en el `.ttl.in` de su familia, en el mismo orden y en las dos versiones, estéreo y `#mono`. Si no coinciden, cada mando mueve otro parámetro.
+- **Archivos:** `effect.h` (piezas comunes: filtros, retardos, seguidores, sobremuestreo), `voice.h` (altura de una voz y PSOLA), `fft.h`, `tank.h` (reverb de ocho retardos), `parts.h` (lo que comparten varias familias), un `.cc` por familia y `plugin.cc` (el enlace con LV2). Los pedales están en `pedals_tone.h` y `pedals_time.h`; el Pedalboard, en `pedals.cc`.
+- **Añadir o cambiar un control:** va en `ports.h` (o `pedal_ports.h`, `multi_ports.h`) y en el `.ttl.in` de su familia, en el mismo orden y en las dos versiones, estéreo y `#mono`. Si no coinciden, cada mando mueve otro parámetro.
 - **Mono:** cada efecto está dos veces, porque uno de dos entradas en una pista mono solo suena a la izquierda. El menú elige la versión.
 - **Menú Audio FX:** por familias, como en Logic. `Other Plug-ins…` abre el de Ardour, con los VST. Channel EQ sigue siendo `a-eq`.
 - **Ventana** (`logic_effects.cc`): los mandos en grupos y, encima, lo que el efecto mide. El Compressor tiene pestañas con sus siete circuitos y aguja de reducción; el Tuner, nota y aguja. Los plug-ins ajenos sin ventana propia enseñan ahora también sus medidores.
 - **Cadena lateral:** se enciende con `Side Chain` y se conecta en `Side Chain and Connections…`.
-- **Latencia:** Linear Phase EQ 6144 muestras, Spectral Gate 2048, EnVerb y Space Designer 1024, Vocal Transformer y Pitch Correction 50 ms. Ardour la compensa.
+- **Compás:** los que tienen patrón (Step FX, Phat FX, Beat Breaker, Remix FX, Total Tremolo, Trem-O-Tone, Pedalboard) reciben de Ardour la posición y van alineados con el compás; parado, siguen contando a su aire. Un cambio de compás a mitad de canción puede desplazar los patrones largos.
+- **Match EQ:** 1) `Current Learn` mientras suena la pista; 2) `Reference Learn` mientras suena la referencia, en la misma entrada o en la cadena lateral (`Reference Source`); 3) `Match`. Lo aprendido se guarda con la sesión.
+- **Pedalboard:** ocho huecos en dos buses. Cada hueco enseña tres mandos del pedal elegido; en el centro, el pedal está como en Logic. Si se mueve el de Rate o Time, deja de seguir el tempo.
+- **Latencia:** Linear Phase EQ y Match EQ 6144 muestras (Match EQ con fase mínima, 4096), Spectral Gate 2048, EnVerb y Space Designer 1024, Vocal Transformer y Pitch Correction 50 ms. Ardour la compensa.
 
 | Efecto | Qué le falta frente a Logic |
 |---|---|
@@ -147,8 +150,16 @@ Los 61 efectos de `ardour/libs/plugins/logic.lv2`, un paquete LV2 propio. Los pa
 | EVOC 20 Filterbank | curvas fijas en vez de un fader por banda |
 | ChromaVerb, Phaser, AutoFilter y los demás con pantalla | mandos sin gráfico |
 | Pitch Correction | sin elegir notas sueltas en el teclado |
+| Pedales sueltos | circuitos parecidos, no copiados; los rangos de sus mandos son estimados. Phaze 2 empieza a 1/1 porque el menú no tiene 1.5 compases |
+| Pedalboard | un solo pedal de cada tipo a la vez, tres mandos por pedal, y sin arrastrar: el orden es el de los huecos |
+| Match EQ | sin analizador ni curva a la vista; no lee archivos arrastrados; sin fase de latencia cero. Recalcula la curva dentro del audio: con un búfer pequeño, mover un mando puede dar un corte |
+| MultiMeter | diez bandas en vez de 63; sin goniómetro |
+| Phat FX | orden de la cadena fijo; sin los últimos tipos de filtro del menú |
+| Step FX | sin longitud ni silencios por paso, ni curvas en la envolvente |
+| Beat Breaker | sin gráfica ni curvas; los patrones son nuestros, con los nombres de Logic |
+| Remix FX | mandos en vez de pads; algunos valores iniciales cambian para que se oiga algo al encender |
 
-**No están:** Pedalboard y los pedales sueltos, Multi Effects (Beat Breaker, Phat FX, Remix FX, Step FX), Match EQ, MultiMeter, Binaural Post-Processing, Auto Sampler, I/O y los efectos MIDI.
+**No están:** Binaural Post-Processing (no se pudieron leer sus opciones), I/O (Ardour ya tiene `Insert`), Auto Sampler (es un muestreador, no un efecto) y los efectos MIDI.
 
 ## Diferencias con Logic
 - Choose a Project: sin `Sound Library` (no hay biblioteca); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.
