@@ -413,9 +413,11 @@ inline double beats (int note)
 struct Effect {
 	std::vector<double> _p;
 	std::vector<double> _raw;
-	double              _meter[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+	double              _meter[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 	double              _rate = 48000;
 	double              _bpm = 120;
+	/** quarter notes since the song began. It goes on when the song does not play */
+	double              _beat = 0;
 	/** in samples: may change in start () and set () */
 	int                 _latency = 0;
 	/** both channels hear the same one */
@@ -430,6 +432,8 @@ struct Effect {
 	/** a control has changed */
 	virtual void set () {}
 	virtual void run (Frame&) {}
+	/** what does not go when the effect begins again, and is kept with the song */
+	virtual std::vector<float>* memory () { return 0; }
 
 	double p (int i) const { return _p[i]; }
 	int    choice (int i) const { return int (floor (_raw[i] + .5)); }
@@ -438,6 +442,8 @@ struct Effect {
 	/** samples of a note value, and what an oscillator goes on in each one */
 	double time (int note) const { return beats (note) * 60 / _bpm * _rate; }
 	double speed (bool sync, int note, double hz) const { return sync ? 1 / time (note) : hz / _rate; }
+	/** where the song is in a note value, 0 to 1 */
+	double song (int note) const { return _beat / beats (note) - floor (_beat / beats (note)); }
 	/** a level for a meter, that falls 20 dB in half a second */
 	double fall (double was, double now) const { return hi (to_db (now), was - 40 / _rate); }
 };
@@ -463,6 +469,8 @@ struct Kind {
 	bool        tempo;
 	/** from one channel it makes two */
 	bool        wide;
+	/** wants to know where the song is */
+	bool        position;
 	Effect* (*make) ();
 };
 
@@ -475,11 +483,12 @@ make_effect ()
 template <class T> Kind
 kind ()
 {
-	const Kind k = { T::name (), T::Controls, T::Meters, T::HasSide != 0, T::HasLatency != 0, T::HasTempo != 0, T::IsWide != 0, &make_effect<T> };
+	const Kind k = { T::name (), T::Controls, T::Meters, T::HasSide != 0, T::HasLatency != 0, T::HasTempo != 0, T::IsWide != 0, T::HasPosition != 0, &make_effect<T> };
 	return k;
 }
 
 void add_amps (std::vector<Kind>&);
+void add_beats (std::vector<Kind>&);
 void add_delay (std::vector<Kind>&);
 void add_distortion (std::vector<Kind>&);
 void add_dynamics (std::vector<Kind>&);
@@ -488,6 +497,8 @@ void add_filter (std::vector<Kind>&);
 void add_imaging (std::vector<Kind>&);
 void add_metering (std::vector<Kind>&);
 void add_modulation (std::vector<Kind>&);
+void add_multi (std::vector<Kind>&);
+void add_pedals (std::vector<Kind>&);
 void add_pitch (std::vector<Kind>&);
 void add_reverb (std::vector<Kind>&);
 void add_spectral (std::vector<Kind>&);

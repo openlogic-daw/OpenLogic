@@ -10,29 +10,9 @@
 
 #include "effect.h"
 #include "ports.h"
+#include "parts.h"
 
 namespace OpenLogic {
-
-/** what an oscillator is worth some way ahead */
-static double
-ahead (double p, double by)
-{
-	const double q = p + by;
-	return q - floor (q);
-}
-
-/** a stage of a phaser: it only turns the phase, by 90 degrees at a frequency */
-struct Turn {
-	double _y[2] = { 0, 0 };
-
-	/** @param k (1 - g) / (1 + g), g as in svf_g () */
-	double run (double x, double k, int c)
-	{
-		const double y = _y[c] - k * x;
-		_y[c]          = x + k * y;
-		return y;
-	}
-};
 
 /* ---- Chorus ---- */
 
@@ -252,47 +232,6 @@ struct Phaser : Effect, PhaserPorts {
 
 /* ---- Ringshifter ---- */
 
-/** the signal and the same one 90 degrees later at any frequency, with two
- * chains of all passes (the numbers are those of O. Niemitalo) */
-struct Quarter {
-	double _x[8][2];
-	double _y[8][2];
-	double _last = 0;
-	double re = 0;
-	double im = 0;
-
-	void start ()
-	{
-		for (int i = 0; i < 8; ++i) {
-			for (int k = 0; k < 2; ++k) {
-				_x[i][k] = 0;
-				_y[i][k] = 0;
-			}
-		}
-	}
-	double stage (double x, int i, double a)
-	{
-		const double y = a * a * (x + _y[i][1]) - _x[i][1];
-		_x[i][1]       = _x[i][0];
-		_x[i][0]       = x;
-		_y[i][1]       = _y[i][0];
-		_y[i][0]       = y;
-		return y;
-	}
-	void run (double x)
-	{
-		static const double a[] = { .6923878, .9360654322959, .9882295226860, .9987488452737, .4021921162426, .8561710882420, .9722909545651, .9952884791278 };
-		double              u = x, v = x;
-		for (int i = 0; i < 4; ++i) {
-			u = stage (u, i, a[i]);
-			v = stage (v, i + 4, a[i + 4]);
-		}
-		re    = _last;
-		_last = u;
-		im    = v;
-	}
-};
-
 struct Ringshifter : Effect, RingshifterPorts {
 	Quarter  _q[2];
 	Line     _line[2];
@@ -354,87 +293,48 @@ struct Ringshifter : Effect, RingshifterPorts {
 
 /* ---- Rotor Cabinet ---- */
 
-/** Two rotors: a horn above 800 Hz and a drum below. Each one comes closer and
- * goes away (its pitch), and looks at the microphone or not (its level) */
 struct RotorCabinet : Effect, RotorCabinetPorts {
-	Biquad _low[2], _high[2], _box, _top;
-	Line   _horn, _drum;
-	Cycle  _h, _d;
-	double _hs = .8;
-	double _ds = .7;
+	Rotors _rotors;
+	Biquad _box, _top;
 
-	void start ()
-	{
-		_horn.size (int (ms (20)));
-		_drum.size (int (ms (20)));
-	}
+	void start () { _rotors.start (_rate); }
 	void set ()
 	{
 		/* crossover, peak Hz, its dB, highest Hz */
 		static const double types[6][4] = { { 800, 250, 3, 7000 }, { 900, 400, 2, 9000 }, { 200, 300, 2, 7000 }, { 700, 200, 2, 8000 }, { 800, 280, 5, 6000 }, { 800, 220, 4, 6500 } };
 		const int           t = choice (Type);
-		for (int i = 0; i < 2; ++i) {
-			_low[i].low_pass (types[t][0] / _rate, .7071);
-			_high[i].high_pass (types[t][0] / _rate, .7071);
-		}
+		_rotors.split (types[t][0]);
 		_box.peak (types[t][1] / _rate, .9, types[t][2]);
 		_top.low_pass (types[t][3] * (choice (MicPosition) ? .7 : 1) / _rate, .6);
 	}
 	void run (Frame& s)
 	{
 		const int    r = choice (Rotation);
-		const double x = (s.l + s.r) / 2, to = r == 0 ? .8 : r == 1 ? 0 : p (MaxRate), a = hi (.05, p (Acceleration));
-		/* the drum is heavy */
-		_hs += pole (ms (900 / a)) * (to - _hs);
-		_ds += pole (ms (2600 / a)) * (to * .87 - _ds);
-		_meter[MeterHornSpeed] = _hs;
-		_meter[MeterDrumSpeed] = _ds;
-		_horn.put (_high[1].run (_high[0].run (x, 0), 0));
-		_drum.put (_low[1].run (_low[0].run (x, 0), 0));
-		const double h = _h.step (_hs / _rate), d = 1 - _d.step (_ds / _rate), ah = p (HornWidth) / 400, ad = p (DrumWidth) / 400;
+		const double b = p (Balance) / 100, m = p (Mix) / 100;
 		/* without the deflector the horn is a narrower beam */
-		const double beam = on (Deflector) ? .45 : .7, b = p (Balance) / 100;
-		double       y[2];
-		for (int c = 0; c < 2; ++c) {
-			const double u = sine (ahead (h, 1 + (c ? ah : -ah))), v = sine (ahead (d, 1 + (c ? ad : -ad)));
-			const double k = _horn.at (ms (1.2 - .55 * u)) * (1 - beam * (.5 - .5 * u)), l = _drum.at (ms (1.5 - .4 * v)) * (1 - .35 * (.5 - .5 * v));
-			y[c] = _top.run (_box.run (k * lo (1, 1 + b) * 1.2 + l * lo (1, 1 - b), c), c);
-		}
-		s.l = blend (s.l, y[0], p (Mix) / 100);
-		s.r = blend (s.r, y[1], p (Mix) / 100);
+		_rotors.run ((s.l + s.r) / 2, r == 0 ? .8 : r == 1 ? 0 : p (MaxRate), hi (.05, p (Acceleration)), p (HornWidth) / 400, p (DrumWidth) / 400,
+		             on (Deflector) ? .45 : .7, lo (1, 1 + b) * 1.2, lo (1, 1 - b));
+		_meter[MeterHornSpeed] = _rotors._hs;
+		_meter[MeterDrumSpeed] = _rotors._ds;
+		s.l = blend (s.l, _top.run (_box.run (_rotors._y[0], 0), 0), m);
+		s.r = blend (s.r, _top.run (_box.run (_rotors._y[1], 1), 1), m);
 	}
 };
 
 /* ---- Scanner Vibrato ---- */
 
-/** A scanner that goes along a line of delays and back. C adds the sound that
- * does not move */
 struct ScannerVibrato : Effect, ScannerVibratoPorts {
-	Line  _line[2];
-	Pole  _tone;
-	Cycle _l, _r;
+	Scanner _scanner;
+	Cycle   _l, _r;
 
-	void start ()
-	{
-		_line[0].size (int (ms (10)));
-		_line[1].size (int (ms (10)));
-		_tone.set (7000 / _rate);
-	}
+	void start () { _scanner.start (_rate); }
 	void run (Frame& s)
 	{
-		static const double depths[] = { 0, .35, .35, .7, .7, 1.1, 1.1 };
-		const int           t = choice (Type);
-		if (t == 0) {
+		if (choice (Type) == 0) {
 			return;
 		}
-		_line[0].put (s.l);
-		_line[1].put (s.r);
-		const double d = ms (depths[t]) * p (Depth) / 100 / 2, a = _l.step (p (RateLeft) / _rate), b = _r.step (p (RateRight) / _rate);
-		const double x = triangle (a), y = triangle (ahead (b, p (StereoPhase) / 360));
-		/* the scanner is quieter at the end of the line */
-		const double l = _tone.low (_line[0].at (1 + d * (1 + x)), 0) * (1 - .06 * x), r = _tone.low (_line[1].at (1 + d * (1 + y)), 1) * (1 - .06 * y);
-		s.l = t % 2 ? l : (s.l + l) * .6;
-		s.r = t % 2 ? r : (s.r + r) * .6;
+		const double a = _l.step (p (RateLeft) / _rate), b = _r.step (p (RateRight) / _rate);
+		_scanner.run (s, choice (Type) - 1, p (Depth) / 100, a, ahead (b, p (StereoPhase) / 360));
 	}
 };
 

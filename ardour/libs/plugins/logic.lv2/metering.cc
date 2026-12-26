@@ -177,6 +177,81 @@ struct LoudnessMeter : Effect, LoudnessMeterPorts {
 	}
 };
 
+/* ---- MultiMeter ---- */
+
+/** An analyser of ten octaves, two levels, the loudness, and how much alike both
+ * sides are */
+struct Multimeter : Effect, MultimeterPorts {
+	enum { Octaves = 10 };
+
+	Biquad        _octave[10][2];
+	LoudnessMeter _loud;
+	double        _level[12];
+	double        _lr = 0;
+	double        _ll = 0;
+	double        _rr = 0;
+	double        _slow = 0;
+	double        _k = 1;
+	double        _fall = 0;
+
+	void start ()
+	{
+		for (int i = 0; i < Octaves; ++i) {
+			/* together 3 dB less at half of an octave */
+			_octave[i][0].band_pass (31.25 * pow (2, i) / _rate, .91);
+			_octave[i][1].band_pass (31.25 * pow (2, i) / _rate, .91);
+		}
+		_loud._rate = _rate;
+		_loud._mono = _mono;
+		_loud._p.assign (LoudnessMeter::Controls, 0);
+		_loud._raw.assign (LoudnessMeter::Controls, 0);
+		_loud._raw[LoudnessMeter::Start] = 1;
+		_loud.start ();
+		_slow = pole (ms (300));
+		for (int i = 0; i < 12; ++i) {
+			_level[i] = 0;
+		}
+	}
+	void set ()
+	{
+		/* a mean of 1000 or of 300 ms; peaks at once */
+		_k    = choice (Mode) == 0 ? pole (ms (1000)) : choice (Mode) == 1 ? pole (ms (300)) : 1;
+		_fall = from_db (-2 * p (ReturnRate) / _rate);
+		if (on (Reset)) {
+			_loud.clear ();
+		}
+	}
+	/** the power of a band, as its meter shows it */
+	void measure (int i, double power)
+	{
+		if (choice (Mode) < 2) {
+			_level[i] += _k * (2 * power - _level[i]);
+		} else {
+			_level[i] = hi (power, _level[i] * _fall);
+		}
+		_meter[MeterF31Hz + i] = clamp (10 * log10 (_level[i] + 1e-9), -60, 6);
+	}
+	void run (Frame& s)
+	{
+		const int d = choice (Detection);
+		for (int i = 0; i < Octaves; ++i) {
+			const double l = _octave[i][1].run (_octave[i][0].run (s.l, 0), 0), r = _octave[i][1].run (_octave[i][0].run (s.r, 1), 1), m = (l + r) / 2;
+			measure (i, d == 0 ? l * l : d == 1 ? r * r : d == 2 ? hi (l * l, r * r) : m * m);
+		}
+		measure (10, s.l * s.l);
+		measure (11, s.r * s.r);
+		_loud.run (s);
+		_meter[MeterLUS] = _loud._meter[LoudnessMeter::MeterShortTerm];
+		_meter[MeterLUI] = _loud._meter[LoudnessMeter::MeterIntegrated];
+		_lr += _slow * (s.l * s.r - _lr);
+		_ll += _slow * (s.l * s.l - _ll);
+		_rr += _slow * (s.r * s.r - _rr);
+		const double m = sqrt (_ll * _rr);
+		_meter[MeterCorrelation] = m > 1e-9 ? clamp (_lr / m, -1, 1) : 0;
+		_meter[MeterBalance]     = _ll + _rr > 1e-9 ? clamp (10 * log10 ((_rr + 1e-10) / (_ll + 1e-10)), -20, 20) : 0;
+	}
+};
+
 /* ---- Tuner ---- */
 
 struct Tuner : Effect, TunerPorts {
@@ -309,6 +384,7 @@ add_metering (std::vector<Kind>& l)
 	l.push_back (kind<CorrelationMeter> ());
 	l.push_back (kind<LevelMeter> ());
 	l.push_back (kind<LoudnessMeter> ());
+	l.push_back (kind<Multimeter> ());
 	l.push_back (kind<Tuner> ());
 	l.push_back (kind<BpmCounter> ());
 }

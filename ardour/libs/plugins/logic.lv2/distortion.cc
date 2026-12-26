@@ -10,6 +10,7 @@
 
 #include "effect.h"
 #include "ports.h"
+#include "parts.h"
 
 namespace OpenLogic {
 
@@ -179,13 +180,6 @@ struct ClipDistortion : Effect, ClipDistortionPorts {
 };
 
 /* ---- Distortion, Overdrive ---- */
-
-/** @param hardness of the corner of the curve */
-static double
-corner (double x, double hardness)
-{
-	return x / pow (1 + pow (fabs (x), hardness), 1 / hardness);
-}
 
 struct DistortionEffect : Effect, DistortionPorts {
 	Oversample _over[2];

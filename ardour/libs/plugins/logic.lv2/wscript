@@ -18,6 +18,7 @@ def build(bld):
     # The effects, by families: each one has its sources and its RDF file
     families = [
         'amps',
+        'beats',
         'delay',
         'distortion',
         'dynamics',
@@ -26,6 +27,8 @@ def build(bld):
         'imaging',
         'metering',
         'modulation',
+        'multi',
+        'pedals',
         'pitch',
         'reverb',
         'spectral',

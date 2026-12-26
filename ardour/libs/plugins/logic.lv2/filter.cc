@@ -10,29 +10,10 @@
 
 #include "effect.h"
 #include "ports.h"
+#include "parts.h"
 #include "voice.h"
 
 namespace OpenLogic {
-
-/** Triangle, Sine, Square, Saw Up, Saw Down
- * @param width where the first half ends, 0 to 1 */
-static double
-wave (int type, double p, double width)
-{
-	const double q = p < width ? p / width / 2 : .5 + (p - width) / (1 - width) / 2;
-	switch (type) {
-		case 0:
-			return triangle (q);
-		case 1:
-			return sine (q);
-		case 2:
-			return q < .5 ? 1 : -1;
-		case 3:
-			return 2 * q - 1;
-		default:
-			return 1 - 2 * q;
-	}
-}
 
 /* ---- AutoFilter ---- */
 

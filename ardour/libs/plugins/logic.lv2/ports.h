@@ -22,7 +22,7 @@ struct CompressorPorts {
 		Controls
 	};
 	enum { MeterReduction, MeterInput, MeterOutput, Meters };
-	enum { HasSide = 1, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 1, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "compressor"; }
 };
 
@@ -33,7 +33,7 @@ struct ExpanderPorts {
 		Controls
 	};
 	enum { MeterExpansion, Meters };
-	enum { HasSide = 1, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 1, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "expander"; }
 };
 
@@ -44,7 +44,7 @@ struct LimiterPorts {
 		Controls
 	};
 	enum { MeterReduction, MeterOutput, Meters };
-	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "limiter"; }
 };
 
@@ -55,7 +55,7 @@ struct AdaptiveLimiterPorts {
 		Controls
 	};
 	enum { MeterInput, MeterReduction, MeterOutput, Meters };
-	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "adaptive-limiter"; }
 };
 
@@ -67,7 +67,7 @@ struct NoiseGatePorts {
 		Controls
 	};
 	enum { MeterOpen, MeterReductionNow, Meters };
-	enum { HasSide = 1, HasLatency = 1, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 1, HasLatency = 1, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "noise-gate"; }
 };
 
@@ -78,7 +78,7 @@ struct EnveloperPorts {
 		Controls
 	};
 	enum { MeterGainNow, Meters };
-	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "enveloper"; }
 };
 
@@ -89,7 +89,7 @@ struct Deesser2Ports {
 		Controls
 	};
 	enum { MeterDetection, MeterReduction, Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "deesser-2"; }
 };
 
@@ -105,7 +105,7 @@ struct MultipressorPorts {
 		Controls
 	};
 	enum { MeterReduction1, MeterReduction2, MeterReduction3, MeterReduction4, Meters };
-	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "multipressor"; }
 };
 
@@ -116,7 +116,7 @@ struct SingleBandEqPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "single-band-eq"; }
 };
 
@@ -127,7 +127,7 @@ struct VintageConsoleEqPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "vintage-console-eq"; }
 };
 
@@ -139,7 +139,7 @@ struct VintageGraphicEqPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "vintage-graphic-eq"; }
 };
 
@@ -151,7 +151,7 @@ struct VintageTubeEqPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "vintage-tube-eq"; }
 };
 
@@ -162,7 +162,7 @@ struct EchoPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "echo"; }
 };
 
@@ -173,7 +173,7 @@ struct SampleDelayPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "sample-delay"; }
 };
 
@@ -187,7 +187,7 @@ struct StereoDelayPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "stereo-delay"; }
 };
 
@@ -199,7 +199,7 @@ struct TapeDelayPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "tape-delay"; }
 };
 
@@ -214,7 +214,7 @@ struct DelayDesignerPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "delay-designer"; }
 };
 
@@ -225,7 +225,7 @@ struct BitcrusherPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "bitcrusher"; }
 };
 
@@ -237,7 +237,7 @@ struct ChromaglowPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "chromaglow"; }
 };
 
@@ -248,7 +248,7 @@ struct ClipDistortionPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "clip-distortion"; }
 };
 
@@ -259,7 +259,7 @@ struct DistortionPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "distortion"; }
 };
 
@@ -270,7 +270,7 @@ struct DistortionIiPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "distortion-ii"; }
 };
 
@@ -281,7 +281,7 @@ struct OverdrivePorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "overdrive"; }
 };
 
@@ -292,7 +292,7 @@ struct PhaseDistortionPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "phase-distortion"; }
 };
 
@@ -303,7 +303,7 @@ struct ExciterPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "exciter"; }
 };
 
@@ -314,7 +314,7 @@ struct SubbassPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "subbass"; }
 };
 
@@ -327,7 +327,7 @@ struct AutofilterPorts {
 		Controls
 	};
 	enum { MeterEnvelope, Meters };
-	enum { HasSide = 1, HasLatency = 0, HasTempo = 1, IsWide = 1 };
+	enum { HasSide = 1, HasLatency = 0, HasTempo = 1, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "autofilter"; }
 };
 
@@ -339,7 +339,7 @@ struct FuzzWahPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 1, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 1, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "fuzz-wah"; }
 };
 
@@ -351,7 +351,7 @@ struct Evoc20FilterbankPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "evoc-20-filterbank"; }
 };
 
@@ -363,7 +363,7 @@ struct Evoc20TrackoscillatorPorts {
 		Controls
 	};
 	enum { MeterPitchNow, Meters };
-	enum { HasSide = 1, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 1, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "evoc-20-trackoscillator"; }
 };
 
@@ -374,7 +374,7 @@ struct DirectionMixerPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "direction-mixer"; }
 };
 
@@ -385,7 +385,7 @@ struct StereoSpreadPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "stereo-spread"; }
 };
 
@@ -396,7 +396,7 @@ struct ChorusPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "chorus"; }
 };
 
@@ -408,7 +408,7 @@ struct EnsemblePorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "ensemble"; }
 };
 
@@ -419,7 +419,7 @@ struct FlangerPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "flanger"; }
 };
 
@@ -430,7 +430,7 @@ struct MicrophaserPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "microphaser"; }
 };
 
@@ -442,7 +442,7 @@ struct ModulationDelayPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "modulation-delay"; }
 };
 
@@ -454,7 +454,7 @@ struct PhaserPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "phaser"; }
 };
 
@@ -466,7 +466,7 @@ struct RingshifterPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 1, HasLatency = 0, HasTempo = 1, IsWide = 1 };
+	enum { HasSide = 1, HasLatency = 0, HasTempo = 1, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "ringshifter"; }
 };
 
@@ -477,7 +477,7 @@ struct RotorCabinetPorts {
 		Controls
 	};
 	enum { MeterHornSpeed, MeterDrumSpeed, Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "rotor-cabinet"; }
 };
 
@@ -488,7 +488,7 @@ struct ScannerVibratoPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "scanner-vibrato"; }
 };
 
@@ -499,7 +499,7 @@ struct SpreaderPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "spreader"; }
 };
 
@@ -510,7 +510,7 @@ struct TremoloPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 1, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "tremolo"; }
 };
 
@@ -521,7 +521,7 @@ struct PitchShifterPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "pitch-shifter"; }
 };
 
@@ -532,7 +532,7 @@ struct VocalTransformerPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "vocal-transformer"; }
 };
 
@@ -543,7 +543,7 @@ struct PitchCorrectionPorts {
 		Controls
 	};
 	enum { MeterPitchInput, MeterCorrection, Meters };
-	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "pitch-correction"; }
 };
 
@@ -554,7 +554,7 @@ struct SilververbPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "silververb"; }
 };
 
@@ -566,7 +566,7 @@ struct ChromaverbPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "chromaverb"; }
 };
 
@@ -578,7 +578,7 @@ struct EnverbPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "enverb"; }
 };
 
@@ -590,7 +590,7 @@ struct SpaceDesignerPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "space-designer"; }
 };
 
@@ -603,7 +603,7 @@ struct LinearPhaseEqPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "linear-phase-eq"; }
 };
 
@@ -615,7 +615,7 @@ struct SpectralGatePorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 1, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "spectral-gate"; }
 };
 
@@ -627,7 +627,7 @@ struct AmpDesignerPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "amp-designer"; }
 };
 
@@ -639,7 +639,7 @@ struct BassAmpDesignerPorts {
 		Controls
 	};
 	enum { MeterReduction, Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "bass-amp-designer"; }
 };
 
@@ -650,7 +650,7 @@ struct GainPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "gain"; }
 };
 
@@ -661,7 +661,7 @@ struct TestOscillatorPorts {
 		Controls
 	};
 	enum { Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 1, HasPosition = 0 };
 	static char const* name () { return "test-oscillator"; }
 };
 
@@ -671,7 +671,7 @@ struct CorrelationMeterPorts {
 		Controls
 	};
 	enum { MeterCorrelation, MeterBalance, Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "correlation-meter"; }
 };
 
@@ -682,7 +682,7 @@ struct LevelMeterPorts {
 		Controls
 	};
 	enum { MeterLeft, MeterRight, MeterHighest, Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "level-meter"; }
 };
 
@@ -693,7 +693,7 @@ struct LoudnessMeterPorts {
 		Controls
 	};
 	enum { MeterMomentary, MeterShortTerm, MeterIntegrated, MeterLURange, Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "loudness-meter"; }
 };
 
@@ -704,7 +704,7 @@ struct TunerPorts {
 		Controls
 	};
 	enum { MeterNoteNumber, MeterCents, MeterFrequencyNow, Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "tuner"; }
 };
 
@@ -715,8 +715,31 @@ struct BpmCounterPorts {
 		Controls
 	};
 	enum { MeterBPM, Meters };
-	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0 };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
 	static char const* name () { return "bpm-counter"; }
+};
+
+/** Match EQ */
+struct MatchEqPorts {
+	enum {
+		CurrentLearn, ReferenceLearn, ReferenceSource, Match, ApplyAmount, ChannelLink, Smoothing, Phase,
+		FadeExtremes, FadeLFBottom, FadeLFTop, FadeHFBottom, FadeHFTop,
+		Controls
+	};
+	enum { MeterCurrentMaterial, MeterReferenceMaterial, Meters };
+	enum { HasSide = 1, HasLatency = 1, HasTempo = 0, IsWide = 0, HasPosition = 0 };
+	static char const* name () { return "match-eq"; }
+};
+
+/** MultiMeter */
+struct MultimeterPorts {
+	enum {
+		Detection, Mode, ReturnRate, Reset,
+		Controls
+	};
+	enum { MeterF31Hz, MeterF63Hz, MeterF125Hz, MeterF250Hz, MeterF500Hz, MeterF1KHz, MeterF2KHz, MeterF4KHz, MeterF8KHz, MeterF16KHz, MeterLeft, MeterRight, MeterLUS, MeterLUI, MeterCorrelation, MeterBalance, Meters };
+	enum { HasSide = 0, HasLatency = 0, HasTempo = 0, IsWide = 0, HasPosition = 0 };
+	static char const* name () { return "multimeter"; }
 };
 
 } // namespace OpenLogic

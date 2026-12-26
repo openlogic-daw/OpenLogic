@@ -610,3 +610,423 @@
 	a lv2:Plugin ;
 	lv2:binary <logic@LIB_EXT@> ;
 	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:blue-echo>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:blue-echo#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:spring-box>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:spring-box#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:tie-dye-delay>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:tie-dye-delay#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:tru-tape-delay>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:tru-tape-delay#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:candy-fuzz>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:candy-fuzz#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:double-dragon>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:double-dragon#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:fuzz-machine>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:fuzz-machine#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:grinder>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:grinder#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:grit>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:grit#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:happy-face-fuzz>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:happy-face-fuzz#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:hi-drive>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:hi-drive#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:monster-fuzz>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:monster-fuzz#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:octafuzz>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:octafuzz#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:rawk-distortion>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:rawk-distortion#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:tube-burner>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:tube-burner#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:vintage-drive>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:vintage-drive#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:squash-compressor>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:squash-compressor#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:auto-funk>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:auto-funk#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:classic-wah>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:classic-wah#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:graphic-eq>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:graphic-eq#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:modern-wah>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:modern-wah#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:flange-factory>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:flange-factory#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:heavenly-chorus>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:heavenly-chorus#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:phase-tripper>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:phase-tripper#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:phaze-2>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:phaze-2#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:retro-chorus>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:retro-chorus#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:robo-flanger>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:robo-flanger#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:roswell-ringer>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:roswell-ringer#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:roto-phase>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:roto-phase#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:spin-box>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:spin-box#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:the-vibe>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:the-vibe#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:total-tremolo>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:total-tremolo#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:trem-o-tone>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:trem-o-tone#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:dr-octave>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:dr-octave#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:wham>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:wham#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:pedalboard>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:pedalboard#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pedals.ttl> .
+
+<urn:openlogic:match-eq>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <spectral.ttl> .
+
+<urn:openlogic:match-eq#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <spectral.ttl> .
+
+<urn:openlogic:multimeter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:multimeter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:beat-breaker>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <beats.ttl> .
+
+<urn:openlogic:beat-breaker#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <beats.ttl> .
+
+<urn:openlogic:remix-fx>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <beats.ttl> .
+
+<urn:openlogic:remix-fx#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <beats.ttl> .
+
+<urn:openlogic:phat-fx>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <multi.ttl> .
+
+<urn:openlogic:phat-fx#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <multi.ttl> .
+
+<urn:openlogic:step-fx>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <multi.ttl> .
+
+<urn:openlogic:step-fx#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <multi.ttl> .
