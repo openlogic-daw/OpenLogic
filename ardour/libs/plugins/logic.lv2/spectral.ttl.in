@@ -1,0 +1,349 @@
+@prefix atom:  <http://lv2plug.in/ns/ext/atom#> .
+@prefix doap:  <http://usefulinc.com/ns/doap#> .
+@prefix foaf:  <http://xmlns.com/foaf/0.1/> .
+@prefix lv2:   <http://lv2plug.in/ns/lv2core#> .
+@prefix pprop: <http://lv2plug.in/ns/ext/port-props#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix state: <http://lv2plug.in/ns/ext/state#> .
+@prefix time:  <http://lv2plug.in/ns/ext/time#> .
+@prefix unit:  <http://lv2plug.in/ns/extensions/units#> .
+@prefix urid:  <http://lv2plug.in/ns/ext/urid#> .
+
+<https://github.com/zuih01/OpenLogic>
+	a foaf:Project ;
+	foaf:name "OpenLogic" .
+
+<urn:openlogic:linear-phase-eq>
+	a lv2:Plugin, doap:Project, lv2:EQPlugin ;
+	doap:name "Linear Phase EQ" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "low_cut" ; lv2:name "Low Cut" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "frequency_lc" ; lv2:name "Frequency LC" ; lv2:default 20.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "q_lc" ; lv2:name "Q LC" ; lv2:default 0.71 ; lv2:minimum 0.1 ; lv2:maximum 10.0 ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "order_lc" ; lv2:name "Order LC" ; lv2:default 1.0 ; lv2:minimum 1.0 ; lv2:maximum 4.0 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "filter_l" ; lv2:name "Filter L" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "frequency_l" ; lv2:name "Frequency L" ; lv2:default 75.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "gain_l" ; lv2:name "Gain L" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "filter_1" ; lv2:name "Filter 1" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "frequency_1" ; lv2:name "Frequency 1" ; lv2:default 100.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "gain_1" ; lv2:name "Gain 1" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "bandwidth_1" ; lv2:name "Bandwidth 1" ; lv2:default 2.19 ; lv2:minimum 0.05 ; lv2:maximum 6.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "filter_2" ; lv2:name "Filter 2" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "frequency_2" ; lv2:name "Frequency 2" ; lv2:default 250.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "gain_2" ; lv2:name "Gain 2" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "bandwidth_2" ; lv2:name "Bandwidth 2" ; lv2:default 2.19 ; lv2:minimum 0.05 ; lv2:maximum 6.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "filter_3" ; lv2:name "Filter 3" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "frequency_3" ; lv2:name "Frequency 3" ; lv2:default 750.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "gain_3" ; lv2:name "Gain 3" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "bandwidth_3" ; lv2:name "Bandwidth 3" ; lv2:default 2.19 ; lv2:minimum 0.05 ; lv2:maximum 6.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 19 ; lv2:symbol "filter_4" ; lv2:name "Filter 4" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 20 ; lv2:symbol "frequency_4" ; lv2:name "Frequency 4" ; lv2:default 2500.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 21 ; lv2:symbol "gain_4" ; lv2:name "Gain 4" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 22 ; lv2:symbol "bandwidth_4" ; lv2:name "Bandwidth 4" ; lv2:default 2.19 ; lv2:minimum 0.05 ; lv2:maximum 6.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 23 ; lv2:symbol "filter_h" ; lv2:name "Filter H" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 24 ; lv2:symbol "frequency_h" ; lv2:name "Frequency H" ; lv2:default 7500.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 25 ; lv2:symbol "gain_h" ; lv2:name "Gain H" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 26 ; lv2:symbol "high_cut" ; lv2:name "High Cut" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 27 ; lv2:symbol "frequency_hc" ; lv2:name "Frequency HC" ; lv2:default 20000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 28 ; lv2:symbol "q_hc" ; lv2:name "Q HC" ; lv2:default 0.71 ; lv2:minimum 0.1 ; lv2:maximum 10.0 ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 29 ; lv2:symbol "order_hc" ; lv2:name "Order HC" ; lv2:default 2.0 ; lv2:minimum 1.0 ; lv2:maximum 4.0 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 30 ; lv2:symbol "master_gain" ; lv2:name "Master Gain" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 31 ; lv2:symbol "latency" ; lv2:name "Latency" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 65536 ; lv2:designation lv2:latency ; lv2:portProperty lv2:reportsLatency, lv2:integer
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 32 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 33 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 34 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 35 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:linear-phase-eq#mono>
+	a lv2:Plugin, doap:Project, lv2:EQPlugin ;
+	doap:name "Linear Phase EQ (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "low_cut" ; lv2:name "Low Cut" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "frequency_lc" ; lv2:name "Frequency LC" ; lv2:default 20.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "q_lc" ; lv2:name "Q LC" ; lv2:default 0.71 ; lv2:minimum 0.1 ; lv2:maximum 10.0 ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "order_lc" ; lv2:name "Order LC" ; lv2:default 1.0 ; lv2:minimum 1.0 ; lv2:maximum 4.0 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "filter_l" ; lv2:name "Filter L" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "frequency_l" ; lv2:name "Frequency L" ; lv2:default 75.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "gain_l" ; lv2:name "Gain L" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "filter_1" ; lv2:name "Filter 1" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "frequency_1" ; lv2:name "Frequency 1" ; lv2:default 100.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "gain_1" ; lv2:name "Gain 1" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "bandwidth_1" ; lv2:name "Bandwidth 1" ; lv2:default 2.19 ; lv2:minimum 0.05 ; lv2:maximum 6.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "filter_2" ; lv2:name "Filter 2" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "frequency_2" ; lv2:name "Frequency 2" ; lv2:default 250.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "gain_2" ; lv2:name "Gain 2" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "bandwidth_2" ; lv2:name "Bandwidth 2" ; lv2:default 2.19 ; lv2:minimum 0.05 ; lv2:maximum 6.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "filter_3" ; lv2:name "Filter 3" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "frequency_3" ; lv2:name "Frequency 3" ; lv2:default 750.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "gain_3" ; lv2:name "Gain 3" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "bandwidth_3" ; lv2:name "Bandwidth 3" ; lv2:default 2.19 ; lv2:minimum 0.05 ; lv2:maximum 6.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 19 ; lv2:symbol "filter_4" ; lv2:name "Filter 4" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 20 ; lv2:symbol "frequency_4" ; lv2:name "Frequency 4" ; lv2:default 2500.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 21 ; lv2:symbol "gain_4" ; lv2:name "Gain 4" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 22 ; lv2:symbol "bandwidth_4" ; lv2:name "Bandwidth 4" ; lv2:default 2.19 ; lv2:minimum 0.05 ; lv2:maximum 6.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 23 ; lv2:symbol "filter_h" ; lv2:name "Filter H" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 24 ; lv2:symbol "frequency_h" ; lv2:name "Frequency H" ; lv2:default 7500.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 25 ; lv2:symbol "gain_h" ; lv2:name "Gain H" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 26 ; lv2:symbol "high_cut" ; lv2:name "High Cut" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 27 ; lv2:symbol "frequency_hc" ; lv2:name "Frequency HC" ; lv2:default 20000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 28 ; lv2:symbol "q_hc" ; lv2:name "Q HC" ; lv2:default 0.71 ; lv2:minimum 0.1 ; lv2:maximum 10.0 ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 29 ; lv2:symbol "order_hc" ; lv2:name "Order HC" ; lv2:default 2.0 ; lv2:minimum 1.0 ; lv2:maximum 4.0 ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 30 ; lv2:symbol "master_gain" ; lv2:name "Master Gain" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 31 ; lv2:symbol "latency" ; lv2:name "Latency" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 65536 ; lv2:designation lv2:latency ; lv2:portProperty lv2:reportsLatency, lv2:integer
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 32 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 33 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:spectral-gate>
+	a lv2:Plugin, doap:Project, lv2:SpectralPlugin ;
+	doap:name "Spectral Gate" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "threshold" ; lv2:name "Threshold" ; lv2:default -30.0 ; lv2:minimum -80.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "speed" ; lv2:name "Speed" ; lv2:default 0.499 ; lv2:minimum 0.0 ; lv2:maximum 10.0 ; unit:unit unit:hz
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "cf_modulation" ; lv2:name "CF Modulation" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "bw_modulation" ; lv2:name "BW Modulation" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "center_freq" ; lv2:name "Center Freq" ; lv2:default 20.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "bandwidth" ; lv2:name "Bandwidth" ; lv2:default 20000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "low_level" ; lv2:name "Low Level" ; lv2:default -100.0 ; lv2:minimum -100.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "super_energy" ; lv2:name "Super Energy" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "sub_energy" ; lv2:name "Sub Energy" ; lv2:default -20.0 ; lv2:minimum -100.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "high_level" ; lv2:name "High Level" ; lv2:default -100.0 ; lv2:minimum -100.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "gain" ; lv2:name "Gain" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "latency" ; lv2:name "Latency" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 65536 ; lv2:designation lv2:latency ; lv2:portProperty lv2:reportsLatency, lv2:integer
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 12 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 13 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 14 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 15 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:spectral-gate#mono>
+	a lv2:Plugin, doap:Project, lv2:SpectralPlugin ;
+	doap:name "Spectral Gate (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "threshold" ; lv2:name "Threshold" ; lv2:default -30.0 ; lv2:minimum -80.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "speed" ; lv2:name "Speed" ; lv2:default 0.499 ; lv2:minimum 0.0 ; lv2:maximum 10.0 ; unit:unit unit:hz
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "cf_modulation" ; lv2:name "CF Modulation" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "bw_modulation" ; lv2:name "BW Modulation" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "center_freq" ; lv2:name "Center Freq" ; lv2:default 20.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "bandwidth" ; lv2:name "Bandwidth" ; lv2:default 20000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "low_level" ; lv2:name "Low Level" ; lv2:default -100.0 ; lv2:minimum -100.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "super_energy" ; lv2:name "Super Energy" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "sub_energy" ; lv2:name "Sub Energy" ; lv2:default -20.0 ; lv2:minimum -100.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "high_level" ; lv2:name "High Level" ; lv2:default -100.0 ; lv2:minimum -100.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "gain" ; lv2:name "Gain" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "latency" ; lv2:name "Latency" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 65536 ; lv2:designation lv2:latency ; lv2:portProperty lv2:reportsLatency, lv2:integer
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 12 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 13 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:match-eq>
+	a lv2:Plugin, doap:Project, lv2:EQPlugin ;
+	doap:name "Match EQ" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable, urid:map ;
+	lv2:extensionData state:interface ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "current_learn" ; lv2:name "Current Learn" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "reference_learn" ; lv2:name "Reference Learn" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "reference_source" ; lv2:name "Reference Source" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Input" ; rdf:value 0 ] , [ rdfs:label "Side Chain" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "match" ; lv2:name "Match" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "apply_amount" ; lv2:name "Apply Amount" ; lv2:default 100.0 ; lv2:minimum -100.0 ; lv2:maximum 200.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "channel_link" ; lv2:name "Channel Link" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "smoothing" ; lv2:name "Smoothing" ; lv2:default 4.0 ; lv2:minimum 0.0 ; lv2:maximum 24.0 ; unit:unit unit:semitone12TET
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "phase" ; lv2:name "Phase" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Linear" ; rdf:value 0 ] , [ rdfs:label "Minimal" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "fade_extremes" ; lv2:name "Fade Extremes" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "fade_lf_bottom" ; lv2:name "Fade LF Bottom" ; lv2:default 20.0 ; lv2:minimum 20.0 ; lv2:maximum 1000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "fade_lf_top" ; lv2:name "Fade LF Top" ; lv2:default 100.0 ; lv2:minimum 20.0 ; lv2:maximum 1000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "fade_hf_bottom" ; lv2:name "Fade HF Bottom" ; lv2:default 10020.0 ; lv2:minimum 1000.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "fade_hf_top" ; lv2:name "Fade HF Top" ; lv2:default 20000.0 ; lv2:minimum 1000.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "current_material" ; lv2:name "Current Material" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 999.0 ; unit:unit unit:s
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "reference_material" ; lv2:name "Reference Material" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 999.0 ; unit:unit unit:s
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "latency" ; lv2:name "Latency" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 65536 ; lv2:designation lv2:latency ; lv2:portProperty lv2:reportsLatency, lv2:integer
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 16 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 17 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 18 ; lv2:symbol "side_in" ; lv2:name "Side Chain Input" ; lv2:portProperty lv2:isSideChain
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 19 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 20 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:match-eq#mono>
+	a lv2:Plugin, doap:Project, lv2:EQPlugin ;
+	doap:name "Match EQ (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable, urid:map ;
+	lv2:extensionData state:interface ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "current_learn" ; lv2:name "Current Learn" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "reference_learn" ; lv2:name "Reference Learn" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "reference_source" ; lv2:name "Reference Source" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Input" ; rdf:value 0 ] , [ rdfs:label "Side Chain" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "match" ; lv2:name "Match" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "apply_amount" ; lv2:name "Apply Amount" ; lv2:default 100.0 ; lv2:minimum -100.0 ; lv2:maximum 200.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "channel_link" ; lv2:name "Channel Link" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "smoothing" ; lv2:name "Smoothing" ; lv2:default 4.0 ; lv2:minimum 0.0 ; lv2:maximum 24.0 ; unit:unit unit:semitone12TET
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "phase" ; lv2:name "Phase" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Linear" ; rdf:value 0 ] , [ rdfs:label "Minimal" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "fade_extremes" ; lv2:name "Fade Extremes" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "fade_lf_bottom" ; lv2:name "Fade LF Bottom" ; lv2:default 20.0 ; lv2:minimum 20.0 ; lv2:maximum 1000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "fade_lf_top" ; lv2:name "Fade LF Top" ; lv2:default 100.0 ; lv2:minimum 20.0 ; lv2:maximum 1000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "fade_hf_bottom" ; lv2:name "Fade HF Bottom" ; lv2:default 10020.0 ; lv2:minimum 1000.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "fade_hf_top" ; lv2:name "Fade HF Top" ; lv2:default 20000.0 ; lv2:minimum 1000.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "current_material" ; lv2:name "Current Material" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 999.0 ; unit:unit unit:s
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "reference_material" ; lv2:name "Reference Material" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 999.0 ; unit:unit unit:s
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "latency" ; lv2:name "Latency" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 65536 ; lv2:designation lv2:latency ; lv2:portProperty lv2:reportsLatency, lv2:integer
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 16 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 17 ; lv2:symbol "side_in" ; lv2:name "Side Chain Input" ; lv2:portProperty lv2:isSideChain
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 18 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .

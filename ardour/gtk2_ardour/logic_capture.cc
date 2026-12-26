@@ -252,9 +252,10 @@ Editor::logic_audio_region ()
 	return std::shared_ptr<AudioRegion> ();
 }
 
-/** A new instrument track with a region that plays @p p, shown in the Piano Roll */
+/** A new instrument track with a region that plays @p p, shown in the Piano Roll.
+ * It takes its name and its first bar from @p a */
 MidiTimeAxisView*
-Editor::logic_track_from (AudioRegion const& a, Pass const& p, PluginInfoPtr const* instrument, std::string const& command, std::function<void ()> also)
+Editor::logic_track_from (Region const& a, Pass const& p, PluginInfoPtr const* instrument, std::string const& command, std::function<void ()> also)
 {
 	auto              made = Logic::create_tracks (*this, Logic::InstrumentTracks, 1, instrument, a.name ().c_str ());
 	MidiTimeAxisView* v    = made.empty () ? 0 : dynamic_cast<MidiTimeAxisView*> (time_axis_view_from_stripable (made.front ()));

@@ -662,7 +662,7 @@ create_tracks (Editor& e, TrackKind kind, uint32_t n, PluginInfoPtr const* instr
 			all.push_back (t);
 		}
 	} else {
-		RouteList made = s->new_audio_route (2, 2, std::shared_ptr<RouteGroup> (), n, n == 1 ? string_compose (_("Bus %1"), bus + 1) : std::string (_("Bus")), PresentationInfo::AudioBus, order);
+		RouteList made = s->new_audio_route (2, 2, std::shared_ptr<RouteGroup> (), n, n == 1 ? string_compose (_("Aux %1"), bus + 1) : std::string (_("Aux")), PresentationInfo::AudioBus, order);
 		for (auto const& r : made) {
 			r->presentation_info ().set_color (0xe6a02eff);
 			all.push_back (r);

@@ -36,6 +36,7 @@
 #include "logic_menus.h"
 #include "logic_strip.h"
 #include "logic_tracks.h"
+#include "logic_transform.h"
 #include "midi_time_axis.h"
 #include "region_view.h"
 #include "route_time_axis.h"
@@ -224,6 +225,16 @@ Menus::file (Gtk::Menu& m)
 	action_item (b, "Main", "ExportAudio", _("Project or Section…"));
 }
 
+/** what acts on the notes of the selected regions */
+static void
+note_items (Gtk::Menu& m, bool midi)
+{
+	Transform::delete_events (submenu (m, _("Delete MIDI Events"), midi), ed ());
+	Gtk::Menu& s = submenu (m, _("Separate MIDI Events"), midi);
+	action_item (s, "Editor", "logic-separate-pitch", _("By Note Pitch"));
+	action_item (s, "Editor", "logic-separate-channel", _("By MIDI Channel"));
+}
+
 static void
 join_items (Gtk::Menu& m, bool several)
 {
@@ -251,10 +262,21 @@ Menus::edit (Gtk::Menu& m)
 	separator (m);
 	action_item (m, "Editor", "select-all-objects", _("Select All"));
 	Gtk::Menu& t = submenu (m, _("Select"));
+	action_item (t, "Editor", "logic-select-following", _("All Following"));
+	t.items ().back ().set_sensitive (region);
+	action_item (t, "Editor", "logic-select-following-track", _("All Following of Same Track"));
+	t.items ().back ().set_sensitive (region);
+	action_item (t, "Editor", "logic-select-inside-locators", _("All Inside Locators"));
+	t.items ().back ().set_sensitive (ed ().transport_loop_location () != 0);
+	separator (t);
 	action_item (t, "Editor", "logic-invert", _("Invert Selection"));
+	separator (t);
+	action_item (t, "Editor", "logic-select-empty", _("Empty Regions"));
+	action_item (t, "Editor", "logic-select-overlapped", _("Overlapped Regions"));
 	action_item (t, "Editor", "logic-select-muted", _("Muted Regions"));
 	action_item (t, "Editor", "logic-same-position", _("Equal Subpositions"));
 	t.items ().back ().set_sensitive (region);
+	Commands::select_tracks (submenu (m, _("Select Tracks"), ed ().session () != 0), ed ());
 	separator (m);
 	action_item (m, "Editor", "duplicate", _("Repeat Once"));
 	only (region);
@@ -271,6 +293,18 @@ Menus::edit (Gtk::Menu& m)
 	Gtk::Menu& v = submenu (m, _("Move"));
 	action_item (v, "Region", "align-regions-start", _("To Playhead"));
 	action_item (v, "Region", "naturalize-region", _("To Recorded Position"));
+	separator (v);
+	action_item (v, "Region", "nudge-backward", _("Nudge Left"));
+	action_item (v, "Region", "nudge-forward", _("Nudge Right"));
+	Gtk::Menu& x = submenu (m, _("Trim"), region);
+	action_item (x, "Region", "trim-to-previous-region", _("Region Start to Previous Region"));
+	action_item (x, "Region", "trim-to-next-region", _("Region End to Next Region"));
+	action_item (x, "Region", "trim-region-to-loop", _("Crop Regions Outside Locators"));
+	bool midi = false;
+	for (auto const& r : sel.regions) {
+		midi = midi || r->region ()->data_type () == DataType::MIDI;
+	}
+	note_items (m, midi);
 }
 
 void
@@ -310,11 +344,26 @@ Menus::navigate (Gtk::Menu& m)
 {
 	Session* s = ed ().session ();
 	check_item (m, _("Cycle Mode"), s && s->get_play_loop (), [] () { activate ("Transport", "Loop"); });
+	const bool cycle = s && s->locations ()->auto_loop_location (), region = !ed ().get_selection ().regions.empty ();
 	action_item (m, "Editor", "logic-cycle-from-selection", _("Set Locators by Selection and Enable Cycle"));
+	action_item (m, "Editor", "logic-locators-forward", _("Move Locators Forward by Cycle Length"));
+	m.items ().back ().set_sensitive (cycle);
+	action_item (m, "Editor", "logic-locators-back", _("Move Locators Backwards by Cycle Length"));
+	m.items ().back ().set_sensitive (cycle);
 	separator (m);
 	Gtk::Menu& g = submenu (m, _("Go To"), s != 0);
 	action_item (g, "Transport", "GotoZero", _("Beginning"));
 	action_item (g, "Transport", "focus-on-clock", _("Position…"));
+	action_item (g, "Common", "jump-to-loop-start", _("Left Locator"));
+	g.items ().back ().set_sensitive (cycle);
+	action_item (g, "Common", "jump-to-loop-end", _("Right Locator"));
+	g.items ().back ().set_sensitive (cycle);
+	action_item (g, "Editor", "logic-selection-start", _("Selection Start"));
+	g.items ().back ().set_sensitive (region);
+	action_item (g, "Editor", "logic-selection-end", _("Selection End"));
+	g.items ().back ().set_sensitive (region);
+	action_item (g, "Common", "jump-backward-to-location-mark", _("Previous Marker"));
+	action_item (g, "Common", "jump-forward-to-location-mark", _("Next Marker"));
 	if (s) {
 		std::vector<std::pair<timepos_t, std::string>> marks;
 		for (auto const& l : s->locations ()->list ()) {
@@ -337,6 +386,9 @@ Menus::navigate (Gtk::Menu& m)
 	}
 	separator (m);
 	action_item (m, "Common", "add-location-from-playhead", _("Create Marker"));
+	action_item (m, "Editor", "logic-markers-from-regions", _("Create Markers for Selected Regions"));
+	m.items ().back ().set_sensitive (region);
+	action_item (m, "Common", "remove-location-from-playhead", _("Delete Marker at Playhead"));
 	action_item (m, "Editor", "logic-marker-list", _("Open Marker List"));
 }
 
@@ -404,6 +456,9 @@ Menus::mix (Gtk::Menu& m)
 {
 	Session* s = ed ().session ();
 	action_item (m, "Editor", "toggle-all-existing-automation", _("Show Automation"));
+	Gtk::Menu& p = submenu (m, _("Create Track Automation"), !ed ().get_selection ().regions.empty ());
+	action_item (p, "Editor", "logic-automation-1-point", _("1 Point at Region Borders"));
+	action_item (p, "Editor", "logic-automation-2-points", _("2 Points at Region Borders"));
 	Gtk::Menu& d = submenu (m, _("Delete Automation"), s != 0);
 	item (d, _("Delete All Automation on Selected Track"), [] () {
 		std::vector<std::shared_ptr<Route>> l;
@@ -791,10 +846,13 @@ Menus::region (Editor& e, Gtk::Menu* more)
 		const double g = v.quarters;
 		item (q, _(v.name), [&e, g] () { quantize (e, g); });
 	}
+	Transform::presets (submenu (*m, _("MIDI Transform"), midi), e);
+	note_items (*m, midi);
 	separator (*m);
 	Gtk::Menu& n = submenu (*m, _("Name and Color"));
 	action_item (n, "Region", "rename-region", _("Rename Regions"));
 	action_item (n, "Editor", "logic-name-by-track", _("Name Regions by Track Name"));
+	action_item (n, "Editor", "logic-name-track-by-region", _("Name Tracks by Region Name"));
 	action_item (*m, "Common", "logic-toggle-editors", _("Open Editor"));
 	separator (*m);
 	action_item (*m, "Region", "bounce-regions-processed", _("Bounce in Place…"));

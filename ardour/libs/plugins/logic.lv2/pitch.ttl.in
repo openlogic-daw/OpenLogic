@@ -1,0 +1,203 @@
+@prefix atom:  <http://lv2plug.in/ns/ext/atom#> .
+@prefix doap:  <http://usefulinc.com/ns/doap#> .
+@prefix foaf:  <http://xmlns.com/foaf/0.1/> .
+@prefix lv2:   <http://lv2plug.in/ns/lv2core#> .
+@prefix pprop: <http://lv2plug.in/ns/ext/port-props#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix state: <http://lv2plug.in/ns/ext/state#> .
+@prefix time:  <http://lv2plug.in/ns/ext/time#> .
+@prefix unit:  <http://lv2plug.in/ns/extensions/units#> .
+@prefix urid:  <http://lv2plug.in/ns/ext/urid#> .
+
+<https://github.com/zuih01/OpenLogic>
+	a foaf:Project ;
+	foaf:name "OpenLogic" .
+
+<urn:openlogic:pitch-shifter>
+	a lv2:Plugin, doap:Project, lv2:PitchPlugin ;
+	doap:name "Pitch Shifter" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "semi_tones" ; lv2:name "Semi Tones" ; lv2:default 7.0 ; lv2:minimum -12.0 ; lv2:maximum 12.0 ; unit:unit unit:semitone12TET ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "cents" ; lv2:name "Cents" ; lv2:default 0.0 ; lv2:minimum -50.0 ; lv2:maximum 50.0 ; unit:unit unit:cent
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 25.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "stereo_link" ; lv2:name "Stereo Link" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Normal" ; rdf:value 0 ] , [ rdfs:label "Invert" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "timing" ; lv2:name "Timing" ; lv2:default 3 ; lv2:minimum 0 ; lv2:maximum 4 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Preset" ; rdf:value 0 ] , [ rdfs:label "Drums" ; rdf:value 1 ] , [ rdfs:label "Speech" ; rdf:value 2 ] , [ rdfs:label "Vocals" ; rdf:value 3 ] , [ rdfs:label "Manual" ; rdf:value 4 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "delay" ; lv2:name "Delay" ; lv2:default 10.0 ; lv2:minimum 5.0 ; lv2:maximum 200.0 ; unit:unit unit:ms
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "crossfade" ; lv2:name "Crossfade" ; lv2:default 1.0 ; lv2:minimum 1.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:pitch-shifter#mono>
+	a lv2:Plugin, doap:Project, lv2:PitchPlugin ;
+	doap:name "Pitch Shifter (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "semi_tones" ; lv2:name "Semi Tones" ; lv2:default 7.0 ; lv2:minimum -12.0 ; lv2:maximum 12.0 ; unit:unit unit:semitone12TET ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "cents" ; lv2:name "Cents" ; lv2:default 0.0 ; lv2:minimum -50.0 ; lv2:maximum 50.0 ; unit:unit unit:cent
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 25.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "stereo_link" ; lv2:name "Stereo Link" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Normal" ; rdf:value 0 ] , [ rdfs:label "Invert" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "timing" ; lv2:name "Timing" ; lv2:default 3 ; lv2:minimum 0 ; lv2:maximum 4 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Preset" ; rdf:value 0 ] , [ rdfs:label "Drums" ; rdf:value 1 ] , [ rdfs:label "Speech" ; rdf:value 2 ] , [ rdfs:label "Vocals" ; rdf:value 3 ] , [ rdfs:label "Manual" ; rdf:value 4 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "delay" ; lv2:name "Delay" ; lv2:default 10.0 ; lv2:minimum 5.0 ; lv2:maximum 200.0 ; unit:unit unit:ms
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "crossfade" ; lv2:name "Crossfade" ; lv2:default 1.0 ; lv2:minimum 1.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:vocal-transformer>
+	a lv2:Plugin, doap:Project, lv2:PitchPlugin ;
+	doap:name "Vocal Transformer" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "pitch" ; lv2:name "Pitch" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:semitone12TET
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "formant" ; lv2:name "Formant" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:semitone12TET
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "robotize" ; lv2:name "Robotize" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "pitch_base" ; lv2:name "Pitch Base" ; lv2:default 45.0 ; lv2:minimum 24.0 ; lv2:maximum 84.0 ; unit:unit unit:midiNote ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "latency" ; lv2:name "Latency" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 65536 ; lv2:designation lv2:latency ; lv2:portProperty lv2:reportsLatency, lv2:integer
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:vocal-transformer#mono>
+	a lv2:Plugin, doap:Project, lv2:PitchPlugin ;
+	doap:name "Vocal Transformer (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "pitch" ; lv2:name "Pitch" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:semitone12TET
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "formant" ; lv2:name "Formant" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:semitone12TET
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "robotize" ; lv2:name "Robotize" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "pitch_base" ; lv2:name "Pitch Base" ; lv2:default 45.0 ; lv2:minimum 24.0 ; lv2:maximum 84.0 ; unit:unit unit:midiNote ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "latency" ; lv2:name "Latency" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 65536 ; lv2:designation lv2:latency ; lv2:portProperty lv2:reportsLatency, lv2:integer
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:pitch-correction>
+	a lv2:Plugin, doap:Project, lv2:PitchPlugin ;
+	doap:name "Pitch Correction" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "root_note" ; lv2:name "Root Note" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 11 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "C" ; rdf:value 0 ] , [ rdfs:label "C#" ; rdf:value 1 ] , [ rdfs:label "D" ; rdf:value 2 ] , [ rdfs:label "D#" ; rdf:value 3 ] , [ rdfs:label "E" ; rdf:value 4 ] , [ rdfs:label "F" ; rdf:value 5 ] , [ rdfs:label "F#" ; rdf:value 6 ] , [ rdfs:label "G" ; rdf:value 7 ] , [ rdfs:label "G#" ; rdf:value 8 ] , [ rdfs:label "A" ; rdf:value 9 ] , [ rdfs:label "A#" ; rdf:value 10 ] , [ rdfs:label "B" ; rdf:value 11 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "scale" ; lv2:name "Scale" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 6 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Chromatic" ; rdf:value 0 ] , [ rdfs:label "Major" ; rdf:value 1 ] , [ rdfs:label "Minor" ; rdf:value 2 ] , [ rdfs:label "Harmonic Minor" ; rdf:value 3 ] , [ rdfs:label "Pentatonic Major" ; rdf:value 4 ] , [ rdfs:label "Pentatonic Minor" ; rdf:value 5 ] , [ rdfs:label "Blues" ; rdf:value 6 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "pitch_range" ; lv2:name "Pitch Range" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Normal" ; rdf:value 0 ] , [ rdfs:label "Low" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "response" ; lv2:name "Response" ; lv2:default 122.0 ; lv2:minimum 0.0 ; lv2:maximum 500.0 ; unit:unit unit:ms
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "tolerance" ; lv2:name "Tolerance" ; lv2:default 10.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:cent
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "reference" ; lv2:name "Reference" ; lv2:default 440.0 ; lv2:minimum 415.0 ; lv2:maximum 466.0 ; unit:unit unit:hz
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "detune" ; lv2:name "Detune" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:cent
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "pitch_input" ; lv2:name "Pitch Input" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 1200.0 ; unit:unit unit:hz
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "correction" ; lv2:name "Correction" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:cent
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "latency" ; lv2:name "Latency" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 65536 ; lv2:designation lv2:latency ; lv2:portProperty lv2:reportsLatency, lv2:integer
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 11 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 12 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 13 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:pitch-correction#mono>
+	a lv2:Plugin, doap:Project, lv2:PitchPlugin ;
+	doap:name "Pitch Correction (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "root_note" ; lv2:name "Root Note" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 11 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "C" ; rdf:value 0 ] , [ rdfs:label "C#" ; rdf:value 1 ] , [ rdfs:label "D" ; rdf:value 2 ] , [ rdfs:label "D#" ; rdf:value 3 ] , [ rdfs:label "E" ; rdf:value 4 ] , [ rdfs:label "F" ; rdf:value 5 ] , [ rdfs:label "F#" ; rdf:value 6 ] , [ rdfs:label "G" ; rdf:value 7 ] , [ rdfs:label "G#" ; rdf:value 8 ] , [ rdfs:label "A" ; rdf:value 9 ] , [ rdfs:label "A#" ; rdf:value 10 ] , [ rdfs:label "B" ; rdf:value 11 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "scale" ; lv2:name "Scale" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 6 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Chromatic" ; rdf:value 0 ] , [ rdfs:label "Major" ; rdf:value 1 ] , [ rdfs:label "Minor" ; rdf:value 2 ] , [ rdfs:label "Harmonic Minor" ; rdf:value 3 ] , [ rdfs:label "Pentatonic Major" ; rdf:value 4 ] , [ rdfs:label "Pentatonic Minor" ; rdf:value 5 ] , [ rdfs:label "Blues" ; rdf:value 6 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "pitch_range" ; lv2:name "Pitch Range" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Normal" ; rdf:value 0 ] , [ rdfs:label "Low" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "response" ; lv2:name "Response" ; lv2:default 122.0 ; lv2:minimum 0.0 ; lv2:maximum 500.0 ; unit:unit unit:ms
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "tolerance" ; lv2:name "Tolerance" ; lv2:default 10.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:cent
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "reference" ; lv2:name "Reference" ; lv2:default 440.0 ; lv2:minimum 415.0 ; lv2:maximum 466.0 ; unit:unit unit:hz
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "detune" ; lv2:name "Detune" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:cent
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "pitch_input" ; lv2:name "Pitch Input" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 1200.0 ; unit:unit unit:hz
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "correction" ; lv2:name "Correction" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:cent
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "latency" ; lv2:name "Latency" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 65536 ; lv2:designation lv2:latency ; lv2:portProperty lv2:reportsLatency, lv2:integer
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 11 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .

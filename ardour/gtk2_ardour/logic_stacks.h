@@ -53,6 +53,9 @@ void convert (Editor&, std::shared_ptr<ARDOUR::Route>);
 void add (std::shared_ptr<ARDOUR::Route> stack, std::shared_ptr<ARDOUR::Route>);
 void remove (std::shared_ptr<ARDOUR::Route>);
 
+/** @p from plays only into @p to */
+void route_into (std::shared_ptr<ARDOUR::Route> from, std::shared_ptr<ARDOUR::Route> to);
+
 /** the VCAs follow the controls of the folders */
 void poll (ARDOUR::Session&);
 

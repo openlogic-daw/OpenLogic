@@ -145,6 +145,10 @@ effect_name (std::string n)
 			return "Channel EQ";
 		}
 	}
+	const std::string mono (" (Mono)");
+	if (n.size () > mono.size () && n.compare (n.size () - mono.size (), mono.size (), mono) == 0) {
+		n.erase (n.size () - mono.size ());
+	}
 	return n;
 }
 

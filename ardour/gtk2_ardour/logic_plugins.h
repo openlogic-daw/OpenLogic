@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -23,7 +24,9 @@
 namespace ARDOUR {
 	class AutomationControl;
 	class PlugInsertBase;
+	class Plugin;
 	class PluginInsert;
+	class Session;
 }
 
 namespace Logic {
@@ -104,10 +107,21 @@ private:
 	class Eq;
 
 	static Face*       channel_eq (std::shared_ptr<ARDOUR::PlugInsertBase>);
+	static Face*       knobs (std::shared_ptr<ARDOUR::PlugInsertBase>);
 	static std::string value_text (Control);
 
 	Face*            _face;
 	sigc::connection _timer;
 };
+
+/** The effects by families, as in the Audio FX menu of Logic. @p insert has the
+ * unique id of the chosen one, the one for two channels */
+void effects_menu (Gtk::Menu&, std::function<void (std::string const&)> insert);
+/** as in the MIDI FX menu of Logic */
+void midi_effects_menu (Gtk::Menu&, std::function<void (std::string const&)> insert);
+/** @param id what one of the menus has given
+ * @param mono there is only one channel
+ * @return 0 if it is not installed */
+std::shared_ptr<ARDOUR::Plugin> load_effect (ARDOUR::Session&, std::string const& id, bool mono);
 
 } // namespace Logic

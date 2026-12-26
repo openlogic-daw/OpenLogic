@@ -130,8 +130,7 @@ vca_of (std::shared_ptr<Route> r)
 	return n.empty () ? std::shared_ptr<VCA> () : r->session ().vca_manager ().vca_by_number (atoi (n.c_str ()));
 }
 
-/** @p from plays where the outputs of @p to go, or into @p to */
-static void
+void
 route_into (std::shared_ptr<Route> from, std::shared_ptr<Route> to)
 {
 	std::shared_ptr<IO> out = from->output (), in = to->input ();

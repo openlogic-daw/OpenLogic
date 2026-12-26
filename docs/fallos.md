@@ -27,11 +27,18 @@ Encontrados el 25-12-2026 probando la última compilación (18:50). **Todos tien
 ## Menores
 6. Faltan Settings y Key Commands en los menús (el nombre OpenLogic ya no está en la barra). Alt K y Ctrl , tampoco abren nada.
 7. Menú contextual de una zona vacía de pista: es el de Ardour (Play, Select, Nudge).
-8. Menú de Audio FX: es el de Ardour (Favorites, By Popularity, By Creator).
+8. Menú de Audio FX: era el de Ardour. Cambiado por el de familias de Logic, sin compilar ni probar.
 9. Diálogos de Ardour con ventana de Windows: salir, recuperar tras un cierre y teclado virtual, que además tapa las pistas.
 10. Smart Controls dice "Insert a plug-in to control it here" aunque hay instrumento y EQ.
 11. Regiones grabadas con nombres como "Take6_Inst 1-4.1".
 12. Otras teclas sueltas heredadas de Ardour que hacen cosas ocultas (leído en `ardour.keys.in`, sin probar): 0 y 9 cambian el tempo, 1 el modo de edición, 2 el punto de edición, 8 el punch, J recorta.
+
+## Encontrados leyendo el código (26-12-2026)
+Corregidos sin compilar ni probar.
+- **Efectos después del fader:** un efecto insertado desde un canal iba al final de la cadena, detrás del fader. Ahora entra antes del fader y de los envíos `Pre Fader` (`logic_strip_edit.cc`, `plugin_menu`).
+- **`Move Up` / `Move Down`:** pasaban al motor también los procesadores ocultos (medidor, salida), que `Route::apply_processor_order` no admite. Ahora solo van los visibles.
+- **Cambiar un envío de bus** perdía su nivel.
+- **Doble clic en un fader o en un envío:** dejaba el control tocado, y en modo Touch seguía escribiendo automatización.
 
 ## Sin probar
 Botón Level Overview (apagar y encender), rebote en Browser y loops, brillo al pulsar, soltar archivos desde el Explorador real (se probó con un programa propio que usa el mismo mecanismo de Windows) y plug-ins VST en esta compilación.

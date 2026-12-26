@@ -1,0 +1,537 @@
+@prefix atom:  <http://lv2plug.in/ns/ext/atom#> .
+@prefix doap:  <http://usefulinc.com/ns/doap#> .
+@prefix foaf:  <http://xmlns.com/foaf/0.1/> .
+@prefix lv2:   <http://lv2plug.in/ns/lv2core#> .
+@prefix pprop: <http://lv2plug.in/ns/ext/port-props#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix state: <http://lv2plug.in/ns/ext/state#> .
+@prefix time:  <http://lv2plug.in/ns/ext/time#> .
+@prefix unit:  <http://lv2plug.in/ns/extensions/units#> .
+@prefix urid:  <http://lv2plug.in/ns/ext/urid#> .
+
+<https://github.com/zuih01/OpenLogic>
+	a foaf:Project ;
+	foaf:name "OpenLogic" .
+
+<urn:openlogic:bitcrusher>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Bitcrusher" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "mode" ; lv2:name "Mode" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Fold" ; rdf:value 0 ] , [ rdfs:label "Clip" ; rdf:value 1 ] , [ rdfs:label "Wrap" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 3.0 ; lv2:minimum 0.0 ; lv2:maximum 50.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "resolution" ; lv2:name "Resolution" ; lv2:default 8.0 ; lv2:minimum 1.0 ; lv2:maximum 24.0 ; unit:unit unit:bit ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "downsampling" ; lv2:name "Downsampling" ; lv2:default 1.0 ; lv2:minimum 1.0 ; lv2:maximum 40.0 ; unit:unit [ rdfs:label "times" ; unit:symbol "x" ; unit:render "%fx" ] ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "clip_level" ; lv2:name "Clip Level" ; lv2:default 0.0 ; lv2:minimum -40.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:bitcrusher#mono>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Bitcrusher (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "mode" ; lv2:name "Mode" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Fold" ; rdf:value 0 ] , [ rdfs:label "Clip" ; rdf:value 1 ] , [ rdfs:label "Wrap" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 3.0 ; lv2:minimum 0.0 ; lv2:maximum 50.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "resolution" ; lv2:name "Resolution" ; lv2:default 8.0 ; lv2:minimum 1.0 ; lv2:maximum 24.0 ; unit:unit unit:bit ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "downsampling" ; lv2:name "Downsampling" ; lv2:default 1.0 ; lv2:minimum 1.0 ; lv2:maximum 40.0 ; unit:unit [ rdfs:label "times" ; unit:symbol "x" ; unit:render "%fx" ] ; lv2:portProperty lv2:integer
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "clip_level" ; lv2:name "Clip Level" ; lv2:default 0.0 ; lv2:minimum -40.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:chromaglow>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "ChromaGlow" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "model" ; lv2:name "Model" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 4 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Retro Tube" ; rdf:value 0 ] , [ rdfs:label "Modern Tube" ; rdf:value 1 ] , [ rdfs:label "Magnetic" ; rdf:value 2 ] , [ rdfs:label "Squeeze" ; rdf:value 3 ] , [ rdfs:label "Analog Preamp" ; rdf:value 4 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "style" ; lv2:name "Style" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Clean" ; rdf:value 0 ] , [ rdfs:label "Colorful" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "bypass_below" ; lv2:name "Bypass Below" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "bypass_frequency" ; lv2:name "Bypass Frequency" ; lv2:default 120.0 ; lv2:minimum 20.0 ; lv2:maximum 1000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "level_in" ; lv2:name "Level In" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "level_out" ; lv2:name "Level Out" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "low_cut" ; lv2:name "Low Cut" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "low_cut_frequency" ; lv2:name "Low Cut Frequency" ; lv2:default 500.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "low_cut_resonance" ; lv2:name "Low Cut Resonance" ; lv2:default 0.71 ; lv2:minimum 0.1 ; lv2:maximum 10.0 ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "low_cut_position" ; lv2:name "Low Cut Position" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Pre" ; rdf:value 0 ] , [ rdfs:label "Post" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "high_cut" ; lv2:name "High Cut" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "high_cut_frequency" ; lv2:name "High Cut Frequency" ; lv2:default 4000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "high_cut_resonance" ; lv2:name "High Cut Resonance" ; lv2:default 0.71 ; lv2:minimum 0.1 ; lv2:maximum 10.0 ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "high_cut_position" ; lv2:name "High Cut Position" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Pre" ; rdf:value 0 ] , [ rdfs:label "Post" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 16 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 17 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 18 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 19 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:chromaglow#mono>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "ChromaGlow (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "model" ; lv2:name "Model" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 4 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Retro Tube" ; rdf:value 0 ] , [ rdfs:label "Modern Tube" ; rdf:value 1 ] , [ rdfs:label "Magnetic" ; rdf:value 2 ] , [ rdfs:label "Squeeze" ; rdf:value 3 ] , [ rdfs:label "Analog Preamp" ; rdf:value 4 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "style" ; lv2:name "Style" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Clean" ; rdf:value 0 ] , [ rdfs:label "Colorful" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "bypass_below" ; lv2:name "Bypass Below" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "bypass_frequency" ; lv2:name "Bypass Frequency" ; lv2:default 120.0 ; lv2:minimum 20.0 ; lv2:maximum 1000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "level_in" ; lv2:name "Level In" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "level_out" ; lv2:name "Level Out" ; lv2:default 0.0 ; lv2:minimum -24.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "low_cut" ; lv2:name "Low Cut" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "low_cut_frequency" ; lv2:name "Low Cut Frequency" ; lv2:default 500.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "low_cut_resonance" ; lv2:name "Low Cut Resonance" ; lv2:default 0.71 ; lv2:minimum 0.1 ; lv2:maximum 10.0 ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "low_cut_position" ; lv2:name "Low Cut Position" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Pre" ; rdf:value 0 ] , [ rdfs:label "Post" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "high_cut" ; lv2:name "High Cut" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "high_cut_frequency" ; lv2:name "High Cut Frequency" ; lv2:default 4000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "high_cut_resonance" ; lv2:name "High Cut Resonance" ; lv2:default 0.71 ; lv2:minimum 0.1 ; lv2:maximum 10.0 ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "high_cut_position" ; lv2:name "High Cut Position" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Pre" ; rdf:value 0 ] , [ rdfs:label "Post" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 16 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 17 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:clip-distortion>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Clip Distortion" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "input_gain" ; lv2:name "Input Gain" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 30.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 6.0 ; lv2:minimum 0.0 ; lv2:maximum 50.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "tone" ; lv2:name "Tone" ; lv2:default 730.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "clip_filter" ; lv2:name "Clip Filter" ; lv2:default 2000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "symmetry" ; lv2:name "Symmetry" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 50.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "lp_filter" ; lv2:name "LP Filter" ; lv2:default 730.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "high_shelving" ; lv2:name "High Shelving" ; lv2:default 3100.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "high_shelving_gain" ; lv2:name "High Shelving Gain" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 30.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "output_gain" ; lv2:name "Output Gain" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 30.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 11 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 12 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 13 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:clip-distortion#mono>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Clip Distortion (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "input_gain" ; lv2:name "Input Gain" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 30.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 6.0 ; lv2:minimum 0.0 ; lv2:maximum 50.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "tone" ; lv2:name "Tone" ; lv2:default 730.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "clip_filter" ; lv2:name "Clip Filter" ; lv2:default 2000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "symmetry" ; lv2:name "Symmetry" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 50.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "lp_filter" ; lv2:name "LP Filter" ; lv2:default 730.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "high_shelving" ; lv2:name "High Shelving" ; lv2:default 3100.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "high_shelving_gain" ; lv2:name "High Shelving Gain" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 30.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "output_gain" ; lv2:name "Output Gain" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 30.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 11 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:distortion>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Distortion" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 6.0 ; lv2:minimum 0.0 ; lv2:maximum 50.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "output" ; lv2:name "Output" ; lv2:default 0.0 ; lv2:minimum -40.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "tone" ; lv2:name "Tone" ; lv2:default 980.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "level_compensation" ; lv2:name "Level Compensation" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:distortion#mono>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Distortion (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 6.0 ; lv2:minimum 0.0 ; lv2:maximum 50.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "output" ; lv2:name "Output" ; lv2:default 0.0 ; lv2:minimum -40.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "tone" ; lv2:name "Tone" ; lv2:default 980.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "level_compensation" ; lv2:name "Level Compensation" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:distortion-ii>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Distortion II" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "pre_gain" ; lv2:name "Pre Gain" ; lv2:default 0.0 ; lv2:minimum -20.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 30.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "tone" ; lv2:name "Tone" ; lv2:default 50.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "type" ; lv2:name "Type" ; lv2:default 2 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Growl" ; rdf:value 0 ] , [ rdfs:label "Bity" ; rdf:value 1 ] , [ rdfs:label "Nasty" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:distortion-ii#mono>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Distortion II (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "pre_gain" ; lv2:name "Pre Gain" ; lv2:default 0.0 ; lv2:minimum -20.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 30.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "tone" ; lv2:name "Tone" ; lv2:default 50.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "type" ; lv2:name "Type" ; lv2:default 2 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Growl" ; rdf:value 0 ] , [ rdfs:label "Bity" ; rdf:value 1 ] , [ rdfs:label "Nasty" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:overdrive>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Overdrive" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 6.0 ; lv2:minimum 0.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "output" ; lv2:name "Output" ; lv2:default 0.0 ; lv2:minimum -40.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "tone" ; lv2:name "Tone" ; lv2:default 980.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "level_compensation" ; lv2:name "Level Compensation" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:overdrive#mono>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Overdrive (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:default 6.0 ; lv2:minimum 0.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "output" ; lv2:name "Output" ; lv2:default 0.0 ; lv2:minimum -40.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "tone" ; lv2:name "Tone" ; lv2:default 980.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "level_compensation" ; lv2:name "Level Compensation" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:phase-distortion>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Phase Distortion" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "monitor" ; lv2:name "Monitor" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "cutoff" ; lv2:name "Cutoff" ; lv2:default 4200.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "resonance" ; lv2:name "Resonance" ; lv2:default 50.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "intensity" ; lv2:name "Intensity" ; lv2:default 60.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "phase_reverse" ; lv2:name "Phase Reverse" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "delay" ; lv2:name "Delay" ; lv2:default 30.3 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 40.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:phase-distortion#mono>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Phase Distortion (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "monitor" ; lv2:name "Monitor" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "cutoff" ; lv2:name "Cutoff" ; lv2:default 4200.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "resonance" ; lv2:name "Resonance" ; lv2:default 50.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "intensity" ; lv2:name "Intensity" ; lv2:default 60.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "phase_reverse" ; lv2:name "Phase Reverse" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "delay" ; lv2:name "Delay" ; lv2:default 30.3 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "mix" ; lv2:name "Mix" ; lv2:default 40.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:exciter>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Exciter" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "frequency" ; lv2:name "Frequency" ; lv2:default 2000.0 ; lv2:minimum 1000.0 ; lv2:maximum 10000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "dry_signal" ; lv2:name "Dry Signal" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "harmonics" ; lv2:name "Harmonics" ; lv2:default 10.6 ; lv2:minimum 0.0 ; lv2:maximum 200.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "color" ; lv2:name "Color" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Color 1" ; rdf:value 0 ] , [ rdfs:label "Color 2" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:exciter#mono>
+	a lv2:Plugin, doap:Project, lv2:DistortionPlugin ;
+	doap:name "Exciter (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "frequency" ; lv2:name "Frequency" ; lv2:default 2000.0 ; lv2:minimum 1000.0 ; lv2:maximum 10000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "dry_signal" ; lv2:name "Dry Signal" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "harmonics" ; lv2:name "Harmonics" ; lv2:default 10.6 ; lv2:minimum 0.0 ; lv2:maximum 200.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "color" ; lv2:name "Color" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Color 1" ; rdf:value 0 ] , [ rdfs:label "Color 2" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:subbass>
+	a lv2:Plugin, doap:Project, lv2:PitchPlugin ;
+	doap:name "SubBass" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "high_ratio" ; lv2:name "High Ratio" ; lv2:default 2.0 ; lv2:minimum 2.0 ; lv2:maximum 8.0 ; unit:unit [ rdfs:label "ratio" ; unit:symbol ":1" ; unit:render "%f:1" ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "high_center" ; lv2:name "High Center" ; lv2:default 130.0 ; lv2:minimum 20.0 ; lv2:maximum 500.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "high_bandwidth" ; lv2:name "High Bandwidth" ; lv2:default 0.26 ; lv2:minimum 0.05 ; lv2:maximum 2.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "low_ratio" ; lv2:name "Low Ratio" ; lv2:default 2.0 ; lv2:minimum 2.0 ; lv2:maximum 8.0 ; unit:unit [ rdfs:label "ratio" ; unit:symbol ":1" ; unit:render "%f:1" ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "low_center" ; lv2:name "Low Center" ; lv2:default 100.0 ; lv2:minimum 20.0 ; lv2:maximum 500.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "low_bandwidth" ; lv2:name "Low Bandwidth" ; lv2:default 0.33 ; lv2:minimum 0.05 ; lv2:maximum 2.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "freq_mix" ; lv2:name "Freq Mix" ; lv2:default 57.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "dry" ; lv2:name "Dry" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "wet" ; lv2:name "Wet" ; lv2:default 110.0 ; lv2:minimum 0.0 ; lv2:maximum 200.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 11 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 12 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:subbass#mono>
+	a lv2:Plugin, doap:Project, lv2:PitchPlugin ;
+	doap:name "SubBass (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "high_ratio" ; lv2:name "High Ratio" ; lv2:default 2.0 ; lv2:minimum 2.0 ; lv2:maximum 8.0 ; unit:unit [ rdfs:label "ratio" ; unit:symbol ":1" ; unit:render "%f:1" ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "high_center" ; lv2:name "High Center" ; lv2:default 130.0 ; lv2:minimum 20.0 ; lv2:maximum 500.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "high_bandwidth" ; lv2:name "High Bandwidth" ; lv2:default 0.26 ; lv2:minimum 0.05 ; lv2:maximum 2.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "low_ratio" ; lv2:name "Low Ratio" ; lv2:default 2.0 ; lv2:minimum 2.0 ; lv2:maximum 8.0 ; unit:unit [ rdfs:label "ratio" ; unit:symbol ":1" ; unit:render "%f:1" ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "low_center" ; lv2:name "Low Center" ; lv2:default 100.0 ; lv2:minimum 20.0 ; lv2:maximum 500.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "low_bandwidth" ; lv2:name "Low Bandwidth" ; lv2:default 0.33 ; lv2:minimum 0.05 ; lv2:maximum 2.0 ; unit:unit unit:oct
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "freq_mix" ; lv2:name "Freq Mix" ; lv2:default 57.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "dry" ; lv2:name "Dry" ; lv2:default 100.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "wet" ; lv2:name "Wet" ; lv2:default 110.0 ; lv2:minimum 0.0 ; lv2:maximum 200.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .

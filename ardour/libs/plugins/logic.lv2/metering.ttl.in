@@ -1,0 +1,349 @@
+@prefix atom:  <http://lv2plug.in/ns/ext/atom#> .
+@prefix doap:  <http://usefulinc.com/ns/doap#> .
+@prefix foaf:  <http://xmlns.com/foaf/0.1/> .
+@prefix lv2:   <http://lv2plug.in/ns/lv2core#> .
+@prefix pprop: <http://lv2plug.in/ns/ext/port-props#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix state: <http://lv2plug.in/ns/ext/state#> .
+@prefix time:  <http://lv2plug.in/ns/ext/time#> .
+@prefix unit:  <http://lv2plug.in/ns/extensions/units#> .
+@prefix urid:  <http://lv2plug.in/ns/ext/urid#> .
+
+<https://github.com/zuih01/OpenLogic>
+	a foaf:Project ;
+	foaf:name "OpenLogic" .
+
+<urn:openlogic:correlation-meter>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "Correlation Meter" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "correlation" ; lv2:name "Correlation" ; lv2:default 0.0 ; lv2:minimum -1.0 ; lv2:maximum 1.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "balance" ; lv2:name "Balance" ; lv2:default 0.0 ; lv2:minimum -20.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 2 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 3 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:correlation-meter#mono>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "Correlation Meter (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "correlation" ; lv2:name "Correlation" ; lv2:default 0.0 ; lv2:minimum -1.0 ; lv2:maximum 1.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "balance" ; lv2:name "Balance" ; lv2:default 0.0 ; lv2:minimum -20.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 2 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 3 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:level-meter>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "Level Meter" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "level" ; lv2:name "Level" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Peak" ; rdf:value 0 ] , [ rdfs:label "RMS" ; rdf:value 1 ] , [ rdfs:label "Peak & RMS" ; rdf:value 2 ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "left" ; lv2:name "Left" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "right" ; lv2:name "Right" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "highest" ; lv2:name "Highest" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:level-meter#mono>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "Level Meter (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "level" ; lv2:name "Level" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Peak" ; rdf:value 0 ] , [ rdfs:label "RMS" ; rdf:value 1 ] , [ rdfs:label "Peak & RMS" ; rdf:value 2 ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "left" ; lv2:name "Left" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "right" ; lv2:name "Right" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "highest" ; lv2:name "Highest" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:loudness-meter>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "Loudness Meter" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "start" ; lv2:name "Start" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "reset" ; lv2:name "Reset" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "momentary" ; lv2:name "Momentary" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit [ rdfs:label "LUFS" ; unit:symbol "LUFS" ; unit:render "%f LUFS" ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "short_term" ; lv2:name "Short-term" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit [ rdfs:label "LUFS" ; unit:symbol "LUFS" ; unit:render "%f LUFS" ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "integrated" ; lv2:name "Integrated" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit [ rdfs:label "LUFS" ; unit:symbol "LUFS" ; unit:render "%f LUFS" ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "lu_range" ; lv2:name "LU Range" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 30.0 ; unit:unit [ rdfs:label "LU" ; unit:symbol "LU" ; unit:render "%f LU" ]
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:loudness-meter#mono>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "Loudness Meter (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "start" ; lv2:name "Start" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "reset" ; lv2:name "Reset" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "momentary" ; lv2:name "Momentary" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit [ rdfs:label "LUFS" ; unit:symbol "LUFS" ; unit:render "%f LUFS" ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "short_term" ; lv2:name "Short-term" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit [ rdfs:label "LUFS" ; unit:symbol "LUFS" ; unit:render "%f LUFS" ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "integrated" ; lv2:name "Integrated" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit [ rdfs:label "LUFS" ; unit:symbol "LUFS" ; unit:render "%f LUFS" ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "lu_range" ; lv2:name "LU Range" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 30.0 ; unit:unit [ rdfs:label "LU" ; unit:symbol "LU" ; unit:render "%f LU" ]
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:tuner>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "Tuner" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "reference" ; lv2:name "Reference" ; lv2:default 440.0 ; lv2:minimum 415.0 ; lv2:maximum 466.0 ; unit:unit unit:hz
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "tuning" ; lv2:name "Tuning" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:cent
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "mute" ; lv2:name "Mute" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "note_number" ; lv2:name "Note Number" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 127.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "cents" ; lv2:name "Cents" ; lv2:default 0.0 ; lv2:minimum -50.0 ; lv2:maximum 50.0 ; unit:unit unit:cent
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "frequency_now" ; lv2:name "Frequency Now" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 2000.0 ; unit:unit unit:hz
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:tuner#mono>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "Tuner (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "reference" ; lv2:name "Reference" ; lv2:default 440.0 ; lv2:minimum 415.0 ; lv2:maximum 466.0 ; unit:unit unit:hz
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "tuning" ; lv2:name "Tuning" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:cent
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "mute" ; lv2:name "Mute" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "note_number" ; lv2:name "Note Number" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 127.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "cents" ; lv2:name "Cents" ; lv2:default 0.0 ; lv2:minimum -50.0 ; lv2:maximum 50.0 ; unit:unit unit:cent
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "frequency_now" ; lv2:name "Frequency Now" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 2000.0 ; unit:unit unit:hz
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:bpm-counter>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "BPM Counter" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "reset" ; lv2:name "Reset" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "bpm" ; lv2:name "BPM" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 240.0
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 2 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 3 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:bpm-counter#mono>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "BPM Counter (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "reset" ; lv2:name "Reset" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "bpm" ; lv2:name "BPM" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 240.0
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 2 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 3 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:multimeter>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "MultiMeter" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "detection" ; lv2:name "Detection" ; lv2:default 3 ; lv2:minimum 0 ; lv2:maximum 3 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Left" ; rdf:value 0 ] , [ rdfs:label "Right" ; rdf:value 1 ] , [ rdfs:label "LRmax" ; rdf:value 2 ] , [ rdfs:label "Mono" ; rdf:value 3 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "mode" ; lv2:name "Mode" ; lv2:default 2 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "RMS Slow" ; rdf:value 0 ] , [ rdfs:label "RMS Fast" ; rdf:value 1 ] , [ rdfs:label "Peak" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "return_rate" ; lv2:name "Return Rate" ; lv2:default 11.8 ; lv2:minimum 1.0 ; lv2:maximum 60.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "reset" ; lv2:name "Reset" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "f31_hz" ; lv2:name "31 Hz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "f63_hz" ; lv2:name "63 Hz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "f125_hz" ; lv2:name "125 Hz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "f250_hz" ; lv2:name "250 Hz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "f500_hz" ; lv2:name "500 Hz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "f1_khz" ; lv2:name "1 kHz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "f2_khz" ; lv2:name "2 kHz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "f4_khz" ; lv2:name "4 kHz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "f8_khz" ; lv2:name "8 kHz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "f16_khz" ; lv2:name "16 kHz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "left" ; lv2:name "Left" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "right" ; lv2:name "Right" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "lu_s" ; lv2:name "LU-S" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 0.0 ; unit:unit [ rdfs:label "LUFS" ; unit:symbol "LUFS" ; unit:render "%f LUFS" ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "lu_i" ; lv2:name "LU-I" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 0.0 ; unit:unit [ rdfs:label "LUFS" ; unit:symbol "LUFS" ; unit:render "%f LUFS" ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "correlation" ; lv2:name "Correlation" ; lv2:default 0.0 ; lv2:minimum -1.0 ; lv2:maximum 1.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 19 ; lv2:symbol "balance" ; lv2:name "Balance" ; lv2:default 0.0 ; lv2:minimum -20.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 20 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 21 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 22 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 23 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:multimeter#mono>
+	a lv2:Plugin, doap:Project, lv2:AnalyserPlugin ;
+	doap:name "MultiMeter (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "detection" ; lv2:name "Detection" ; lv2:default 3 ; lv2:minimum 0 ; lv2:maximum 3 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Left" ; rdf:value 0 ] , [ rdfs:label "Right" ; rdf:value 1 ] , [ rdfs:label "LRmax" ; rdf:value 2 ] , [ rdfs:label "Mono" ; rdf:value 3 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "mode" ; lv2:name "Mode" ; lv2:default 2 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "RMS Slow" ; rdf:value 0 ] , [ rdfs:label "RMS Fast" ; rdf:value 1 ] , [ rdfs:label "Peak" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "return_rate" ; lv2:name "Return Rate" ; lv2:default 11.8 ; lv2:minimum 1.0 ; lv2:maximum 60.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "reset" ; lv2:name "Reset" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "f31_hz" ; lv2:name "31 Hz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "f63_hz" ; lv2:name "63 Hz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "f125_hz" ; lv2:name "125 Hz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "f250_hz" ; lv2:name "250 Hz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "f500_hz" ; lv2:name "500 Hz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "f1_khz" ; lv2:name "1 kHz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "f2_khz" ; lv2:name "2 kHz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "f4_khz" ; lv2:name "4 kHz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "f8_khz" ; lv2:name "8 kHz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "f16_khz" ; lv2:name "16 kHz" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "left" ; lv2:name "Left" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "right" ; lv2:name "Right" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "lu_s" ; lv2:name "LU-S" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 0.0 ; unit:unit [ rdfs:label "LUFS" ; unit:symbol "LUFS" ; unit:render "%f LUFS" ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "lu_i" ; lv2:name "LU-I" ; lv2:default 0.0 ; lv2:minimum -60.0 ; lv2:maximum 0.0 ; unit:unit [ rdfs:label "LUFS" ; unit:symbol "LUFS" ; unit:render "%f LUFS" ]
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "correlation" ; lv2:name "Correlation" ; lv2:default 0.0 ; lv2:minimum -1.0 ; lv2:maximum 1.0
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 19 ; lv2:symbol "balance" ; lv2:name "Balance" ; lv2:default 0.0 ; lv2:minimum -20.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 20 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 21 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
