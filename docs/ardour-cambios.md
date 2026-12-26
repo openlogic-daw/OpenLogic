@@ -159,7 +159,29 @@ Los 103 efectos de `ardour/libs/plugins/logic.lv2`, un paquete LV2 propio. Los p
 | Beat Breaker | sin gráfica ni curvas; los patrones son nuestros, con los nombres de Logic |
 | Remix FX | mandos en vez de pads; algunos valores iniciales cambian para que se oiga algo al encender |
 
-**No están:** Binaural Post-Processing (no se pudieron leer sus opciones), I/O (Ardour ya tiene `Insert`), Auto Sampler (es un muestreador, no un efecto) y los efectos MIDI.
+**No están:** Binaural Post-Processing (no se pudieron leer sus opciones), I/O (Ardour ya tiene `Insert`) ni Auto Sampler (es un muestreador, no un efecto).
+
+## Efectos MIDI (26-12-2026, sin compilar)
+Los nueve del menú `MIDI FX` de Logic. Ocho son plug-ins LV2 (`ardour/libs/plugins/logic_midi.lv2`); el Scripter es un guion Lua (`ardour/share/scripts/logic_scripter.lua`). Los parámetros salen de `logic-pro-reference/06-efectos-midi.md`; el código es nuestro.
+- **Qué se comprobó:** los ocho LV2, pasados a JavaScript: ritmo exacto a una o dos muestras, sin deriva en 30 s, ninguna nota colgada con notas y mandos al azar. Además, otra lectura completa del código, sin fallos de compilación a la vista. **Qué no:** que compile, que Ardour lo cargue, las ventanas, ni el Scripter, que no se ha ejecutado nunca.
+- **Fila MIDI FX:** encima de Input, en verde, en las pistas de instrumento y MIDI. Clic en el hueco para el menú; en el efecto, para su ventana; Alt-clic lo apaga; clic derecho, mover o quitar. Siempre van delante del instrumento. Sin pistas de instrumento, la fila no aparece.
+- **Archivos:** `midi.h` (base: notas que suenan, notas programadas, escalas, valores de nota), `arpeggiator.cc`, `chords.cc`, `events.cc` (Modifier, Note Repeater, Randomizer, Transposer, Velocity Processor), `modulator.cc` y `plugin.cc` (LV2).
+- **Añadir o cambiar un control:** en `ports.h` y en `midi.ttl.in`, en el mismo orden, y en las filas de `rows_of ()` (`logic_effects.cc`).
+- **Notas colgadas:** cada tecla recuerda qué nota hizo sonar, así que mover un mando con ella pulsada no la deja sonando. Al apagar el efecto, él mismo termina sus notas.
+- **Posición de la canción:** Ardour la envía casi en cada ciclo y redondeada, así que los efectos llevan su propia cuenta y solo saltan si la diferencia pasa de 0,01 negras. Vale también para los de audio (`logic.lv2/plugin.cc`).
+- **Arpeggiator:** con `Input Snap: Link to Rate` y la canción en marcha, los pasos caen en la rejilla de la canción; una nota hasta 15 ms tarde aún entra en su paso. Parado, empieza con la primera nota.
+- **Chord Trigger:** 1) `Learn`; 2) la tecla que disparará; 3) las notas del acorde (repetir una la quita); 4) apagar `Learn`. Los acordes se guardan con la sesión.
+- **Scripter:** para escribir uno propio, copiar el archivo a la carpeta `scripts` de la configuración con otro nombre dentro (`name`). Sale en `Other Plug-ins…`.
+
+| Efecto | Diferencia con Logic |
+|---|---|
+| Arpeggiator | Las variaciones 2 a 4 y las cinco teclas del Remote Range (Latch, Delete Last, Clear, Silent Capture, Play) son definiciones nuestras. Sin patrones guardados, Grid Capture, arrastrar MIDI ni Lock As Played Order |
+| Scripter | Lua, no JavaScript: los guiones de Logic no sirven tal cual. Sin editor propio. No deja pasar mensajes de 64 bytes o más (SysEx largos), por un límite de Ardour |
+| Modulator | `To` sin Learn MIDI ni parámetros de otros plug-ins; sin osciloscopios, solo dos medidores |
+| Modifier, Randomizer | Sin el evento Tuning |
+| Velocity Processor | Los límites iniciales de Range (1–127) son estimados |
+| Chord Trigger | Doce notas por acorde como mucho |
+| Todos | Mandos en vez de sus gráficos; los que cambian las notas enseñan un teclado con las que suenan. Sin `Record MIDI to Track Here` |
 
 ## Diferencias con Logic
 - Choose a Project: sin `Sound Library` (no hay biblioteca); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.
