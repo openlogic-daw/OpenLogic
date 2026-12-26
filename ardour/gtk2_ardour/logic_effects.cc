@@ -46,15 +46,16 @@ static std::vector<Family> const&
 families ()
 {
 	static const std::vector<Family> all = {
-		{ N_("Amps and Pedals"), { { "Amp Designer", "amp-designer" }, { "Bass Amp Designer", "bass-amp-designer" } } },
+		{ N_("Amps and Pedals"), { { "Amp Designer", "amp-designer" }, { "Bass Amp Designer", "bass-amp-designer" }, { "Pedalboard", "pedalboard" } } },
 		{ N_("Delay"), { { "Delay Designer", "delay-designer" }, { "Echo", "echo" }, { "Sample Delay", "sample-delay" }, { "Stereo Delay", "stereo-delay" }, { "Tape Delay", "tape-delay" } } },
 		{ N_("Distortion"), { { "Bitcrusher", "bitcrusher" }, { "ChromaGlow", "chromaglow" }, { "Clip Distortion", "clip-distortion" }, { "Distortion", "distortion" }, { "Distortion II", "distortion-ii" }, { "Overdrive", "overdrive" }, { "Phase Distortion", "phase-distortion" } } },
 		{ N_("Dynamics"), { { "Adaptive Limiter", "adaptive-limiter" }, { "Compressor", "compressor" }, { "DeEsser 2", "deesser-2" }, { "Enveloper", "enveloper" }, { "Expander", "expander" }, { "Limiter", "limiter" }, { "Multipressor", "multipressor" }, { "Noise Gate", "noise-gate" } } },
-		{ N_("EQ"), { { "Channel EQ", "urn:ardour:a-eq" }, { "Linear Phase EQ", "linear-phase-eq" }, { "Single Band EQ", "single-band-eq" }, { "Vintage Console EQ", "vintage-console-eq" }, { "Vintage Graphic EQ", "vintage-graphic-eq" }, { "Vintage Tube EQ", "vintage-tube-eq" } } },
+		{ N_("EQ"), { { "Channel EQ", "urn:ardour:a-eq" }, { "Linear Phase EQ", "linear-phase-eq" }, { "Match EQ", "match-eq" }, { "Single Band EQ", "single-band-eq" }, { "Vintage Console EQ", "vintage-console-eq" }, { "Vintage Graphic EQ", "vintage-graphic-eq" }, { "Vintage Tube EQ", "vintage-tube-eq" } } },
 		{ N_("Filter"), { { "AutoFilter", "autofilter" }, { "EVOC 20 Filterbank", "evoc-20-filterbank" }, { "EVOC 20 TrackOscillator", "evoc-20-trackoscillator" }, { "Fuzz-Wah", "fuzz-wah" }, { "Spectral Gate", "spectral-gate" } } },
 		{ N_("Imaging"), { { "Direction Mixer", "direction-mixer" }, { "Stereo Spread", "stereo-spread" } } },
-		{ N_("Metering"), { { "BPM Counter", "bpm-counter" }, { "Correlation Meter", "correlation-meter" }, { "Level Meter", "level-meter" }, { "Loudness Meter", "loudness-meter" }, { "Tuner", "tuner" } } },
+		{ N_("Metering"), { { "BPM Counter", "bpm-counter" }, { "Correlation Meter", "correlation-meter" }, { "Level Meter", "level-meter" }, { "Loudness Meter", "loudness-meter" }, { "MultiMeter", "multimeter" }, { "Tuner", "tuner" } } },
 		{ N_("Modulation"), { { "Chorus", "chorus" }, { "Ensemble", "ensemble" }, { "Flanger", "flanger" }, { "Microphaser", "microphaser" }, { "Modulation Delay", "modulation-delay" }, { "Phaser", "phaser" }, { "Ringshifter", "ringshifter" }, { "Rotor Cabinet", "rotor-cabinet" }, { "Scanner Vibrato", "scanner-vibrato" }, { "Spreader", "spreader" }, { "Tremolo", "tremolo" } } },
+		{ N_("Multi Effects"), { { "Beat Breaker", "beat-breaker" }, { "Phat FX", "phat-fx" }, { "Remix FX", "remix-fx" }, { "Step FX", "step-fx" } } },
 		{ N_("Pitch"), { { "Pitch Correction", "pitch-correction" }, { "Pitch Shifter", "pitch-shifter" }, { "Vocal Transformer", "vocal-transformer" } } },
 		{ N_("Reverb"), { { "ChromaVerb", "chromaverb" }, { "EnVerb", "enverb" }, { "SilverVerb", "silververb" }, { "Space Designer", "space-designer" } } },
 		{ N_("Specialized"), { { "Exciter", "exciter" }, { "SubBass", "subbass" } } },
@@ -63,28 +64,99 @@ families ()
 	return all;
 }
 
+/** the pedals of Pedalboard, that can be inserted alone too */
+static std::vector<Family> const&
+stompboxes ()
+{
+	static const std::vector<Family> all = {
+		{ N_("Delay"), { { "Blue Echo", "blue-echo" }, { "Spring Box", "spring-box" }, { "Tie Dye Delay", "tie-dye-delay" }, { "Tru-Tape Delay", "tru-tape-delay" } } },
+		{ N_("Distortion"), { { "Candy Fuzz", "candy-fuzz" }, { "Double Dragon", "double-dragon" }, { "Fuzz Machine", "fuzz-machine" }, { "Grinder", "grinder" }, { "Grit", "grit" }, { "Happy Face Fuzz", "happy-face-fuzz" }, { "Hi-Drive", "hi-drive" }, { "Monster Fuzz", "monster-fuzz" }, { "OctaFuzz", "octafuzz" }, { "Rawk! Distortion", "rawk-distortion" }, { "Tube Burner", "tube-burner" }, { "Vintage Drive", "vintage-drive" } } },
+		{ N_("Dynamics"), { { "Squash Compressor", "squash-compressor" } } },
+		{ N_("Filter"), { { "Auto-Funk", "auto-funk" }, { "Classic Wah", "classic-wah" }, { "Graphic EQ", "graphic-eq" }, { "Modern Wah", "modern-wah" } } },
+		{ N_("Modulation"), { { "Flange Factory", "flange-factory" }, { "Heavenly Chorus", "heavenly-chorus" }, { "Phase Tripper", "phase-tripper" }, { "Phaze 2", "phaze-2" }, { "Retro Chorus", "retro-chorus" }, { "Robo Flanger", "robo-flanger" }, { "Roswell Ringer", "roswell-ringer" }, { "Roto Phase", "roto-phase" }, { "Spin Box", "spin-box" }, { "The Vibe", "the-vibe" }, { "Total Tremolo", "total-tremolo" }, { "Trem-O-Tone", "trem-o-tone" } } },
+		{ N_("Pitch"), { { "Dr. Octave", "dr-octave" }, { "Wham", "wham" } } },
+	};
+	return all;
+}
+
+/** What the three knobs of a place of Pedalboard are, by the pedal that is in
+ * it: see stomps () in libs/plugins/logic.lv2/pedals.cc */
+static char const*
+knob_name (int pedal, int knob)
+{
+	static char const* const all[][3] = {
+		{ "", "", "" },
+		{ "Time", "Repeats", "Mix" },
+		{ "Tone", "Mix", "" },
+		{ "Time", "Feedback", "Mix" },
+		{ "Time", "Feedback", "Mix" },
+		{ "Drive", "Level", "" },
+		{ "Drive", "Tone", "Level" },
+		{ "Fuzz", "Tone", "Level" },
+		{ "Grind", "Filter", "Level" },
+		{ "Distortion", "Filter", "Volume" },
+		{ "Fuzz", "Volume", "" },
+		{ "Level", "", "" },
+		{ "Roar", "Tone", "Level" },
+		{ "Fuzz", "Tone", "Level" },
+		{ "Crunch", "Tone", "Level" },
+		{ "Drive", "Tone", "Output" },
+		{ "Drive", "Tone", "Level" },
+		{ "Sustain", "Level", "" },
+		{ "Cutoff", "Sensitivity", "" },
+		{ "Pedal Position", "", "" },
+		{ "0.2 kHz", "0.8 kHz", "3.2 kHz" },
+		{ "Pedal Position", "Q", "" },
+		{ "Rate", "Depth", "Mix" },
+		{ "Rate", "Depth", "Density" },
+		{ "Rate", "Depth", "Feedback" },
+		{ "Rate 1", "Rate 2", "Output Mix" },
+		{ "Rate", "Depth", "" },
+		{ "Rate", "Depth", "Feedback" },
+		{ "Freq Coarse", "Feedback", "Mix" },
+		{ "Rate", "Intensity", "" },
+		{ "Fast Rate", "Drive", "Response" },
+		{ "Rate", "Depth", "" },
+		{ "Rate", "Depth", "Volume" },
+		{ "Rate", "Depth", "Level" },
+		{ "Octave 1", "Octave 2", "Direct" },
+		{ "Pedal Position", "Mix", "" },
+	};
+	return pedal >= 0 && pedal < (int) (sizeof (all) / sizeof (all[0])) ? all[pedal][knob] : "";
+}
+
 bool
 has_mono (std::string const& id)
 {
 	return id.compare (0, strlen (ours), ours) == 0;
 }
 
-void
-effects_menu (Gtk::Menu& m, std::function<void (std::string const&)> insert)
+static void
+fill (Gtk::Menu& m, std::vector<Family> const& l, std::function<void (std::string const&)> insert)
 {
-	for (auto const& f : families ()) {
+	for (auto const& f : l) {
 		Gtk::Menu* s = submenu (m, _(f.name));
 		for (auto const& e : f.effects) {
 			const std::string id = strncmp (e.second, "urn:", 4) == 0 ? e.second : std::string (ours) + e.second;
 			item (*s, e.first, [insert, id] () { insert (id); });
 		}
+		if (&f == &families ()[0]) {
+			fill (*submenu (*s, _("Stompboxes")), stompboxes (), insert);
+		}
 	}
+}
+
+void
+effects_menu (Gtk::Menu& m, std::function<void (std::string const&)> insert)
+{
+	fill (m, families (), insert);
 }
 
 /* ---- window ---- */
 
-/** How many controls go in each row, for the effects that have groups of them.
- * The others: seven in each one */
+/** How many controls go in each row, for the effects that have groups of them, A
+ * to E for 10 to 14. The others: seven in each one. s are 16 bars side by side
+ * and t the 16 switches below them */
 static char const*
 rows_of (std::string const& id)
 {
@@ -92,14 +164,28 @@ rows_of (std::string const& id)
 		{ "amp-designer", "4771" },
 		{ "autofilter", "74673" },
 		{ "bass-amp-designer", "451733" },
+		{ "beat-breaker", "5CCCC" },
 		{ "chromaverb", "77" },
 		{ "compressor", "655" },
 		{ "delay-designer", "677777777" },
+		{ "double-dragon", "44" },
 		{ "enverb", "77" },
+		{ "flange-factory", "66" },
+		{ "graphic-eq", "8" },
 		{ "linear-phase-eq", "434444341" },
+		{ "match-eq", "445" },
 		{ "multipressor", "3656565653" },
+		{ "pedalboard", "CCCC2" },
+		{ "phat-fx", "EACC6E" },
+		{ "phaze-2", "1771" },
+		{ "remix-fx", "CAC" },
 		{ "space-designer", "756" },
+		{ "step-fx", "96A7C9st9st9st" },
 		{ "stereo-delay", "55553" },
+		{ "tie-dye-delay", "44" },
+		{ "total-tremolo", "55" },
+		{ "tru-tape-delay", "55" },
+		{ "tube-burner", "55" },
 		{ "vintage-console-eq", "73" },
 		{ "vintage-graphic-eq", "1554" },
 		{ "vintage-tube-eq", "4573" },
@@ -133,6 +219,7 @@ public:
 			id.erase (0, strlen (ours));
 			id = id.substr (0, id.find ('#'));
 		}
+		_board = _own && id == "pedalboard";
 		for (uint32_t i = 0; i < g->parameter_count (); ++i) {
 			bool           ok = false;
 			const uint32_t n  = g->nth_parameter (i, ok);
@@ -164,13 +251,29 @@ private:
 		Look        look;
 	};
 	struct Place {
-		double x, y;
+		enum Look { Knob, Bar, Tie };
+		double x, y, w, h;
+		Look   look;
 	};
 
 	static constexpr double row_h = 128;
 
 	double column () const { return _own ? 604 / 7. : 496 / 6.; }
 	static bool choice (Control c) { return c->desc ().toggled || c->desc ().enumeration || (c->desc ().scale_points && !c->desc ().scale_points->empty ()); }
+
+	/** how many controls a letter of rows_of () says */
+	static size_t in_row (char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'E' ? c - 'A' + 10 : 0; }
+
+	/** the name of a control: that of a knob of the board is in its pedal */
+	std::string name_of (size_t i) const
+	{
+		const std::string label = _all[i]->desc ().label;
+		if (_board && label.compare (0, 5, "Knob ") == 0) {
+			const int k = i % 6 - 2;
+			return knob_name ((int) lrint (_all[i - i % 6]->get_value ()), std::max (0, std::min (2, k)));
+		}
+		return label;
+	}
 
 	void add_meter (std::shared_ptr<Plugin> g, uint32_t n)
 	{
@@ -198,17 +301,31 @@ private:
 
 	void arrange (std::string const& id)
 	{
-		const double w = _own ? 620 : 520;
 		char const*  r = _own ? rows_of (id) : "";
 		const size_t most = _own ? 7 : 6;
+		size_t       widest = 7;
+		for (char const* c = r; *c; ++c) {
+			widest = std::max (widest, in_row (*c));
+		}
+		const double w = _own ? 16 + widest * column () : 520;
 		double       y = _tabs >= 0 ? 44 : 12;
 		_top = y;
 		y += _dial ? 160 : _meters.empty () ? 0 : 10 + 26 * ((_meters.size () + 1) / 2);
 		y += _tabs >= 0 || !_meters.empty () ? 20 : 22;
-		_places.assign (_all.size (), Place { 0, -1000 });
+		_places.assign (_all.size (), Place { 0, -1000, 0, 0, Place::Knob });
 		size_t i = 0;
 		while (i < _all.size ()) {
-			size_t n = *r ? *r++ - '0' : most;
+			if (*r == 's' || *r == 't') {
+				/* a step below the other */
+				const bool   bars = *r++ == 's';
+				const double sw   = (w - 48) / 16, sh = bars ? 84 : 20;
+				for (int k = 0; k < 16 && i < _all.size (); ++k, ++i) {
+					_places[i] = Place { 24 + k * sw, y, sw, sh, bars ? Place::Bar : Place::Tie };
+				}
+				y += bars ? 90 : 48;
+				continue;
+			}
+			const size_t n = *r ? in_row (*r++) : most;
 			/* what is left out of the row: the tabs */
 			std::vector<size_t> row;
 			for (; i < _all.size () && row.size () < n; ++i) {
@@ -219,8 +336,7 @@ private:
 			/* full rows begin at the left, the groups go in the middle */
 			const double x = _own ? (w - row.size () * column ()) / 2 : 12;
 			for (size_t k = 0; k < row.size (); ++k) {
-				_places[row[k]].x = x + k * column ();
-				_places[row[k]].y = y;
+				_places[row[k]] = Place { x + k * column (), y, column (), 104, Place::Knob };
 			}
 			y += row.empty () ? 0 : row_h;
 		}
@@ -248,8 +364,9 @@ private:
 	int at (double x, double y) const
 	{
 		for (size_t i = 0; i < _all.size (); ++i) {
-			if (x >= _places[i].x && x < _places[i].x + column () && y >= _places[i].y && y < _places[i].y + 104) {
-				return i;
+			Place const& p = _places[i];
+			if (x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) {
+				return name_of (i).empty () ? -1 : i;
 			}
 		}
 		return -1;
@@ -431,6 +548,14 @@ private:
 		Control      c  = _all[i];
 		const double cx = _places[i].x + column () / 2, y = _places[i].y, v = c->internal_to_interface (c->get_value ());
 		const bool   hot = _hover == (int) i || _grab == (int) i;
+		if (_places[i].look != Place::Knob) {
+			step (cr, i, v, hot);
+			return;
+		}
+		if (name_of (i).empty ()) {
+			/* this pedal has no more knobs */
+			return;
+		}
 		if (c->desc ().toggled) {
 			const bool on = c->get_value () > (c->lower () + c->upper ()) / 2;
 			fill_rounded (cr, cx - 19, y + 18, 38, 22, 11, on ? 0x2b64f9ff : hot ? 0x4a4a4aff : 0x3a3a3aff);
@@ -447,7 +572,40 @@ private:
 			knob (cr, cx - 29, y, 58, v, c->lower () < 0 && c->upper () > 0 && fabs (c->lower () + c->upper ()) < 1e-3, hot);
 			text (cr, value_text (c), cx, y + 73, 13, 0xecececff, Center, 400, column () - 2, Tabular);
 		}
-		text (cr, c->desc ().label, cx, y + 96, 12, 0xbbbbbbff, Center, 300, column () - 4);
+		text (cr, name_of (i), cx, y + 96, 12, 0xbbbbbbff, Center, 300, column () - 4);
+	}
+
+	/** one of the 16 of a pattern: its value, or the switch that ties it to the
+	 * next one */
+	void step (cairo_t* cr, size_t i, double v, bool hot)
+	{
+		Place const& p = _places[i];
+		if (p.look == Place::Tie) {
+			fill_rounded (cr, p.x + 2, p.y + 2, p.w - 4, 12, 3, v > .5 ? 0xff8a3cff : hot ? 0x474747ff : 0x2b2b2bff);
+			return;
+		}
+		fill_rounded (cr, p.x + 2, p.y, p.w - 4, p.h, 3, 0x0d0e10ff);
+		fill_rounded (cr, p.x + 2, p.y + p.h * (1 - v), p.w - 4, p.h * v, 3, hot ? 0x6fbaffff : 0x4fa8ffff);
+		if (hot) {
+			text (cr, value_text (_all[i]), p.x + p.w / 2, p.y + 10, 11, 0xffffffff, Center, 400, 0, Tabular);
+		}
+	}
+	/** a bar of a pattern goes to where the mouse is; it may go on over the ones
+	 * at its sides */
+	void draw_step (double x, double y)
+	{
+		const double top = _places[_grab].y;
+		for (size_t i = 0; i < _places.size (); ++i) {
+			Place const& p = _places[i];
+			if (p.look == Place::Bar && p.y == top && x >= p.x && x < p.x + p.w && (int) i != _grab) {
+				touch (_all[_grab], false);
+				_grab = i;
+				touch (_all[_grab], true);
+				break;
+			}
+		}
+		Control c = _all[_grab];
+		c->set_value (c->interface_to_internal (std::max (0., std::min (1., 1 - (y - top) / _places[_grab].h))), Controllable::NoGroup);
 	}
 
 	bool on_button_press_event (GdkEventButton* ev)
@@ -466,7 +624,7 @@ private:
 		}
 		Control c = _all[i];
 		if (ev->button == 3) {
-			ask (*this, c->desc ().label, value_text (c), [c] (std::string const& s) {
+			ask (*this, name_of (i), value_text (c), [c] (std::string const& s) {
 				if (!s.empty ()) {
 					c->set_value (std::max (c->lower (), std::min (c->upper (), atof (s.c_str ()))), Controllable::NoGroup);
 				}
@@ -503,6 +661,9 @@ private:
 			_y    = y;
 			_v    = c->internal_to_interface (c->get_value ());
 			touch (c, true);
+			if (_places[i].look == Place::Bar) {
+				draw_step (x, y);
+			}
 		}
 		return true;
 	}
@@ -517,6 +678,10 @@ private:
 	bool on_motion_notify_event (GdkEventMotion* ev)
 	{
 		const double x = ev->x / scale (), y = ev->y / scale ();
+		if (_grab >= 0 && _places[_grab].look == Place::Bar) {
+			draw_step (x, y);
+			return true;
+		}
 		if (_grab >= 0) {
 			Control c = _all[_grab];
 			c->set_value (c->interface_to_internal (std::max (0., std::min (1., _v + (_y - y) * .8 / 127 * (ev->state & GDK_SHIFT_MASK ? .15 : 1)))), Controllable::NoGroup);
@@ -542,6 +707,8 @@ private:
 	std::vector<Place>         _places;
 	/** one of ours: wider, and its controls may go in groups */
 	bool                       _own;
+	/** Pedalboard */
+	bool                       _board;
 	/** with a needle instead of bars */
 	bool                       _dial;
 	double                     _top;
