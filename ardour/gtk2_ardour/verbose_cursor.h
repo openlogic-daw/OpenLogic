@@ -42,6 +42,7 @@ public:
 	struct Row {
 		std::string label, value, extra;
 		bool        hot;
+		bool operator== (Row const& o) const { return hot == o.hot && value == o.value && extra == o.extra && label == o.label; }
 	};
 
 	void set (std::string const &);

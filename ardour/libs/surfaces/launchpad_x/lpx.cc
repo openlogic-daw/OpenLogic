@@ -63,9 +63,7 @@
 
 #include "pbd/i18n.h"
 
-#ifdef PLATFORM_WINDOWS
 #define random() rand()
-#endif
 
 #ifdef LAUNCHPAD_MINI
 #define LAUNCHPAD_NAMESPACE LP_MINI
@@ -485,13 +483,6 @@ LaunchPadX::all_pads_on (int color)
 	msg.push_back (0xf7);
 	daw_write (msg);
 
-#if 0
-	for (PadMap::iterator p = pad_map.begin(); p != pad_map.end(); ++p) {
-		Pad& pad (p->second);
-		pad.set (random() % color_map.size(), Pad::Static);
-		daw_write (pad.state_msg());
-	}
-#endif
 }
 
 void

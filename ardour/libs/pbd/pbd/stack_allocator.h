@@ -24,16 +24,7 @@
 
 #include "pbd/libpbd_visibility.h"
 
-#if 0
-# include <cstdio>
-# define DEBUG_STACK_ALLOC(...) printf (__VA_ARGS__)
-#else
 # define DEBUG_STACK_ALLOC(...)
-#endif
-
-#ifdef COMPILER_MSVC
-#undef max
-#endif
 
 namespace PBD {
 
@@ -41,15 +32,6 @@ template <class T, std::size_t stack_capacity>
 class /*LIBPBD_API*/ StackAllocator
 {
 public:
-#if 0 /* may be needed for compatibility */
-	typedef typename std::allocator<T>::value_type value_type;
-	typedef typename std::allocator<T>::size_type size_type;
-	typedef typename std::allocator<T>::difference_type difference_type;
-	typedef typename std::allocator<T>::pointer pointer;
-	typedef typename std::allocator<T>::const_pointer const_pointer;
-	typedef typename std::allocator<T>::reference reference;
-	typedef typename std::allocator<T>::const_reference const_reference;
-#else
 	typedef T                 value_type;
 	typedef std::size_t       size_type;
 	typedef std::ptrdiff_t    difference_type;
@@ -57,7 +39,6 @@ public:
 	typedef const value_type* const_pointer;
 	typedef value_type&       reference;
 	typedef const value_type& const_reference;
-#endif
 
 	template <class U>
 	struct rebind {

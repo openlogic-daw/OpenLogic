@@ -232,11 +232,6 @@ TriggerPage::use_own_window (bool and_fill_it)
 		win->signal_event ().connect (sigc::bind (sigc::ptr_fun (&Keyboard::catch_user_event_for_pre_dialog_focus), win));
 		set_widget_bindings (*win, *bindings, ARDOUR_BINDING_KEY);
 		update_title ();
-#if 0 // TODO
-		if (!win->get_focus()) {
-			win->set_focus (scroller);
-		}
-#endif
 	}
 
 	contents ().show ();
@@ -403,12 +398,6 @@ TriggerPage::session_going_away ()
 
 	stop_updating ();
 
-#if 0
-	/* DropReferneces calls RouteUI::self_delete -> CatchDeletion .. */
-	for (list<TriggerStrip*>::iterator i = _strips.begin(); i != _strips.end(); ++i) {
-		delete (*i);
-	}
-#endif
 	_selection.clear ();
 	_strips.clear ();
 
@@ -620,14 +609,6 @@ TriggerPage::add_routes (RouteList& rl)
 		if (!std::dynamic_pointer_cast<Track> (*r)) {
 			continue;
 		}
-#if 0
-		/* TODO, only subscribe to PropertyChanged, create (and destroy) TriggerStrip as needed.
-		 * For now we just hide non trigger strips.
-		 */
-		if (!(*r)->presentation_info ().trigger_track ()) {
-			continue;
-		}
-#endif
 
 		if (!(*r)->triggerbox ()) {
 			/* This Route has no TriggerBox -- and can never have one */
@@ -745,14 +726,9 @@ void
 TriggerPage::stripable_property_changed (PBD::PropertyChange const& what_changed, std::weak_ptr<Stripable> ws)
 {
 	if (what_changed.contains (ARDOUR::Properties::trigger_track)) {
-#if 0
-		std::shared_ptr<Stripable> s = ws.lock ();
-		/* TODO: find trigger-strip for given stripable, delete *it; */
-#else
 		/* For now we just hide it */
 		redisplay_track_list ();
 		return;
-#endif
 	}
 	if (what_changed.contains (ARDOUR::Properties::hidden)) {
 		redisplay_track_list ();
@@ -902,15 +878,7 @@ TriggerPage::no_strip_drag_data_received (Glib::RefPtr<Gdk::DragContext> const& 
 
 	std::vector<std::string> paths;
 	if (ARDOUR_UI_UTILS::convert_drop_to_paths (paths, data)) {
-#ifdef __APPLE__
-		/* We are not allowed to call recursive main event loops from within
-		 * the main event loop with GTK/Quartz. Since import/embed wants
-		 * to push up a progress dialog, defer all this till we go idle.
-		 */
-		Glib::signal_idle().connect (sigc::bind (sigc::mem_fun (*this, &TriggerPage::idle_drop_paths), paths));
-#else
 		drop_paths_part_two (paths);
-#endif
 	}
 	context->drag_finish (true, false, time);
 }

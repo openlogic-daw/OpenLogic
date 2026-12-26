@@ -20,12 +20,7 @@
 #define PBD_LOCALTIME_R
 #include <time.h>
 
-#ifdef COMPILER_MSVC
-
-#define localtime_r( _clock, _result ) \
-	( *(_result) = *localtime( (_clock) ), (_result) )
-
-#elif defined COMPILER_MINGW
+#if defined COMPILER_MINGW
 
 #  ifdef localtime_r
 #  undef localtime_r

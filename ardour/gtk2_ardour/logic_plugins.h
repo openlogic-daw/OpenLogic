@@ -98,9 +98,14 @@ public:
 	bool stop_updating (GdkEventAny*) { return false; }
 
 private:
+	typedef std::shared_ptr<ARDOUR::AutomationControl> Control;
 	class Face;
 	class Knobs;
 	class Eq;
+
+	static Face*       channel_eq (std::shared_ptr<ARDOUR::PlugInsertBase>);
+	static std::string value_text (Control);
+
 	Face*            _face;
 	sigc::connection _timer;
 };

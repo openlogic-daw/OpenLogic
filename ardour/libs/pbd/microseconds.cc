@@ -20,17 +20,13 @@
 
 #include <time.h>
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
-#endif
 
 #include "pbd/error.h"
 #include "pbd/microseconds.h"
 #include "pbd/i18n.h"
 
-#ifdef PLATFORM_WINDOWS
 static double timer_rate_usecs = 0.0;
-#endif
 
 #ifdef __MACH__
 #include <mach/mach_time.h>
@@ -63,7 +59,6 @@ clock_gettime (int /*clk_id*/, struct timespec* t)
 void
 PBD::microsecond_timer_init ()
 {
-#ifdef PLATFORM_WINDOWS
 	LARGE_INTEGER freq;
 	if (!QueryPerformanceFrequency(&freq) || freq.QuadPart < 1) {
 		info << X_("Failed to determine frequency of QPC\n") << endmsg;
@@ -71,7 +66,6 @@ PBD::microsecond_timer_init ()
 	} else {
 		timer_rate_usecs = 1000000.0 / freq.QuadPart;
 	}
-#endif
 #ifdef MACH_NEED_MICROSECONDS_TIMEBASE
 	mach_timebase_info (&timebase);
 #endif
@@ -83,7 +77,6 @@ PBD::microsecond_timer_init ()
 PBD::microseconds_t
 PBD::get_microseconds ()
 {
-#ifdef PLATFORM_WINDOWS
 	LARGE_INTEGER time;
 
 	if (timer_rate_usecs) {
@@ -93,12 +86,4 @@ PBD::get_microseconds ()
 	}
 
 	return (microseconds_t) 0;
-#else
-	struct timespec ts;
-	if (clock_gettime (CLOCK_MONOTONIC, &ts) != 0) {
-		/* EEEK! */
-		return 0;
-	}
-	return (microseconds_t)ts.tv_sec * 1000000 + (ts.tv_nsec / 1000);
-#endif
 }

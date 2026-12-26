@@ -328,17 +328,8 @@ RoutePropertiesBox::add_processor_to_display (std::weak_ptr<Processor> w)
 	}
 	//pib->DropReferences.connect (_processor_connections, invalidator (*this), std::bind (&RoutePropertiesBox::refill_processors, this), gui_context());
 	_proc_uis.push_back (plugin_ui);
-#if 0
-	ArdourWidgets::Frame* frame = new ArdourWidgets::Frame ();
-	frame->set_label (p->display_name ());
-	frame->add (*plugin_ui);
-	frame->set_padding (0);
-	_box.pack_start (*frame, false, false);
-	plugin_ui->show ();
-#else
 	ProcessorUIFrame* frame = new ProcessorUIFrame (_route, p, plugin_ui);
 	_box.pack_start (*frame, false, false);
-#endif
 }
 
 int

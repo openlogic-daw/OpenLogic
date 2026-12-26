@@ -27,10 +27,6 @@
 #include <sys/syscall.h>
 #endif
 
-#ifndef PLATFORM_WINDOWS
-#include <poll.h>
-#endif
-
 #include "pbd/error.h"
 #include "pbd/pthread_utils.h"
 

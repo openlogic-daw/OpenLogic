@@ -176,9 +176,6 @@ LuaProc::init ()
 	luabridge::push <LuaProc *> (L, this);
 	lua_setglobal (L, "self");
 
-#if 0
-	lua.do_command ("for n in pairs(_G) do print(n) end print ('----')"); // print global env
-#endif
 	lua.do_command ("function ardour () end");
 }
 

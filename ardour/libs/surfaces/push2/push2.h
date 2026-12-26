@@ -25,10 +25,6 @@
 #include <list>
 #include <set>
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
 #include <libusb.h>
 
 #define ABSTRACT_UI_EXPORTS

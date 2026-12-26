@@ -606,9 +606,6 @@ CC121::close ()
 	selection_connection.disconnect ();
 	stripable_connections.drop_connections ();
 
-#if 0
-	stripable_connections.drop_connections ();
-#endif
 }
 
 void

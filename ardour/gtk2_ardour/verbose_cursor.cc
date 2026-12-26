@@ -59,6 +59,9 @@ public:
 
 	void set (std::string const& title, std::vector<VerboseCursor::Row> const& rows)
 	{
+		if (_title == title && _rows == rows) {
+			return;
+		}
 		begin_change ();
 		_title = title;
 		_rows  = rows;

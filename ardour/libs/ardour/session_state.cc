@@ -51,11 +51,6 @@
 #include <sys/vfs.h>
 #endif
 
-#if defined(__APPLE__) || defined(__FreeBSD__)
-#include <sys/param.h>
-#include <sys/mount.h>
-#endif
-
 #ifdef HAVE_SYS_STATVFS_H
 #include <sys/statvfs.h>
 #endif
@@ -1517,9 +1512,7 @@ Session::export_route_state (std::shared_ptr<RouteList> rl, const string& path, 
 			child->add_child_nocopy ((*i)->get_state ());
 			std::shared_ptr<FileSource> fs = std::dynamic_pointer_cast<FileSource> (*i);
 			if (fs) {
-#ifdef PLATFORM_WINDOWS
 				fs->close ();
-#endif
 				string p = fs->path ();
 				PBD::copy_file (p, Glib::build_filename (path, Glib::path_get_basename (p)));
 			}
@@ -2467,11 +2460,6 @@ Session::set_state (const XMLNode& node, int version)
 		child->get_property (X_("created-with"), created_with);
 
 		child->get_property (X_("modified-with"), modified_with);
-#if 0
-		if (modified_with.rfind (PROGRAM_NAME, 0) != 0) {
-			throw WrongProgram (modified_with);
-		}
-#endif
 	}
 
 	{
@@ -2738,16 +2726,6 @@ Session::set_state (const XMLNode& node, int version)
 			goto out;
 		}
 	}
-
-#if 0
-	if (_misc_port_state)  {
-		/* already done in Session::immediately_post_engine */
-	} else if ((child = find_named_node (node, "Click")) == 0) {
-		warning << _("Session: XML state has no 'Click' section") << endmsg;
-	} else if (_click_io) {
-		setup_click_state (&node);
-	}
-#endif
 
 	if ((child = find_named_node (node, ControlProtocolManager::state_node_name)) != 0) {
 		ControlProtocolManager::instance().set_state (*child, 1 /* here: session-specific state */);
@@ -3435,30 +3413,22 @@ Session::load_sources (const XMLNode& node)
 	std::map<std::string, std::string> relocation;
 
 	for (niter = nlist.begin(); niter != nlist.end(); ++niter) {
-#ifdef PLATFORM_WINDOWS
 		int old_mode = 0;
-#endif
 
 		XMLNode srcnode (**niter);
 		bool try_replace_abspath = true;
 
 retry:
 		try {
-#ifdef PLATFORM_WINDOWS
 			// do not show "insert media" popups (files embedded from removable media).
 			old_mode = SetErrorMode(SEM_FAILCRITICALERRORS);
-#endif
 			if ((source = XMLSourceFactory (srcnode)) == 0) {
 				error << _("Session: cannot create Source from XML description.") << endmsg;
 			}
-#ifdef PLATFORM_WINDOWS
 			SetErrorMode(old_mode);
-#endif
 
 		} catch (MissingSource& err) {
-#ifdef PLATFORM_WINDOWS
 			SetErrorMode(old_mode);
-#endif
 
 			/* try previous abs path replacements first */
 			if (try_replace_abspath && Glib::path_is_absolute (err.path)) {
@@ -3673,15 +3643,9 @@ Session::refresh_disk_space ()
 	_total_free_4k_blocks_uncertain = false;
 
 	for (vector<space_and_path>::iterator i = session_dirs.begin(); i != session_dirs.end(); ++i) {
-#if defined(__NetBSD__)
-		struct statvfs statfsbuf;
-
-		statvfs (i->path.c_str(), &statfsbuf);
-#else
 		struct statfs statfsbuf;
 
 		statfs (i->path.c_str(), &statfsbuf);
-#endif
 		double const scale = statfsbuf.f_bsize / 4096.0;
 
 		/* See if this filesystem is read-only */
@@ -3711,7 +3675,7 @@ Session::refresh_disk_space ()
 			_total_free_4k_blocks_uncertain = true;
 		}
 	}
-#elif defined PLATFORM_WINDOWS
+#else
 	vector<string> scanned_volumes;
 	vector<string>::iterator j;
 	vector<space_and_path>::iterator i;
@@ -4893,18 +4857,10 @@ Session::restore_history (string snapshot_name)
 
 			/* new since 9.3 timestamp */
 			if (t->get_property ("timestamp", timestamp)) {
-#if 0 // glibmm >= 2.62
-				dt = Glib::DateTime::create_from_iso8601 (timestamp);
-#else
 				dt = Glib::DateTime (g_date_time_new_from_iso8601 (timestamp.c_str(), NULL));
-#endif
 			} else if (t->get_property ("tv-sec", tv_sec) && t->get_property ("tv-usec", tv_usec)) {
-#if 0 // glibmm >= 2.80
-				dt.create_from_utc_usec (tv_sec * 1e6 + tv_usec);
-#else
 				dt = Glib::DateTime::create_now_local (tv_sec);
 				dt.add_seconds (tv_usec / 1e6);
-#endif
 			} else {
 				continue;
 			}
@@ -5946,14 +5902,6 @@ Session::save_as (SaveAs& saveas)
 
 				std::string from = *i;
 
-#ifdef __APPLE__
-				string filename = Glib::path_get_basename (from);
-				std::transform (filename.begin(), filename.end(), filename.begin(), ::toupper);
-				if (filename == ".DS_STORE") {
-					continue;
-				}
-#endif
-
 				if (from.find (audiofile_dir_string) != string::npos) {
 
 					/* audio file: only copy if asked */
@@ -6106,30 +6054,6 @@ Session::save_as (SaveAs& saveas)
 		if (saveas.include_media) {
 
 			if (saveas.copy_media) {
-#ifndef PLATFORM_WINDOWS
-				/* There are problems with analysis files on
-				 * Windows, because they used a colon in their
-				 * names as late as 4.0. Colons are not legal
-				 * under Windows even if NTFS allows them.
-				 *
-				 * This is a tricky problem to solve so for
-				 * just don't copy these files. They will be
-				 * regenerated as-needed anyway, subject to the
-				 * existing issue that the filenames will be
-				 * rejected by Windows, which is a separate
-				 * problem (though related).
-				 */
-
-				/* only needed if we are copying media, since the
-				 * analysis data refers to media data
-				 */
-
-				old = analysis_dir ();
-				if (Glib::file_test (old, Glib::FILE_TEST_EXISTS)) {
-					string newdir = Glib::build_filename (to_dir, "analysis");
-					copy_files (old, newdir);
-				}
-#endif /* PLATFORM_WINDOWS */
 			}
 		}
 
@@ -6566,14 +6490,6 @@ Session::archive_session (const std::string& dest,
 
 		for (vector<string>::const_iterator i = files.begin (); i != files.end (); ++i) {
 			std::string from = *i;
-
-#ifdef __APPLE__
-			string filename = Glib::path_get_basename (from);
-			std::transform (filename.begin(), filename.end(), filename.begin(), ::toupper);
-			if (filename == ".DS_STORE") {
-				continue;
-			}
-#endif
 
 			if (from.find (audiofile_dir_string) != string::npos) {
 				; // handled above

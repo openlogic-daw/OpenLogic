@@ -35,9 +35,7 @@
 #include <cstdlib>
 #include <cstdio> // so libraptor doesn't complain
 #include <cmath>
-#ifndef COMPILER_MSVC
 #include <dirent.h>
-#endif
 #include <sys/stat.h>
 #include <cerrno>
 
@@ -321,12 +319,6 @@ LadspaPlugin::set_parameter (uint32_t which, float val, sampleoffset_t when)
 		}
 
 		_shadow_data[which] = (LADSPA_Data) val;
-
-#if 0
-		if (which < parameter_count() && controls[which]) {
-			controls[which]->Changed ();
-		}
-#endif
 
 	} else {
 		warning << string_compose (_("illegal parameter number used with plugin \"%1\". This may "
@@ -859,11 +851,7 @@ string
 LadspaPlugin::preset_source () const
 {
 	string const domain = "ladspa";
-#ifdef PLATFORM_WINDOWS
 	string path = Glib::build_filename (ARDOUR::user_cache_directory (), domain, "rdf", "ardour-presets.n3");
-#else
-	string path = Glib::build_filename (Glib::get_home_dir (), "." + domain, "rdf", "ardour-presets.n3");
-#endif
 	return Glib::filename_to_uri (path);
 }
 
@@ -871,13 +859,6 @@ bool
 LadspaPlugin::write_preset_file ()
 {
 #ifdef HAVE_LRDF
-
-#ifndef PLATFORM_WINDOWS
-	if (Glib::get_home_dir ().empty ()) {
-		warning << _("Could not locate HOME. Preset file not written.") << endmsg;
-		return false;
-	}
-#endif
 
 	string const source   = preset_source ();
 	string const filename = Glib::filename_from_uri (source);

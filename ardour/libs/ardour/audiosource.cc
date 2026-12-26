@@ -22,12 +22,8 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#ifdef COMPILER_MSVC
-#include <sys/utime.h>
-#else
 #include <unistd.h>
 #include <utime.h>
-#endif
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <float.h>
@@ -38,13 +34,7 @@
 #include <algorithm>
 #include <vector>
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
-
-#else
-#include <sys/mman.h>
-
-#endif
 
 #include <glib.h>
 #include "pbd/gstdio_compat.h"
@@ -393,59 +383,14 @@ AudioSource::read_peaks_with_fpp (PeakData *peaks, samplecnt_t npeaks, samplepos
 {
 	WriterLock lm (_lock);
 
-#if 0 // DEBUG ONLY
-	/* Bypass peak-file cache, compute peaks using raw data from source */
-	DEBUG_TRACE (DEBUG::Peaks, string_compose ("RP: npeaks = %1 start = %2 cnt = %3 spp = %4 pf = %5\n", npeaks, start, cnt, samples_per_visual_peak, _peakpath));
-	{
-		samplecnt_t scm = ceil (samples_per_visual_peak);
-		samplecnt_t peak = 0;
-
-#if 1 // direct read
-		std::unique_ptr<Sample[]> buf(new Sample[scm]);
-		while (peak < npeaks && cnt > 0) {
-			samplecnt_t samples_read = read_unlocked (buf.get(), start, scm);
-			if (samples_read == 0) {
-				break;
-			}
-			peaks[peak].min = peaks[peak].max = buf[0];
-			find_peaks (buf.get(), samples_read, &peaks[peak].min, &peaks[peak].max);
-
-			start += samples_read;
-			cnt -= samples_read;
-			++peak;
-		}
-#else // generate square wave / ramp
-		while (peak < npeaks && cnt > 0) {
-			samplecnt_t samples_read = std::min (cnt, scm);
-			samplecnt_t val = (start + samples_read / 2) % 24000;
-
-			peaks[peak].min = peaks[peak].max = .5 - val / 24000.0;
-
-			start += samples_read;
-			cnt -= samples_read;
-			++peak;
-		}
-#endif
-		while (peak < npeaks) {
-			peaks[peak].min = peaks[peak].max = 0;
-			++peak;
-		}
-		return 0;
-	}
-#endif
-
 	double scale;
 	double expected_peaks;
 	PeakData::PeakDatum xmax;
 	PeakData::PeakDatum xmin;
 	int32_t to_read;
-#ifdef PLATFORM_WINDOWS
 	SYSTEM_INFO system_info;
         GetSystemInfo (&system_info);
 	const int bufsize = system_info.dwAllocationGranularity;;
-#else
-	const int bufsize = sysconf(_SC_PAGESIZE);
-#endif
 	samplecnt_t read_npeaks = npeaks;
 	samplecnt_t zero_fill = 0;
 
@@ -550,7 +495,6 @@ AudioSource::read_peaks_with_fpp (PeakData *peaks, samplecnt_t npeaks, samplepos
 		if (_first_run  || (_last_scale != samples_per_visual_peak) || (_last_map_off != map_off) || (_last_raw_map_length  < bytes_to_read)) {
 			peak_cache.reset (new PeakData[npeaks]);
 			char* addr;
-#ifdef PLATFORM_WINDOWS
 			HANDLE file_handle = (HANDLE) _get_osfhandle(int(sfd));
 			HANDLE map_handle;
 			LPVOID view_handle;
@@ -578,16 +522,6 @@ AudioSource::read_peaks_with_fpp (PeakData *peaks, samplecnt_t npeaks, samplepos
 				error << string_compose (_("unmap failed - could not unmap peakfile %1."), _peakpath) << endmsg;
 				return -1;
 			}
-#else
-			addr = (char*) mmap (0, map_length, PROT_READ, MAP_PRIVATE, sfd, read_map_off);
-			if (addr ==  MAP_FAILED) {
-				error << string_compose (_("map failed - could not mmap peakfile %1."), _peakpath) << endmsg;
-				return -1;
-			}
-
-			memcpy ((void*)peak_cache.get(), (void*)(addr + map_delta), bytes_to_read);
-			munmap (addr, map_length);
-#endif
 			if (zero_fill) {
 				assert (read_npeaks < npeaks);
 				memset (&peak_cache[read_npeaks], 0, sizeof (PeakData) * zero_fill);
@@ -662,7 +596,6 @@ AudioSource::read_peaks_with_fpp (PeakData *peaks, samplecnt_t npeaks, samplepos
 				std::unique_ptr<PeakData[]> staging (new PeakData[chunksize]);
 
 				char* addr;
-#ifdef PLATFORM_WINDOWS
 				HANDLE file_handle = (HANDLE) _get_osfhandle(int(sfd));
 				HANDLE map_handle;
 				LPVOID view_handle;
@@ -690,16 +623,6 @@ AudioSource::read_peaks_with_fpp (PeakData *peaks, samplecnt_t npeaks, samplepos
 					error << string_compose (_("unmap failed - could not unmap peakfile %1."), _peakpath) << endmsg;
 					return -1;
 				}
-#else
-				addr = (char*) mmap (0, map_length, PROT_READ, MAP_PRIVATE, sfd, read_map_off);
-				if (addr ==  MAP_FAILED) {
-					error << string_compose (_("map failed - could not mmap peakfile %1."), _peakpath) << endmsg;
-					return -1;
-				}
-
-				memcpy ((void*)staging.get(), (void*)(addr + map_delta), raw_map_length);
-				munmap (addr, map_length);
-#endif
 				while (nvisual_peaks < read_npeaks) {
 
 					xmax = -1.0;
@@ -1131,11 +1054,7 @@ AudioSource::compute_and_write_peaks (Sample const * buf, samplecnt_t first_samp
 
 		if (endpos < target_length) {
 			DEBUG_TRACE(DEBUG::Peaks, string_compose ("Truncating Peakfile A %1 to %2\n", _peakpath, target_length));
-#ifdef COMPILER_MSVC
-			if (_chsize_s (_peakfile_fd, target_length))
-#else
 			if (ftruncate (_peakfile_fd, target_length))
-#endif
 			{
 				/* error doesn't actually matter so continue on without testing */
 			}
@@ -1187,11 +1106,7 @@ AudioSource::truncate_peakfile ()
 
 	if (end > _peak_byte_max) {
 		DEBUG_TRACE(DEBUG::Peaks, string_compose ("Truncating Peakfile B %1 to %2\n", _peakpath, _peak_byte_max));
-#ifdef COMPILER_MSVC
-		if (_chsize_s (_peakfile_fd, _peak_byte_max))
-#else
 		if (ftruncate (_peakfile_fd, _peak_byte_max))
-#endif
 		{
 			error << string_compose (_("could not truncate peakfile %1 to %2 (error: %3)"),
 						 _peakpath, _peak_byte_max, errno) << endmsg;

@@ -77,6 +77,11 @@ ARDOUR_UI::key_event_handler (GdkEventKey* ev, Gtk::Window* event_window)
 
 	if (event_window == &_main_window) {
 
+		if (ev->keyval == GDK_Escape && _logic_menus && _logic_menus->get_visible ()) {
+			logic_hide_menus ();
+			return true;
+		}
+
 		if (!Logic::typing (_main_window) && Logic::editor_key (ev)) {
 			return true;
 		}

@@ -164,17 +164,8 @@ ARDOUR::LuaAPI::list_plugins ()
 #ifdef WINDOWS_VST_SUPPORT
 	all_plugs.insert (all_plugs.end (), manager.windows_vst_plugin_info ().begin (), manager.windows_vst_plugin_info ().end ());
 #endif
-#ifdef MACVST_SUPPORT
-	all_plugs.insert (all_plugs.end (), manager.mac_vst_plugin_info ().begin (), manager.mac_vst_plugin_info ().end ());
-#endif
-#ifdef LXVST_SUPPORT
-	all_plugs.insert (all_plugs.end (), manager.lxvst_plugin_info ().begin (), manager.lxvst_plugin_info ().end ());
-#endif
 #ifdef VST3_SUPPORT
 	all_plugs.insert (all_plugs.end (), manager.vst3_plugin_info ().begin (), manager.vst3_plugin_info ().end ());
-#endif
-#ifdef AUDIOUNIT_SUPPORT
-	all_plugs.insert (all_plugs.end (), manager.au_plugin_info ().begin (), manager.au_plugin_info ().end ());
 #endif
 	all_plugs.insert (all_plugs.end (), manager.lv2_plugin_info ().begin (), manager.lv2_plugin_info ().end ());
 	all_plugs.insert (all_plugs.end (), manager.lua_plugin_info ().begin (), manager.lua_plugin_info ().end ());
@@ -192,17 +183,8 @@ ARDOUR::LuaAPI::new_plugin_info (const string& name, ARDOUR::PluginType type)
 #ifdef WINDOWS_VST_SUPPORT
 	all_plugs.insert (all_plugs.end (), manager.windows_vst_plugin_info ().begin (), manager.windows_vst_plugin_info ().end ());
 #endif
-#ifdef MACVST_SUPPORT
-	all_plugs.insert (all_plugs.end (), manager.mac_vst_plugin_info ().begin (), manager.mac_vst_plugin_info ().end ());
-#endif
-#ifdef LXVST_SUPPORT
-	all_plugs.insert (all_plugs.end (), manager.lxvst_plugin_info ().begin (), manager.lxvst_plugin_info ().end ());
-#endif
 #ifdef VST3_SUPPORT
 	all_plugs.insert (all_plugs.end (), manager.vst3_plugin_info ().begin (), manager.vst3_plugin_info ().end ());
-#endif
-#ifdef AUDIOUNIT_SUPPORT
-	all_plugs.insert (all_plugs.end (), manager.au_plugin_info ().begin (), manager.au_plugin_info ().end ());
 #endif
 	all_plugs.insert (all_plugs.end (), manager.lv2_plugin_info ().begin (), manager.lv2_plugin_info ().end ());
 	all_plugs.insert (all_plugs.end (), manager.lua_plugin_info ().begin (), manager.lua_plugin_info ().end ());
@@ -632,11 +614,6 @@ ARDOUR::LuaAPI::wait_for_process_callback (size_t n_cycles, int64_t timeout_ms)
 	if (!AudioEngine::instance()->running()) {
 		return false;
 	}
-#if 0
-	if (AudioEngine::instance()->freewheeling()) {
-		return false;
-	}
-#endif
 	if (AudioEngine::instance()->measuring_latency() != AudioEngine::MeasureNone) {
 		return false;
 	}
@@ -676,27 +653,12 @@ ARDOUR::LuaAPI::segfault ()
 	*p = 0;
 }
 
-#ifdef PLATFORM_WINDOWS
 std::vector<std::string>
 ARDOUR::LuaAPI::env ()
 {
 	std::vector<std::string> rv;
 	return rv;
 }
-
-#else
-extern char **environ;
-
-std::vector<std::string>
-ARDOUR::LuaAPI::env ()
-{
-	std::vector<std::string> rv;
-	for (int i = 0; environ[i]; ++i) {
-		rv.push_back (environ[i]);
-	}
-	return rv;
-}
-#endif
 
 int
 ARDOUR::LuaOSC::Address::send (lua_State *L)
@@ -1419,11 +1381,7 @@ LuaAPI::Rubberband::finalize ()
 
 	ar->set_ancestral_data (timepos_t (_read_start), timecnt_t (_read_len, timepos_t (_read_start)), _stretch_ratio, _pitch_ratio);
 	ar->set_master_sources (_region->master_sources ());
-#if 0 // TODO construct ratio_t from double
-	ar->set_length_unchecked (ar->length ().scale (_stretch_ratio));
-#else
 	ar->set_length_unchecked (timecnt_t (_stretch_ratio * ar->length_samples (), ar->position()));
-#endif
 	ar->set_whole_file (true); // set_length() unsets whole_file
 	if (_stretch_ratio != 1.0) {
 		// TODO: apply mapping

@@ -39,10 +39,6 @@
 #include "ardour/windows_vst_plugin.h"
 #endif
 
-#ifdef AUDIOUNIT_SUPPORT
-#include "ardour/audio_unit.h"
-#endif
-
 #include "ardour/audioengine.h"
 #include "ardour/session.h"
 #include "ardour/types.h"

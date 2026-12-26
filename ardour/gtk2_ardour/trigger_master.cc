@@ -128,18 +128,6 @@ TriggerMaster::TriggerMaster (Item* parent)
 
 	set_tooltip (_("Click to stop all clips in this track\nRight-click to select properties for all clips in this track"));
 
-#if 0 /* XXX trigger changes */
-	_triggerbox->PropertyChanged.connect (_trigger_prop_connection, MISSING_INVALIDATOR, std::bind (&TriggerMaster::prop_change, this, _1), gui_context());
-	PropertyChange changed;
-	changed.add (ARDOUR::Properties::name);
-	changed.add (ARDOUR::Properties::running);
-	prop_change (changed);
-#endif
-
-#if 0 /* XXX route changes */
-	dynamic_cast<Stripable*> (_triggerbox->owner())->presentation_info().Change.connect (_owner_prop_connection, MISSING_INVALIDATOR, std::bind (&TriggerMaster::owner_prop_change, this, _1), gui_context());
-#endif
-
 	_update_connection = Timers::rapid_connect (sigc::mem_fun (*this, &TriggerMaster::maybe_update));
 
 	/* prefs (theme colors) */

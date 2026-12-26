@@ -128,6 +128,7 @@ private:
 	std::string _logic_file, _logic_folder;
 	void        setup_chooser ();
 	void        logic_open_file ();
+	void        show_chooser (int section);
 
 	/* initial choice page */
 

@@ -21,11 +21,7 @@
 #include <string>
 #include <cstring>
 
-#ifdef PLATFORM_WINDOWS
 #include <glibmm.h>
-#else
-#include <sys/utsname.h>
-#endif
 
 #include "pbd/gstdio_compat.h"
 #include <glibmm/miscutils.h>
@@ -56,8 +52,6 @@ struct ping_call {
 
 /* As of October 2022, Ardour only sends system (OS) name */
 
-#ifdef PLATFORM_WINDOWS
-
 static std::string
 build_query_string (ArdourCurl::HttpGet const & h)
 {
@@ -68,28 +62,6 @@ build_query_string (ArdourCurl::HttpGet const & h)
 # endif
 }
 
-#else /* POSIX: use uname */
-
-static std::string
-build_query_string (ArdourCurl::HttpGet const & h)
-{
-	string qs;
-	struct utsname utb;
-
-	if (uname (&utb)) {
-		return qs;
-	}
-
-	char* query;
-
-	query = h.escape (utb.sysname, strlen (utb.sysname));
-	qs = string_compose ("s=%1", query);
-	h.free (query);
-
-	return qs;
-}
-
-#endif // ! Windows
 #endif // ! MIXBUS
 
 static void*

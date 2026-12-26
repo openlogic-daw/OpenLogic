@@ -29,16 +29,10 @@
 #define STDERR_FILENO 2
 #endif
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
 
 #ifdef interface
 #undef interface // VKamyshniy: to avoid "include/giomm-2.4/giomm/dbusmessage.h:270:94: error: expected ',' or '...' before 'struct'"
-#endif
-
-#else // posix
-#include <sys/types.h>
-#include <sys/wait.h> /* WNOHANG is part of the exposed API */
 #endif
 
 #include <string>
@@ -237,17 +231,12 @@ class LIBPBD_API SystemExec
 		char **envp;
 
 	private:
-#ifdef PLATFORM_WINDOWS
 		PROCESS_INFORMATION *pid;
 		HANDLE stdinP[2];
 		HANDLE stdoutP[2];
 		HANDLE stderrP[2];
 		char *w_args;
 		void make_wargs(char **);
-#else
-		pid_t pid;
-		char **argx;
-#endif
 		void init ();
 		pthread_mutex_t write_lock;
 

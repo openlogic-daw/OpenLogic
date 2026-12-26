@@ -29,13 +29,8 @@
 
 namespace Temporal {
 
-#ifdef COMPILER_MSVC
-	LIBTEMPORAL_API void init ();
-	LIBTEMPORAL_API void reset ();
-#else
 	extern void init ();
 	extern void reset ();
-#endif
 
 /* Any position measured in audio samples.
    Assumed to be non-negative but not enforced.

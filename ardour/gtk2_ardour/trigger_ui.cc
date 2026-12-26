@@ -203,18 +203,6 @@ TriggerUI::choose_sample (bool allow_multiple_select)
 		}
 		*/
 
-#ifdef __APPLE__
-		try {
-			/* add_shortcut_folder throws an exception if the folder being added already has a shortcut */
-			_file_chooser->add_shortcut_folder_uri("file:///Library/GarageBand/Apple Loops");
-			_file_chooser->add_shortcut_folder_uri("file:///Library/Audio/Apple Loops");
-			_file_chooser->add_shortcut_folder_uri("file:///Library/Application Support/GarageBand/Instrument Library/Sampler/Sampler Files");
-		}
-		catch (Glib::Error & e) {
-			std::cerr << "sfdb.add_shortcut_folder() threw Glib::Error " << e.what() << std::endl;
-		}
-#endif
-
 	}
 
 	_file_chooser->set_select_multiple (allow_multiple_select);

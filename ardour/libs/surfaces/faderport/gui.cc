@@ -27,10 +27,6 @@
 #include "pbd/strsplit.h"
 #include "pbd/unwind.h"
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
 #include "gtkmm2ext/actions.h"
 #include "gtkmm2ext/action_model.h"
 #include "gtkmm2ext/bindings.h"
@@ -394,11 +390,6 @@ FPGUI::build_proj_action_combo (Gtk::ComboBox& cb, FaderPort::ButtonState bs)
 	actions.push_back (make_pair (string("Toggle Summary"), string(X_("Editor/ToggleSummary"))));
 	actions.push_back (make_pair (string("Toggle Meterbridge"), string(X_("Common/toggle-meterbridge"))));
 	actions.push_back (make_pair (string (_("Zoom to Session")), string (X_("Editor/zoom-to-session"))));
-
-#if 0
-	actions.push_back (make_pair (string (_("Zoom In")), string (X_("Editing/temporal-zoom-in"))));
-	actions.push_back (make_pair (string (_("Zoom Out")), string (X_("Editing/temporal-zoom-out"))));
-#endif
 
 	build_action_combo (cb, actions, FaderPort::Proj, bs);
 }

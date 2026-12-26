@@ -22,9 +22,7 @@
 #include <cstdlib>
 #include <string>
 
-#ifdef PLATFORM_WINDOWS
 #include <fcntl.h>
-#endif
 
 #include <giomm.h>
 
@@ -38,11 +36,9 @@
 #include "pbd/microseconds.h"
 #include "pbd/xml++.h"
 
-#ifdef PLATFORM_WINDOWS
 #include <winsock2.h>
 #include "pbd/windows_timer_utils.h"
 #include "pbd/windows_mmcss.h"
-#endif
 
 #include "pbd/i18n.h"
 
@@ -63,7 +59,6 @@ PBD::init ()
 
 	microsecond_timer_init ();
 
-#ifdef PLATFORM_WINDOWS
 	// Essential!!  Make sure that any files used by Ardour
 	//              will be created or opened in BINARY mode!
 	_fmode = O_BINARY;
@@ -83,17 +78,12 @@ PBD::init ()
 	} else {
 		PBD::info << X_("MMCSS Initialized") << endmsg;
 	}
-#endif
 
 	Gio::init ();
 
 	PBD::ID::init ();
 
 	setup_libpbd_enums ();
-
-#ifdef __linux__
-	CCurl::setup_certificate_paths ();
-#endif
 
 	libpbd_initialized = true;
 	return true;
@@ -102,10 +92,8 @@ PBD::init ()
 void
 PBD::cleanup ()
 {
-#ifdef PLATFORM_WINDOWS
 	PBD::MMCSS::deinitialize ();
 	WSACleanup();
-#endif
 
 	EnumWriter::destroy ();
 	FPU::destroy ();

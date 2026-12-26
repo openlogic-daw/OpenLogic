@@ -38,11 +38,6 @@ typedef long ssize_t;
 #endif
 #endif
 
-#if defined(COMPILER_MSVC) && defined(WAF_BUILD)
-#include <basetsd.h>
-typedef SSIZE_T ssize_t;
-#endif
-
 using namespace std;
 using namespace MIDI;
 using namespace PBD;
@@ -278,14 +273,6 @@ MachineControl::process_mmc_message (Parser &, MIDI::byte *msg, size_t len)
 	   msg[4] = (typically) byte count for following part of command
 	*/
 
-#if 0
-	cerr << "*** me = " << (int) _receive_device_id << " MMC message: len = " << len << "\n\t";
-	for (size_t i = 0; i < len; i++) {
-		cerr << hex << (int) msg[i] << dec << ' ';
-	}
-	cerr << endl;
-#endif
-
 	if (_receive_device_id != 0x7f && msg[1] != 0x7f && msg[1] != _receive_device_id) {
 		return;
 	}
@@ -307,16 +294,6 @@ MachineControl::process_mmc_message (Parser &, MIDI::byte *msg, size_t len)
 		if (x != mmc_cmd_map.end()) {
 			cmdname = (*x).second;
 		}
-
-#if 0
-		cerr << "+++ MMC type "
-		     << hex
-		     << ((int) *mmc_msg)
-		     << dec
-		     << " \"" << cmdname << "\" "
-		     << " len = " << len
-		     << endl;
-#endif
 
 		switch (*mmc_msg) {
 

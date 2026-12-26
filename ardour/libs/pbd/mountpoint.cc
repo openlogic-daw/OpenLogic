@@ -18,7 +18,6 @@
  * with this program; if not, write to the Free Software Foundation, Inc.,
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
-#ifndef  COMPILER_MSVC
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -105,7 +104,7 @@ mountpoint (string path)
 	return best;
 }
 
-#elif defined(PLATFORM_WINDOWS)
+#else
 #include <assert.h>
 string
 mountpoint (string path)
@@ -118,69 +117,6 @@ mountpoint (string path)
 	return ""; // TODO ... if needed
 }
 
-#else // !HAVE_GETMNTENT
-
-#include <sys/param.h>
-#include <sys/ucred.h>
-#include <sys/mount.h>
-
-string
-mountpoint (string path)
-{
-#if defined(__NetBSD__)
-	struct statvfs *mntbufp = 0;
-#else
-	struct statfs *mntbufp = 0;
-#endif
-	int count;
-	unsigned int maxmatch = 0;
-	unsigned int matchlen;
-	const char *cpath = path.c_str();
-	char best[PATH_MAX+1];
-
-	/* From the manpage, under "BUGS" : "The memory allocated by getmntinfo() cannot be free(3)'d by the
-	   application."
-
-	   Thus: we do NOT try to free memory allocated by getmntinfo()
-	*/
-
-	if ((count = getmntinfo(&mntbufp, MNT_NOWAIT)) == 0) {
-		return "\0";
-	}
-
-	best[0] = '\0';
-
-	for (int i = 0; i < count; ++i) {
-		unsigned int n = 0;
-		matchlen = 0;
-
-		/* note: strcmp's semantics are not
-		   strict enough to use for this.
-		*/
-
-		while (cpath[n] && mntbufp[i].f_mntonname[n]) {
-			if (cpath[n] != mntbufp[i].f_mntonname[n]) {
-				break;
-			}
-			matchlen++;
-			n++;
-		}
-
-		if (cpath[matchlen] == '\0') {
-			snprintf(best, sizeof(best), "%s", mntbufp[i].f_mntonname);
-			return best;
-
-		} else {
-
-			if (matchlen > maxmatch) {
-				snprintf (best, sizeof(best), "%s", mntbufp[i].f_mntonname);
-				maxmatch = matchlen;
-			}
-		}
-	}
-
-	return best;
-}
 #endif // HAVE_GETMNTENT
 
 #ifdef TEST_MOUNTPOINT
@@ -192,7 +128,3 @@ main (int argc, char *argv[])
 }
 
 #endif // TEST_MOUNTPOINT
-
-#else  // COMPILER_MSVC
-	const char* pbd_mountpoint = "pbd/msvc/mountpoint.cc takes precedence over this file";
-#endif // COMPILER_MSVC

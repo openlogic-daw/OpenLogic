@@ -39,16 +39,6 @@ public:
 
 	void set_padding (FourDimensions const & padding);
 
-#if 0
-	void set_margin (double top, double right = -1.0, double bottom = -1.0, double left = -1.0);
-
-	/* aliases so that CSS box model terms work */
-	void set_border_width (double w) { set_outline_width (w); }
-	void set_border_color (Gtkmm2ext::Color c)  { set_outline_color (c); }
-
-	void set_collapse_on_hide (bool);
-
-#endif
 	void set_homogenous (bool);
 	void set_row_homogenous (bool);
 	void set_col_homogenous (bool);

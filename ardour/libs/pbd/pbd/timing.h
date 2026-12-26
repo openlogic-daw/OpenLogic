@@ -30,11 +30,6 @@
 #include "pbd/microseconds.h"
 #include "pbd/libpbd_visibility.h"
 
-#ifdef COMPILER_MSVC
-#undef min
-#undef max
-#endif
-
 namespace PBD {
 
 LIBPBD_API bool get_min_max_avg_total (const std::vector<microseconds_t>& values, microseconds_t& min, microseconds_t& max, microseconds_t& avg, microseconds_t& total);

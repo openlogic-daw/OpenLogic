@@ -45,11 +45,7 @@ using namespace PBD;
 using namespace ARDOUR;
 using Gtkmm2ext::Keyboard;
 
-#ifdef __APPLE__
-guint ArdourKeyboard::constraint_mod = Keyboard::PrimaryModifier;
-#else
 guint ArdourKeyboard::constraint_mod = Keyboard::TertiaryModifier;
-#endif
 
 /* RegionSlipContentsDrag */
 guint ArdourKeyboard::slip_contents_mod = Keyboard::PrimaryModifier|Keyboard::TertiaryModifier;

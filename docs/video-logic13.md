@@ -4,6 +4,8 @@ Fuentes (24-12-2026): **A** = youtu.be/rhcWBnBYVHQ (Oliver Reyes, 15:30) · **B*
 
 Método: comparación fotograma a fotograma cada 1/30 s. Error de ±33 ms; lo que ocurre «en un fotograma» tarda 33 ms o menos. Son grabaciones de pantalla: no se puede medir más fino.
 
+> **Corregido el 25-12-2026** con un tercer video (`video-workflow-seids.md`, apartado 4): los avisos sí crecen con un pequeño rebote al abrirse, y la fila elegida de un menú sí parpadea una vez antes del fundido.
+
 ## Regla general
 
 **Logic casi no anima.** Todo lo que cambia la distribución de la ventana es instantáneo. Solo se funden las cosas que flotan (menús al cerrar, diálogos, el velo). Nada rebota, crece ni se desliza.

@@ -777,6 +777,9 @@ RegionView::logic_look (LogicLook& l) const
 {
 	TimeAxisViewItem::logic_look (l);
 	std::shared_ptr<ARDOUR::Stripable> s = trackview.stripable ();
+	if (l.dragging && _region->sync_marked ()) {
+		l.anchor = (_region->sync_position ().samples () - _region->position ().samples ()) / samples_per_pixel;
+	}
 	l.muted = _region->muted () || (s && (s->mute_control ()->muted () || s->muted_by_others_soloing ()));
 
 	/* a cell of Live Loops is heard in place of the regions */

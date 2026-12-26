@@ -1035,7 +1035,6 @@ GenericPluginUI::build_control_ui (const Evoral::Parameter&             param,
 
 			} else if (control_ui->spin_box) {
 				control_ui->pack_start (control_ui->label, true, true);
-#if 1
 				ArdourKnob* knob = dynamic_cast<ArdourKnob*>(control_ui->controller->widget ());
 				knob->set_tooltip_prefix (desc.label + ": ");
 
@@ -1043,9 +1042,6 @@ GenericPluginUI::build_control_ui (const Evoral::Parameter&             param,
 				align->add (*control_ui->controller);
 				delete control_ui->spin_box;
 				control_ui->pack_start (*align, false, false);
-#else
-				control_ui->pack_start (*control_ui->spin_box, false, true);
-#endif
 				control_ui->pack_start (control_ui->automate_button, false, true);
 			} else if (desc.toggled) {
 				Alignment *align = manage (new Alignment (.5, .5, 0, 0));

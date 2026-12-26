@@ -332,12 +332,6 @@ SimpleExportDialog::start_export ()
 	_progress_bar.set_fraction (0.0);
 	_progress_bar.show ();
 
-#if 0
-	_eps.hide ();
-	_range_combo.hide ();
-	_post_export_combo,.hide ();
-#endif
-
 	_progress_connection = Glib::signal_timeout ().connect (sigc::mem_fun (*this, &SimpleExportDialog::progress_timeout), 100);
 
 	if (run_export ()) {

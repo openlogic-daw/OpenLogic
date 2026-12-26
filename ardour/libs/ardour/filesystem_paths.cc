@@ -36,10 +36,8 @@
 
 #include "pbd/i18n.h"
 
-#ifdef PLATFORM_WINDOWS
 #include "shlobj.h"
 #include "pbd/windows_special_dirs.h"
-#endif
 
 using namespace PBD;
 
@@ -61,13 +59,8 @@ user_config_directory_name (int version = -1)
 
 	const string config_dir_name = string_compose ("%1%2", X_(PROGRAM_NAME), version);
 
-#if defined (__APPLE__) || defined (PLATFORM_WINDOWS)
 	/* Use mixed-case folder name on OS X and Windows */
 	return config_dir_name;
-#else
-	/* use lower case folder name on Linux */
-	return downcase (config_dir_name);
-#endif
 }
 
 std::string
@@ -75,36 +68,21 @@ user_config_directory (int version)
 {
 	std::string p;
 
-#ifdef __APPLE__
-
-	p = Glib::build_filename (Glib::get_home_dir(), "Library/Preferences");
-
-#else
-
 	const char* c = 0;
 	/* adopt freedesktop standards, and put .ardour3 into $XDG_CONFIG_HOME or ~/.config */
 	if ((c = getenv ("XDG_CONFIG_HOME")) != 0) {
 		p = c;
 	} else {
 
-#ifdef PLATFORM_WINDOWS
 		// Not technically the home dir (since it needs to be a writable folder)
 		const string home_dir = Glib::get_user_config_dir();
-#else
-		const string home_dir = Glib::get_home_dir();
-#endif
 		if (home_dir.empty ()) {
 			error << "Unable to determine home directory" << endmsg;
 			exit (EXIT_FAILURE);
 		}
 		p = home_dir;
 
-#ifndef PLATFORM_WINDOWS
-		p = Glib::build_filename (p, ".config");
-#endif
-
 	}
-#endif // end not __APPLE__
 
 	p = Glib::build_filename (p, user_config_directory_name (version));
 
@@ -133,9 +111,6 @@ user_cache_directory (int version)
 {
 	std::string p;
 
-#ifdef __APPLE__
-	p = Glib::build_filename (Glib::get_home_dir(), "Library/Caches");
-#else
 	const char* c = 0;
 
 	/* adopt freedesktop standards, and put .ardour3 into $XDG_CACHE_HOME
@@ -145,28 +120,18 @@ user_cache_directory (int version)
 		p = c;
 	} else {
 
-#ifdef PLATFORM_WINDOWS
 		// Not technically the home dir (since it needs to be a writable folder)
 		const string home_dir = Glib::get_user_data_dir();
-#else
-		const string home_dir = Glib::get_home_dir();
-#endif
 		if (home_dir.empty ()) {
 			error << "Unable to determine home directory" << endmsg;
 			exit (EXIT_FAILURE);
 		}
 		p = home_dir;
 
-#ifndef PLATFORM_WINDOWS
-		p = Glib::build_filename (p, ".cache");
-#endif
-
 	}
-#endif // end not __APPLE__
 
 	p = Glib::build_filename (p, user_config_directory_name (version));
 
-#ifdef PLATFORM_WINDOWS
 	 /* On Windows Glib::get_user_data_dir is the folder to use for local
 		* (as opposed to roaming) application data.
 		* See documentation for CSIDL_LOCAL_APPDATA.
@@ -174,7 +139,6 @@ user_cache_directory (int version)
 		* so we add an extra subdir *below* the config dir.
 		*/
 	p = Glib::build_filename (p, "cache");
-#endif
 
 	if (!Glib::file_test (p, Glib::FILE_TEST_EXISTS)) {
 		if (g_mkdir_with_parents (p.c_str(), 0755)) {
@@ -196,19 +160,13 @@ ardour_dll_directory ()
 {
 	std::string dll_dir_path = Glib::getenv("ARDOUR_DLL_PATH");
 	if (dll_dir_path.empty()) {
-#ifdef PLATFORM_WINDOWS
 		dll_dir_path = windows_package_directory_path();
 		dll_dir_path = Glib::build_filename (dll_dir_path, "lib");
 		dll_dir_path = Glib::build_filename (dll_dir_path, LIBARDOUR);
-#else
-		std::cerr << _("ARDOUR_DLL_PATH not set in environment - exiting\n");
-		::exit (EXIT_FAILURE);
-#endif
 	}
 	return dll_dir_path;
 }
 
-#ifdef PLATFORM_WINDOWS
 Searchpath
 windows_search_path ()
 {
@@ -233,7 +191,6 @@ windows_package_directory_path ()
 	g_free(package_dir);
 	return package_dir_path;
 }
-#endif
 
 Searchpath
 ardour_config_search_path ()
@@ -243,7 +200,6 @@ ardour_config_search_path ()
 	if (search_path.empty()) {
 		// Start by adding the user's personal config folder
 		search_path += user_config_directory();
-#ifdef PLATFORM_WINDOWS
 		// On Windows, add am intermediate configuration folder
 		// (one that's guaranteed to be writable by all users).
 		const gchar* const *all_users_folder = g_get_system_config_dirs();
@@ -265,7 +221,6 @@ ardour_config_search_path ()
 
 		// now add a suitable config path from the bundle
 		search_path += windows_search_path ();
-#endif
 		// finally, add any paths from ARDOUR_CONFIG_PATH if it exists
 		std::string s = Glib::getenv("ARDOUR_CONFIG_PATH");
 		if (s.empty()) {
@@ -285,9 +240,7 @@ ardour_data_search_path ()
 
 	if (search_path.empty()) {
 		search_path += user_config_directory();
-#ifdef PLATFORM_WINDOWS
 		search_path += windows_search_path ();
-#endif
 		std::string s = Glib::getenv("ARDOUR_DATA_PATH");
 		if (s.empty()) {
 			std::cerr << _("ARDOUR_DATA_PATH not set in environment\n");

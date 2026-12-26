@@ -27,12 +27,6 @@
 #include <lv2/lv2plug.in/ns/ext/atom/forge.h>
 #endif
 
-#ifdef __APPLE__
-#include <CoreServices/CoreServices.h>
-#include <CoreAudio/CoreAudio.h>
-#include <AudioUnit/AudioUnit.h>
-#endif
-
 #include "ardour/chan_mapping.h"
 #include "ardour/fixed_delay.h"
 #include "ardour/lufs_meter.h"
@@ -152,27 +146,6 @@ private:
 	};
 
 	std::shared_ptr<BinauralRenderControl> _binaural_render_control;
-
-#ifdef __APPLE__
-	::AudioUnit      _au;
-	AudioBufferList* _au_buffers;
-	samplecnt_t      _au_samples_processed;
-	float*           _au_data[12];
-
-	struct LIBARDOUR_API AUParameter {
-		AudioUnitParameterID id;
-		AudioUnitScope scope;
-		AudioUnitElement element;
-		std::string label;
-		float lower, upper, normal;
-	};
-
-	std::vector<AUParameter> _au_params;
-	std::vector<AUPreset>    _au_presets;
-
-	static OSStatus _render_callback(void*, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32, UInt32, AudioBufferList*);
-	OSStatus render_callback(AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32, UInt32, AudioBufferList*);
-#endif
 
 	bool             _have_au_renderer;
 	LV2_Atom_Forge   _forge;

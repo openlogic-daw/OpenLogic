@@ -39,11 +39,7 @@
 #include <assert.h>
 #include <math.h>
 #include <errno.h>
-#ifdef PLATFORM_WINDOWS
 #include <winsock2.h>
-#else
-#include <arpa/inet.h>
-#endif
 
 #include "pbd/assert.h"
 
@@ -866,9 +862,6 @@ smf_get_next_event(smf_t *smf)
 	smf_track_t *track = smf_find_track_with_next_event(smf);
 
 	if (track == NULL) {
-#if 0
-		g_debug("End of the song.");
-#endif
 
 		return (NULL);
 	}
@@ -904,9 +897,6 @@ smf_peek_next_event(smf_t *smf)
 	smf_track_t *track = smf_find_track_with_next_event(smf);
 
 	if (track == NULL) {
-#if 0
-		g_debug("End of the song.");
-#endif
 
 		return (NULL);
 	}
@@ -946,9 +936,6 @@ smf_rewind(smf_t *smf)
 		} else {
 			track->next_event_number = 0;
 			track->time_of_next_event = 0;
-#if 0
-			g_warning("Warning: empty track.");
-#endif
 		}
 	}
 }
@@ -963,10 +950,6 @@ smf_seek_to_event(smf_t *smf, const smf_event_t *target)
 	smf_event_t *event;
 
 	smf_rewind(smf);
-
-#if 0
-	g_debug("Seeking to event %d, track %d.", target->event_number, target->track->track_number);
-#endif
 
 	for (;;) {
 		event = smf_peek_next_event(smf);
@@ -994,10 +977,6 @@ smf_seek_to_pulses(smf_t *smf, size_t pulses)
 	smf_event_t *event;
 
 	smf_rewind(smf);
-
-#if 0
-	g_debug("Seeking to %d pulses.", pulses);
-#endif
 
 	for (;;) {
 		event = smf_peek_next_event(smf);

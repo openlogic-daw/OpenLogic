@@ -26,10 +26,8 @@
 #include <unistd.h>
 #endif
 
-#ifdef PLATFORM_WINDOWS
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#endif
 
 #include "pbd/error.h"
 #include "pbd/crossthread.h"
@@ -38,11 +36,7 @@ using namespace std;
 using namespace PBD;
 using namespace Glib;
 
-#ifndef PLATFORM_WINDOWS
-#include "crossthread.posix.cc"
-#else
 #include "crossthread.win.cc"
-#endif
 
 #ifndef G_SOURCE_FUNC
 #define G_SOURCE_FUNC(f) ((GSourceFunc) (void (*)(void)) (f))

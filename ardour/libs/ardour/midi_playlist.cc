@@ -484,7 +484,8 @@ MidiPlaylist::combine (RegionList const & rl, std::shared_ptr<Track> trk)
 	}
 
 	RegionList sorted (rl);
-	sorted.sort (RegionSortByLayerAndPosition());
+	/* merge() needs them in order of position, whatever their layers are */
+	sorted.sort (RegionSortByPosition());
 
 	std::shared_ptr<Region> first = sorted.front();
 

@@ -120,16 +120,41 @@ This mode provides many different operations on both regions and control points,
 @movp|Common/playhead-forward-to-grid|period|forward
 @ranges|Editor/logic-cycle-from-selection|u|set locators by selection
 @gmark|Common/add-location-from-playhead|<@SECONDARY@>apostrophe|create marker
+@wvis|Common/logic-toggle-menus|<@SECONDARY@>m|show/hide menu bar
 @wvis|Common/logic-toggle-mixer|x|show/hide mixer
 @wvis|Common/logic-toggle-editors|e|show/hide editors
 @wvis|Common/logic-toggle-plugin-windows|v|show/hide plug-in windows
 @vis|Editor/show-editor-mixer|i|show/hide inspector
 @vis|Editor/logic-global-tracks|g|show/hide global tracks
-@wvis|Common/logic-toggle-smart|b|show/hide Smart Controls
+@wvis|Common/logic-toggle-smart|y|show/hide Smart Controls
 @edit|Editor/logic-lists|d|show/hide List Editors
 @edit|Editor/logic-files|o|show/hide Project Files
-@edit|Editor/logic-notes|<@SECONDARY@>p|show/hide Note Pad
-@edit|Editor/logic-browser|f|show/hide Browser
+@edit|Editor/logic-notes|<@PRIMARY@><@SECONDARY@>p|show/hide Note Pad
+@edit|Editor/logic-flex|f|Flex Tool
+@edit|Editor/logic-piano-roll|p|show/hide Piano Roll
+@edit|Editor/logic-repeat-section|<@PRIMARY@><@TERTIARY@>r|repeat section between locators
+@edit|Editor/logic-cut-section|<@PRIMARY@><@TERTIARY@>x|cut section between locators
+@edit|Editor/logic-insert-silence|<@PRIMARY@><@TERTIARY@>i|insert silence between locators
+@edit|Editor/logic-invert|<@TERTIARY@>i|invert region selection
+@edit|Editor/logic-same-position|<@TERTIARY@>p|select equal subpositions
+@edit|Editor/logic-select-muted|<@TERTIARY@>m|select muted regions
+@edit|Editor/logic-mute-regions|<@PRIMARY@>m|mute regions
+@edit|Editor/logic-join|j|join regions per track
+@edit|Editor/logic-join-tracks|<@PRIMARY@>j|join regions of all tracks
+@edit|Editor/logic-remove-silence|<@SECONDARY@>x|Remove Silence
+@edit|Editor/logic-capture|<@TERTIARY@>r|Capture as Recording
+@edit|Editor/logic-project-settings|<@SECONDARY@>p|Project Settings
+@wvis|Common/menu-show-preferences|<@PRIMARY@>comma|Settings
+@edit|Editor/logic-screenset-1|1|Screenset 1
+@edit|Editor/logic-screenset-2|2|Screenset 2
+@edit|Editor/logic-screenset-3|3|Screenset 3
+@edit|Editor/logic-screenset-4|4|Screenset 4
+@edit|Editor/logic-screenset-5|5|Screenset 5
+@edit|Editor/logic-screenset-6|6|Screenset 6
+@edit|Editor/logic-screenset-7|7|Screenset 7
+@edit|Editor/logic-screenset-8|8|Screenset 8
+@edit|Editor/logic-screenset-9|9|Screenset 9
+@edit|Editor/logic-browser|b|show/hide Browser
 @sess|Editor/logic-create-stack|<@PRIMARY@><@TERTIARY@>d|create Track Stack
 @sess|Editor/logic-flatten-stack|<@PRIMARY@><@TERTIARY@>u|flatten Track Stack
 @edit|Editor/logic-quick-swipe|<@SECONDARY@>q|Quick Swipe Comping
@@ -142,7 +167,6 @@ This mode provides many different operations on both regions and control points,
 @emmode|Editor/logic-tool-menu|t|tool menu
 @rop|Editor/split-region|<@SECONDARY@>t|split at playhead
 @edit|Editor/separate-from-loop|<@PRIMARY@><@SECONDARY@>t|split by locators
-@edit|Editor/editor-consolidate|<@PRIMARY@>j|join regions
 @edit|Editor/duplicate|<@PRIMARY@>r|repeat
 @rop|Region/quantize-region|q|quantize
 @vis|Editor/logic-zoom-toggle|z|zoom to fit
@@ -210,19 +234,14 @@ This mode provides many different operations on both regions and control points,
 @sess|Main/StemExport|                        <@SECONDARY@><@TERTIARY@>e|stem export selected tracks
 @select|Editor/select-all-after-edit-cursor|    <@PRIMARY@><@TERTIARY@>e|select all after EP
 @wvis|Common/show-recorder|                               <@SECONDARY@>r|show recorder page
-@edit|Editor/select-from-regions|               <@PRIMARY@><@TERTIARY@>r|set Range to selected regions
 @edit|Editor/add-range-marker-from-selection| <@SECONDARY@><@TERTIARY@>r|Add single Range marker from selection
-@mmode|Editing/set-mouse-mode-grid|                                     y|grid mode
 @select|Editor/select-all-between-cursors|                  <@PRIMARY@>u|select all regions enclosed by Range
 @rop|Region/fork-regions-from-unselected|                  <@TERTIARY@>u|unlink midi from unselected regions
 @sess|Common/addExistingAudioFiles|                         <@PRIMARY@>i|import audio files
-@gselect|Common/invert-selection|               <@PRIMARY@><@TERTIARY@>i|invert selection
 @edtrk|Editor/toggle-midi-input-active|                   <@SECONDARY@>i|toggle sel. track MIDI input
 @sess|Main/Open|                                            <@PRIMARY@>o|open an existing session
 @sess|Main/Recent|                              <@PRIMARY@><@TERTIARY@>o|open a recent session
 @wvis|Window/toggle-session-options-editor|               <@SECONDARY@>o|toggle preferences dialog
-@edit|Editor/set-playhead|                                             p|set playhead position
-@vis|Editor/show-editor-props|                             <@TERTIARY@>p|toggle editor properties
 
 ;; MIDDLE ROW
 
@@ -251,7 +270,6 @@ This mode provides many different operations on both regions and control points,
 @edit|Editor/group-selected-regions|                        <@PRIMARY@>g|group selected regions
 @edit|Editor/ungroup-selected-regions|          <@PRIMARY@><@TERTIARY@>g|ungroup selected regions
 @edit|Region/play-selected-regions|                                    h|play selected region(s)
-@eep|Region/trim-front|                                                j|trim front
 @wvis|Window/toggle-rtawindow|                <@SECONDARY@><@TERTIARY@>s|show Realtime Analyzer
 @select|Editor/select-all-in-loop-range|                    <@PRIMARY@>l|select all in loop range
 @wvis|Window/toggle-locations|                            <@SECONDARY@>l|toggle locations dialog
@@ -262,7 +280,6 @@ This mode provides many different operations on both regions and control points,
 @editing|Editing/undo|                                       <@PRIMARY@>z|undo
 @vis|Editor/toggle-zoom|                                   <@TERTIARY@>z|toggle last 2 zoom states
 @editing|Editing/editor-cut|                                 <@PRIMARY@>x|cut
-@edit|Editor/cut-paste-section|                 <@PRIMARY@><@TERTIARY@>x|cut \& paste section
 @editing|Editing/editor-copy|                                <@PRIMARY@>c|copy
 @edit|Editor/editor-crop|                      <@PRIMARY@><@SECONDARY@>c|crop range
 @edit|Editor/copy-paste-section|                <@PRIMARY@><@TERTIARY@>c|copy \& paste section
@@ -274,7 +291,6 @@ This mode provides many different operations on both regions and control points,
 @sess|Main/New|                                             <@PRIMARY@>n|open a new session
 @wvis|Window/toggle-midi-connection-manager|  <@SECONDARY@><@TERTIARY@>m|toggle midi patchbay
 
-@gmon|Monitor Section/monitor-cut-all|                      <@PRIMARY@>m|monitor cut all
 @gmon|Monitor Section/monitor-mono|            <@PRIMARY@><@SECONDARY@>m|monitor mono
 @gmon|Monitor Section/monitor-dim-all|          <@PRIMARY@><@TERTIARY@>m|monitor dim
 
@@ -325,8 +341,6 @@ This mode provides many different operations on both regions and control points,
 
 @gedt|Common/alt-start-range|       <@PRIMARY@>KP_Down|set the start of the range selection
 @gedt|Common/alt-finish-range|        <@PRIMARY@>KP_Up|set the end of the range selection
-@gedt|Common/start-punch-range|       <@PRIMARY@>comma|set the start of the Punch range
-@gedt|Common/finish-punch-range|     <@PRIMARY@>period|set the end of the Punch range
 @gedt|Common/start-loop-range|      <@SECONDARY@>comma|set the start of the Loop range
 @gedt|Common/finish-loop-range|    <@SECONDARY@>period|set the end of the Loop range
 
@@ -379,7 +393,7 @@ This mode provides many different operations on both regions and control points,
 @vws|Editor/save-visual-state-11|<@PRIMARY@>F11|some text
 @vws|Editor/save-visual-state-12|<@PRIMARY@>F12|some text
 
-@wvis|Window/toggle-key-editor|F1|keyboard shortcuts
+@wvis|Window/toggle-key-editor|<@SECONDARY@>k|keyboard shortcuts
 @vws|Editor/goto-visual-state-2|F2|some text
 @vws|Editor/goto-visual-state-3|F3|some text
 @vws|Editor/goto-visual-state-4|F4|some text
@@ -397,19 +411,9 @@ This mode provides many different operations on both regions and control points,
 
 @midi|MIDI/panic|                         <@PRIMARY@>grave|MIDI panic (stop all midi notes)
 @trans|Transport/ToggleExternalSync|    <@SECONDARY@>grave|toggle external sync
-@eep|Editor/cycle-edit-mode|                             1|cycle edit mode {slide, lock, ripple}
-@eep|Editor/cycle-edit-point|                            2|next EP w/o marker {playhead, mouse}
-@emmode|Editor/set-mouse-mode-object-range|              3|Smart Mode (provide some Range tools in Object mode)
 @gmode|Transport/ToggleFollowEdits|           <@PRIMARY@>3|toggle playhead follows edits
-@grid|Editing/cycle-snap-mode|                           4|cycle to next snap mode {On/Off}
-@grid|Editing/prev-grid-choice|                          5|use prev grid unit
-@grid|Editing/next-grid-choice|                          6|use next grid unit
-@gmode|Transport/ToggleAutoReturn|                       7|toggle auto return
 @gmode|Transport/ToggleAutoPlay|              <@PRIMARY@>7|toggle auto play
-@gmode|Transport/TogglePunch|                            8|toggle punch in+out
 ; ToDo @gmode|Transport/ToggleRecMode|        <@PRIMARY@>8|toggle recording mode ( layered, overwrite, merge )
-@ranges|Region/set-tempo-from-region|                    9|set tempo (1 bar) from region(s)
-@ranges|Editor/set-tempo-from-edit-range|                0|set tempo (1 bar) from edit range
 
 ; mouse stuff
 

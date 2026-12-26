@@ -86,12 +86,10 @@ MixerScene::recurse_to_master (std::shared_ptr<PBD::Controllable> c, std::set <P
 	}
 
 	auto ac = std::dynamic_pointer_cast<AutomationControl> (c);
-#if 1 /* ignore controls in Write, or Touch + touching() state */
 	if (ac && ac->automation_write ()) {
 		done.insert (c->id ());
 		return false;
 	}
-#endif
 	if (!ts.empty ()) {
 		if (!ac) {
 			done.insert (c->id ());

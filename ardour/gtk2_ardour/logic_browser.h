@@ -124,8 +124,8 @@ public:
 
 private:
 	struct Event {
-		Temporal::timepos_t              at;
-		std::string                      name, third, length;
+		Temporal::timepos_t              at, end; ///< with a length if it ends later
+		std::string                      name, third;
 		bool                             selected;
 		std::shared_ptr<ARDOUR::Region>  region;
 		ARDOUR::Location*                loc;

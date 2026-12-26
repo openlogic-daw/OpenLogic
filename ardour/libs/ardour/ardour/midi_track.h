@@ -108,6 +108,9 @@ public:
 	void set_step_editing (bool yn);
 	MidiRingBuffer<samplepos_t>& step_edit_ring_buffer() { return _step_edit_ring_buffer; }
 
+	/** OpenLogic: what arrives while the transport rolls without recording, for Capture as Recording */
+	MidiRingBuffer<samplepos_t>& logic_heard () { return _logic_heard; }
+
 	PBD::Signal<void(bool)> StepEditStatusChange;
 
 	std::shared_ptr<SMFSource> write_source (uint32_t n = 0);
@@ -172,6 +175,7 @@ private:
 	MidiBuffer                  _immediate_event_buffer;
 	MidiBuffer                  _user_immediate_event_buffer;
 	MidiRingBuffer<samplepos_t> _step_edit_ring_buffer;
+	MidiRingBuffer<samplepos_t> _logic_heard;
 	NoteMode                    _note_mode;
 	bool                        _step_editing;
 	bool                        _input_active;

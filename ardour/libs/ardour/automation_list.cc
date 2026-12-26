@@ -51,16 +51,6 @@ using namespace PBD;
 
 PBD::Signal<void(AutomationList *)> AutomationList::AutomationListCreated;
 
-#if 0
-static void dumpit (const AutomationList& al, string prefix = "")
-{
-	cerr << prefix << &al << endl;
-	for (AutomationList::const_iterator i = al.begin(); i != al.end(); ++i) {
-		cerr << prefix << '\t' << (*i)->when << ',' << (*i)->value << endl;
-	}
-	cerr << "\n";
-}
-#endif
 AutomationList::AutomationList (const Evoral::Parameter& id, const Evoral::ParameterDescriptor& desc, Temporal::TimeDomainProvider const & tdp)
 	: ControlList(id, desc, tdp)
 	, _before (0)

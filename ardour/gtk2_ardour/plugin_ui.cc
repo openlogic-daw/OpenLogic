@@ -60,26 +60,9 @@
 #include "windows_vst_plugin_ui.h"
 #endif
 
-#ifdef LXVST_SUPPORT
-#include "ardour/lxvst_plugin.h"
-#include "lxvst_plugin_ui.h"
-#endif
-
-#ifdef MACVST_SUPPORT
-#include "ardour/mac_vst_plugin.h"
-#include "vst_plugin_ui.h"
-#endif
-
 #ifdef VST3_SUPPORT
 #include "ardour/vst3_plugin.h"
-# ifdef PLATFORM_WINDOWS
 #  include "vst3_hwnd_plugin_ui.h"
-# elif defined(__APPLE__)
-#  include "vst3_plugin_ui.h"
-extern VST3PluginUI* create_mac_vst3_gui (std::shared_ptr<ARDOUR::PlugInsertBase>, Gtk::VBox**);
-# else
-#  include "vst3_x11_plugin_ui.h"
-# endif
 #endif
 
 #include "ardour_ui.h"
@@ -118,10 +101,6 @@ PluginUIWindow::PluginUIWindow (std::shared_ptr<PlugInsertBase> pib,
 	: ArdourWindow (string ())
 	, was_visible (false)
 	, _keyboard_focused (false)
-#ifdef AUDIOUNIT_SUPPORT
-	, pre_deactivate_x (-1)
-	, pre_deactivate_y (-1)
-#endif
 
 {
 	bool have_gui = false;
@@ -240,11 +219,6 @@ PluginUIWindow::on_show ()
 	}
 
 	if (_pluginui) {
-#if defined(HAVE_AUDIOUNITS) && defined(__APPLE__)
-		if (pre_deactivate_x >= 0) {
-			move (pre_deactivate_x, pre_deactivate_y);
-		}
-#endif
 
 		if (_pluginui->on_window_show (_title)) {
 			Window::on_show ();
@@ -255,9 +229,6 @@ PluginUIWindow::on_show ()
 void
 PluginUIWindow::on_hide ()
 {
-#if defined(HAVE_AUDIOUNITS) && defined(__APPLE__)
-	get_position (pre_deactivate_x, pre_deactivate_y);
-#endif
 
 	Window::on_hide ();
 
@@ -304,61 +275,15 @@ PluginUIWindow::create_windows_vst_editor (std::shared_ptr<PlugInsertBase>)
 }
 
 bool
-#ifdef LXVST_SUPPORT
-PluginUIWindow::create_lxvst_editor (std::shared_ptr<PlugInsertBase> pib)
-#else
 PluginUIWindow::create_lxvst_editor (std::shared_ptr<PlugInsertBase>)
-#endif
 {
-#ifndef LXVST_SUPPORT
 	return false;
-#else
-
-	std::shared_ptr<LXVSTPlugin> lxvp;
-
-	if ((lxvp = std::dynamic_pointer_cast<LXVSTPlugin> (pib->plugin ())) == 0) {
-		error << string_compose (_("unknown type of editor-supplying plugin (note: no linuxVST support in this version of %1)"), PROGRAM_NAME)
-		      << endmsg;
-		throw failed_constructor ();
-	} else {
-		LXVSTPluginUI* lxvpu = new LXVSTPluginUI (pib, lxvp);
-
-		_pluginui = lxvpu;
-		_pluginui->KeyboardFocused.connect (sigc::mem_fun (*this, &PluginUIWindow::keyboard_focused));
-		_logic_box.add (*lxvpu);
-		lxvpu->package (*this);
-	}
-
-	return true;
-#endif
 }
 
 bool
-#ifdef MACVST_SUPPORT
-PluginUIWindow::create_mac_vst_editor (std::shared_ptr<PlugInsertBase> pib)
-#else
 PluginUIWindow::create_mac_vst_editor (std::shared_ptr<PlugInsertBase>)
-#endif
 {
-#ifndef MACVST_SUPPORT
 	return false;
-#else
-	std::shared_ptr<MacVSTPlugin> mvst;
-	if ((mvst = std::dynamic_pointer_cast<MacVSTPlugin> (pib->plugin ())) == 0) {
-		error << string_compose (_("unknown type of editor-supplying plugin (note: no MacVST support in this version of %1)"), PROGRAM_NAME)
-		      << endmsg;
-		throw failed_constructor ();
-	}
-	VSTPluginUI* vpu = create_mac_vst_gui (pib);
-	_pluginui = vpu;
-	_pluginui->KeyboardFocused.connect (sigc::mem_fun (*this, &PluginUIWindow::keyboard_focused));
-	_logic_box.add (*vpu);
-	vpu->package (*this);
-
-	Application::instance ()->ActivationChanged.connect (mem_fun (*this, &PluginUIWindow::app_activated));
-
-	return true;
-#endif
 }
 
 bool
@@ -376,18 +301,8 @@ PluginUIWindow::create_vst3_editor (std::shared_ptr<PlugInsertBase>)
 		error << _("create_vst3_editor called on non-VST3 plugin") << endmsg;
 		throw failed_constructor ();
 	} else {
-#ifdef PLATFORM_WINDOWS
 		VST3HWNDPluginUI* pui = new VST3HWNDPluginUI (pib, vst3);
 		_logic_box.add (*pui);
-#elif defined(__APPLE__)
-		VBox*         box;
-		VST3PluginUI* pui = create_mac_vst3_gui (pib, &box);
-		_logic_box.add (*box);
-		Application::instance ()->ActivationChanged.connect (mem_fun (*this, &PluginUIWindow::app_activated));
-#else
-		VST3X11PluginUI* pui = new VST3X11PluginUI (pib, vst3);
-		_logic_box.add (*pui);
-#endif
 		_pluginui = pui;
 		pui->package (*this);
 		_pluginui->KeyboardFocused.connect (sigc::mem_fun (*this, &PluginUIWindow::keyboard_focused));
@@ -397,52 +312,14 @@ PluginUIWindow::create_vst3_editor (std::shared_ptr<PlugInsertBase>)
 }
 
 bool
-#ifdef AUDIOUNIT_SUPPORT
-PluginUIWindow::create_audiounit_editor (std::shared_ptr<PlugInsertBase> pib)
-#else
 PluginUIWindow::create_audiounit_editor (std::shared_ptr<PlugInsertBase>)
-#endif
 {
-#ifndef AUDIOUNIT_SUPPORT
 	return false;
-#else
-	VBox* box;
-	_pluginui = create_au_gui (pib, &box);
-	_pluginui->KeyboardFocused.connect (sigc::mem_fun (*this, &PluginUIWindow::keyboard_focused));
-	_logic_box.add (*box);
-
-	Application::instance ()->ActivationChanged.connect (mem_fun (*this, &PluginUIWindow::app_activated));
-
-	return true;
-#endif
 }
 
 void
-#ifdef __APPLE__
-PluginUIWindow::app_activated (bool yn)
-#else
 PluginUIWindow::app_activated (bool)
-#endif
 {
-#ifdef AUDIOUNIT_SUPPORT
-	if (_pluginui) {
-		if (yn) {
-			if (was_visible) {
-				_pluginui->activate ();
-				if (pre_deactivate_x >= 0) {
-					move (pre_deactivate_x, pre_deactivate_y);
-				}
-				present ();
-				was_visible = true;
-			}
-		} else {
-			was_visible = get_visible ();
-			get_position (pre_deactivate_x, pre_deactivate_y);
-			hide ();
-			_pluginui->deactivate ();
-		}
-	}
-#endif
 }
 
 bool

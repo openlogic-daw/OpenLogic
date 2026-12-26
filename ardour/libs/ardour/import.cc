@@ -66,10 +66,6 @@
 #include "ardour/source_factory.h"
 #include "ardour/tempo.h"
 
-#ifdef HAVE_COREAUDIO
-#include "ardour/caimportable.h"
-#endif
-
 #include "pbd/i18n.h"
 
 using namespace std;
@@ -96,19 +92,6 @@ open_importable_source (const string& path, samplecnt_t samplerate, ARDOUR::SrcQ
 	} catch (...) { }
 
 	/* libsndfile failed, see if we can use CoreAudio to handle the IO */
-#ifdef HAVE_COREAUDIO
-	try {
-		CAImportableSource* src = new CAImportableSource(path);
-		std::shared_ptr<CAImportableSource> source (src);
-
-		if (source->samplerate() == samplerate) {
-			return source;
-		}
-
-		/* rewrap as a resampled source */
-		return std::shared_ptr<ImportableSource>(new ResampledImportableSource(source, samplerate, quality));
-	} catch (...) { }
-#endif
 
 	/* libsndfile and CoreAudioFile failed, try minimp3-decoder */
 	try {
@@ -319,14 +302,12 @@ write_audio_data_to_new_files (ImportableSource* source, ImportStatus& status, v
 		uint32_t chn;
 
 		if ((nread = source->read (data.get(), nframes * channels)) == 0) {
-#ifdef PLATFORM_WINDOWS
 			/* Flush the data once we've finished importing the file. Windows can  */
 			/* cache the data for very long periods of time (perhaps not writing   */
 			/* it to disk until Ardour closes). So let's force it to flush now.    */
 			for (chn = 0; chn < channels; ++chn)
 				if ((afs = std::dynamic_pointer_cast<AudioFileSource>(newfiles[chn])) != 0)
 					afs->flush ();
-#endif
 			break;
 		}
 

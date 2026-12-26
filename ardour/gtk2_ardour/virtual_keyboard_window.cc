@@ -31,6 +31,7 @@
 #include "widgets/tooltips.h"
 
 #include "ardour_ui.h"
+#include "logic_dialogs.h"
 #include "ui_config.h"
 #include "utils.h"
 #include "virtual_keyboard_window.h"
@@ -44,11 +45,23 @@ using namespace ArdourWidgets;
 #define PX_SCALE(px) std::max ((float)px, rintf ((float)px* UIConfiguration::instance ().get_ui_scale ()))
 
 VirtualKeyboardWindow::VirtualKeyboardWindow ()
-	: ArdourWindow (_("Virtual MIDI Keyboard"))
+	: ArdourWindow (_("Musical Typing"))
 	, _send_panic (_("Panic"), ArdourButton::default_elements)
 	, _pitch_adjustment (8192, 0, 16383, 1, 256)
 	, _modwheel_adjustment (0, 0, 127, 1, 8)
+	, _close_hover (false)
+	, _title (-1, 32, [this] (cairo_t* cr, double w, double h) {
+		Logic::fill_rect (cr, 0, 0, w, h, 0x262626ff);
+		Logic::close_light (cr, 17, 16, _close_hover);
+		Logic::text (cr, _("Musical Typing"), w / 2, 16, 13, 0xffffffff, Logic::Center, 400);
+	})
 {
+	Logic::plain_window (*this);
+	set_border_width (0);
+	_title.signal_button_press_event ().connect (sigc::mem_fun (*this, &VirtualKeyboardWindow::title_press), false);
+	_title.signal_motion_notify_event ().connect ([this] (GdkEventMotion* ev) { return title_hover (ev->x < Logic::px (30)); }, false);
+	_title.signal_leave_notify_event ().connect ([this] (GdkEventCrossing*) { return title_hover (false); }, false);
+
 	UIConfiguration::instance().ParameterChanged.connect (sigc::mem_fun (*this, &VirtualKeyboardWindow::parameter_changed));
 
 	_piano.set_can_focus ();
@@ -65,13 +78,6 @@ VirtualKeyboardWindow::VirtualKeyboardWindow ()
 		_midi_channel.append_text_item (buf);
 	}
 
-#if 0
-	for (int v = 0; v <= 128; v += 16) {
-		char buf[16];
-		sprintf (buf, "%d", std::min (127, std::max (1, v)));
-		_piano_velocity.append_text_item (buf);
-	}
-#else
 	_piano_velocity.append_text_item ("8");
 	_piano_velocity.append_text_item ("32");
 	_piano_velocity.append_text_item ("64");
@@ -79,7 +85,6 @@ VirtualKeyboardWindow::VirtualKeyboardWindow ()
 	_piano_velocity.append_text_item ("96");
 	_piano_velocity.append_text_item ("100");
 	_piano_velocity.append_text_item ("127");
-#endif
 
 	for (int k = -1; k < 8; ++k) {
 		char buf[16];
@@ -192,6 +197,7 @@ VirtualKeyboardWindow::VirtualKeyboardWindow ()
 	box1->pack_start (*tbl, true, false);
 
 	VBox* vbox = manage (new VBox);
+	vbox->pack_start (_title, false, false);
 	vbox->pack_start (*box1, false, false, 4);
 	vbox->pack_start (_piano, true, true);
 	add (*vbox);
@@ -233,6 +239,39 @@ VirtualKeyboardWindow::VirtualKeyboardWindow ()
 
 	set_keep_above (true);
 	vbox->show_all ();
+
+	/* at the bottom, not over the tracks; a place that was saved comes later */
+	Gtk::Window&     main = ARDOUR_UI::instance ()->main_window ();
+	Gtk::Requisition own  = size_request ();
+	int              x, y, w, h;
+	main.get_position (x, y);
+	main.get_size (w, h);
+	set_position (Gtk::WIN_POS_NONE);
+	move (x + (w - own.width) / 2, y + h - own.height - Logic::px (24));
+}
+
+bool
+VirtualKeyboardWindow::title_press (GdkEventButton* ev)
+{
+	if (ev->button != 1 || ev->type != GDK_BUTTON_PRESS) {
+		return true;
+	}
+	if (_close_hover) {
+		hide ();
+	} else {
+		begin_move_drag (ev->button, (int) ev->x_root, (int) ev->y_root, ev->time);
+	}
+	return true;
+}
+
+bool
+VirtualKeyboardWindow::title_hover (bool over)
+{
+	if (_close_hover != over) {
+		_close_hover = over;
+		_title.queue_draw ();
+	}
+	return false;
 }
 
 VirtualKeyboardWindow::~VirtualKeyboardWindow ()

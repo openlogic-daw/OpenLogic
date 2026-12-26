@@ -41,9 +41,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#if 0
-} /* Adjust editor indent */
-#endif
 
 /**
  * When LV2_EXTERNAL_UI_URI UI is instantiated, the returned
@@ -111,9 +108,6 @@ struct lv2_external_ui_host
   const char * plugin_human_id;
 };
 
-#if 0
-{ /* Adjust editor indent */
-#endif
 #ifdef __cplusplus
 } /* extern "C" */
 #endif

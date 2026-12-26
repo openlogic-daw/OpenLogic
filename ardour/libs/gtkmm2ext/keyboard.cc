@@ -62,74 +62,6 @@ guint Keyboard::delete_mod      = GDK_SHIFT_MASK;
 guint Keyboard::insert_note_but = 1;
 guint Keyboard::insert_note_mod = GDK_CONTROL_MASK;
 
-#ifdef __APPLE__
-
-guint const Keyboard::PrimaryModifier   = GDK_MOD2_MASK;    // Command
-guint const Keyboard::SecondaryModifier = GDK_CONTROL_MASK; // Control
-guint const Keyboard::TertiaryModifier  = GDK_SHIFT_MASK;   // Shift
-guint const Keyboard::Level4Modifier    = GDK_MOD1_MASK;    // Alt/Option
-
-guint Keyboard::CopyModifier             = GDK_CONTROL_MASK; // Control
-guint Keyboard::RangeSelectModifier      = GDK_SHIFT_MASK;
-guint Keyboard::button2_modifiers        = Keyboard::SecondaryModifier | Keyboard::Level4Modifier;
-guint Keyboard::momentary_push_modifiers = Keyboard::PrimaryModifier;
-
-const char*
-Keyboard::primary_modifier_name ()
-{
-	return _("Command");
-}
-const char*
-Keyboard::secondary_modifier_name ()
-{
-	return _("Control");
-}
-const char*
-Keyboard::tertiary_modifier_name ()
-{
-	return S_("Key|Shift");
-}
-const char*
-Keyboard::level4_modifier_name ()
-{
-	return _("Option");
-}
-const char*
-Keyboard::button2_name ()
-{
-	return _("Middle Click (or Ctrl+Alt+Click)");
-}
-const char*
-Keyboard::momentary_push_name ()
-{
-	return _("Cmd+Click (or Middle-Click)");
-}
-const char*
-Keyboard::primary_modifier_short_name ()
-{
-	return _("Cmd");
-}
-const char*
-Keyboard::secondary_modifier_short_name ()
-{
-	return _("Ctrl");
-}
-const char*
-Keyboard::tertiary_modifier_short_name ()
-{
-	return S_("Key|Shift");
-}
-const char*
-Keyboard::level4_modifier_short_name ()
-{
-	return _("Opt");
-}
-
-guint Keyboard::snap_mod       = Keyboard::Level4Modifier | Keyboard::TertiaryModifier; // XXX this is probably completely wrong
-guint Keyboard::snap_delta_mod = Keyboard::Level4Modifier;
-
-#else
-
 guint const Keyboard::PrimaryModifier   = GDK_CONTROL_MASK;               // Control
 guint const Keyboard::SecondaryModifier = GDK_MOD1_MASK;                  // Alt/Option
 guint const Keyboard::TertiaryModifier  = GDK_SHIFT_MASK;                 // Shift
@@ -193,8 +125,6 @@ Keyboard::level4_modifier_short_name ()
 
 guint Keyboard::snap_mod       = Keyboard::PrimaryModifier;
 guint Keyboard::snap_delta_mod = Keyboard::PrimaryModifier | Keyboard::Level4Modifier;
-
-#endif
 
 guint const Keyboard::CapsLockModifier    = GDK_LOCK_MASK;
 
@@ -396,21 +326,6 @@ Keyboard::snooper (GtkWidget* widget, GdkEventKey* event)
 			   prevent auto-repeat events.
 			*/
 
-#if 0
-			/* August 2015: we don't have any release bindings
-			 */
-
-			for (map<AccelKey,two_strings,AccelKeyLess>::iterator k = release_keys.begin(); k != release_keys.end(); ++k) {
-
-				const AccelKey& ak (k->first);
-
-				if (keyval == ak.get_key() && (Gdk::ModifierType)((event->state & Keyboard::RelevantModifierKeyMask) | Gdk::RELEASE_MASK) == ak.get_mod()) {
-					DEBUG_TRACE (DEBUG::Keyboard, "Suppress auto repeat\n");
-					ret = true;
-					break;
-				}
-			}
-#endif
 		}
 	}
 

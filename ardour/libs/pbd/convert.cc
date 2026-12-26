@@ -235,27 +235,6 @@ url_decode (string const & url)
 	return decoded;
 }
 
-#if 0
-string
-length2string (const int32_t samples, const float sample_rate)
-{
-	int32_t secs = (int32_t) (samples / sample_rate);
-	int32_t hrs =  secs / 3600;
-	secs -= (hrs * 3600);
-	int32_t mins = secs / 60;
-	secs -= (mins * 60);
-
-	int32_t total_secs = (hrs * 3600) + (mins * 60) + secs;
-	int32_t samples_remaining = (int) floor (samples - (total_secs * sample_rate));
-	float fractional_secs = (float) samples_remaining / sample_rate;
-
-	char duration_str[32];
-	sprintf (duration_str, "%02" PRIi32 ":%02" PRIi32 ":%05.2f", hrs, mins, (float) secs + fractional_secs);
-
-	return duration_str;
-}
-#endif
-
 string
 length2string (const int64_t samples, const double sample_rate)
 {

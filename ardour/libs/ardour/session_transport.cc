@@ -1108,9 +1108,9 @@ Session::request_play_loop (bool yn, bool change_transport_roll)
 }
 
 void
-Session::request_play_range (list<TimelineRange>* range, bool leave_rolling)
+Session::request_play_range (list<TimelineRange>* range, bool leave_rolling, bool repeat)
 {
-	SessionEvent* ev = new SessionEvent (SessionEvent::SetPlayAudioRange, SessionEvent::Add, SessionEvent::Immediate, 0, (leave_rolling ? _transport_fsm->default_speed() : 0.0));
+	SessionEvent* ev = new SessionEvent (SessionEvent::SetPlayAudioRange, SessionEvent::Add, SessionEvent::Immediate, 0, (leave_rolling ? _transport_fsm->default_speed() : 0.0), repeat);
 	if (range) {
 		ev->audio_range = *range;
 	} else {
@@ -1798,7 +1798,7 @@ Session::unset_play_range ()
 }
 
 void
-Session::set_play_range (list<TimelineRange>& range, bool leave_rolling)
+Session::set_play_range (list<TimelineRange>& range, bool leave_rolling, bool repeat)
 {
 	SessionEvent* ev;
 
@@ -1858,7 +1858,7 @@ Session::set_play_range (list<TimelineRange>& range, bool leave_rolling)
 
 	} else if (sz == 1) {
 
-		ev = new SessionEvent (SessionEvent::RangeStop, SessionEvent::Add, range.front().end().samples(), 0, 0.0f);
+		ev = new SessionEvent (repeat ? SessionEvent::RangeLocate : SessionEvent::RangeStop, SessionEvent::Add, range.front().end().samples(), range.front().start().samples(), 0.0f);
 		merge_event (ev);
 
 	}
@@ -2111,36 +2111,6 @@ Session::sync_source_changed (SyncSource type, samplepos_t pos, pframes_t cycle_
 	*/
 
 	TransportMasterManager::instance().unblock_disk_output ();
-
-#if 0
-	we should not be treating specific transport masters as special cases because there maybe > 1 of a particular type
-
-	std::shared_ptr<MTC_TransportMaster> mtc_master = std::dynamic_pointer_cast<MTC_TransportMaster> (master);
-
-	if (mtc_master) {
-		mtc_master->ActiveChanged.connect_same_thread (mtc_status_connection, std::bind (&Session::mtc_status_changed, this, _1));
-		MTCSyncStateChanged(mtc_master->locked() );
-	} else {
-		int canderef (1);
-		if (_mtc_active.compare_exchange_strong (canderef, 0)) {
-			MTCSyncStateChanged( false );
-		}
-		mtc_status_connection.disconnect ();
-	}
-
-	std::shared_ptr<LTC_TransportMaster> ltc_master = std::dynamic_pointer_cast<LTC_TransportMaster> (master);
-
-	if (ltc_master) {
-		ltc_master->ActiveChanged.connect_same_thread (ltc_status_connection, std::bind (&Session::ltc_status_changed, this, _1));
-		LTCSyncStateChanged (ltc_master->locked() );
-	} else {
-		int canderef (1);
-		if (_ltc_active.compare_exchange_strong (canderef, 0)) {
-			LTCSyncStateChanged( false );
-		}
-		ltc_status_connection.disconnect ();
-	}
-#endif
 
 	DEBUG_TRACE (DEBUG::Slave, string_compose ("set new slave to %1\n", master));
 

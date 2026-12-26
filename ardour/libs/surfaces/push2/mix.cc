@@ -28,10 +28,6 @@
 #include "pbd/search_path.h"
 #include "pbd/enumwriter.h"
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
 #include "midi++/parser.h"
 
 #include "temporal/time.h"
@@ -65,10 +61,6 @@
 #include "utils.h"
 
 #include "pbd/i18n.h"
-
-#ifdef __APPLE__
-#define Rect ArdourCanvas::Rect
-#endif
 
 using namespace ARDOUR;
 using namespace PBD;

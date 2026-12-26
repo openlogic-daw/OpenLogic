@@ -130,24 +130,7 @@ UnknownProcessor::can_support_io_configuration (const ChanCount &in, ChanCount &
 		 * generator (processor_max_streams will be zero).
 		 */
 		PBD::warning << _("Using plugin-stub with unknown i/o configuration for: ") << name() << endmsg;
-#if 0
-		/* No output channels are fine (or should be, there may be edge-cases with e.g sends).
-		 *
-		 * Discussion needed.
-		 *
-		 * This is the safer option (no audio output, no possible damage)
-		 * and the way to go in the long run.
-		 * An even better solution is to disable the route if there are missing plugins
-		 * and/or impossible configurations.
-		 *
-		 * Currently no output channels results in awkward GUI route display and also
-		 * breaks semantics in mixbus (which assumes that the route has channels required
-		 * for the always present mixer-strip plugin).
-		 */
-		out = ChanCount ();
-#else
 		out = in;
-#endif
 		return true;
 	} else {
 		PBD::error << _("Using plugin-stub with mismatching i/o configuration for: ") << name() << endmsg;

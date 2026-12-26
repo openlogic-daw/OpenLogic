@@ -1189,7 +1189,7 @@ public:
 
 	/* ranges */
 
-	void request_play_range (std::list<TimelineRange>*, bool leave_rolling = false);
+	void request_play_range (std::list<TimelineRange>*, bool leave_rolling = false, bool repeat = false);
 	void request_cancel_play_range ();
 	bool get_play_range () const { return _play_range; }
 
@@ -2072,11 +2072,7 @@ private:
 		PBD::Controllable::GroupControlDisposition gcd;
 		std::weak_ptr<Route>                       route;
 	};
-#ifdef _MSC_VER
-	std::vector<SoloChange> _solo_change_queue;
-#else
 	std::vector<SoloChange, PBD::StackAllocator<SoloChange, 8>> _solo_change_queue;
-#endif
 
 	/* REGION MANAGEMENT */
 
@@ -2264,7 +2260,7 @@ private:
 
 	std::list<TimelineRange> current_audio_range;
 	bool _play_range;
-	void set_play_range (std::list<TimelineRange>&, bool leave_rolling);
+	void set_play_range (std::list<TimelineRange>&, bool leave_rolling, bool repeat);
 	void unset_play_range ();
 
 	/* temporary hacks to allow selection to be pushed from GUI into backend

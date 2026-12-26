@@ -265,19 +265,6 @@ MidiRegion::_read_at (const SourceList&              /*srcs*/,
 
 	Source::ReaderLock lm (src->mutex());
 
-#if 0
-	cerr << "MR " << name () << " read @ " << pos << " + " << to_read
-	     << " dur was " << dur
-	     << " len " << _length
-	     << " l-io " << (_length - internal_offset)
-	     << " position = " << position()
-	     << " _start = " << _start
-	     << " intoffset = " << internal_offset
-	     << " quarter_note = " << quarter_note()
-	     << " start_beat = " << _start_beats
-	     << endl;
-#endif
-
 	/* This call reads events from a source and writes them to `dst' timed in session samples */
 
 	if (src->midi_read (
@@ -329,16 +316,6 @@ MidiRegion::render_range (Evoral::EventSink<samplepos_t>& dst,
 
 	std::shared_ptr<MidiSource> src = midi_source(chan_n);
 
-
-#if 0
-	cerr << "MR " << name () << " render "
-	     << " _position = " << position ()
-	     << " _start = " << _start
-	     << " _length = " << _length
-	     << " read_start = " << read_start
-	     << " read_length = " << read_length
-	     << endl;
-#endif
 
 	MidiCursor cursor;
 	MidiNoteTracker tracker;

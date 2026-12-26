@@ -54,17 +54,6 @@
 #include <cstring>
 #endif // WINDOWS_VST_SUPPORT
 
-#ifdef LXVST_SUPPORT
-#include "pbd/basename.h"
-#include <cstring>
-#endif //LXVST_SUPPORT
-
-#ifdef MACVST_SUPPORT
-#include "pbd/basename.h"
-#include "pbd/pathexpand.h"
-#include <cstring>
-#endif //MACVST_SUPPORT
-
 #include <glibmm/miscutils.h>
 #include <glibmm/pattern.h>
 #include <glibmm/fileutils.h>
@@ -87,36 +76,13 @@
 #include "ardour/rc_configuration.h"
 #include "ardour/search_paths.h"
 
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 #include "ardour/system_exec.h"
 #include "ardour/vst2_scan.h"
 #endif
 
 #ifdef WINDOWS_VST_SUPPORT
 #include "ardour/windows_vst_plugin.h"
-#endif
-
-#ifdef LXVST_SUPPORT
-#include "ardour/lxvst_plugin.h"
-#include "ardour/linux_vst_support.h"
-#endif
-
-#ifdef MACVST_SUPPORT
-#include "ardour/mac_vst_support.h"
-#include "ardour/mac_vst_plugin.h"
-#endif
-
-#ifdef AUDIOUNIT_SUPPORT
-#include "CAAudioUnit.h"
-#include <CoreFoundation/CoreFoundation.h>
-#include <CoreServices/CoreServices.h>
-#include <AudioUnit/AudioUnit.h>
-#include <AudioToolbox/AudioUnitUtilities.h>
-
-#include "ardour/audio_unit.h"
-#include "ardour/auv2_scan.h"
-#include "ardour/system_exec.h"
-#include <Carbon/Carbon.h>
 #endif
 
 #include "ardour/system_exec.h"
@@ -158,7 +124,7 @@ std::string PluginManager::vst3_scanner_bin_path = "";
 # endif
 #endif
 
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 # if ( defined(__x86_64__) || defined(_M_X64) )
 #  define VST2_BLACKLIST  "vst2_x64_blacklist.txt"
 # else
@@ -198,21 +164,15 @@ PluginManager::PluginManager ()
 {
 	char* s;
 
-#if defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT || defined VST3_SUPPORT
+#if defined WINDOWS_VST_SUPPORT || defined VST3_SUPPORT
 	// source-tree (ardev, etc)
 	PBD::Searchpath vstsp(Glib::build_filename(ARDOUR::ardour_dll_directory(), "fst"));
 
-#ifdef PLATFORM_WINDOWS
 	// on windows the .exe needs to be in the same folder with libardour.dll
 	vstsp += Glib::build_filename(windows_package_directory_path(), "bin");
-#else
-	// on Unices additional internal-use binaries are deployed to $libdir
-	vstsp += ARDOUR::ardour_dll_directory();
-#endif
 
-#if defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT
+#ifdef WINDOWS_VST_SUPPORT
 	if (!PBD::find_file (vstsp,
-#ifdef PLATFORM_WINDOWS
     #ifdef DEBUGGABLE_SCANNER_APP
         #if defined(DEBUG) || defined(_DEBUG)
 				"ardour-vst-scannerD.exe"
@@ -222,9 +182,6 @@ PluginManager::PluginManager ()
     #else
 				"ardour-vst-scanner.exe"
     #endif
-#else
-				"ardour-vst-scanner"
-#endif
 				, vst2_scanner_bin_path)) {
 		PBD::warning << "VST scanner app (ardour-vst-scanner) not found in path " << vstsp.to_string() << endmsg;
 	}
@@ -232,7 +189,6 @@ PluginManager::PluginManager ()
 
 #ifdef VST3_SUPPORT
 	if (!PBD::find_file (vstsp,
-#ifdef PLATFORM_WINDOWS
     #ifdef DEBUGGABLE_SCANNER_APP
         #if defined(DEBUG) || defined(_DEBUG)
 				"ardour-vst3-scannerD.exe"
@@ -242,22 +198,11 @@ PluginManager::PluginManager ()
     #else
 				"ardour-vst3-scanner.exe"
     #endif
-#else
-				"ardour-vst3-scanner"
-#endif
 				, vst3_scanner_bin_path)) {
 		PBD::warning << "VST3 scanner app (ardour-vst3-scanner) not found in path " << vstsp.to_string() << endmsg;
 	}
 #endif // VST3_SUPPORT
 #endif // any VST
-
-#ifdef AUDIOUNIT_SUPPORT
-	PBD::Searchpath ausp (Glib::build_filename(ARDOUR::ardour_dll_directory(), "auscan"));
-	ausp += ARDOUR::ardour_dll_directory();
-	if (!PBD::find_file (ausp, "ardour-au-scanner" , auv2_scanner_bin_path)) {
-		PBD::warning << "AUv2 scanner app (ardour-au-scanner) not found in path " << ausp.to_string() << endmsg;
-	}
-#endif
 
 	load_statuses ();
 	load_tags ();
@@ -270,23 +215,12 @@ PluginManager::PluginManager ()
 		Searchpath t (s);
 		rdfs += t;
 	} else {
-#ifndef PLATFORM_WINDOWS
-		rdfs += "/usr/local/share/ladspa";
-		rdfs += "/usr/share/ladspa";
-#endif
 		rdfs.add_subdirectory_to_paths ("rdf");
 	}
 
 	add_lrdf_data (rdfs);
 
 	add_lrdf_presets ("ladspa");
-
-#if 0 // dump RDF
-	lrdf_statement* r = lrdf_all_statements();
-	for (lrdf_statement* it = r; it != NULL; it = it->next) {
-		printf("LRDF: (%s, %s, %s)\n", it->subject, it->predicate, it->object);
-	}
-#endif
 
 	if ((s = getenv ("VST_PATH"))) {
 		windows_vst_path = s;
@@ -496,33 +430,7 @@ PluginManager::refresh (bool cache_only)
 	}
 #endif // WINDOWS_VST_SUPPORT
 
-#ifdef LXVST_SUPPORT
-	if(Config->get_use_lxvst()) {
-		if (cache_only) {
-			BootMessage (_("Scanning Linux VST Plugins"));
-		} else {
-			BootMessage (_("Discovering Linux VST Plugins"));
-		}
-		lxvst_refresh(cache_only);
-	}
-#endif //Native linuxVST SUPPORT
-
-#ifdef MACVST_SUPPORT
-	if(Config->get_use_macvst ()) {
-		if (cache_only) {
-			BootMessage (_("Scanning Mac VST Plugins"));
-		} else {
-			BootMessage (_("Discovering Mac VST Plugins"));
-		}
-		mac_vst_refresh (cache_only);
-	} else if (_mac_vst_plugin_info) {
-		_mac_vst_plugin_info->clear ();
-	} else {
-		_mac_vst_plugin_info = new ARDOUR::PluginInfoList();
-	}
-#endif //Native Mac VST SUPPORT
-
-#if !defined NDEBUG & (defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT)
+#if !defined NDEBUG && defined WINDOWS_VST_SUPPORT
 	if (!cache_only) {
 		string fn = Glib::build_filename (ARDOUR::user_cache_directory(), VST2_BLACKLIST);
 		if (Glib::file_test (fn, Glib::FILE_TEST_EXISTS)) {
@@ -558,27 +466,6 @@ PluginManager::refresh (bool cache_only)
 	}
 #else
 	bool conceal_vst2 = false;
-#endif
-
-#ifdef AUDIOUNIT_SUPPORT
-
-	if (Config->get_use_audio_units ()) {
-		if (cache_only) {
-			BootMessage (_("Scanning AU Plugins"));
-		} else {
-			BootMessage (_("Discovering AU Plugins"));
-		}
-		au_refresh (cache_only);
-	}
-
-#ifndef NDEBUG
-	if (!cache_only) {
-		string fn = Glib::build_filename (ARDOUR::user_cache_directory(), AUV2_BLACKLIST);
-		if (Glib::file_test (fn, Glib::FILE_TEST_EXISTS)) {
-			DEBUG_TRACE (DEBUG::PluginManager, string_compose ("AUv2 Blacklist: %1\n", fn));
-		}
-	}
-#endif
 #endif
 
 	/* unset concealed plugins */
@@ -706,7 +593,7 @@ PluginManager::reset_scan_cancel_state (bool single)
 void
 PluginManager::clear_vst_cache ()
 {
-#if (defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 	{
 		string dn = Glib::build_filename (ARDOUR::user_cache_directory(), "vst");
 		vector<string> v2i_files;
@@ -723,7 +610,7 @@ PluginManager::clear_vst_cache ()
 void
 PluginManager::clear_vst_blacklist ()
 {
-#if (defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 	{
 		string fn = Glib::build_filename (ARDOUR::user_cache_directory(), VST2_BLACKLIST);
 		if (Glib::file_test (fn, Glib::FILE_TEST_EXISTS)) {
@@ -736,27 +623,11 @@ PluginManager::clear_vst_blacklist ()
 void
 PluginManager::clear_au_cache ()
 {
-#ifdef AUDIOUNIT_SUPPORT
-	string dn = Glib::build_filename (ARDOUR::user_cache_directory(), "auv2");
-	vector<string> a2i_files;
-	find_files_matching_regex (a2i_files, dn, "\\.a2i$", false);
-	for (vector<string>::iterator i = a2i_files.begin(); i != a2i_files.end (); ++i) {
-		::g_unlink(i->c_str());
-	}
-	Config->set_plugin_cache_version (0);
-	Config->save_state();
-#endif
 }
 
 void
 PluginManager::clear_au_blacklist ()
 {
-#ifdef AUDIOUNIT_SUPPORT
-	string fn = Glib::build_filename (ARDOUR::user_cache_directory(), AUV2_BLACKLIST);
-	if (Glib::file_test (fn, Glib::FILE_TEST_EXISTS)) {
-		::g_unlink(fn.c_str());
-	}
-#endif
 }
 
 void
@@ -844,14 +715,7 @@ PluginManager::add_lrdf_presets(string domain)
 	vector<string> presets;
 	vector<string>::iterator x;
 
-#ifdef PLATFORM_WINDOWS
 	string path = Glib::build_filename (ARDOUR::user_cache_directory (), domain, "rdf");
-#else
-	if (Glib::get_home_dir ().empty ()) {
-		return;
-	}
-	string path = Glib::build_filename (Glib::get_home_dir (), "." + domain, "rdf");
-#endif
 
 	find_files_matching_filter (presets, path, rdf_filter, 0, false, true);
 
@@ -959,11 +823,7 @@ PluginManager::ladspa_discover (string path)
 		string::size_type pos = 0;
 		string creator = descriptor->Maker;
 		/* stupid LADSPA creator strings */
-#ifdef PLATFORM_WINDOWS
 		while (pos < creator.length() && creator[pos] > -2 && creator[pos] < 256 && (isalnum (creator[pos]) || isspace (creator[pos]) || creator[pos] == '.')) ++pos;
-#else
-		while (pos < creator.length() && (isalnum (creator[pos]) || isspace (creator[pos]) || creator[pos] == '.')) ++pos;
-#endif
 
 		/* If there were too few characters to create a
 		 * meaningful name, mark this creator as 'Unknown'
@@ -1116,312 +976,7 @@ PluginManager::lv2_refresh ()
 	}
 }
 
-#ifdef AUDIOUNIT_SUPPORT
-
-static void
-auv2_blacklist (std::string const& id)
-{
-	string fn = Glib::build_filename (ARDOUR::user_cache_directory(), AUV2_BLACKLIST);
-	FILE* f = NULL;
-	if (! (f = g_fopen (fn.c_str (), "a"))) {
-		error << "Cannot append to AU blacklist for '" << id <<"'\n";
-		return;
-	}
-	assert (id.find ("\n") == string::npos);
-	fprintf (f, "%s\n", id.c_str ());
-	::fclose (f);
-}
-
-static void
-auv2_whitelist (std::string id)
-{
-	string fn = Glib::build_filename (ARDOUR::user_cache_directory(), AUV2_BLACKLIST);
-	if (!Glib::file_test (fn, Glib::FILE_TEST_EXISTS)) {
-		return;
-	}
-
-	std::string bl;
-	try {
-		bl = Glib::file_get_contents (fn);
-	} catch (Glib::FileError const& err) {
-		return;
-	}
-	::g_unlink (fn.c_str ());
-
-	assert (id.find("\n") == string::npos);
-
-	id += "\n"; // add separator
-	const size_t rpl = bl.find (id);
-	if (rpl != string::npos) {
-		bl.replace (rpl, id.size (), "");
-	}
-
-	if (bl.empty ()) {
-		return;
-	}
-	Glib::file_set_contents (fn, bl);
-}
-
-static bool
-auv2_is_blacklisted (std::string const& id)
-{
-	string fn = Glib::build_filename (ARDOUR::user_cache_directory(), AUV2_BLACKLIST);
-	if (!Glib::file_test (fn, Glib::FILE_TEST_EXISTS)) {
-		return false;
-	}
-
-	std::string bl;
-	try {
-		bl = Glib::file_get_contents (fn);
-	} catch (Glib::FileError const& err) {
-		return false;
-	}
-	return bl.find (id + "\n") != string::npos;
-}
-
-/* ****************************************************************************/
-
-static void auv2_scanner_log (std::string msg, std::stringstream* ss)
-{
-	*ss << msg;
-}
-
-bool
-PluginManager::run_auv2_scanner_app (CAComponentDescription const& desc, AUv2DescStr const& d, PSLEPtr psle) const
-{
-	char **argp= (char**) calloc (8, sizeof (char*));
-	argp[0] = strdup (auv2_scanner_bin_path.c_str ());
-	argp[1] = strdup ("-f");
-	if (Config->get_verbose_plugin_scan()) {
-		argp[2] = strdup ("-v");
-	} else {
-		argp[2] = strdup ("-f");
-	}
-	argp[3] = strdup ("--");
-	argp[4] = strdup (d.type.c_str());
-	argp[5] = strdup (d.subt.c_str());
-	argp[6] = strdup (d.manu.c_str());
-	argp[7] = 0;
-
-	stringstream scan_log;
-	ARDOUR::SystemExec scanner (auv2_scanner_bin_path, argp);
-	PBD::ScopedConnection c;
-	scanner.ReadStdout.connect_same_thread (c, std::bind (&auv2_scanner_log, _1, &scan_log));
-
-	if (scanner.start (ARDOUR::SystemExec::MergeWithStdin)) {
-		psle->msg (PluginScanLogEntry::Error, string_compose (_("Cannot launch AU scanner app '%1': %2"), auv2_scanner_bin_path, strerror (errno)));
-		return false;
-	}
-
-	int timeout = _enable_scan_timeout ? 1 + Config->get_plugin_scan_timeout() : 0; /* deciseconds */
-	bool notime = (timeout <= 0);
-
-	while (scanner.is_running () && (notime || timeout > 0)) {
-		if (!notime && no_timeout ()) {
-			notime = true;
-			timeout = -1;
-		} else if (notime && !no_timeout() && _enable_scan_timeout) {
-			notime = false;
-			timeout = 1 + Config->get_plugin_scan_timeout ();
-		}
-
-		if (timeout > -864000) {
-			--timeout;
-		}
-		ARDOUR::PluginScanTimeout (timeout);
-		Glib::usleep (100000);
-
-		if (cancelled () || (!notime && timeout == 0)) {
-			scanner.terminate ();
-			psle->msg (PluginScanLogEntry::OK, scan_log.str());
-			if (cancelled ()) {
-				psle->msg (PluginScanLogEntry::New, "Scan was cancelled.");
-			} else {
-				psle->msg (PluginScanLogEntry::TimeOut, "Scan Timed Out.");
-			}
-			/* may be partially written */
-			g_unlink (auv2_cache_file (desc).c_str ());
-			auv2_whitelist (d.to_s ());
-			return false;
-		}
-	}
-	psle->msg (PluginScanLogEntry::OK, scan_log.str());
-	return true;
-}
-
-void
-PluginManager::auv2_plugin (CAComponentDescription const& desc, AUv2Info const& nfo)
-{
-	PSLEPtr psle (scan_log_entry (AudioUnit, auv2_stringify_descriptor (desc)));
-
-	AUPluginInfoPtr info (new AUPluginInfo (std::shared_ptr<CAComponentDescription> (new CAComponentDescription (desc))));
-	psle->msg (PluginScanLogEntry::OK);
-
-	info->unique_id   = nfo.id;
-	info->name        = nfo.name;
-	info->creator     = nfo.creator;
-	info->category    = nfo.category;
-	info->version     = nfo.version;
-	info->max_outputs = nfo.max_outputs;
-	info->io_configs  = nfo.io_configs;
-
-	_au_plugin_info->push_back (info);
-
-	psle->add (info);
-}
-
-int
-PluginManager::auv2_discover (AUv2DescStr const& d, bool cache_only)
-{
-	if (!d.valid ()) {
-		return -1;
-	}
-
-	std::string dstr = d.to_s ();
-	DEBUG_TRACE (DEBUG::PluginManager, string_compose ("checking AU plugin at %1\n", dstr));
-
-	PSLEPtr psle (scan_log_entry (AudioUnit, dstr));
-
-	if (auv2_is_blacklisted (dstr)) {
-		psle->msg (PluginScanLogEntry::Blacklisted);
-		return -1;
-	}
-
-	CAComponentDescription desc (d.desc ());
-
-	bool run_scan = false;
-	bool is_new   = false;
-
-	string cache_file = auv2_valid_cache_file (desc, false, &is_new);
-
-	if (!cache_only && auv2_scanner_bin_path.empty () && cache_file.empty ()) {
-		/* scan in host context */
-		psle->reset ();
-		auv2_blacklist (dstr);
-		psle->msg (PluginScanLogEntry::OK, "(internal scan)");
-		if (!auv2_scan_and_cache (desc, sigc::mem_fun (*this, &PluginManager::auv2_plugin), false)) {
-			psle->msg (PluginScanLogEntry::Error, "Cannot load AUv2");
-			psle->msg (PluginScanLogEntry::Blacklisted);
-			return -1;
-		}
-		psle->msg (PluginScanLogEntry::OK, string_compose (_("Saved AUV2 plugin cache to %1"), auv2_cache_file (desc)));
-		auv2_whitelist (dstr);
-		return 0;
-	}
-
-	XMLTree tree;
-	if (cache_file.empty ()) {
-		run_scan = true;
-	} else if (tree.read (cache_file)) {
-		/* valid cache file was found, now check version */
-		int cf_version = 0;
-		if (!tree.root()->get_property ("version", cf_version) || cf_version < 2) {
-			run_scan = true;
-		}
-	} else {
-		/* failed to parse XML */
-		run_scan = true;
-	}
-
-	if (!cache_only && run_scan) {
-		/* re/generate cache file */
-		psle->reset ();
-		auv2_blacklist (dstr);
-
-		if (!run_auv2_scanner_app (desc, d, psle)) {
-			return -1;
-		}
-
-		cache_file = auv2_cache_file (desc);
-
-		if (cache_file.empty ()) {
-			psle->msg (PluginScanLogEntry::Error, _("Scan Failed."));
-			psle->msg (PluginScanLogEntry::Blacklisted);
-			return -1;
-		}
-		/* re-read cache file */
-		if (!tree.read (cache_file)) {
-			psle->msg (PluginScanLogEntry::Error, string_compose (_("Cannot parse AUv2 cache file '%1' for plugin '%2'"), cache_file, dstr));
-			psle->msg (PluginScanLogEntry::Blacklisted);
-			return -1;
-		}
-		run_scan = false; // mark as scanned
-	}
-
-	if (cache_file.empty () || run_scan) {
-		/* cache file does not exist and cache_only == true,
-		 * or cache file is invalid (scan needed)
-		 */
-		psle->msg (is_new ? PluginScanLogEntry::New : PluginScanLogEntry::Updated);
-		return -1;
-	}
-
-	auv2_whitelist (dstr);
-	psle->set_result (PluginScanLogEntry::OK);
-
-	uint32_t discovered = 0;
-	for (XMLNodeConstIterator i = tree.root()->children().begin(); i != tree.root()->children().end(); ++i) {
-		try {
-			AUv2Info nfo (**i);
-
-			if (nfo.id != dstr) {
-				psle->msg (PluginScanLogEntry::Error, string_compose (_("Cache file %1 ID mismatch '%2' vs '%3'"), cache_file, nfo.id, dstr));
-				continue;
-			}
-
-			auv2_plugin (desc, nfo);
-			++discovered;
-		} catch (...) {
-			psle->msg (PluginScanLogEntry::Error, string_compose (_("Corrupt AUv2 cache file '%1'"), cache_file));
-			DEBUG_TRACE (DEBUG::PluginManager, string_compose ("Cannot load AUv2 '%1'\n", dstr));
-		}
-	}
-
-	return discovered;
-}
-
-void
-PluginManager::au_refresh (bool cache_only)
-{
-	assert (Config->get_use_audio_units ());
-
-	DEBUG_TRACE (DEBUG::PluginManager, "AU: refresh\n");
-	delete _au_plugin_info;
-	_au_plugin_info = new ARDOUR::PluginInfoList();
-
-	ARDOUR::PluginScanMessage(_("AUv2"), _("Indexing"), false);
-	/* disable AU in case indexing crashes */
-	Config->set_use_audio_units (false);
-	Config->save_state();
-
-	string aucrsh = Glib::build_filename (ARDOUR::user_cache_directory(), "au_crash");
-	g_file_set_contents (aucrsh.c_str(), "", -1, NULL);
-
-	std::vector<AUv2DescStr> audesc;
-	auv2_list_plugins (audesc);
-
-	/* successful, re-enabled AU support */
-	Config->set_use_audio_units (true);
-	Config->save_state();
-
-	::g_unlink (aucrsh.c_str());
-
-	size_t n = 1;
-	size_t all_modules = audesc.size ();
-	for (std::vector<AUv2DescStr>::const_iterator i = audesc.begin (); i != audesc.end (); ++i, ++n) {
-		reset_scan_cancel_state (true);
-		ARDOUR::PluginScanMessage (string_compose (_("AUv2 (%1 / %2)"), n, all_modules), i->to_s(), !cache_only && !cancelled());
-		auv2_discover (*i, cache_only || cancelled ());
-	}
-
-	for (PluginInfoList::iterator i = _au_plugin_info->begin(); i != _au_plugin_info->end(); ++i) {
-		set_tags ((*i)->type, (*i)->unique_id, (*i)->category, (*i)->name, FromPlug);
-	}
-}
-
-#endif
-
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 
 static bool vst2_is_blacklisted (string const& module_path)
 {
@@ -1563,18 +1118,6 @@ PluginManager::vst2_plugin (string const& path, PluginType type, VST2Info const&
 		case ARDOUR::Windows_VST:
 			info = PluginInfoPtr(new WindowsVSTPluginInfo (nfo));
 			plist = _windows_vst_plugin_info;
-			break;
-#endif
-#ifdef LXVST_SUPPORT
-		case ARDOUR::LXVST:
-			info = PluginInfoPtr(new LXVSTPluginInfo (nfo));
-			plist = _lxvst_plugin_info;
-			break;
-#endif
-#ifdef MACVST_SUPPORT
-		case ARDOUR::MacVST:
-			info = PluginInfoPtr(new MacVSTPluginInfo (nfo));
-			plist = _mac_vst_plugin_info;
 			break;
 #endif
 		default:
@@ -1799,165 +1342,11 @@ PluginManager::windows_vst_discover_from_path (string path, bool cache_only)
 }
 #endif // WINDOWS_VST_SUPPORT
 
-#ifdef MACVST_SUPPORT
-void
-PluginManager::mac_vst_refresh (bool cache_only)
-{
-	std::set<std::string> scanned_paths;
-	if (_mac_vst_plugin_info) {
-		_mac_vst_plugin_info->clear ();
-	} else {
-		_mac_vst_plugin_info = new ARDOUR::PluginInfoList();
-	}
-
-	mac_vst_discover_from_path ("~/Library/Audio/Plug-Ins/VST:/Library/Audio/Plug-Ins/VST", scanned_paths, cache_only);
-	if (!cache_only) {
-		/* ensure that VST path is flushed to disk */
-		Config->save_state();
-	}
-}
-
-static bool mac_vst_filter (const string& str)
-{
-	string plist = Glib::build_filename (str, "Contents", "Info.plist");
-	if (!Glib::file_test (plist, Glib::FILE_TEST_IS_REGULAR)) {
-		return false;
-	}
-	return str[0] != '.' && str.length() > 4 && strings_equal_ignore_case (".vst", str.substr(str.length() - 4));
-}
-
-int
-PluginManager::mac_vst_discover_from_path (string path, std::set<std::string>& scanned_paths, bool cache_only)
-{
-	vector<string> plugin_objects;
-	vector<string>::iterator x;
-
-	if (Session::get_disable_all_loaded_plugins ()) {
-		info << _("Disabled MacVST scan (safe mode)") << endmsg;
-		return -1;
-	}
-
-	if (scanned_paths.find (path) != scanned_paths.end ()) {
-		return 0;
-	}
-	scanned_paths.insert (path);
-
-	Searchpath paths (path);
-	/* customized version of run_functor_for_paths() */
-	for (vector<string>::const_iterator i = paths.begin(); i != paths.end(); ++i) {
-		string expanded_path = path_expand (*i);
-		if (!Glib::file_test (expanded_path, Glib::FILE_TEST_IS_DIR)) continue;
-		try {
-			Glib::Dir dir(expanded_path);
-			for (Glib::DirIterator di = dir.begin(); di != dir.end(); di++) {
-				string fullpath = Glib::build_filename (expanded_path, *di);
-
-				/* we're only interested in bundles */
-				if (!Glib::file_test (fullpath, Glib::FILE_TEST_IS_DIR)) {
-					continue;
-				}
-
-				if (mac_vst_filter (fullpath)) {
-					plugin_objects.push_back (fullpath);
-					continue;
-				}
-
-				/* don't descend into AU bundles in the VST dir */
-				if (fullpath[0] == '.' || (fullpath.length() > 10 && strings_equal_ignore_case (".component", fullpath.substr(fullpath.length() - 10)))) {
-					continue;
-				}
-
-				/* recurse */
-				mac_vst_discover_from_path (fullpath, scanned_paths, cache_only);
-			}
-		} catch (Glib::FileError& err) { }
-	}
-
-	sort (plugin_objects.begin (), plugin_objects.end ());
-	plugin_objects.erase (unique (plugin_objects.begin (), plugin_objects.end ()), plugin_objects.end ());
-
-	size_t n = 1;
-	size_t all_modules = plugin_objects.size ();
-	for (x = plugin_objects.begin(); x != plugin_objects.end (); ++x, ++n) {
-		reset_scan_cancel_state (true);
-		ARDOUR::PluginScanMessage (string_compose (_("VST2 (%1 / %2)"), n, all_modules), *x, !cache_only && !cancelled());
-		vst2_discover (*x, MacVST, cache_only || cancelled());
-	}
-
-	return 0;
-}
-
-#endif // MAC_VST_SUPPORT
-
-#ifdef LXVST_SUPPORT
-
-void
-PluginManager::lxvst_refresh (bool cache_only)
-{
-	if (_lxvst_plugin_info) {
-		_lxvst_plugin_info->clear ();
-	} else {
-		_lxvst_plugin_info = new ARDOUR::PluginInfoList();
-	}
-
-	lxvst_discover_from_path (Config->get_plugin_path_lxvst(), cache_only);
-	if (!cache_only) {
-		/* ensure that VST path is flushed to disk */
-		Config->save_state();
-	}
-}
-
-static bool lxvst_filter (const string& str, void *)
-{
-	/* Not a dotfile, has a prefix before a period, suffix is "so" */
-
-	return str[0] != '.' && (str.length() > 3 && str.find (".so") == (str.length() - 3));
-}
-
-int
-PluginManager::lxvst_discover_from_path (string path, bool cache_only)
-{
-	vector<string> plugin_objects;
-	vector<string>::iterator x;
-
-	if (Session::get_disable_all_loaded_plugins ()) {
-		info << _("Disabled LinuxVST scan (safe mode)") << endmsg;
-		return -1;
-	}
-
-#ifndef NDEBUG
-	(void) path;
-#endif
-
-	DEBUG_TRACE (DEBUG::PluginManager, string_compose ("Discovering linuxVST plugins along %1\n", path));
-
-	find_files_matching_filter (plugin_objects, Config->get_plugin_path_lxvst(), lxvst_filter, 0, false, true, true);
-
-	sort (plugin_objects.begin (), plugin_objects.end ());
-	plugin_objects.erase (unique (plugin_objects.begin (), plugin_objects.end ()), plugin_objects.end ());
-
-	size_t n = 1;
-	size_t all_modules = plugin_objects.size ();
-	for (x = plugin_objects.begin(); x != plugin_objects.end (); ++x, ++n) {
-		reset_scan_cancel_state (true);
-		ARDOUR::PluginScanMessage (string_compose (_("VST2 (%1 / %2)"), n, all_modules), *x, !cache_only && !cancelled());
-		vst2_discover (*x, LXVST, cache_only || cancelled());
-	}
-
-	return 0;
-}
-
-#endif // LXVST_SUPPORT
-
 void
 PluginManager::clear_vst3_cache ()
 {
 #ifdef VST3_SUPPORT
-# if defined __APPLE__ && defined __aarch64__
-	string dn = Glib::build_filename (ARDOUR::user_cache_directory(), "vst-arm64");
-# else
 	string dn = Glib::build_filename (ARDOUR::user_cache_directory(), "vst");
-# endif
 	vector<string> v3i_files;
 	find_files_matching_regex (v3i_files, dn, "\\.v3i$", false);
 	for (vector<string>::iterator i = v3i_files.begin(); i != v3i_files.end (); ++i) {
@@ -2056,14 +1445,8 @@ PluginManager::vst3_refresh (bool cache_only)
 		_vst3_plugin_info = new ARDOUR::PluginInfoList();
 	}
 
-#ifdef __APPLE__
-	vst3_discover_from_path ("~/Library/Audio/Plug-Ins/VST3:/Library/Audio/Plug-Ins/VST3:/Network/Library/Audio/Plug-ins/VST3", cache_only);
-#elif defined PLATFORM_WINDOWS
 	std::string prog = PBD::get_win_special_folder_path (CSIDL_PROGRAM_FILES);
 	vst3_discover_from_path (Glib::build_filename (prog, "Common Files", "VST3"), cache_only);
-#else
-	vst3_discover_from_path ("~/.vst3:/usr/lib64/vst3:/usr/lib/vst3:/usr/local/lib64/vst3:/usr/local/lib/vst3", cache_only);
-#endif
 }
 
 int
@@ -2091,10 +1474,6 @@ PluginManager::vst3_discover_from_path (string const& path, bool cache_only)
 		plugin_objects.insert (PBD::canonical_path (path));
 	}
 
-#ifndef PLATFORM_WINDOWS
-	std::regex win_vst_regex ("Contents/\\w+-win/");
-#endif
-
 	size_t n = 0;
 	size_t all_modules = plugin_objects.size ();
 	for (auto const& path : plugin_objects) {
@@ -2103,11 +1482,6 @@ PluginManager::vst3_discover_from_path (string const& path, bool cache_only)
 		reset_scan_cancel_state (true);
 		ARDOUR::PluginScanMessage (string_compose (_("VST3 (%1 / %2)"), n, all_modules), path, !cache_only && !cancelled());
 
-#ifndef PLATFORM_WINDOWS
-		if (std::regex_search (path, win_vst_regex)) {
-			continue;
-		}
-#endif
 		vst3_discover (path, cache_only || cancelled ());
 	}
 
@@ -2638,16 +2012,6 @@ PluginManager::to_generic_vst (const PluginType t)
 std::string
 PluginManager::plugin_type_name (const PluginType t, bool short_name)
 {
-#if defined WINDOWS_VST_SUPPORT && defined LXVST_SUPPORT
-	switch (t) {
-		case Windows_VST:
-			return short_name ? "VST" : "Windows-VST";
-		case LXVST:
-			return short_name ? "LXVST" : "Linux-VST";
-		default:
-			break;
-	}
-#endif
 
 	switch (t) {
 		case Windows_VST:
@@ -3005,22 +2369,12 @@ PluginManager::windows_vst_plugin_info ()
 const ARDOUR::PluginInfoList&
 PluginManager::mac_vst_plugin_info ()
 {
-#ifdef MACVST_SUPPORT
-	if (_mac_vst_plugin_info) {
-		return *_mac_vst_plugin_info;
-	}
-#endif
 	return _empty_plugin_info;
 }
 
 const ARDOUR::PluginInfoList&
 PluginManager::lxvst_plugin_info ()
 {
-#ifdef LXVST_SUPPORT
-	if(_lxvst_plugin_info) {
-		return *_lxvst_plugin_info;
-	}
-#endif
 	return _empty_plugin_info;
 }
 
@@ -3044,11 +2398,6 @@ PluginManager::lv2_plugin_info ()
 const ARDOUR::PluginInfoList&
 PluginManager::au_plugin_info ()
 {
-#ifdef AUDIOUNIT_SUPPORT
-	if (_au_plugin_info) {
-		return *_au_plugin_info;
-	}
-#endif
 	return _empty_plugin_info;
 }
 
@@ -3079,10 +2428,6 @@ PluginManager::blacklist (ARDOUR::PluginType type, std::string const& path_uid)
 
 	switch (type) {
 		case AudioUnit:
-#ifdef AUDIOUNIT_SUPPORT
-			auv2_blacklist (path_uid);
-			pil = _au_plugin_info;
-#endif
 			break;
 		case Windows_VST:
 #ifdef WINDOWS_VST_SUPPORT
@@ -3091,16 +2436,8 @@ PluginManager::blacklist (ARDOUR::PluginType type, std::string const& path_uid)
 #endif
 			break;
 		case LXVST:
-#ifdef LXVST_SUPPORT
-			vst2_blacklist (path_uid);
-			pil = _lxvst_plugin_info;
-#endif
 			break;
 		case MacVST:
-#ifdef MACVST_SUPPORT
-			vst2_blacklist (path_uid);
-			pil = _mac_vst_plugin_info;
-#endif
 			break;
 		case VST3:
 #ifdef VST3_SUPPORT
@@ -3151,15 +2488,11 @@ PluginManager::whitelist (ARDOUR::PluginType type, std::string const& path_uid, 
 
 	switch (type) {
 		case AudioUnit:
-#ifdef AUDIOUNIT_SUPPORT
-			auv2_whitelist (path_uid);
-			return true;
-#endif
 			break;
 		case Windows_VST:
 		case LXVST:
 		case MacVST:
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 			vst2_whitelist (path_uid);
 			return true;
 #endif
@@ -3183,17 +2516,11 @@ PluginManager::cache_file (ARDOUR::PluginType type, std::string const& path_uid)
 
 	switch (type) {
 		case AudioUnit:
-#ifdef AUDIOUNIT_SUPPORT
-			{
-				AUv2DescStr aud (path_uid);
-				fn = auv2_cache_file (aud.desc ());
-			}
-#endif
 			break;
 		case Windows_VST:
 		case LXVST:
 		case MacVST:
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 			fn = ARDOUR::vst2_cache_file (path_uid);
 #endif
 			break;
@@ -3275,22 +2602,11 @@ PluginManager::rescan_plugin (ARDOUR::PluginType type, std::string const& path_u
 	int rv = -1;
 	switch (type) {
 		case AudioUnit:
-#ifdef AUDIOUNIT_SUPPORT
-			{
-				AUv2DescStr aud (path_uid);
-				if (den > 1) {
-					ARDOUR::PluginScanMessage (string_compose (_("AUv2 (%1 / %2)"), num, den), aud.to_s(), !cancelled());
-				} else {
-					ARDOUR::PluginScanMessage (_("AUv2"), aud.to_s(), !cancelled());
-				}
-				rv = auv2_discover (aud, false);
-			}
-#endif
 			break;
 		case Windows_VST:
 		case LXVST:
 		case MacVST:
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 			if (den > 1) {
 				ARDOUR::PluginScanMessage (string_compose (_("VST2 (%1 / %2)"), num, den), path_uid, !cancelled());
 			} else {

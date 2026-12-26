@@ -133,12 +133,7 @@ LV2PluginUI::set_path_property (int response,
 	if (response == Gtk::RESPONSE_ACCEPT) {
 		plugin->set_property (desc.key, Variant (Variant::PATH, widget->get_filename()));
 	}
-#if 0
-	widget->hide ();
-	delete_when_idle (widget);
-#else
 	delete widget;
-#endif
 	active_parameter_requests.erase (desc.key);
 }
 
@@ -173,13 +168,6 @@ LV2PluginUI::request_value(void*                     handle,
 	if (value.type() == Variant::PATH) {
 		lv2ui_file_dialog->set_filename (value.get_path());
 	}
-
-#if 0 // TODO mime-type, file-extension filter, get from LV2 Parameter Property
-	FileFilter file_ext_filter;
-	file_ext_filter.add_pattern ("*.foo");
-	file_ext_filter.set_name ("Foo File");
-	lv2ui_file_dialog.add_filter (file_ext_filter);
-#endif
 
 	lv2ui_file_dialog->signal_response().connect (sigc::bind (sigc::mem_fun (*me, &LV2PluginUI::set_path_property), desc, lv2ui_file_dialog));
 	lv2ui_file_dialog->present();

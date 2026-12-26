@@ -19,31 +19,14 @@
 #include <cstdlib>
 #include <cstdio>
 #include <ctype.h>
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#undef _POSIX_SOURCE
-#include "msvc/getopt.h"
-#else
 #include <getopt.h>
-#endif
 #include <iostream>
 #include <string>
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
-#else
-#include <signal.h>
-#endif
 
-#ifdef COMPILER_MSVC
-#include <sys/utime.h>
-#else
 #include <utime.h>
 #include <strings.h>
-#endif
 
 #ifdef __MINGW64__
 #define NO_OLDNAMES // no backwards compat _pid_t, conflict with w64 pthread/sched
@@ -67,15 +50,6 @@
 #include "../ardour/filesystem_paths.cc"
 #include "../ardour/vst_state.cc"
 #include "../ardour/vst2_scan.cc"
-
-#ifdef LXVST_SUPPORT
-#include "../ardour/linux_vst_support.cc"
-void vstfx_destroy_editor (VSTState* /*vstfx*/) { }
-#endif
-
-#ifdef MACVST_SUPPORT
-#include "../ardour/mac_vst_support.cc"
-#endif
 
 using namespace PBD;
 
@@ -139,7 +113,6 @@ scan_vst2 (std::string const& path, ARDOUR::PluginType type, bool force, bool ve
 	return true;
 }
 
-#ifdef PLATFORM_WINDOWS
 static LONG WINAPI
 crash_handler (EXCEPTION_POINTERS* exceptioninfo)
 {
@@ -149,18 +122,6 @@ crash_handler (EXCEPTION_POINTERS* exceptioninfo)
 	printf (" --->8---\n");
 	return EXCEPTION_CONTINUE_SEARCH;
 }
-#else
-static void
-sig_handler (int sig)
-{
-	printf ("Error: signal %d\n ---8<---\n", sig);
-	PBD::stacktrace (std::cout, 15, 2);
-	printf (" --->8---\n");
-	fflush(stdout);
-	fflush(stderr);
-	_exit (EXIT_FAILURE);
-}
-#endif
 
 static void
 usage ()
@@ -263,33 +224,16 @@ main (int argc, char **argv)
 
 	bool err = false;
 
-#ifdef PLATFORM_WINDOWS
 	::SetUnhandledExceptionFilter (crash_handler);
-#else
-	signal (SIGSEGV, sig_handler);
-	signal (SIGBUS, sig_handler);
-	signal (SIGILL, sig_handler);
-	signal (SIGABRT, sig_handler);
-#endif
 
 	while (optind < argc) {
 		const char*  dllpath = argv[optind++];
 		const size_t slen    = strlen (dllpath);
 		ARDOUR::PluginType type;
 		if (false) { }
-#ifdef LXVST_SUPPORT
-		else if (slen > 3 && 0 == g_ascii_strcasecmp (&dllpath[slen-3], ".so")) {
-			type = ARDOUR::LXVST;
-		}
-#endif
 #ifdef WINDOWS_VST_SUPPORT
 		else if (slen > 4 && 0 == g_ascii_strcasecmp (&dllpath[slen-4], ".dll")) {
 			type = ARDOUR::Windows_VST;
-		}
-#endif
-#ifdef MACVST_SUPPORT
-		else if (slen > 4 && 0 == g_ascii_strcasecmp (&dllpath[slen-4], ".vst")) {
-			type = ARDOUR::MacVST;
 		}
 #endif
 		else {

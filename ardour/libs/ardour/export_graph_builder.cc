@@ -477,14 +477,7 @@ ExportGraphBuilder::Encoder::init_writer (std::shared_ptr<AudioGrapher::CmdPipeW
 	int quality = config.format->codec_quality ();
 
 	gchar* tmpfile_name = NULL;
-#if 1 // directly pipe to ffmpeg
 	gint fd = -1;
-#else // write to tmp-file, do not pipe to ffmpeg
-	gint fd = g_file_open_tmp ("ardour-export.XXXXXX", &tmpfile_name, NULL);
-	if (fd < 0) {
-		tmpfile_name = NULL;
-	}
-#endif
 
 	/* Note mp3 encoding adds silence at start and end
 	 * https://lame.sourceforge.io/tech-FAQ.txt
@@ -546,16 +539,12 @@ ExportGraphBuilder::Encoder::init_writer (std::shared_ptr<AudioGrapher::CmdPipeW
 	}
 
 	argp[a++] = strdup ("-y");
-#ifdef PLATFORM_WINDOWS
 	try {
 		argp[a] = strdup (Glib::locale_from_utf8 (writer_filename).c_str());
 	} catch (Glib::ConvertError&) {
 		argp[a] = strdup (Glib::convert_with_fallback (writer_filename, "UTF-8", "ASCII", "_").c_str()); // or "CP1252"
 	}
 	++a;
-#else
-	argp[a++] = strdup (writer_filename.c_str());
-#endif
 	argp[a] = (char *)0;
 
 	/* argp is free()d in ~SystemExec,

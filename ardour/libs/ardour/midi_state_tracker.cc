@@ -57,12 +57,6 @@ MidiNoteTracker::add (uint8_t note, uint8_t chn, uint8_t velocity)
 	}
 	++_active_notes[note + coff];
 
-#if 0
-	if (_active_notes[note + coff] > 1) {
-		cerr << this << " note " << (int) note << '/' << (int) chn << " was already on, now at " << (int) _active_notes[note + coff] << endl;
-	}
-#endif
-
 	DEBUG_TRACE (PBD::DEBUG::MidiTrackers, string_compose ("%1 ON %2/%3 voices %5 total on %4 vel %6\n",
 							       this, (int) note, (int) chn, _on,
 	                                                       (int) _active_notes[note + coff],

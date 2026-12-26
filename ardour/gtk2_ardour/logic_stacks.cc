@@ -74,18 +74,36 @@ parent (std::shared_ptr<Route> r)
 	return s.empty () ? std::shared_ptr<Route> () : r->session ().route_by_id (PBD::ID (s));
 }
 
+bool
+implicitly_muted (std::shared_ptr<Route> r)
+{
+	if (r->mute_control ()->muted_by_self ()) {
+		return false;
+	}
+	if (r->mute_control ()->muted_by_masters () || r->muted_by_others_soloing ()) {
+		return true;
+	}
+	/* stacks can be inside of others, but not without end */
+	std::shared_ptr<Route> p = parent (r);
+	for (int i = 0; p && i < 8; ++i, p = parent (p)) {
+		if (p->mute_control ()->muted ()) {
+			return true;
+		}
+	}
+	return false;
+}
+
 Routes
 children (std::shared_ptr<Route> main)
 {
 	Routes            v;
-	const std::string id  = main->id ().to_s ();
-	RouteList         all = *main->session ().get_routes ();
-	all.sort (Stripable::Sorter ());
-	for (auto const& r : all) {
+	const std::string id = main->id ().to_s ();
+	for (auto const& r : held (main->session ().get_routes ())) {
 		if (prop (r, X_("in")) == id) {
 			v.push_back (r);
 		}
 	}
+	std::sort (v.begin (), v.end (), Stripable::Sorter ());
 	return v;
 }
 
@@ -177,7 +195,7 @@ sort (Session& s)
 void
 add (std::shared_ptr<Route> stack, std::shared_ptr<Route> r)
 {
-	if (stack == r || r->is_singleton () || kind (r) == Summing && kind (stack) == Summing) {
+	if (stack == r || r->is_singleton () || (kind (r) == Summing && kind (stack) == Summing)) {
 		return;
 	}
 	if (parent (r)) {
@@ -348,15 +366,13 @@ poll (Session& s)
 	}
 }
 
-Color
-lane_color (std::shared_ptr<Route> r)
+} // namespace Stacks
+
+/** 13% of the colour of the stack */
+static Color
+lane_color (Color stack)
 {
-	std::shared_ptr<Route> m = kind (r) != None ? r : parent (r);
-	if (!m || (m == r && !open (r))) {
-		return 0;
-	}
-	/* 13% of the colour of the stack */
-	const Color c = tones ((Color) m->presentation_info ().color () | 0xff).body, d = 0x1b1b1cff;
+	const Color c = tones (stack).body, d = 0x1b1b1cff;
 	Color       o = 0xff;
 	for (int s = 8; s <= 24; s += 8) {
 		o |= (Color) rint (((c >> s) & 255) * .13 + ((d >> s) & 255) * .87) << s;
@@ -364,14 +380,14 @@ lane_color (std::shared_ptr<Route> r)
 	return o;
 }
 
-} // namespace Stacks
-
 StackLane::StackLane (ArdourCanvas::Item* parent, RouteTimeAxisView& v)
 	: Item (parent)
 	, _view (v)
 	, _state (0)
+	, _rows (0)
 {
 	set_ignore_events (true);
+	poll ();
 }
 
 void
@@ -385,23 +401,48 @@ void
 StackLane::poll ()
 {
 	std::shared_ptr<Route> r = _view.route ();
-	size_t                 h = Stacks::open (r);
+	std::vector<Bit>       bits;
+	int                    rows = 0;
+
+	std::function<void (std::shared_ptr<Route>)> collect = [&] (std::shared_ptr<Route> c) {
+		if (Stacks::kind (c) != Stacks::None) {
+			for (auto const& g : Stacks::children (c)) {
+				collect (g);
+			}
+			return;
+		}
+		std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (c);
+		if (t && t->playlist ()) {
+			const Color col = tones ((Color) c->presentation_info ().color () | 0xff).content;
+			t->playlist ()->foreach_region ([&] (std::shared_ptr<Region> x) {
+				bits.push_back ({ x->position_sample (), x->position_sample () + x->length_samples (), rows, col });
+			});
+		}
+		++rows;
+	};
+	const bool open = Stacks::open (r);
+	if (!open) {
+		collect (r);
+		std::sort (bits.begin (), bits.end (), [] (Bit const& a, Bit const& b) { return a.a < b.a; });
+	}
+
+	size_t h = open;
 	mix (h, _view.current_height ());
 	mix (h, r->name ());
 	mix (h, r->presentation_info ().color ());
+	mix (h, r->is_selected ());
 	mix (h, (int) Stacks::kind (r));
-	for (auto const& c : Stacks::children (r)) {
-		mix (h, c->presentation_info ().color ());
-		std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (c);
-		if (t && t->playlist ()) {
-			t->playlist ()->foreach_region ([&h] (std::shared_ptr<Region> x) {
-				mix (h, x->position_sample ());
-				mix (h, x->length_samples ());
-			});
-		}
+	mix (h, rows);
+	for (auto const& b : bits) {
+		mix (h, b.a);
+		mix (h, b.b);
+		mix (h, b.row);
+		mix (h, b.color);
 	}
 	if (h != _state) {
 		_state = h;
+		_rows  = rows;
+		_bits.swap (bits);
 		begin_change ();
 		set_bbox_dirty ();
 		end_change ();
@@ -426,7 +467,7 @@ StackLane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 	cairo_save (cr);
 	cairo_rectangle (cr, d.x0, d.y0, d.width (), d.height ());
 	cairo_clip (cr);
-	fill_rect (cr, d.x0, d.y0, d.width (), d.height (), open ? Stacks::lane_color (r) : r->is_selected () ? 0x303030ff : 0x2a2a2aff);
+	fill_rect (cr, d.x0, d.y0, d.width (), d.height (), open ? lane_color ((Color) r->presentation_info ().color () | 0xff) : r->is_selected () ? 0x303030ff : 0x2a2a2aff);
 	for (double b : bar_lines ()) {
 		fill_rect (cr, b + self.x0, d.y0, 1, d.height (), 0x0a0a0aff);
 	}
@@ -442,42 +483,24 @@ StackLane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 	}
 
 	/* stretches of the timeline with regions of any subtrack */
-	struct Bit {
+	struct Span {
 		double a, b;
-		int    row;
-		Color  c;
+		size_t first, last;
 	};
-	std::vector<Bit> bits;
-	int              rows = 0;
-	std::function<void (std::shared_ptr<Route>)> collect = [&] (std::shared_ptr<Route> c) {
-		if (Stacks::kind (c) != Stacks::None) {
-			for (auto const& g : Stacks::children (c)) {
-				collect (g);
-			}
-			return;
-		}
-		std::shared_ptr<Track> k = std::dynamic_pointer_cast<Track> (c);
-		if (k && k->playlist ()) {
-			const Color col = tones ((Color) c->presentation_info ().color () | 0xff).content;
-			k->playlist ()->foreach_region ([&] (std::shared_ptr<Region> x) {
-				bits.push_back ({ self.x0 + _view.editor ().sample_to_pixel (x->position_sample ()), self.x0 + _view.editor ().sample_to_pixel (x->position_sample () + x->length_samples ()), rows, col });
-			});
-		}
-		++rows;
-	};
-	collect (r);
-	std::sort (bits.begin (), bits.end (), [] (Bit const& a, Bit const& b) { return a.a < b.a; });
-	std::vector<std::pair<double, double> > spans;
-	for (auto const& b : bits) {
-		if (!spans.empty () && b.a <= spans.back ().second + 1) {
-			spans.back ().second = std::max (spans.back ().second, b.b);
+	std::vector<Span> spans;
+	auto              x_of = [&] (samplepos_t p) { return self.x0 + _view.editor ().sample_to_pixel (p); };
+	for (size_t i = 0; i < _bits.size (); ++i) {
+		const double x0 = x_of (_bits[i].a), x1 = x_of (_bits[i].b);
+		if (!spans.empty () && x0 <= spans.back ().b + 1) {
+			spans.back ().b    = std::max (spans.back ().b, x1);
+			spans.back ().last = i;
 		} else {
-			spans.push_back ({ b.a, b.b });
+			spans.push_back ({ x0, x1, i, i });
 		}
 	}
 	const double title = std::min (17., h - 2);
 	for (auto const& p : spans) {
-		const double a = std::max (p.first, area.x0 - 40), b = std::min (p.second - s, area.x1 + 40);
+		const double a = std::max (p.a, area.x0 - 40), b = std::min (p.b - s, area.x1 + 40);
 		if (b <= a) {
 			continue;
 		}
@@ -490,16 +513,18 @@ StackLane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 		set_color (cr, t.body);
 		cairo_paint_with_alpha (cr, .85);
 		fill_rect (cr, 0, 0, w, 1, 0xffffff26);
-		const double tx = (std::max (p.first, 0.) - a) / s + 5;
+		const double tx = (std::max (p.a, 0.) - a) / s + 5;
 		if (w - tx > 12) {
 			text (cr, "*" + r->name (), tx, title / 2, 12, 0xf3f6f7ff, Left, 300, w - tx - 5);
 		}
 		const double room = h - 4 - title;
-		if (room > 3 && rows) {
-			const double lane = room / rows;
-			for (auto const& i : bits) {
-				if (i.b > a && i.a < b) {
-					fill_rect (cr, (i.a - a) / s + 1, title + i.row * lane, std::max (1., (i.b - i.a) / s - 2), std::max (1., lane - 1), (i.c & 0xffffff00) | 0xb0);
+		if (room > 3 && _rows) {
+			const double lane = room / _rows;
+			for (size_t i = p.first; i <= p.last; ++i) {
+				Bit const&   k  = _bits[i];
+				const double x0 = x_of (k.a), x1 = x_of (k.b);
+				if (x1 > a && x0 < b) {
+					fill_rect (cr, (x0 - a) / s + 1, title + k.row * lane, std::max (1., (x1 - x0) / s - 2), std::max (1., lane - 1), (k.color & 0xffffff00) | 0xb0);
 				}
 			}
 		}

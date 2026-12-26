@@ -69,9 +69,7 @@ IOTaskList::IOTaskList (uint32_t n_threads)
 			break;
 	}
 
-#ifdef PLATFORM_WINDOWS
 	policy = SCHED_OTHER;
-#endif
 
 	DEBUG_TRACE (PBD::DEBUG::IOTaskList, string_compose ("IOTaskList starting %1 threads with sched policy = %2\n", _n_threads, policy));
 

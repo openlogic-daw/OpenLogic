@@ -229,14 +229,11 @@ PluginSelector::PluginSelector (PluginManager& mgr)
 	//_fil_type_combo = manage (new ComboBoxText);
 	_fil_type_combo.append_text_item (_("Show All Formats"));
 
-#if (defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 	_fil_type_combo.append_text_item (X_("VST"));
 #endif
 #ifdef VST3_SUPPORT
 	_fil_type_combo.append_text_item (X_("VST3"));
-#endif
-#ifdef AUDIOUNIT_SUPPORT
-	_fil_type_combo.append_text_item (X_("AudioUnit"));
 #endif
 	_fil_type_combo.append_text_item (X_("LV2"));
 	_fil_type_combo.append_text_item (X_("Lua"));
@@ -596,11 +593,7 @@ PluginSelector::refiller (const PluginInfoList& plugs, const::std::string& searc
 			string::size_type pos = 0;
 			if ((*i)->type == ARDOUR::LADSPA) {
 				/* stupid LADSPA creator strings */
-#ifdef PLATFORM_WINDOWS
 				while (pos < creator.length() && creator[pos] > -2 && creator[pos] < 256 && (isalnum (creator[pos]) || isspace (creator[pos]))) ++pos;
-#else
-				while (pos < creator.length() && (isalnum (creator[pos]) || isspace (creator[pos]))) ++pos;
-#endif
 			} else {
 				pos = creator.length ();
 			}
@@ -670,17 +663,11 @@ PluginSelector::vst_refiller (const std::string& searchstr)
 void
 PluginSelector::lxvst_refiller (const std::string& searchstr)
 {
-#ifdef LXVST_SUPPORT
-	refiller (manager.lxvst_plugin_info(), searchstr, "LXVST");
-#endif
 }
 
 void
 PluginSelector::mac_vst_refiller (const std::string& searchstr)
 {
-#ifdef MACVST_SUPPORT
-	refiller (manager.mac_vst_plugin_info(), searchstr, "MacVST");
-#endif
 }
 
 void
@@ -694,9 +681,6 @@ PluginSelector::vst3_refiller (const std::string& searchstr)
 void
 PluginSelector::au_refiller (const std::string& searchstr)
 {
-#ifdef AUDIOUNIT_SUPPORT
-	refiller (manager.au_plugin_info(), searchstr, "AU");
-#endif
 }
 
 PluginPtr
@@ -980,17 +964,8 @@ PluginSelector::build_plugin_menu ()
 #ifdef WINDOWS_VST_SUPPORT
 	all_plugs.insert (all_plugs.end(), manager.windows_vst_plugin_info().begin(), manager.windows_vst_plugin_info().end());
 #endif
-#ifdef LXVST_SUPPORT
-	all_plugs.insert (all_plugs.end(), manager.lxvst_plugin_info().begin(), manager.lxvst_plugin_info().end());
-#endif
-#ifdef MACVST_SUPPORT
-	all_plugs.insert (all_plugs.end(), manager.mac_vst_plugin_info().begin(), manager.mac_vst_plugin_info().end());
-#endif
 #ifdef VST3_SUPPORT
 	all_plugs.insert (all_plugs.end(), manager.vst3_plugin_info().begin(), manager.vst3_plugin_info().end());
-#endif
-#ifdef AUDIOUNIT_SUPPORT
-	all_plugs.insert (all_plugs.end(), manager.au_plugin_info().begin(), manager.au_plugin_info().end());
 #endif
 
 	using namespace Menu_Helpers;
@@ -1003,20 +978,18 @@ PluginSelector::build_plugin_menu ()
 	MenuList& items = _plugin_menu->items();
 	items.clear ();
 
-	Gtk::Menu* favs = create_favs_menu(all_plugs);
-	items.push_back (MenuElem (_("Favorites"), *manage (favs)));
-
-	items.push_back (MenuElem (_("Plugin Selector..."), sigc::mem_fun (*this, &PluginSelector::show_manager)));
+	/* OpenLogic: the kinds of effect first, then the makers, as in Logic */
+	add_tag_menus (items, all_plugs);
 	items.push_back (SeparatorElem ());
-
-	Menu* charts = create_charts_menu(all_plugs);
-	items.push_back (MenuElem (_("By Popularity"), *manage (charts)));
-
-	Menu* by_creator = create_by_creator_menu(all_plugs);
-	items.push_back (MenuElem (_("By Creator"), *manage (by_creator)));
-
-	Menu* by_tags = create_by_tags_menu(all_plugs);
-	items.push_back (MenuElem (_("By Tags"), *manage (by_tags)));
+	items.push_back (MenuElem (_("Plug-ins by Manufacturer"), *manage (create_by_creator_menu (all_plugs))));
+	Gtk::Menu* favs = create_favs_menu (all_plugs);
+	if (favs->items ().empty ()) {
+		delete favs;
+	} else {
+		items.push_back (MenuElem (_("Favorites"), *manage (favs)));
+	}
+	items.push_back (SeparatorElem ());
+	items.push_back (MenuElem (_("Plug-in Manager…"), sigc::mem_fun (*this, &PluginSelector::show_manager)));
 }
 
 string
@@ -1045,39 +1018,6 @@ PluginSelector::create_favs_menu (PluginInfoList& all_plugs)
 		}
 	}
 	return favs;
-}
-
-Gtk::Menu*
-PluginSelector::create_charts_menu (PluginInfoList& all_plugs)
-{
-	using namespace Menu_Helpers;
-
-	Menu* charts = new Menu();
-	charts->set_name("ArdourContextMenu");
-
-	PluginInfoList plugs;
-
-	for (PluginInfoList::const_iterator i = all_plugs.begin(); i != all_plugs.end(); ++i) {
-		int64_t lru;
-		uint64_t use_count;
-		if (manager.stats (*i, lru, use_count)) {
-			plugs.push_back (*i);
-		}
-	}
-	PluginChartsSorter cmp;
-	plugs.sort (cmp);
-	plugs.resize (std::min (plugs.size(), size_t(UIConfiguration::instance().get_max_plugin_chart())));
-
-	PluginABCSorter abc;
-	plugs.sort (abc);
-
-	for (PluginInfoList::const_iterator i = plugs.begin(); i != plugs.end(); ++i) {
-		string typ = GetPluginTypeStr(*i);
-		MenuElem elem ((*i)->name + typ, (sigc::bind (sigc::mem_fun (*this, &PluginSelector::plugin_chosen_from_menu), *i)));
-		elem.get_child()->set_use_underline (false);
-		charts->items().push_back (elem);
-	}
-	return charts;
 }
 
 Gtk::Menu*
@@ -1139,17 +1079,13 @@ PluginSelector::create_by_creator_menu (ARDOUR::PluginInfoList& all_plugs)
 	return by_creator;
 }
 
-Gtk::Menu*
-PluginSelector::create_by_tags_menu (ARDOUR::PluginInfoList& all_plugs)
+void
+PluginSelector::add_tag_menus (Gtk::Menu_Helpers::MenuList& by_tags_items, ARDOUR::PluginInfoList& all_plugs)
 {
 	using namespace Menu_Helpers;
 
 	typedef std::map<std::string,Gtk::Menu*> SubmenuMap;
 	SubmenuMap tags_submenu_map;
-
-	Menu* by_tags = new Menu();
-	by_tags->set_name("ArdourContextMenu");
-	MenuList& by_tags_items = by_tags->items();
 
 	std::vector<std::string> all_tags = manager.get_all_tags (PluginManager::NoHidden);
 	for (vector<string>::iterator t = all_tags.begin(); t != all_tags.end(); ++t) {
@@ -1183,7 +1119,6 @@ PluginSelector::create_by_tags_menu (ARDOUR::PluginInfoList& all_plugs)
 			}
 		}
 	}
-	return by_tags;
 }
 
 void
@@ -1238,27 +1173,15 @@ PluginSelector::show_manager ()
 	bool scan_now = false;
 	if (!manager.cache_valid ()) {
 		ArdourMessageDialog q (
-#ifdef __APPLE__
-				_("Scan VST2/3 and AudioUnit plugins now?")
-#else
 				_("Scan VST2/3 Plugins now?")
-#endif
 				, false, MESSAGE_QUESTION, BUTTONS_YES_NO);
 
 		q.set_title (string_compose (_("Discover %1 Plugins?"),
-#ifdef __APPLE__
-					_("VST/AU")
-#else
 					_("VST")
-#endif
 					));
 
 		q.set_secondary_text (string_compose (_("Third party plugins have not yet been indexed. %1 plugins have to be scanned before they can be used. This can also be done manually from Window > Plugin Manager. Depending on the number of installed plugins the process can take several minutes."),
-#ifdef __APPLE__
-					_("AudioUnit and VST")
-#else
 					_("VST")
-#endif
 					));
 
 		if (q.run () == RESPONSE_YES) {

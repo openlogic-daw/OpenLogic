@@ -26,15 +26,7 @@
 */
 //==============================================================================
 
-#ifdef COMPILER_MSVC
-#ifdef LIBARDOUR_DLL_EXPORTS
-# define LuaBridge_API __declspec(dllexport)
-#else
-# define LuaBridge_API __declspec(dllimport)
-#endif
-#else
 # define LuaBridge_API // mingw is sane WRT to static class members
-#endif
 
 /** Unique Lua registry keys for a class.
 
@@ -46,7 +38,6 @@ template <class T>
 class LuaBridge_API ClassInfo
 {
 public:
-#ifdef PLATFORM_WINDOWS
 	/* static symbols on windows (even identical symbols) are not
 	 * mapped to the same address when mixing .dll + .exe.
 	 * the implementation is moved to libardour/gtk2_ardour.
@@ -54,40 +45,5 @@ public:
   static void const* getStaticKey ();
   static void const* getClassKey ();
   static void const* getConstKey ();
-#else
-  /** Get the key for the static table.
-
-      The static table holds the static data members, static properties, and
-      static member functions for a class.
-  */
-  static void const* getStaticKey ()
-  {
-    static char value;
-    return &value;
-  }
-
-  /** Get the key for the class table.
-
-      The class table holds the data members, properties, and member functions
-      of a class. Read-only data and properties, and const member functions are
-      also placed here (to save a lookup in the const table).
-  */
-  static void const* getClassKey ()
-  {
-    static char value;
-    return &value;
-  }
-
-  /** Get the key for the const table.
-
-      The const table holds read-only data members and properties, and const
-      member functions of a class.
-  */
-  static void const* getConstKey ()
-  {
-    static char value;
-    return &value;
-  }
-#endif
 };
 

@@ -73,11 +73,6 @@ Timer::start()
 
 	m_timeout_source = g_timeout_source_new (m_timeout_interval);
 
-#if 0 // support priorites?
-	if(priority != G_PRIORITY_DEFAULT)
-		g_source_set_priority(source, priority);
-#endif
-
 	g_source_set_callback (m_timeout_source, &Timer::_timeout_handler, this, NULL);
 
 	g_source_attach (m_timeout_source, m_main_context->gobj());

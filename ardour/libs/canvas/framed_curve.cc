@@ -278,14 +278,5 @@ FramedCurve::render (Rect const & area, Cairo::RefPtr<Cairo::Context> context) c
 	}
 	context->restore ();
 
-#if 0
-	/* add points */
-	setup_outline_context (context);
-	for (Points::const_iterator p = _points.begin(); p != _points.end(); ++p) {
-		Duple window_space (item_to_window (*p));
-		context->arc (window_space.x, window_space.y, 5.0, 0.0, 2 * M_PI);
-		context->stroke ();
-	}
-#endif
 }
 

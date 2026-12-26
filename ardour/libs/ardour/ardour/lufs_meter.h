@@ -121,11 +121,7 @@ private:
 	std::atomic<bool> _rst_lufs;
 	std::atomic<bool> _integrate;
 
-#if defined(_MSC_VER)
-	typedef std::map<int, uint32_t> History;
-#else
 	typedef std::map<int, uint32_t, std::less<int>, PBD::StackAllocator<std::pair<const int, uint32_t>, 1000>> History;
-#endif
 
 	History _hist_m;
 	History _hist_s;

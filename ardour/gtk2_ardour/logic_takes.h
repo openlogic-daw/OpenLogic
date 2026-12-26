@@ -50,6 +50,9 @@ void new_comp (std::shared_ptr<ARDOUR::Track>);
 void unpack (Editor&, std::shared_ptr<ARDOUR::Track>);
 void remove (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>);
 
+/** the regions that are not @p old become takes, if they lie over others */
+void fold (Editor&, std::shared_ptr<ARDOUR::Track>, std::set<PBD::ID> const& old);
+
 /** passes that were recorded over each other become takes */
 void poll (Editor&);
 
@@ -73,7 +76,7 @@ private:
 		Temporal::timepos_t a, b;
 	};
 	bool              event (GdkEvent*);
-	std::vector<Part> parts () const; ///< what the comp uses of each take
+	std::vector<Part> parts () const;
 	std::shared_ptr<ARDOUR::Region> region_at (int lane, Temporal::timepos_t const&) const;
 
 	TakesView&          _view;
@@ -81,6 +84,7 @@ private:
 	int                 _lane;
 	Temporal::timepos_t _from, _to, _fixed;
 	bool                _left;
+	std::vector<Part>   _used; ///< what the comp uses of each take
 	std::shared_ptr<ARDOUR::Region> _region;
 };
 

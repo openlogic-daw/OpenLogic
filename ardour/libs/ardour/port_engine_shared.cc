@@ -79,11 +79,6 @@ BackendPort::connect (BackendPortHandle port, BackendPortHandle self)
 	}
 
 	if (is_connected (port)) {
-#if 0 // don't bother to warn about this for now. just ignore it
-		PBD::error << _("BackendPort::connect (): ports are already connected:")
-			<< " (" << name () << ") -> (" << port->name () << ")"
-			<< endmsg;
-#endif
 		return 0;
 	}
 

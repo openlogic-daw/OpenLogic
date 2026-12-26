@@ -15,10 +15,6 @@ EVORAL_VERSION = '0.0.0'
 EVORAL_LIB_VERSION = '0.0.0'
 
 def options(opt):
-    opt.add_option('--test', action='store_true', default=False, dest='build_tests',
-                    help="Build unit tests")
-    opt.add_option('--test-coverage', action='store_true', default=False, dest='test_coverage',
-                    help="Use gcov to test for code coverage")
     opt.add_option('--internal-shared-libs', action='store_true', default=True, dest='internal_shared_libs',
                    help='Build internal libs as shared libraries')
 
@@ -30,13 +26,8 @@ def configure(conf):
 
     # Boost headers
 
-    conf.env['BUILD_TESTS'] = Options.options.build_tests
-    conf.env['TEST_COVERAGE'] = Options.options.test_coverage
-
     if Options.options.internal_shared_libs:
         conf.define('INTERNAL_SHARED_LIBS', 1)
-    #autowaf.display_msg(conf, "Unit tests", str(conf.env['BUILD_TESTS']))
-    #print
 
 def build(bld):
     # Headers
@@ -98,50 +89,3 @@ def build(bld):
     obj.vnum           = EVORAL_LIB_VERSION
     obj.install_path   = bld.env['LIBDIR']
     obj.defines       += [ 'PACKAGE="libevoral"' ]
-
-    # disable unit-tests -- build is broken with nutempo
-    if bld.env['BUILD_TESTS'] and bld.is_defined('HAVE_CPPUNIT'):
-        # Static library (for unit test code coverage)
-        obj = bld(features = 'cxx cstlib')
-        obj.source         = lib_source
-        obj.export_includes = ['.']
-        obj.includes       = ['.', './src']
-        obj.name           = 'libevoral_static'
-        obj.target         = 'evoral_static'
-        obj.uselib         = 'GLIBMM GTHREAD SMF XML LIBPBD'
-        obj.use            = 'libsmf libpbd'
-        obj.vnum           = EVORAL_LIB_VERSION
-        obj.install_path   = ''
-        if bld.env['TEST_COVERAGE']:
-            obj.linkflags      = ['--coverage']
-            obj.cflags         = ['--coverage']
-            obj.cxxflags       = ['--coverage']
-        obj.defines        = ['PACKAGE="libevoral"']
-
-        # Unit tests
-        obj              = bld(features = 'cxx cxxprogram')
-        obj.source       = [
-                'test/SequenceTest.cc',
-                'test/SMFTest.cc',
-                'test/NoteTest.cc',
-                'test/CurveTest.cc',
-                'test/testrunner.cc',
-                ]
-        obj.includes     = ['.', './src']
-        obj.use          = 'libevoral_static'
-        obj.uselib       = 'GLIBMM GTHREAD SMF XML LIBPBD OSX CPPUNIT'
-        obj.target       = 'run-tests'
-        obj.name         = 'libevoral-tests'
-        obj.install_path = ''
-        obj.defines      = ['PACKAGE="libevoraltest"']
-        if bld.env['TEST_COVERAGE']:
-            obj.linkflags      = ['--coverage']
-            obj.cflags         = ['--coverage']
-            obj.cxxflags       = ['--coverage']
-
-def test(ctx):
-    autowaf.pre_test(ctx, 'evoral')
-    print(os.getcwd())
-    os.environ['EVORAL_TEST_PATH'] = os.path.abspath('../test/testdata/')
-    autowaf.run_tests(ctx, 'evoral', ['./run-tests'])
-    autowaf.post_test(ctx, 'evoral')

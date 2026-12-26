@@ -47,10 +47,8 @@
 #include "pbd/replace_all.h"
 #include "pbd/xml++.h"
 
-#ifdef PLATFORM_WINDOWS
 #include <shlobj.h> // CSIDL_*
 #include "pbd/windows_special_dirs.h"
-#endif
 
 #include "temporal/superclock.h"
 
@@ -663,10 +661,6 @@ LV2Plugin::init(const void* c_plugin, samplecnt_t rate)
 		  sizeof(int32_t), atom_Bool, &_ui_style_flat },
 		{ LV2_OPTIONS_INSTANCE, 0, _uri_map.uri_to_id("http://kxstudio.sf.net/ns/lv2ext/props#TransientWindowId"),
 		  sizeof(int32_t), atom_Long, &_ui_transient_win_id },
-#if 0
-		{ LV2_OPTIONS_INSTANCE, 0, _uri_map.uri_to_id("http://lv2plug.in/ns/extensions/ui#updateRate"),
-		  sizeof(int32_t), atom_Float, &_ui_update_hz },
-#endif
 		{ LV2_OPTIONS_INSTANCE, 0, 0, 0, 0, NULL }
 	};
 
@@ -967,20 +961,6 @@ LV2Plugin::init(const void* c_plugin, samplecnt_t rate)
 #ifdef HAVE_SUIL
 		const LilvUI*   this_ui      = NULL;
 		const LilvNode* this_ui_type = NULL;
-#if ! (defined(__APPLE__) || defined(PLATFORM_WINDOWS))
-		// Always prefer X11 UIs...
-		LILV_FOREACH(uis, i, uis) {
-			const LilvUI* ui = lilv_uis_get(uis, i);
-			if (lilv_ui_is_a(ui, _world.ui_X11UI) &&
-			    lilv_ui_is_supported (ui,
-			                          suil_ui_supported,
-			                          _world.ui_GtkUI,
-			                          &this_ui_type)) {
-				this_ui = ui;
-				break;
-			}
-		}
-#endif
 		// Then anything else...
 		if (this_ui == NULL) {
 			LILV_FOREACH(uis, i, uis) {
@@ -1715,7 +1695,6 @@ LV2Plugin::do_save_preset(string name)
 	const string prefix    = legalize_for_uri(lilv_node_as_string(plug_name));
 	const string base_name = legalize_for_uri(name);
 	const string file_name = base_name + ".ttl";
-#ifdef PLATFORM_WINDOWS
 	/* http://lv2plug.in/pages/filesystem-hierarchy-standard.html */
 	std::string appdata = PBD::get_win_special_folder_path (CSIDL_APPDATA);
 	if (appdata.empty ()) {
@@ -1724,24 +1703,8 @@ LV2Plugin::do_save_preset(string name)
 	}
 	const string bundle = Glib::build_filename (
 			appdata, "LV2", prefix + "_" + base_name + ".lv2");
-#else
-	/* while macOS/OSX user-specific path is
-	 *
-	 *   $HOME/Library/Audio/Plug-Ins/LV2/
-	 *
-	 * liblilv's LV2 search path on all unices does include ~/.lv2/
-	 * Ardour has been saving lv2 presets to ~/.lv2 for along time,
-	 * so just keep them there.
-	 */
-	const string bundle    = Glib::build_filename(
-		Glib::get_home_dir(),
-		Glib::build_filename(".lv2", prefix + "_" + base_name + ".lv2"));
-#endif
 
 	/* delete reference to old preset (if any) */
-#if 0 // prefer this when https://github.com/lv2/lilv/issues/37 is resolved
-	do_remove_preset (name);
-#else
 	/* this works around https://github.com/lv2/lilv/issues/37
 	 *
 	 * do_remove_preset() calls lilv_state_delete(); That
@@ -1756,7 +1719,6 @@ LV2Plugin::do_save_preset(string name)
 			lilv_node_free(pset);
 		}
 	}
-#endif
 
 	LilvState* state = lilv_state_new_from_instance(
 		_impl->plugin,
@@ -3558,7 +3520,6 @@ LV2Plugin::latency_compute_run()
 			lilv_instance_connect_port(_impl->instance, port_index, buffer);
 		} else if (flags & PORT_SEQUENCE) {
 			int buf_size = 8192;
-#if 1 /* honor the min port-size here */
 			const LilvPort* port  = lilv_plugin_get_port_by_index(_impl->plugin, port_index);
 			LilvNodes* min_size_v = lilv_port_get_value(_impl->plugin, port, _world.rsz_minimumSize);
 			LilvNode* min_size = min_size_v ? lilv_nodes_get_first(min_size_v) : NULL;
@@ -3566,7 +3527,6 @@ LV2Plugin::latency_compute_run()
 				buf_size = std::max (buf_size, lilv_node_as_int (min_size));
 			}
 			lilv_nodes_free(min_size_v);
-#endif
 			ev_buffers.push_back (lv2_evbuf_new (buf_size, _uri_map.urids.atom_Chunk, _uri_map.urids.atom_Sequence));
 			void* buf = lv2_evbuf_get_buffer (ev_buffers.back ());
 			lilv_instance_connect_port(_impl->instance, port_index, buf);
@@ -3792,11 +3752,7 @@ LV2World::load_bundled_plugins(bool verbose)
 		vector<string> plugin_objects;
 		find_paths_matching_filter (plugin_objects, ARDOUR::lv2_bundled_search_path(), lv2_filter, 0, true, true, true);
 		for ( vector<string>::iterator x = plugin_objects.begin(); x != plugin_objects.end (); ++x) {
-#ifdef PLATFORM_WINDOWS
 			string uri = "file:///" + *x + "/";
-#else
-			string uri = "file://" + *x + "/";
-#endif
 			LilvNode *node = lilv_new_uri(world, uri.c_str());
 			lilv_world_load_bundle(world, node);
 			lilv_node_free(node);
@@ -4053,22 +4009,6 @@ LV2PluginInfo::discover (std::function <void (std::string const&, PluginScanLogE
 			info->_is_analyzer   |= 0 == strcmp (pcu, LV2_CORE__AnalyserPlugin);
 			cb (uri, PluginScanLogEntry::OK, string_compose (_("LV2 Parent Class URI: '%1'"), pcu), false);
 		}
-
-#if 0
-		/* iterate over child classes */
-		LilvPluginClasses* classes  = lilv_plugin_class_get_children (pclass);
-		LILV_FOREACH(plugin_classes, i, classes) {
-			const LilvPluginClass* lclass = lilv_plugin_classes_get (classes, i);
-			const LilvNode*        lcnode = lilv_plugin_class_get_uri (lclass);
-			const LilvNode*        lclbl  = lilv_plugin_class_get_label (lclass);
-			const char*            lcuri  = lilv_node_as_uri (lcnode);
-			info->_is_instrument |= 0 == strcmp (lcuri, LV2_CORE__InstrumentPlugin);
-			info->_is_utility    |= 0 == strcmp (lcuri, LV2_CORE__UtilityPlugin);
-			info->_is_analyzer   |= 0 == strcmp (lcuri, LV2_CORE__AnalyserPlugin);
-			cb (uri, PluginScanLogEntry::OK, string_compose (_("LV2 Class: '%1'"), lilv_node_as_string (lclbl)), false);
-		}
-		lilv_plugin_classes_free (classes);
-#endif
 
 		LilvNode* author_name = lilv_plugin_get_author_name(p);
 		info->creator = author_name ? string(lilv_node_as_string(author_name)) : "Unknown";

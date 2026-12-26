@@ -28,12 +28,7 @@
 #include "ardour/dsp_filter.h"
 #include "ardour/runtime_functions.h"
 
-#ifdef COMPILER_MSVC
-#include <float.h>
-#define isfinite_local(val) (bool)_finite ((double)val)
-#else
 #define isfinite_local std::isfinite
-#endif
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846

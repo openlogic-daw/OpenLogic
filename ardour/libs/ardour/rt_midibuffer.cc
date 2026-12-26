@@ -432,15 +432,6 @@ RTMidiBufferBase<TimeType,DistanceType>::read (MidiBuffer& dst, TimeType start, 
 
 		DEBUG_TRACE (DEBUG::MidiRingBuffer, string_compose ("read event sz %1 @ %2 (=> %3 via -%4 +%5\n", size, unadjusted_time, evtime, start, offset));
 
-#if 0
-		cerr << "\tevent @ " << unadjusted_time << " evtime " << evtime << " off " << offset << " sz=" << size << '\t';
-		cerr << "\t0x" << hex << (int)addr[0] << dec << ' ';
-		for (size_t j = 1 ; j < size; ++j) {
-			cerr << "0x" << hex << (int)addr[j] << dec << '/' << (int)addr[j] << ' ';
-		}
-		cerr << '\n';
-#endif
-
 		tracker.track (addr);
 
 		if (reverse) {

@@ -343,7 +343,7 @@ Editor::button_selection (ArdourCanvas::Item* item, GdkEvent* event, ItemType it
 	MouseMode eff_mouse_mode = effective_mouse_mode ();
 	auto mouse_mode = current_mouse_mode ();
 
-	if (eff_mouse_mode == MouseCut) {
+	if (eff_mouse_mode == MouseCut || _logic_held_tool) {
 		/* never change selection in cut mode */
 		return;
 	}
@@ -362,6 +362,8 @@ Editor::button_selection (ArdourCanvas::Item* item, GdkEvent* event, ItemType it
 			case FadeInTrimHandleItem:
 			case FadeOutHandleItem:
 			case FadeOutTrimHandleItem:
+			case ControlPointItem:
+			case EditorAutomationLineItem:
 				eff_mouse_mode = MouseObject;
 				break;
 			default:
@@ -686,13 +688,15 @@ Editor::button_press_handler_1 (ArdourCanvas::Item* item, GdkEvent* event, ItemT
 
 	Editing::MouseMode eff = effective_mouse_mode ();
 
-	/* special case: allow drag of region fade in/out in object mode with join object/range enabled */
-	if (get_smart_mode()) {
+	/* special case: allow drag of region fades and of automation in object mode with join object/range enabled */
+	if (get_smart_mode() && !_logic_held_tool) {
 		switch (item_type) {
 		  case FadeInHandleItem:
 		  case FadeInTrimHandleItem:
 		  case FadeOutHandleItem:
 		  case FadeOutTrimHandleItem:
+		  case ControlPointItem:
+		  case EditorAutomationLineItem:
 			eff = MouseObject;
 			break;
 		default:
@@ -865,12 +869,6 @@ Editor::button_press_handler_1 (ArdourCanvas::Item* item, GdkEvent* event, ItemT
 			case EndCrossFadeItem:
 			/* we might allow user to grab inside the fade to trim a region with preserve_fade_anchor.
 			 * For not this is not fully implemented */
-#if 0
-			if (!clicked_regionview->region()->locked()) {
-				_drags->set (new TrimDrag (*this, item, clicked_regionview, selection->regions.by_layer(), drag_time_domain (clicked_regionview->region()), true), event);
-				return true;
-			}
-#endif
 				break;
 
 			case FeatureLineItem:
@@ -1427,6 +1425,15 @@ Editor::button_press_handler (ArdourCanvas::Item* item, GdkEvent* event, ItemTyp
 	Logic::editor_unfocus (); /* keys are for the Tracks area again */
 
 	if (event->type == GDK_2BUTTON_PRESS) {
+		if (item_type == ControlPointItem) {
+			_drags->abort ();
+			remove_control_point (item);
+			return true;
+		}
+		if (item_type == SelectionItem && logic_marquee_points (event->button.y)) {
+			_drags->abort ();
+			return true;
+		}
 		_drags->mark_double_click ();
 		gdk_pointer_ungrab (GDK_CURRENT_TIME);
 		return true;
@@ -1436,6 +1443,7 @@ Editor::button_press_handler (ArdourCanvas::Item* item, GdkEvent* event, ItemTyp
 		return false;
 	}
 
+	logic_hold_tool (event->button.button == 1 ? event->button.state : 0);
 	_track_canvas->grab_focus();
 
 	if (_session && _session->actively_recording()) {
@@ -1891,6 +1899,11 @@ Editor::motion_handler (ArdourCanvas::Item* item, GdkEvent* event, bool from_aut
 		//drags change the snapped_cursor location, because we are snapping the thing being dragged, not the actual mouse cursor
 		return _drags->motion_handler (event, from_autoscroll);
 	} else {
+
+		if (logic_hold_tool (event->motion.state)) {
+			Gdk::Cursor* c = which_mode_cursor ();
+			set_canvas_cursor (_cursors->is_invalid (c) ? which_track_cursor () : c);
+		}
 
 		bool ignored;
 		bool peaks_visible = false;
@@ -2360,6 +2373,9 @@ Editor::update_join_object_range_location (double y)
 Editing::MouseMode
 Editor::effective_mouse_mode () const
 {
+	if (_logic_held_tool) {
+		return _logic_second_tool;
+	}
 	if (_join_object_range_state == JOIN_OBJECT_RANGE_OBJECT) {
 		return MouseObject;
 	} else if (_join_object_range_state == JOIN_OBJECT_RANGE_RANGE) {

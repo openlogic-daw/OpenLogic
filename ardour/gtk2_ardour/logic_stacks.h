@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -41,6 +42,9 @@ void                           set_open (std::shared_ptr<ARDOUR::Route>, bool);
 std::shared_ptr<ARDOUR::Route> parent (std::shared_ptr<ARDOUR::Route>);
 Routes                         children (std::shared_ptr<ARDOUR::Route>);
 
+/** not heard because of a solo or of the stack it is in, and not muted itself */
+bool implicitly_muted (std::shared_ptr<ARDOUR::Route>);
+
 /** asks for the kind, and makes a stack with the selected tracks */
 void create_dialog (Editor&);
 void create (Editor&, Kind);
@@ -51,9 +55,6 @@ void remove (std::shared_ptr<ARDOUR::Route>);
 
 /** the VCAs follow the controls of the folders */
 void poll (ARDOUR::Session&);
-
-/** Background of the lanes of a stack, 0 for any other track */
-Color lane_color (std::shared_ptr<ARDOUR::Route>);
 
 } // namespace Stacks
 
@@ -67,8 +68,16 @@ public:
 	void poll ();
 
 private:
+	/** a region of a subtrack, in samples */
+	struct Bit {
+		int64_t a, b;
+		int     row;
+		Color   color;
+	};
 	RouteTimeAxisView& _view;
 	size_t             _state;
+	std::vector<Bit>   _bits; ///< by position, empty while the stack is open
+	int                _rows;
 };
 
 } // namespace Logic

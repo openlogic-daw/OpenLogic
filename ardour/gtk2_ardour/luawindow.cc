@@ -17,9 +17,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#ifdef PLATFORM_WINDOWS
 #define random() rand()
-#endif
 
 #ifdef WAF_BUILD
 #include "gtk2ardour-config.h"
@@ -390,18 +388,6 @@ LuaWindow::import_script ()
 {
 	// TODO: dialog to select file or enter URL
 	// TODO convert a few URL (eg. pastebin) to raw.
-#if 0
-	char *url = "http://pastebin.com/raw/3UMkZ6nV";
-	char *rv = ArdourCurl::http_get (url, 0. true);
-	if (rv) {
-		new_script ();
-		Glib::RefPtr<Gtk::TextBuffer> tb (entry.get_buffer());
-		tb->set_text (rv);
-		_current_buffer->flags &= BufferFlags(~Buffer_Dirty);
-		update_gui_state ();
-	}
-	free (rv);
-#endif
 }
 
 void
@@ -704,17 +690,6 @@ LuaWindow::ScriptBuffer::ScriptBuffer (LuaScriptInfoPtr p)
 		flags |= Buffer_ReadOnly;
 	}
 }
-
-#if 0
-LuaWindow::ScriptBuffer::ScriptBuffer (const ScriptBuffer& other)
-	: script (other.script)
-	, name (other.name)
-	, path (other.path)
-	, flags (other.flags)
-	, type (other.type)
-{
-}
-#endif
 
 LuaWindow::ScriptBuffer::~ScriptBuffer ()
 {

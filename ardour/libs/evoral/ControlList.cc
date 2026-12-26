@@ -24,14 +24,7 @@
 
 #include <cmath>
 
-#ifdef COMPILER_MSVC
-#include <float.h>
-
-// 'std::isnan()' is not available in MSVC.
-#define isnan_local(val) (bool)_isnan ((double)val)
-#else
 #define isnan_local std::isnan
-#endif
 
 #define GUARD_POINT_DELTA(foo) ((foo).time_domain () == Temporal::AudioTime ? Temporal::timecnt_t (64) : Temporal::timecnt_t (Beats (0, 1)))
 
@@ -534,12 +527,7 @@ ControlList::start_write_pass (timepos_t const& time)
 	 * position in ControlList::add IFF (_in_write_pass && new_write_pass)
 	 */
 	if (_in_write_pass && !new_write_pass) {
-#if 1
 		add_guard_point (when, timecnt_t (time_domain())); // also sets most_recent_insert_iterator
-#else
-		const ControlEvent cp (when, 0.0);
-		most_recent_insert_iterator = lower_bound (_events.begin (), _events.end (), &cp, time_comparator);
-#endif
 	}
 }
 

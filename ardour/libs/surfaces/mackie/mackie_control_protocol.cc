@@ -36,10 +36,6 @@
 
 #include <glibmm/miscutils.h>
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
 #include "midi++/types.h"
 #include "midi++/port.h"
 #include "midi++/ipmidi_port.h"

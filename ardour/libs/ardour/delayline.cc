@@ -333,7 +333,6 @@ void
 DelayLine::allocate_pending_buffers (samplecnt_t signal_delay, ChanCount const& cc)
 {
 	assert (signal_delay >= 0);
-#if 1
 	/* If no buffers are required, don't allocate any.
 	 * This may backfire later, allocating buffers on demand
 	 * may take time and cause xruns.
@@ -344,7 +343,6 @@ DelayLine::allocate_pending_buffers (samplecnt_t signal_delay, ChanCount const& 
 	if (signal_delay == _pending_delay && signal_delay == 0) {
 		return;
 	}
-#endif
 	samplecnt_t rbs = signal_delay + MAX_BUFFER_SIZE + 1;
 	rbs = std::max (_bsiz, rbs);
 

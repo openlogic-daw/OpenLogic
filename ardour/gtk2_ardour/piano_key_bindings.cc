@@ -109,20 +109,12 @@ PianoKeyBindings::get_keycode (GdkEventKey* event)
 	/* We're not using event->keyval, because we need keyval with level set to 0.
 	   E.g. if user holds Shift and presses '7', we want to get a '7', not '&'. */
 
-#ifdef __APPLE__
-	/* gdkkeys-quartz.c does not implement gdk_keymap_lookup_key */
-	guint keyval;
-	gdk_keymap_translate_keyboard_state (NULL, event->hardware_keycode,
-	                                     (GdkModifierType)0, 0,
-	                                     &keyval, NULL, NULL, NULL);
-#else
 	GdkKeymapKey kk;
 	kk.keycode = event->hardware_keycode;
 	kk.level   = 0;
 	kk.group   = 0;
 
 	guint keyval = gdk_keymap_lookup_key (NULL, &kk);
-#endif
 	return gdk_keyval_name (gdk_keyval_to_lower (keyval));
 }
 
@@ -292,11 +284,6 @@ PianoKeyBindings::bind_keys_dvorak ()
 	bind_key ("r", 38);
 	bind_key ("0", 39);
 	bind_key ("l", 40);
-#if 0
-	bind_key ("slash", 41); /* extra F */
-	bind_key ("bracketright", 42);
-	bind_key ("equal", 43);
-#endif
 }
 
 void

@@ -137,12 +137,10 @@ MonitorPort::collect (std::shared_ptr<MonitorInfo> mi, Sample* buf, pframes_t n_
 		}
 		if (fabsf (current_gain - target_gain) < GAIN_COEFF_DELTA) {
 			mi->gain = target_gain;
-#if 1 // not strictly needed
 			if (target_gain == 0) {
 				/* remove port from list, uses RCUWriter */
 				remove_port (pn, true);
 			}
-#endif
 		} else {
 			mi->gain = current_gain;
 		}

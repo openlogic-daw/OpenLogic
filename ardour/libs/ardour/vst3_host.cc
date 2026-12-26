@@ -39,11 +39,6 @@
 #include <glibmm.h>
 #endif
 
-#ifdef COMPILER_MSVC
-#undef max
-#undef min
-#endif
-
 using namespace Steinberg;
 
 DEF_CLASS_IID (FUnknown)
@@ -561,11 +556,6 @@ ConnectionProxy::notify (Vst::IMessage* message)
 	if (!_dst) {
 		return kResultFalse;
 	}
-#if 0
-	if (strcmp ("ArdourGUI", pthread_name ())) {
-		return kResultFalse;
-	}
-#endif
 	return _dst->notify (message);
 }
 
@@ -597,34 +587,8 @@ PlugInterfaceSupport::PlugInterfaceSupport ()
 	//---VST 3.1----------------------------------
 	addPlugInterfaceSupported (IEditController2::iid);
 
-#if 0
-	//---VST 3.0.2--------------------------------
-	addPlugInterfaceSupported (IParameterFinder::iid);
-
-	//---VST 3.1----------------------------------
-	addPlugInterfaceSupported (IAudioPresentationLatency::iid);
-
-	//---VST 3.5----------------------------------
-	addPlugInterfaceSupported (IKeyswitchController::iid);
-	addPlugInterfaceSupported (IContextMenuTarget::iid);
-#endif
 	addPlugInterfaceSupported (IEditControllerHostEditing::iid);
-#if 0
-	addPlugInterfaceSupported (IXmlRepresentationController::iid);
-	addPlugInterfaceSupported (INoteExpressionController::iid);
-
-	//---VST 3.6.5--------------------------------
-#endif
 	addPlugInterfaceSupported (ChannelContext::IInfoListener::iid);
-#if 0
-	addPlugInterfaceSupported (IPrefetchableSupport::iid);
-	addPlugInterfaceSupported (IAutomationState::iid);
-
-	//---VST 3.6.11--------------------------------
-	addPlugInterfaceSupported (INoteExpressionPhysicalUIMapping::iid);
-
-	//---VST 3.6.12--------------------------------
-#endif
 	addPlugInterfaceSupported (IMidiLearn::iid);
 
 	//---PSL --------------------------------------
@@ -680,20 +644,7 @@ HostApplication::queryInterface (const char* _iid, void** obj)
 		return kResultOk;
 	}
 
-#if 1
 	QUERY_INTERFACE (_iid, obj, Presonus::IContextInfoProvider::iid, Presonus::IContextInfoProvider);
-#else
-	/* Presonus specifies IContextInfoProvider as extension to IComponentHandler.
-	 * However softube's console queries support for this during initialize()
-	 * and tests host-application support.
-	 */
-	if (FUnknownPrivate::iidEqual (_iid, Presonus::IContextInfoProvider::iid) ||
-	    FUnknownPrivate::iidEqual (_iid, Presonus::IContextInfoProvider2::iid) ||
-	    FUnknownPrivate::iidEqual (_iid, Presonus::IContextInfoProvider3::iid)) {
-		*obj = NULL; // really IComponentHandler* (plugin->_plug)
-		return kResultOk;
-	}
-#endif
 
 #ifndef VST3_SCANNER_APP
 	if (DEBUG_ENABLED (PBD::DEBUG::VST3Config)) {

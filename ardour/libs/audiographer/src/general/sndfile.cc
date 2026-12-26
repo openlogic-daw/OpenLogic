@@ -97,11 +97,7 @@ SndfileHandle::SndfileHandle (const char *path, int mode, int fmt, int chans, in
 		if (writable) {
 			::g_unlink (path);
 		}
-#ifdef PLATFORM_WINDOWS
 		int fd = g_open (path, writable ? O_CREAT | O_RDWR : O_RDONLY, writable ? 0644 : 0444);
-#else
-		int fd = ::open (path, writable ? O_CREAT | O_RDWR : O_RDONLY, writable ? 0644 : 0444);
-#endif
 
 		p->sf = sf_open_fd (fd, mode, &p->sfinfo, true) ;
 		} ;
@@ -131,11 +127,7 @@ SndfileHandle::SndfileHandle (std::string const & path, int mode, int fmt, int c
 		if (writable) {
 			::g_unlink (path.c_str());
 		}
-#ifdef PLATFORM_WINDOWS
 		int fd = g_open (path.c_str(), writable ? O_CREAT | O_RDWR : O_RDONLY, writable ? 0644 : 0444);
-#else
-		int fd = ::open (path.c_str(), writable ? O_CREAT | O_RDWR : O_RDONLY, writable ? 0644 : 0444);
-#endif
 
 		p->sf = sf_open_fd (fd, mode, &p->sfinfo, true) ;
 		} ;

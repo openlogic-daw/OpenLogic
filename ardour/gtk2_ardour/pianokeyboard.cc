@@ -128,15 +128,6 @@ APianoKeyboard::annotate_note (cairo_t* cr, int note) const
 		cairo_set_source_rgba (cr, 0, 0, 0, 1.0);
 		pango_cairo_show_layout (cr, pl);
 
-#if 0
-		cairo_rel_move_to (cr, -.5, -.5);
-		pango_cairo_update_layout (cr, pl);
-		cairo_set_source_rgba (cr, 1, 1, 1, 0.3);
-		pango_cairo_layout_path (cr, pl);
-		cairo_set_line_width (cr, 1.5);
-		cairo_stroke (cr);
-#endif
-
 		cairo_restore (cr);
 	}
 	g_object_unref (pl);

@@ -166,16 +166,12 @@ InstrumentInfo::value_name_list_by_control (uint8_t channel, uint8_t number) con
 std::shared_ptr<MasterDeviceNames>
 InstrumentInfo::master_device_names () const
 {
-#if 1
 	/* this safe if model does not exist */
 	std::shared_ptr<MIDINameDocument> midnam = MidiPatchManager::instance ().document_by_model (model ());
 	if (midnam) {
 		return midnam->master_device_names (model ());
 	}
 	return std::shared_ptr<MasterDeviceNames> ();
-#else
-	return MidiPatchManager::instance ().master_device_by_model (model ());
-#endif
 }
 
 /* reverse lookup which "ChannelNameSet" use "UsesControlNameList <name>",
@@ -228,20 +224,6 @@ InstrumentInfo::master_controller_count () const
 	}
 	return total_ctrls;
 }
-
-#if 0
-MasterDeviceNames::ControlNameLists const&
-InstrumentInfo::master_control_names () const
-{
-	static MasterDeviceNames::ControlNameLists empty_list;
-
-	std::shared_ptr<MasterDeviceNames> const& dev_names (MidiPatchManager::instance ().master_device_by_model (model ()));
-	if (dev_names) {
-		return dev_names->controls();
-	}
-	return empty_list;
-}
-#endif
 
 string
 InstrumentInfo::get_patch_name (uint16_t bank, uint8_t program, uint8_t channel) const

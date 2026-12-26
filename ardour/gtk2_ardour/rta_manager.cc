@@ -178,9 +178,6 @@ RTAManager::limit_active_rta ()
 {
 	uint32_t max_rta = UIConfiguration::instance().get_max_active_rta ();
 	if (max_rta > 1 && _rta.size () >= max_rta) {
-#if 0
-		remove (_rta.back ().route ());
-#else
 		for (auto const& r : _rta) {
 			if (r.route()->is_master ()) {
 				continue;
@@ -188,7 +185,6 @@ RTAManager::limit_active_rta ()
 			remove (r.route ());
 			break;
 		}
-#endif
 	}
 }
 

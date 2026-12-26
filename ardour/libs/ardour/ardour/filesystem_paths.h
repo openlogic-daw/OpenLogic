@@ -75,7 +75,6 @@ namespace ARDOUR {
 	 */
 	LIBARDOUR_API PBD::Searchpath ardour_data_search_path ();
 
-#ifdef PLATFORM_WINDOWS
 	/**
 	 * @return our 'Windows' search path ( corresponds to <install_dir>/share/ardour3 )
 	 */
@@ -87,7 +86,6 @@ namespace ARDOUR {
 	 * std::string
 	 */
 	LIBARDOUR_API std::string windows_package_directory_path ();
-#endif
 
 	namespace ArdourVideoToolPaths {
 

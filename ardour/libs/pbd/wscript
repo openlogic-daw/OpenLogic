@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 from waflib.extras import autowaf as autowaf
 from waflib import Options
-from waflib import TaskGen
 import sys
 
 # Version of this package (even if built as a child)
@@ -157,19 +156,11 @@ def build(bld):
         obj.cflags       = [ bld.env['compiler_flags_dict']['pic'] ]
         obj.defines      = []
 
-    if bld.is_defined('DEBUG_RT_ALLOC'):
-        obj.source += 'debug_rt_alloc.c'
-
     obj.export_includes = ['.']
     obj.includes     = ['.']
     obj.name         = 'libpbd'
     obj.target       = 'pbd'
     obj.uselib       = 'GLIBMM SIGCPP XML UUID SNDFILE GIOMM ARCHIVE CURL'
-    if sys.platform == 'darwin':
-        TaskGen.task_gen.mappings['.mm'] = TaskGen.task_gen.mappings['.cc']
-        if 'cocoa_open_uri.mm' not in obj.source:
-            obj.source += [ 'cocoa_open_uri.mm' ]
-        obj.uselib += ' OSX'
     obj.vnum         = LIBPBD_LIB_VERSION
     obj.install_path = bld.env['LIBDIR']
     obj.defines     += [ 'PACKAGE="' + I18N_PACKAGE + '"' ]
@@ -186,37 +177,3 @@ def build(bld):
         obj.source += [ 'windows_timer_utils.cc' ]
         obj.source += [ 'windows_mmcss.cc' ]
         obj.uselib += ' OLE'
-        if bld.env['build_target'] == 'msvc':
-            obj.source += ['msvc/getopt.c']
-            obj.source += ['msvc/getopt_long.c']
-
-    if bld.env['BUILD_TESTS'] and bld.is_defined('HAVE_CPPUNIT'):
-        # Unit tests
-        testobj              = bld(features = 'cxx cxxprogram')
-        testobj.source       = '''
-                test/testrunner.cc
-                test/xpath.cc
-                test/mutex_test.cc
-                test/scalar_properties.cc
-                test/signals_test.cc
-                test/string_convert_test.cc
-                test/convert_test.cc
-                test/filesystem_test.cc
-                test/natsort_test.cc
-                test/rcu_test.cc
-                test/rwlock_test.cc
-                test/reallocpool_test.cc
-                test/xml_test.cc
-                test/test_common.cc
-        '''.split()
-        if bld.env['build_target'] == 'mingw' or bld.env['build_target'] == 'msvc':
-            testobj.source += [ 'test/windows_timer_utils_test.cc' ]
-        testobj.target       = 'run-tests'
-        testobj.includes     = obj.includes + ['test', '../pbd']
-        testobj.uselib       = 'GLIBMM SIGCPP XML UUID SNDFILE GIOMM ARCHIVE CURL XML OSX CPPUNIT'
-        testobj.use          = 'libpbd'
-        testobj.name         = 'libpbd-tests'
-        testobj.defines      = [ 'PACKAGE="' + I18N_PACKAGE + '"' ]
-        if sys.platform != 'darwin' and bld.env['build_target'] != 'mingw' and  bld.env['build_target'] != 'msvc':
-            testobj.lib      = ['rt', 'dl']
-        testobj.install_path = ''

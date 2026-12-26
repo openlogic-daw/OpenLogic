@@ -18,15 +18,9 @@
 
 #pragma once
 
-#if defined(COMPILER_MSVC)
-  #define LIBAUDIOGRAPHER_DLL_IMPORT __declspec(dllimport)
-  #define LIBAUDIOGRAPHER_DLL_EXPORT __declspec(dllexport)
-  #define LIBAUDIOGRAPHER_DLL_LOCAL
-#else
   #define LIBAUDIOGRAPHER_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBAUDIOGRAPHER_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBAUDIOGRAPHER_DLL_LOCAL  __attribute__ ((visibility ("hidden")))
-#endif
 
 #ifdef LIBAUDIOGRAPHER_STATIC // libaudiographer is not a DLL
   #define LIBAUDIOGRAPHER_API

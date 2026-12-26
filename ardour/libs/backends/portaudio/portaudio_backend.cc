@@ -18,21 +18,12 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
-#ifndef PLATFORM_WINDOWS
-# include <sys/mman.h>
-# include <sys/time.h>
-#else
 /* struct timeval */
 # ifdef COMPILER_MINGW
 #  include <sys/time.h>
 # else
 #  include <winsock2.h>
 # endif
-#endif
 
 #include <glibmm.h>
 
@@ -53,10 +44,6 @@
 #include "audio_utils.h"
 
 #include "debug.h"
-
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#include "pbd/msvc_gettimeofday.h"
-#endif
 
 using namespace ARDOUR;
 
@@ -618,13 +605,6 @@ PortAudioBackend::_start (bool for_latency_measurement)
 	default:
 		return AudioDeviceOpenError;
 	}
-
-#if 0
-	if (_pcmio->samples_per_period() != _samples_per_period) {
-		_samples_per_period = _pcmio->samples_per_period();
-		PBD::warning << _("PortAudioBackend: samples per period does not match.") << endmsg;
-	}
-#endif
 
 	if (_pcmio->sample_rate() != _samplerate) {
 		_samplerate = _pcmio->sample_rate();
@@ -1904,9 +1884,6 @@ PortAudioPort::PortAudioPort (PortAudioBackend &b, const std::string& name, Port
 	: BackendPort (b, name, flags)
 {
 	memset (_buffer, 0, sizeof (_buffer));
-#ifndef PLATFORM_WINDOWS
-	mlock(_buffer, sizeof (_buffer));
-#endif
 }
 
 PortAudioPort::~PortAudioPort () { }

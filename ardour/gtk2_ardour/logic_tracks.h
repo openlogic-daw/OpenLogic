@@ -18,6 +18,7 @@
 #include "canvas/item.h"
 #include "temporal/timeline.h"
 
+#include "logic_pan.h"
 #include "logic_widgets.h"
 
 namespace ARDOUR {
@@ -66,7 +67,7 @@ private:
 	Label * _snap_label, *_drag_label;
 	Slider* _vzoom, *_hzoom;
 	bool    _smart;
-	int     _tick;
+	Every   _slow { .12 };
 	sigc::connection           _timer;
 	std::unique_ptr<Gtk::Menu> _menu;
 };
@@ -135,6 +136,8 @@ public:
 	void add_to (Row);
 	/** redraws when something that is shown has changed */
 	void poll ();
+	/** redraws the handle, there and where it was. Before the playhead moves */
+	void playhead_moves (samplepos_t to);
 
 private:
 	struct Block {
@@ -210,14 +213,16 @@ private:
 	Layout layout (double w, double h) const;
 	Part   part_at (double x, double y) const;
 	void   update ();
+	void   update_meter ();
 	void   set_volume (double);
-	void   set_pan (double);
 
 	RouteTimeAxisView& _view;
 	Part               _hover, _grab;
-	double             _grab_x, _grab_y, _grab_value;
+	PanKnob            _pan;
+	double             _grab_x, _grab_value;
 	int                _number;
-	int                _tick;
+	Every              _slow { .25 };
+	Stopwatch          _clock;
 	double             _level;
 	size_t             _state;
 	bool               _inside;
@@ -225,7 +230,7 @@ private:
 	bool               _silent = false;
 	bool               _auto = false; ///< the automation is shown
 	StackLane*         _lane; ///< belongs to the canvas
-	sigc::connection   _timer;
+	sigc::connection   _timer, _meter_timer;
 };
 
 /** Header of an automation lane */
@@ -249,5 +254,8 @@ private:
 	std::string             _shown;
 	sigc::connection        _timer;
 };
+
+/** samples in a quarter note at the playhead */
+double quarter_samples (ARDOUR::Session*);
 
 } // namespace Logic

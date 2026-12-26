@@ -30,10 +30,6 @@ MonitorReturn::MonitorReturn (Session& s, Temporal::TimeDomainProvider const & t
 	, _nch (0)
 	, _gain (1.f)
 {
-#if 0
-	MonitorPort& mp (AudioEngine::instance()->monitor_port ());
-	mp->enable ();
-#endif
 }
 
 MonitorReturn::~MonitorReturn ()

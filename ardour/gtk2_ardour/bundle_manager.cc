@@ -115,12 +115,7 @@ BundleEditorMatrix::can_add_channels (std::shared_ptr<Bundle> b) const
 bool
 BundleEditorMatrix::can_add_port (std::shared_ptr<Bundle> b, DataType t) const
 {
-#if 1
 	return true; // anything goes
-#else
-	/* Do not allow to mix datatypes */
-	return _bundle->nchannels().get (t) > 0;
-#endif
 }
 
 void

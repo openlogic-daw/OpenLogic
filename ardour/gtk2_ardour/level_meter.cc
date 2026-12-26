@@ -287,17 +287,6 @@ LevelMeterBase::setup_meters (int len, int initial_width, int thin_width)
 		return;
 	}
 
-#if 0
-	printf("Meter redraw: %s %s %s %s %s %s\n",
-			(meters.size() > 0) ? "yes" : "no",
-			(meters.size() > 0 &&  meters[0].width == width) ? "yes" : "no",
-			(meters.size() > 0 &&  meters[0].length == len) ? "yes" : "no",
-			(nmeters == meter_count) ? "yes" : "no",
-			(meter_type == visible_meter_type) ? "yes" : "no",
-			!color_changed ? "yes" : "no"
-			);
-#endif
-
 	hide_all_meters ();
 	while (meters.size() < nmeters) {
 		meters.push_back (MeterInfo());

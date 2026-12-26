@@ -49,14 +49,7 @@ ARDOUR::demo_session_dir ()
 		p = c;
 		p = Glib::build_filename (p, PBD::downcase (PROGRAM_NAME), "demo_sessions");
 	} else {
-#ifdef __APPLE__
-		p = Glib::build_filename (Glib::get_home_dir (), "Library", "/Application Support", PROGRAM_NAME, "Demo Sessions");
-#elif defined PLATFORM_WINDOWS
 		p = Glib::build_filename (Glib::get_user_data_dir (), PROGRAM_NAME, "Demo Sessions");
-#else
-		/* Linux, *BSD: use XDG_DATA_HOME prefix, version-independent app folder */
-		p = Glib::build_filename (Glib::get_user_data_dir (), PBD::downcase (PROGRAM_NAME), "demo_sessions");
-#endif
 	}
 
 	if (!Glib::file_test (p, Glib::FILE_TEST_EXISTS)) {

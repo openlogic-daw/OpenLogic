@@ -112,14 +112,12 @@ void Mootcher::ensureWorkingDir ()
 		}
 	}
 	basePath = p;
-#ifdef PLATFORM_WINDOWS
 	std::string replace = "/";
 	size_t pos = basePath.find("\\");
 	while( pos != std::string::npos ){
 		basePath.replace(pos, 1, replace);
 		pos = basePath.find("\\");
 	}
-#endif
 }
 
 

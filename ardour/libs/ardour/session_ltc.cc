@@ -657,12 +657,6 @@ Session::send_ltc_for_cycle (samplepos_t start_sample, samplepos_t end_sample, p
 			ltc_enc_byte = (ltc_enc_byte + 1)%10;
 			if (ltc_enc_byte == 0 && ltc_speed != 0) {
 				ltc_encoder_inc_timecode(ltc_encoder);
-#if 0 /* force fixed parity -- scope debug */
-				LTCFrame f;
-				ltc_encoder_get_frame(ltc_encoder, &f);
-				f.biphase_mark_phase_correction=0;
-				ltc_encoder_set_frame(ltc_encoder, &f);
-#endif
 				ltc_tx_recalculate_position();
 				ltc_enc_cnt = 0;
 			} else if (ltc_enc_byte == 0) {

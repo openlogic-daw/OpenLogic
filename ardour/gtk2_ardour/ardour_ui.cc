@@ -35,10 +35,8 @@
 #include "gtk2ardour-config.h"
 #include "gtk2ardour-version.h"
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
 #include <shellapi.h>
-#endif
 #endif
 
 #include <algorithm>
@@ -46,11 +44,6 @@
 #include <iostream>
 
 #include <stdarg.h>
-
-#ifdef __FreeBSD__
-#include <sys/types.h>
-#include <sys/sysctl.h>
-#endif
 
 #include <stdint.h>
 #include <fcntl.h>
@@ -115,15 +108,10 @@
 
 #include "LuaBridge/LuaBridge.h"
 
-#ifdef PLATFORM_WINDOWS
 #include "pbd/windows_mmcss.h"
-#endif
 
 #ifdef WINDOWS_VST_SUPPORT
 #include <fst.h>
-#endif
-#ifdef AUDIOUNIT_SUPPORT
-#include "ardour/audio_unit.h"
 #endif
 
 // fix for OSX (nsm.h has a check function, AU/Apple defines check)
@@ -157,6 +145,7 @@
 #include "instrument_selector.h"
 #include "io_plugin_window.h"
 #include "keyboard.h"
+#include "logic_dialogs.h"
 #include "logic_glass.h"
 #include "keyeditor.h"
 #include "library_download_dialog.h"
@@ -218,11 +207,9 @@ sigc::signal<void> ARDOUR_UI::CloseAllDialogs;
 static bool
 ask_about_configuration_copy (string const & old_dir, string const & new_dir, int version)
 {
-#ifndef __APPLE__
 	/* guess screen scaling */
 	UIConfiguration::instance ().set_font_scale (1024 * guess_default_ui_scale ());
 	UIConfiguration::instance ().reset_dpi ();
-#endif
 
 	ArdourMessageDialog msg (string_compose (
 	                          _("%1 %2.x has discovered configuration files from %1 %3.x.\n\n"
@@ -432,9 +419,7 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 
 	ARDOUR::Session::VersionMismatch.connect (forever_connections, MISSING_INVALIDATOR, std::bind (&ARDOUR_UI::session_format_mismatch, this, _1, _2), gui_context());
 
-#ifdef PLATFORM_WINDOWS
 	PBD::MMCSS::MMCSSError.connect (forever_connections, MISSING_INVALIDATOR, std::bind (&ARDOUR_UI::mmcss_error_handler, this), gui_context());
-#endif
 
 	/* handle dialog requests */
 
@@ -657,14 +642,6 @@ ARDOUR_UI::post_engine ()
 {
 	/* Things to be done once (and once ONLY) after we have a backend running in the AudioEngine */
 
-#ifdef AUDIOUNIT_SUPPORT
-	string aucrsh = Glib::build_filename (ARDOUR::user_cache_directory(), "au_crash");
-	if (Glib::file_test (aucrsh, Glib::FILE_TEST_EXISTS)) {
-		popup_error (_("Indexing Audio Unit Plugin Failed.\nAutomatic AU scanning has been disabled\n(check with 'auval', then re-enable scanning the in preferences)."));
-		::g_unlink (aucrsh.c_str());
-	}
-#endif
-
 	/* connect to important signals */
 
 	AudioEngine::instance()->Stopped.connect (forever_connections, MISSING_INVALIDATOR, std::bind (&ARDOUR_UI::engine_stopped, this), gui_context());
@@ -709,16 +686,11 @@ ARDOUR_UI::post_engine ()
 			return;
 		}
 
-#ifdef PLATFORM_WINDOWS
 		::close (fd);
-#endif
 
 		err = NULL;
 
 		if (!g_file_set_contents (file_name, sstr.str().c_str(), sstr.str().size(), &err)) {
-#ifndef PLATFORM_WINDOWS
-			::close (fd);
-#endif
 			g_unlink (file_name);
 			if (err) {
 				error << string_compose (_("Could not save bindings to file (%1)"), err->message) << endmsg;
@@ -726,10 +698,6 @@ ARDOUR_UI::post_engine ()
 			}
 			return;
 		}
-
-#ifndef PLATFORM_WINDOWS
-		::close (fd);
-#endif
 
 		PBD::open_uri (string_compose ("file:///%1", file_name));
 
@@ -786,16 +754,11 @@ ARDOUR_UI::post_engine ()
 			return;
 		}
 
-#ifdef PLATFORM_WINDOWS
 		::close (fd);
-#endif
 
 		err = NULL;
 
 		if (!g_file_set_contents (file_name, output.str().c_str(), output.str().size(), &err)) {
-#ifndef PLATFORM_WINDOWS
-			::close (fd);
-#endif
 			g_unlink (file_name);
 			if (err) {
 				error << string_compose (_("Could not save bindings to file (%1)"), err->message) << endmsg;
@@ -803,10 +766,6 @@ ARDOUR_UI::post_engine ()
 			}
 			return;
 		}
-
-#ifndef PLATFORM_WINDOWS
-		::close (fd);
-#endif
 
 		PBD::open_uri (string_compose ("file:///%1", file_name));
 
@@ -827,11 +786,9 @@ ARDOUR_UI::post_engine ()
 
 	/* start the time-of-day-clock */
 
-#ifndef __APPLE__
 	/* OS X provides a nearly-always visible wallclock, so don't be stupid */
 	update_wall_clock ();
 	Glib::signal_timeout().connect_seconds (sigc::mem_fun(*this, &ARDOUR_UI::update_wall_clock), 1);
-#endif
 
 	{
 		DisplaySuspender ds;
@@ -1112,7 +1069,6 @@ ARDOUR_UI::ask_about_scratch_deletion ()
 		return;
 	}
 
-#ifdef PLATFORM_WINDOWS
 	/* "Don't Save" was the answer already, there is no second question. The
 	 * folder goes to the recycle bin, so that a recording is never lost. */
 	string path = _session->path ();
@@ -1141,9 +1097,6 @@ ARDOUR_UI::ask_about_scratch_deletion ()
 			_session->end_unnamed_status ();
 		}
 	}
-#else
-	_session->end_unnamed_status ();
-#endif
 }
 
 void
@@ -1190,7 +1143,6 @@ ARDOUR_UI::set_fps_timeout_connection ()
 				* _session->sample_rate() / _session->nominal_sample_rate()
 				/ _session->timecode_frames_per_second()
 				);
-#ifdef PLATFORM_WINDOWS
 		// the smallest windows scheduler time-slice is ~15ms.
 		// periodic GUI timeouts shorter than that will cause
 		// WaitForSingleObject to spinlock (100% of one CPU Core)
@@ -1198,9 +1150,6 @@ ARDOUR_UI::set_fps_timeout_connection ()
 		// also changing timeBeginPeriod(1) does not affect that in
 		// any beneficial way, so we just limit the max rate for now.
 		interval = std::max(30u, interval); // at most ~33Hz.
-#else
-		interval = std::max(8u, interval); // at most 120Hz.
-#endif
 	}
 	fps_connection.disconnect();
 	Timers::set_fps_interval (interval);
@@ -1943,16 +1892,12 @@ ARDOUR_UI::toggle_roll (bool with_abort, bool roll_out_of_bounded_mode)
 			return;
 		}
 
-		if (_session->get_play_loop() && Config->get_loop_is_mode()) {
+		if (!editor->get_selection ().time.empty ()) {
+			/* OpenLogic: what the Marquee has, again and again */
+			editor->play_selection ();
+		} else if (_session->get_play_loop() && Config->get_loop_is_mode()) {
 			_session->request_locate (_session->locations()->auto_loop_location()->start().samples(), false, MustRoll);
 		} else {
-			if (UIConfiguration::instance().get_follow_edits()) {
-				list<TimelineRange>& range = editor->get_selection().time;
-				if (!range.empty() && range.front().start().samples() == _session->transport_sample()) { // if playhead is exactly at the start of a range, we assume it was placed there by follow_edits
-					_session->request_play_range (&range, true);
-					_session->set_requested_return_sample (range.front().start().samples());  //force an auto-return here
-				}
-			}
 			_session->request_roll ();
 		}
 	}
@@ -3023,38 +2968,13 @@ ARDOUR_UI::session_dialog (std::string msg)
 int
 ARDOUR_UI::pending_state_dialog ()
 {
-	HBox* hbox = manage (new HBox());
-	Image* image = manage (new Image (Stock::DIALOG_QUESTION, ICON_SIZE_DIALOG));
-	ArdourDialog dialog (_("Crash Recovery"), true);
-	Label  message (string_compose (_("\
-This session appears to have been modified\n\
-without being saved or in the middle of recording\n\
-when %1 or the computer was shutdown.\n\
-\n\
-%1 can recover any changes for\n\
-you or it can ignore them.\n"), PROGRAM_NAME));
-	image->set_alignment(ALIGN_CENTER, ALIGN_START);
-	hbox->pack_start (*image, PACK_EXPAND_WIDGET, 12);
-	hbox->pack_end (message, PACK_EXPAND_PADDING, 12);
-	dialog.get_vbox()->pack_start(*hbox, PACK_EXPAND_PADDING, 6);
-	dialog.add_button (_("Ignore crash data"), RESPONSE_REJECT);
-	dialog.add_button (_("Recover from crash"), RESPONSE_ACCEPT);
-	dialog.set_default_response (RESPONSE_ACCEPT);
-	dialog.set_position (WIN_POS_CENTER);
-	message.show();
-	image->show();
-	hbox->show();
-
 	if (Splash::exists ()) {
 		Splash::instance()->hide ();
 	}
-
-	switch (dialog.run ()) {
-	case RESPONSE_ACCEPT:
-		return 1;
-	default:
-		return 0;
-	}
+	return Logic::ask_buttons (
+	        _("Do you want to recover the changes that were not saved?"),
+	        string_compose (_("%1 closed unexpectedly while this project had changes."), PROGRAM_NAME),
+	        { _("Recover"), _("Don’t Recover") }, 0) == 0;
 }
 
 /** Allocate our thread-local buffers */

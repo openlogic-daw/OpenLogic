@@ -17,10 +17,6 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
 #include "gtkmm2ext/gui_thread.h"
 
 #include "gtkmm2ext/colors.h"
@@ -33,10 +29,6 @@
 #include "scale.h"
 
 #include "pbd/i18n.h"
-
-#ifdef __APPLE__
-#define Rect ArdourCanvas::Rect
-#endif
 
 using namespace ARDOUR;
 using namespace PBD;

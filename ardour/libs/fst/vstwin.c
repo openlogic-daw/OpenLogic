@@ -25,16 +25,10 @@
 
 #define fst_error(...) fprintf(stderr, __VA_ARGS__)
 
-#ifndef PLATFORM_WINDOWS
-#error VSTWIN ONLY WORKS ON WINDOWS
-#endif
-
 #include <pthread.h>
 static UINT_PTR idle_timer_id   = 0;
 
-#ifndef COMPILER_MSVC
 extern char * strdup (const char *);
-#endif
 
 #include <glib.h>
 #include "fst.h"
@@ -541,17 +535,3 @@ fst_close (VSTState* fst)
 		fst_delete(fst);
 	}
 }
-
-#if 0 // ?? who needs this, where?
-float htonf (float v)
-{
-	float result;
-	char * fin = (char*)&v;
-	char * fout = (char*)&result;
-	fout[0] = fin[3];
-	fout[1] = fin[2];
-	fout[2] = fin[1];
-	fout[3] = fin[0];
-	return result;
-}
-#endif

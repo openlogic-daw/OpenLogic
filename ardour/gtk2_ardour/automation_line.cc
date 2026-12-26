@@ -26,14 +26,7 @@
 
 #include <cmath>
 
-#ifdef COMPILER_MSVC
-#include <float.h>
-
-// 'std::isnan()' is not available in MSVC.
-#define isnan_local(val) (bool)_isnan((double)val)
-#else
 #define isnan_local std::isnan
-#endif
 
 #include <climits>
 #include <vector>

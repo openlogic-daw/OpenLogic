@@ -390,10 +390,6 @@ private:
 	Gtk::VBox vbox;
 	bool was_visible;
 	bool _keyboard_focused;
-#ifdef AUDIOUNIT_SUPPORT
-	int pre_deactivate_x;
-	int pre_deactivate_y;
-#endif
 
 	void keyboard_focused (bool yn);
 
@@ -412,16 +408,3 @@ private:
 	Gtk::VBox _logic_box;  ///< between header and footer
 	Gtk::VBox _logic_all;
 };
-
-#ifdef MACVST_SUPPORT
-/* this function has to be in a .mm file
- * because MacVSTPluginUI has Cocoa members
- */
-extern VSTPluginUI* create_mac_vst_gui (std::shared_ptr<ARDOUR::PlugInsertBase>);
-#endif
-
-#ifdef AUDIOUNIT_SUPPORT
-/* this function has to be in a .mm file */
-extern PlugUIBase* create_au_gui (std::shared_ptr<ARDOUR::PlugInsertBase>, Gtk::VBox**);
-#endif
-

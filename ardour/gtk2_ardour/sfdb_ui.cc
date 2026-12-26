@@ -675,17 +675,6 @@ SoundFileBrowser::SoundFileBrowser (string title, ARDOUR::Session* s, bool persi
 	, gm (0)
 {
 
-#ifdef __APPLE__
-	try {
-		/* add_shortcut_folder throws an exception if the folder being added already has a shortcut */
-		chooser.add_shortcut_folder_uri("file:///Library/GarageBand/Apple Loops");
-		chooser.add_shortcut_folder_uri("file:///Library/Audio/Apple Loops");
-		chooser.add_shortcut_folder_uri("file:///Library/Application Support/GarageBand/Instrument Library/Sampler/Sampler Files");
-	}
-	catch (Glib::Error & e) {
-		std::cerr << "sfdb.add_shortcut_folder() threw Glib::Error " << e.what() << std::endl;
-	}
-#endif
 	Gtkmm2ext::add_volume_shortcuts (chooser);
 
 	//add the file chooser
@@ -713,11 +702,6 @@ SoundFileBrowser::SoundFileBrowser (string title, ARDOUR::Session* s, bool persi
 	chooser.set_select_multiple (true);
 	chooser.signal_update_preview().connect(sigc::mem_fun(*this, &SoundFileBrowser::update_preview));
 	chooser.signal_file_activated().connect (sigc::mem_fun (*this, &SoundFileBrowser::chooser_file_activated));
-
-#ifdef __APPLE__
-	/* some broken redraw behaviour - this is a bandaid */
-	chooser.signal_selection_changed().connect (mem_fun (chooser, &Widget::queue_draw));
-#endif
 
 	if (!persistent_folder.empty()) {
 		chooser.set_current_folder (persistent_folder);

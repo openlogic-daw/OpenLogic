@@ -45,7 +45,6 @@ vector<Item *>
 DumbLookupTable::get (Rect const &area)
 {
 	vector<Item *> vitems;
-#if 1
 	for (auto const & item : _item.items()) {
 		Rect item_bbox = item->bounding_box ();
 		if (!item_bbox) continue;
@@ -54,9 +53,6 @@ DumbLookupTable::get (Rect const &area)
 			vitems.push_back (item);
 		}
 	}
-#else
-	copy (items.begin(), items.end(), back_inserter (vitems));
-#endif
 	return vitems;
 }
 

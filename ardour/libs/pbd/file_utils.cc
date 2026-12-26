@@ -57,15 +57,6 @@
 #include <fcntl.h>
 
 /* close(), read(), write() */
-#ifdef COMPILER_MSVC
-#include <io.h> // Microsoft's nearest equivalent to <unistd.h>
-#ifndef WAF_BUILD
-#include <ardourext/misc.h>
-#else
-#define PATH_MAX _MAX_PATH
-#define W_OK 2
-#endif
-#endif
 
 #include "pbd/compose.h"
 #include "pbd/file_utils.h"
@@ -388,7 +379,6 @@ touch_file (const std::string& path)
 bool
 hard_link (const std::string& existing_file, const std::string& new_path)
 {
-#ifdef PLATFORM_WINDOWS
 # if defined (COMPILER_MINGW) && defined(__GNUC__) && __GNUC__ == 8
 	/* For some reason mingx 8.3.0 does not support CreateHardLinkA()
 	 * (mingw/gcc-4.9 does) */
@@ -407,9 +397,6 @@ hard_link (const std::string& existing_file, const std::string& new_path)
 
 	return result;
 # endif
-#else
-	return 0 == link (existing_file.c_str(), new_path.c_str());
-#endif
 }
 
 std::string
@@ -422,7 +409,6 @@ get_absolute_path (const std::string & p)
 string
 canonical_path (const std::string& path)
 {
-#ifdef PLATFORM_WINDOWS
 	wchar_t resolved_wpath[_MAX_PATH];
 
 	// sizeof(wchar_t) is 2 bytes using gcc/mingw and VC++ but 4 bytes using gcc/linux
@@ -462,20 +448,6 @@ canonical_path (const std::string& path)
 
 	return retval;
 
-#else
-	char buf[PATH_MAX+1];
-
-	if (realpath (path.c_str(), buf) == NULL) {
-		DEBUG_TRACE (DEBUG::FileUtils,
-		             string_compose ("PBD::canonical_path: Unable to resolve %1: %2\n", path,
-		                             g_strerror (errno)));
-		return path;
-	}
-	DEBUG_TRACE (DEBUG::FileUtils,
-	             string_compose ("PBD::canonical_path %1 resolved to: %2\n", path, string (buf)));
-
-	return string (buf);
-#endif
 }
 
 std::string
@@ -531,14 +503,6 @@ exists_and_writable (const std::string & p)
 		/* doesn't exist - not writable */
 		return false;
 	} else {
-#ifndef PLATFORM_WINDOWS
-		/* Folders on Windows fail this test if they're on OneDrive */
-		DEBUG_TRACE (DEBUG::FileUtils, string_compose("exists_and_writable stat '%1': %2 \n", p, statbuf.st_mode));
-		if (!(statbuf.st_mode & S_IWUSR)) {
-			/* exists and is not writable */
-			return false;
-		}
-#endif
 		/* filesystem may be mounted read-only, so even though file
 		 * permissions permit access, the mount status does not.
 		 * access(2) seems like the best test for this.

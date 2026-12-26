@@ -391,7 +391,6 @@ children = [
         'libs/plugins/a-eq.lv2',
         'libs/plugins/a-reverb.lv2',
         'libs/plugins/a-fluidsynth.lv2',
-        #'libs/plugins/a-vapor.lv2',
         # arch independent data
         'share/export',
         'share/media',
@@ -405,14 +404,8 @@ children = [
         'share/web_surfaces',
         # frontends
         'gtk2_ardour',
-        'headless',
-        'luasession',
-        'session_utils',
-        # shared helper binaries (plugin-scanner, exec-wrapper)
+        # plugin scanners
         'libs/fst',
-        'libs/vfork',
-        'libs/ardouralsautil',
-        'libs/auscan',
 ]
 
 i18n_children = [
@@ -679,16 +672,6 @@ int main() { return 0; }''',
     # end optimization section
 
     #
-    # LinuxVST 32/64bit GUI distinction
-    #
-
-    if conf.env['LXVST_SUPPORT'] == True:
-        if conf.env['build_target'] == 'x86_64':
-            compiler_flags.append("-DLXVST_64BIT")
-        else:
-            compiler_flags.append("-DLXVST_32BIT")
-
-    #
     # Set Apple Compatibility flags
     #
     if sys.platform == 'darwin':
@@ -748,10 +731,6 @@ int main() { return 0; }''',
 
     if re.search ("bsd", sys.platform) is not None:
         linker_flags.append('-lexecinfo')
-
-    if conf.env['DEBUG_RT_ALLOC']:
-        compiler_flags.append('-DDEBUG_RT_ALLOC')
-        linker_flags.append('-ldl')
 
     if conf.env['DEBUG_DENORMAL_EXCEPTION']:
         compiler_flags.append('-DDEBUG_DENORMAL_EXCEPTION')
@@ -850,11 +829,9 @@ def options(opt):
     opt.add_option('--arch', type='string', action='store', dest='arch',
                     help='Architecture-specific compiler FLAGS')
     opt.add_option('--with-backends', type='string', action='store', default='', dest='with_backends',
-                    help='Specify which backend modules are to be included(jack,alsa,portaudio,coreaudio,pulseaudio)')
+                    help='Specify which backend modules are to be included(dummy,portaudio)')
     opt.add_option('--backtrace', action='store_true', default=False, dest='backtrace',
                     help='Compile with -rdynamic -- allow obtaining backtraces from within Ardour')
-    opt.add_option('--no-carbon', action='store_true', default=False, dest='nocarbon',
-                    help='Compile without support for AU Plugins with only CARBON UI (needed for 64bit)')
     opt.add_option('--compile-database', action='store_true', default=False, dest='clang_compile_db',
                     help='Enable clang_compilation_database to write compile_commands.json prior to build')
     opt.add_option('--boost-sp-debug', action='store_true', default=False, dest='boost_sp_debug',
@@ -870,8 +847,6 @@ def options(opt):
     opt.add_option('--no-fpu-optimization', action='store_true', default=False, dest='no_fpu_optimization',
                     help='Build without runtime checked assembler code')
     opt.add_option('--exports-hidden', action='store_true', default=False, dest='exports_hidden')
-    opt.add_option('--freedesktop', action='store_true', default=False, dest='freedesktop',
-                    help='Build MIME type and .desktop files as per freedesktop.org standards (will be placed in build/gtk2_ardour)')
     opt.add_option('--freebie', action='store_true', default=False, dest='freebie',
                     help='Build a version suitable for distribution as a zero-cost binary')
     opt.add_option('--profile', action='store_true', default=False, dest='profile',
@@ -880,8 +855,6 @@ def options(opt):
                     help='Enable g/ytk debug mode (G_ENABLE_DEBUG)')
     opt.add_option('--gprofile', action='store_true', default=False, dest='gprofile',
                     help='Compile for use with gprofile')
-    opt.add_option('--libjack', type='string', default="auto", dest='libjack_link',
-                    help='libjack link mode  [auto|link|weak]')
     opt.add_option('--internal-shared-libs', action='store_true', default=True, dest='internal_shared_libs',
                    help='Build internal libs as shared libraries')
     opt.add_option('--internal-static-libs', action='store_false', dest='internal_shared_libs',
@@ -890,15 +863,7 @@ def options(opt):
                    help='Use external/system versions of some bundled libraries')
     opt.add_option('--keepflags', action='store_true', default=False, dest='keepflags',
                     help='Do not ignore CFLAGS/CXXFLAGS environment vars')
-    opt.add_option('--luadoc', action='store_true', default=False, dest='luadoc',
-                    help='Compile Tool to dump LuaBindings (needs C++11)')
-    opt.add_option('--canvasui', action='store_true', default=False, dest='canvasui',
-                    help='Compile libcanvas test GUI')
-    opt.add_option('--beatbox', action='store_true', default=False, dest='beatbox',
-                    help='Compile beatbox test app')
     opt.add_option('--lv2dir', type='string', help="install destination for builtin LV2 bundles [Default: LIBDIR/lv2]")
-    opt.add_option('--no-lxvst', action='store_true', default=False, dest='no_lxvst',
-                    help='Compile without support for linuxVST plugins')
     opt.add_option('--no-vst3', action='store_true', default=False, dest='no_vst3',
                     help='Compile without support for VST3 plugins')
     opt.add_option('--no-lrdf', action='store_true', dest='no_lrdf',
@@ -909,18 +874,8 @@ def options(opt):
                    help='Do not contact ardour.org at startup for new announcements')
     opt.add_option('--stl-debug', action='store_true', default=False, dest='stl_debug',
                     help='Build with debugging for the STL')
-    opt.add_option('--rt-alloc-debug', action='store_true', default=False, dest='rt_alloc_debug',
-                    help='Build with debugging for memory allocation in the real-time thread')
     opt.add_option('--denormal-exception', action='store_true', default=False, dest='denormal_exception',
                     help='Raise a floating point exception if a denormal is detected')
-    opt.add_option('--test', action='store_true', default=False, dest='build_tests',
-                    help="Build unit tests")
-    opt.add_option('--run-tests', action='store_true', default=False, dest='run_tests',
-                    help="Run tests after build")
-    opt.add_option('--single-tests', action='store_true', default=False, dest='single_tests',
-                    help="Build a single executable for each unit test")
-    opt.add_option('--maschine', action='store_true', default=False, dest='maschine',
-                    help='Compile with support for NI-Maschine')
     opt.add_option('--generic', action='store_true', default=False, dest='generic',
                     help='Compile with -arch i386 (OS X ONLY)')
     opt.add_option('--ppc', action='store_true', default=False, dest='ppc',
@@ -990,18 +945,6 @@ def configure(conf):
         # Nuke user CFLAGS/CXXFLAGS if debug is set (they likely contain -O3, NDEBUG, etc)
         conf.env['CFLAGS'] = []
         conf.env['CXXFLAGS'] = []
-
-    # freedesktop translations needs itstool > 1.0.3 (-j option)
-    if Options.options.freedesktop:
-        output = subprocess.Popen("itstool --version", shell=True, stderr=subprocess.DEVNULL, stdout=subprocess.PIPE).communicate()[0].splitlines()
-        o = output[0].decode('utf-8')
-        itstool = o.split(' ')[0]
-        version = o.split(' ')[1].split('.')
-        # use  distutils.version.StrictVersion  or something python to check >= 1.0.4
-        # but first make sure that all build-hosts (incl. OSX-10.5/PPC) have that python lib.
-        # lazy approach: just use major version 2.X.X
-        if itstool != "itstool" or version[0] < "2":
-            conf.fatal("--freedesktop requires itstool > 2.0.0 to translate files.")
 
     conf.env['PROGRAM_NAME'] = Options.options.program_name or 'Ardour'
 
@@ -1073,70 +1016,6 @@ def configure(conf):
 
     conf.env['LV2DIR'] = os.path.normpath(conf.env['LV2DIR'])
 
-    if sys.platform == 'darwin':
-
-        # this is required, potentially, for anything we link and then relocate into a bundle
-        conf.env.append_value('LINKFLAGS', [ '-Xlinker', '-headerpad_max_install_names' ])
-
-        conf.define ('HAVE_COREAUDIO', 1)
-        conf.define ('AUDIOUNIT_SUPPORT', 1)
-
-        if not Options.options.ppc:
-            conf.define('MACVST_SUPPORT', 1)
-
-        conf.define ('TOP_MENUBAR',1)
-
-        # It would be nice to be able to use this to force back-compatibility with 10.4
-        # but even by the time of 11, the 10.4 SDK is no longer available in any normal
-        # way.
-        #
-        #conf.env.append_value('CXXFLAGS_OSX', "-isysroot /Developer/SDKs/MacOSX10.4u.sdk")
-        #conf.env.append_value('CFLAGS_OSX', "-isysroot /Developer/SDKs/MacOSX10.4u.sdk")
-        #conf.env.append_value('LINKFLAGS_OSX', "-sysroot /Developer/SDKs/MacOSX10.4u.sdk")
-        #conf.env.append_value('LINKFLAGS_OSX', "-sysroot /Developer/SDKs/MacOSX10.4u.sdk")
-
-        if not Options.options.arm64 and PLATFORM.uname()[4] not in ['arm64', 'aarch64']:
-            conf.env.append_value('CXXFLAGS_OSX', "-msse")
-            conf.env.append_value('CFLAGS_OSX', "-msse")
-            conf.env.append_value('CXXFLAGS_OSX', "-msse2")
-            conf.env.append_value('CFLAGS_OSX', "-msse2")
-
-        conf.env.append_value('LINKFLAGS_OSX', ['-framework', 'AppKit'])
-        conf.env.append_value('LINKFLAGS_OSX', ['-framework', 'CoreAudio'])
-        conf.env.append_value('LINKFLAGS_OSX', ['-framework', 'CoreAudioKit'])
-        conf.env.append_value('LINKFLAGS_OSX', ['-framework', 'CoreFoundation'])
-        conf.env.append_value('LINKFLAGS_OSX', ['-framework', 'CoreServices'])
-
-        conf.env.append_value('LINKFLAGS_OSX', ['-undefined', 'dynamic_lookup' ])
-        conf.env.append_value('LINKFLAGS_OSX', ['-flat_namespace'])
-
-        conf.env.append_value('CXXFLAGS_AUDIOUNITS', "-DAUDIOUNIT_SUPPORT")
-        conf.env.append_value('LINKFLAGS_AUDIOUNITS', ['-framework', 'AudioToolbox', '-framework', 'AudioUnit'])
-        conf.env.append_value('LINKFLAGS_AUDIOUNITS', ['-framework', 'Cocoa'])
-
-        if (
-                # osx up to and including 10.6 (uname 10.X.X)
-                (re.search (r"^[1-9][0-9]\.", os.uname()[2]) is None or not re.search (r"^10\.", os.uname()[2]) is None)
-                and (Options.options.generic or Options.options.ppc)
-                and not Options.options.nocarbon
-           ):
-            conf.env.append_value('CXXFLAGS_AUDIOUNITS', "-DWITH_CARBON")
-            conf.env.append_value('LINKFLAGS_AUDIOUNITS', ['-framework', 'Carbon'])
-        else:
-            print ('No Carbon support available for this build\n')
-
-    if Options.options.canvasui:
-        conf.env['CANVASTESTUI'] = True
-        conf.define ('CANVASTESTUI', 1)
-
-    if Options.options.beatbox:
-        conf.env['BEATBOX'] = True
-        conf.define ('BEATBOX', 1)
-
-    if Options.options.luadoc:
-        conf.env['LUABINDINGDOC'] = True
-        conf.define ('LUABINDINGDOC', 1)
-
     if Options.options.internal_shared_libs:
         conf.define('INTERNAL_SHARED_LIBS', 1)
 
@@ -1176,12 +1055,6 @@ def configure(conf):
               execute = False,
               mandatory = True,
               msg = 'Checking for boost library >= 1.68')
-
-    if re.search ("linux", sys.platform) is not None and Options.options.dist_target != 'mingw':
-        autowaf.check_pkg(conf, 'alsa', uselib_store='ALSA')
-
-    if re.search ("linux", sys.platform) is not None and Options.options.dist_target != 'mingw':
-        autowaf.check_pkg(conf, 'libpulse', uselib_store='PULSEAUDIO', mandatory=False)
 
     if re.search ("openbsd", sys.platform) is not None:
         conf.env.append_value('LDFLAGS', '-L/usr/X11R6/lib')
@@ -1356,45 +1229,25 @@ int main () { __int128 x = 0; return 0; }
         conf.env['PHONE_HOME'] = True
     if not opts.no_fpu_optimization:
         conf.env['FPU_OPTIMIZATION'] = True
-    if opts.freedesktop:
-        conf.env['FREEDESKTOP'] = True
     if not opts.no_nls:
         conf.define('ENABLE_NLS', 1)
         conf.env['ENABLE_NLS'] = True
     else:
         conf.define('ENABLE_NLS', 0)
         conf.env['ENABLE_NLS'] = False
-    if opts.build_tests:
-        conf.env['BUILD_TESTS'] = True
-        conf.env['RUN_TESTS'] = opts.run_tests
-    if opts.single_tests:
-        conf.env['SINGLE_TESTS'] = opts.single_tests
     if not opts.no_windows_vst:
         if Options.options.dist_target == 'mingw' or Options.options.dist_target == 'msvc':
             conf.define('WINDOWS_VST_SUPPORT', 1)
             conf.env['WINDOWS_VST_SUPPORT'] = True
         else:
             conf.env['WINDOWS_VST_SUPPORT'] = False
-    if not opts.no_lxvst:
-        if sys.platform == 'darwin':
-            conf.env['LXVST_SUPPORT'] = False
-        elif Options.options.dist_target == 'mingw' or Options.options.dist_target == 'msvc':
-            conf.env['LXVST_SUPPORT'] = False
-        else:
-            conf.define('LXVST_SUPPORT', 1)
-            conf.env['LXVST_SUPPORT'] = True
     if not opts.no_vst3:
         conf.define('VST3_SUPPORT', 1)
         conf.env['VST3_SUPPORT'] = True
     conf.env['WINDOWS_KEY'] = opts.windows_key
-    if opts.rt_alloc_debug:
-        conf.define('DEBUG_RT_ALLOC', 1)
-        conf.env['DEBUG_RT_ALLOC'] = True
     if opts.denormal_exception:
         conf.define('DEBUG_DENORMAL_EXCEPTION', 1)
         conf.env['DEBUG_DENORMAL_EXCEPTION'] = True
-    if opts.build_tests:
-        autowaf.check_pkg(conf, 'cppunit', uselib_store='CPPUNIT', atleast_version='1.12.0', mandatory=True)
     if opts.ptformat:
         conf.define('PTFORMAT', 1)
         conf.env['PTFORMAT'] = True
@@ -1417,39 +1270,14 @@ int main () { __int128 x = 0; return 0; }
     backends = opts.with_backends.split(',')
 
     if backends == ['']:
-        backends = ['dummy']
-        autowaf.check_pkg(conf, 'jack', uselib_store='JACK', atleast_version='1.9.10', mandatory=False)
-        if conf.is_defined('HAVE_JACK'):
-            backends += ['jack']
-        if conf.is_defined('HAVE_PULSEAUDIO'):
-            backends += ['pulseaudio']
-
-        if re.search ("linux", sys.platform) is not None and Options.options.dist_target != 'mingw':
-            backends += ['alsa']
-        if sys.platform == 'darwin':
-            backends += ['coreaudio']
-        if Options.options.dist_target == 'mingw' or Options.options.dist_target == 'msvc':
-            backends += ['portaudio']
+        backends = ['dummy', 'portaudio']
 
     if 'dummy' not in backends:
         backends += ['dummy']
 
     conf.env['BACKENDS'] = backends
-    conf.env['BUILD_JACKBACKEND'] = any('jack' in b for b in backends)
-    conf.env['BUILD_ALSABACKEND'] = any('alsa' in b for b in backends)
     conf.env['BUILD_DUMMYBACKEND'] = any('dummy' in b for b in backends)
     conf.env['BUILD_PABACKEND'] = any('portaudio' in b for b in backends)
-    conf.env['BUILD_CORECRAPPITA'] = any('coreaudio' in b for b in backends)
-    conf.env['BUILD_PULSEAUDIO'] = any('pulseaudio' in b for b in backends)
-
-    if backends == [''] or not (
-               conf.env['BUILD_JACKBACKEND']
-            or conf.env['BUILD_ALSABACKEND']
-            or conf.env['BUILD_DUMMYBACKEND']
-            or conf.env['BUILD_PABACKEND']
-            or conf.env['BUILD_CORECRAPPITA']
-            or conf.env['BUILD_PULSEAUDIO']):
-        conf.fatal("Must configure and build at least one backend")
 
     if (Options.options.use_lld):
         if re.search ("linux", sys.platform) is not None and Options.options.dist_target != 'mingw' and conf.env['BUILD_PABACKEND']:
@@ -1465,18 +1293,6 @@ int main () { __int128 x = 0; return 0; }
     if re.search ("linux", sys.platform) is not None and Options.options.dist_target != 'mingw' and conf.env['BUILD_PABACKEND']:
         conf.fatal("PortAudio Backend is not for Linux")
 
-    if sys.platform != 'darwin' and conf.env['BUILD_CORECRAPPITA']:
-        conf.fatal("Coreaudio backend is only available for OSX")
-
-    if re.search ("linux", sys.platform) is None and conf.env['BUILD_ALSABACKEND']:
-        conf.fatal("ALSA Backend is only available on Linux")
-
-    if re.search ("linux", sys.platform) is None and conf.env['BUILD_PULSEAUDIO']:
-        conf.fatal("PulseAudio Backend is only available on Linux")
-
-    if conf.env['BUILD_PULSEAUDIO'] and not conf.is_defined('HAVE_PULSEAUDIO'):
-        conf.fatal("PulseAudio Backend requires libpulse-dev")
-
     set_compiler_flags (conf, Options.options)
 
     if sys.platform == 'win32':
@@ -1489,13 +1305,6 @@ int main () { __int128 x = 0; return 0; }
             conf.env.append_value('CXXFLAGS_OSX', '-F/System/Library/Frameworks')
         else:
             conf.env.append_value('CXXFLAGS_OSX', '-F/Library/Frameworks')
-
-    if sys.platform == 'darwin':
-        sub_config_and_use(conf, 'libs/appleutility')
-    elif re.search ("openbsd", sys.platform) is not None:
-        pass
-    elif Options.options.dist_target != 'mingw' and Options.options.dist_target != 'msvc':
-        sub_config_and_use(conf, 'tools/sanity_check')
 
     # explicitly link against libm. This is possible on all POSIX systems
     # and required on Linux for symbol versioning and ABI compatibility
@@ -1541,16 +1350,10 @@ const char* const ardour_config_info = "\\n\\
     write_config_text('Library exports hidden', conf.is_defined('EXPORT_VISIBILITY_HIDDEN'))
     write_config_text('Free/Demo copy',        conf.is_defined('FREEBIE'))
     config_text.write("\\n\\\n")
-    write_config_text('ALSA DBus Reservation', conf.is_defined('HAVE_DBUS'))
     write_config_text('Architecture flags',    opts.arch)
     write_config_text('ARM NEON support',      conf.is_defined('ARM_NEON_SUPPORT'))
     write_config_text('Aubio',                 conf.is_defined('HAVE_AUBIO'))
-    write_config_text('AudioUnits',            conf.is_defined('AUDIOUNIT_SUPPORT'))
     write_config_text('Build target',          conf.env['build_target'])
-    write_config_text('Canvas Test UI',        conf.is_defined('CANVASTESTUI'))
-    write_config_text('Beatbox test app',      conf.is_defined('BEATBOX'))
-    write_config_text('CoreAudio',             conf.is_defined('HAVE_COREAUDIO'))
-    write_config_text('Debug RT allocations',  conf.is_defined('DEBUG_RT_ALLOC'))
     write_config_text('Debug Symbols',         conf.is_defined('debug_symbols') or conf.env['DEBUG'])
     write_config_text('Denormal exceptions',   conf.is_defined('DEBUG_DENORMAL_EXCEPTION'))
     write_config_text('Dr. Mingw',             conf.is_defined('HAVE_DRMINGW'))
@@ -1559,20 +1362,12 @@ const char* const ardour_config_info = "\\n\\
     write_config_text('FPU AVX512F support',   conf.is_defined('FPU_AVX512F_SUPPORT'))
     write_config_text('FPU AVX/FMA support',   conf.is_defined('FPU_AVX_FMA_SUPPORT'))
     write_config_text('Futex Semaphore',       conf.is_defined('USE_FUTEX_SEMAPHORE'))
-    write_config_text('Freedesktop files',     opts.freedesktop)
     write_config_text('G_ENABLE_DEBUG',        opts.gdebug or conf.env['DEBUG'])
     write_config_text('I/O Priority Set',      conf.is_defined('HAVE_IOPRIO'))
-    write_config_text('Libjack linking',       conf.env['libjack_link'])
-    write_config_text('Libjack metadata',      conf.is_defined ('HAVE_JACK_METADATA'))
-    write_config_text('Lua Binding Doc',       conf.is_defined('LUABINDINGDOC'))
-    write_config_text('Lua Commandline Tool',  conf.is_defined('HAVE_READLINE'))
     write_config_text('LV2 UI embedding',      conf.is_defined('HAVE_SUIL'))
     write_config_text('LV2 support',           conf.is_defined('LV2_SUPPORT'))
     write_config_text('LV2 extensions',        conf.is_defined('LV2_EXTENDED'))
-    write_config_text('LXVST support',         conf.is_defined('LXVST_SUPPORT'))
-    write_config_text('Mac VST support',       conf.is_defined('MACVST_SUPPORT'))
     write_config_text('MinGW Native TLS',      conf.is_defined('MINGW_NATIVE_TLS'))
-    write_config_text('NI-Maschine',           opts.maschine)
     write_config_text('OGG',                   conf.is_defined('HAVE_OGG'))
     write_config_text('Phone home',            conf.is_defined('PHONE_HOME'))
     write_config_text('Program name',          opts.program_name)
@@ -1582,19 +1377,13 @@ const char* const ardour_config_info = "\\n\\
 #    write_config_text('Soundtouch',            conf.is_defined('HAVE_SOUNDTOUCH'))
     write_config_text('Threaded WaveViews',    not opts.no_threaded_waveviews)
     write_config_text('Translation',           not opts.no_nls)
-    write_config_text('Unit tests',            conf.env['BUILD_TESTS'])
     write_config_text('Use LLD linker',        opts.use_lld)
     write_config_text('VST3 support',          conf.is_defined('VST3_SUPPORT'))
     write_config_text('Windows VST support',   conf.is_defined('WINDOWS_VST_SUPPORT'))
-    write_config_text('Wiimote support',       conf.is_defined('BUILD_WIIMOTE'))
     write_config_text('Windows key',           opts.windows_key)
     config_text.write("\\n\\\n")
     write_config_text('PortAudio Backend',     conf.env['BUILD_PABACKEND'])
-    write_config_text('CoreAudio/Midi Backend',conf.env['BUILD_CORECRAPPITA'])
-    write_config_text('ALSA Backend',          conf.env['BUILD_ALSABACKEND'])
     write_config_text('Dummy backend',         conf.env['BUILD_DUMMYBACKEND'])
-    write_config_text('JACK Backend',          conf.env['BUILD_JACKBACKEND'])
-    write_config_text('PulseAudio Backend',    conf.env['BUILD_PULSEAUDIO'])
     config_text.write("\\n\\\n")
     write_config_text('Buildstack', conf.env['DEPSTACK_REV'])
     write_config_text('Mac i386 Architecture', opts.generic)
@@ -1646,19 +1435,6 @@ def build(bld):
 
     autowaf.set_recursive()
 
-    if sys.platform == 'darwin':
-        bld.recurse('libs/appleutility')
-    elif re.search ("openbsd", sys.platform) is not None:
-        pass
-    elif bld.env['build_target'] not in ('mingw', 'msvc'):
-        bld.recurse('tools/sanity_check')
-
-        obj              = bld(features = 'subst')
-        obj.source       = 'tools/avahi.sh'
-        obj.target       = 'libs/ardour-avahi'
-        obj.chmod        = Utils.O755
-        obj.install_path = bld.env['LIBDIR']
-
     for i in children:
         bld.recurse(i)
 
@@ -1674,16 +1450,11 @@ def build(bld):
             else:
                 tgen.features += ' gendef'
 
-    if bld.is_defined ('BEATBOX'):
-        bld.recurse('tools/bb')
-
     bld.install_files (bld.env['CONFDIR'], 'system_config')
 
     bld.install_files (os.path.join (bld.env['DATADIR'], 'templates'), bld.path.ant_glob ('share/templates/**'), cwd=bld.path.find_dir ('share/templates'), relative_trick=True)
     bld.install_files (os.path.join (bld.env['DATADIR'], 'rdf'), bld.path.ant_glob ('share/rdf/*.n3'))
 
-    if bld.env['RUN_TESTS']:
-        bld.add_post_fun(test)
 
 # The following i18n command implementations need a BuildContext (with .env),
 # and we thus create BuildContext subclasses that define the `cmd` command to
@@ -1719,11 +1490,3 @@ def i18n_mo_func(bld):
 
 def tarball(bld):
     create_stored_revision()
-
-def test(bld):
-    subprocess.call("gtk2_ardour/artest")
-
-def help2man(bld):
-    set_version ()
-    cmd = "help2man -s 1 -N -o ardour.1 -n Ardour --version-string='Ardour %s' gtk2_ardour/ardev" % PROGRAM_VERSION
-    subprocess.call(cmd, shell=True)

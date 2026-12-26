@@ -29,10 +29,6 @@
 #include "pbd/error.h"
 #include "pbd/unwind.h"
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
 #include "gtkmm2ext/colors.h"
 #include "gtkmm2ext/gui_thread.h"
 #include "gtkmm2ext/rgb_macros.h"
@@ -471,14 +467,6 @@ ArdourButton::render (Cairo::RefPtr<Cairo::Context> const& ctx, cairo_rectangle_
 	if (_pixbuf) {
 		double x = rint((get_width() - _pixbuf->get_width()) * .5);
 		const double y = rint((get_height() - _pixbuf->get_height()) * .5);
-#if 0 // DEBUG style (print on hover)
-		if (_hovering || (_elements & Inactive)) {
-			printf("%s: p:%dx%d (%dx%d)\n",
-					get_name().c_str(),
-					_pixbuf->get_width(), _pixbuf->get_height(),
-					get_width(), get_height());
-		}
-#endif
 		if (_elements & Menu) {
 			//if this is a DropDown with an icon, then we need to
 			//move the icon left slightly to accomomodate the arrow
@@ -527,24 +515,6 @@ ArdourButton::render (Cairo::RefPtr<Cairo::Context> const& ctx, cairo_rectangle_
 	// Text, if any
 	if (!_pixbuf && ((_elements & Text)==Text) && !_text.empty()) {
 		assert(_layout);
-#if 0 // DEBUG style (print on hover)
-		if (_hovering || (_elements & Inactive)) {
-			bool layout_font = true;
-			Pango::FontDescription fd = _layout->get_font_description();
-			if (fd.gobj() == NULL) {
-				layout_font = false;
-				fd = get_pango_context()->get_font_description();
-			}
-			printf("%s: f:%dx%d aw:%.3f bh:%.0f t:%dx%d (%dx%d) %s\"%s\"\n",
-					get_name().c_str(),
-					char_pixel_width(), char_pixel_height(), char_avg_pixel_width(),
-					ceil(char_pixel_height() * BASELINESTRETCH),
-					_text_width, _text_height,
-					get_width(), get_height(),
-					layout_font ? "L:" : "W:",
-					fd.to_string().c_str());
-		}
-#endif
 
 		cairo_save (cr);
 		cairo_rectangle (cr, 2, 1, get_width() - 4, get_height() - 2);
@@ -906,9 +876,6 @@ ArdourButton::on_size_request (Gtk::Requisition* req)
 		req->height = std::max(req->height, wh);
 	}
 
-#if 0
-		printf("REQ: %s: %dx%d\n", get_name().c_str(), req->width, req->height);
-#endif
 }
 
 /**

@@ -3784,6 +3784,10 @@ EditingContext::maybe_draw_grid_lines (ArdourCanvas::Container* group)
 {
 	EC_LOCAL_TEMPO_SCOPE;
 
+	if (own_grid ()) {
+		return;
+	}
+
 	if (!_session) {
 		return;
 	}
@@ -3805,11 +3809,6 @@ EditingContext::maybe_draw_grid_lines (ArdourCanvas::Container* group)
 		metric_get_minsec (grid_marks, _leftmost_sample, rightmost_sample, 12);
 	} else if (gt == GridTypeMinSec) {
 		metric_get_minsec (grid_marks, _leftmost_sample, rightmost_sample, 12);
-	}
-
-	if (own_grid ()) {
-		grid_lines->hide ();
-		return;
 	}
 
 	grid_lines->draw (grid_marks);

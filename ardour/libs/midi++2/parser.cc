@@ -420,13 +420,6 @@ Parser::scanner (unsigned char inbyte)
 			msgbuf[msgindex++] = inbyte;
 		}
 
-#if 0
-		cerr << "SYSEX: " << hex;
-		for (unsigned int i = 0; i < msgindex; ++i) {
-			cerr << (int) msgbuf[i] << ' ';
-		}
-		cerr << dec << endl;
-#endif
 		if (msgindex > 0) {
 
 			std::optional<int> res = edit (msgbuf, msgindex);

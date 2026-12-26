@@ -54,11 +54,7 @@ Analyser::Analyser (float sample_rate, unsigned int channels, samplecnt_t bufsiz
 
 	const size_t height = _result.spectrum[0].size ();
 	const float nyquist = (sample_rate * .5);
-#if 0 // linear
-#define YPOS(FREQ) rint (height * (1.0 - FREQ / nyquist))
-#else
 #define YPOS(FREQ) rint (height * (1 - logf (1.f + .1f * _fft_data_size * FREQ / nyquist) / logf (1.f + .1f * _fft_data_size)))
-#endif
 
 	_result.freq[0] = YPOS (50);
 	_result.freq[1] = YPOS (100);
@@ -196,13 +192,8 @@ Analyser::process (ProcessContext<float> const & ctx)
 		const float level = fft_power_at_bin (i, i);
 		if (level < -fft_range_db) continue;
 		const float pk = level > 0.0 ? 1.0 : (fft_range_db + level) / fft_range_db;
-#if 0 // linear
-		const uint32_t y0 = floor (i * (float) height / _fft_data_size);
-		uint32_t y1 = ceil ((i + 1.0) * (float) height / _fft_data_size);
-#else // logscale
 		const uint32_t y0 = floor (height * logf (1.f + .1f * i) / logf (1.f + .1f * _fft_data_size));
 		uint32_t y1 = ceilf (height * logf (1.f + .1f * (i + 1.f)) / logf (1.f + .1f * _fft_data_size));
-#endif
 		assert (y0 < height);
 		assert (y1 > 0 && y1 <= height);
 		if (y0 == y1) y1 = y0 + 1;

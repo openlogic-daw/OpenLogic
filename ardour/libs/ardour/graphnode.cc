@@ -80,10 +80,6 @@ GraphNode::trigger ()
 {
 	/* check if we can run */
 	if (PBD::atomic_dec_and_test (_refcount)) {
-#if 0 // TODO optimize: remove prep()
-		/* reset reference count for next cycle */
-		_refcount.store (_init_refcount[chain]);
-#endif
 		/* All nodes that feed this node have completed, so this node be processed now. */
 		_graph->trigger (this);
 	}

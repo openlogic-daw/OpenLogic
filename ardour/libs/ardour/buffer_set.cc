@@ -40,7 +40,7 @@
 #include "ardour/lv2_plugin.h"
 #include "ardour/lv2_evbuf.h"
 #include "ardour/uri_map.h"
-#if defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT
+#ifdef WINDOWS_VST_SUPPORT
 #include "ardour/vestige/vestige.h"
 #endif
 
@@ -80,7 +80,7 @@ BufferSet::clear()
 	_count.reset();
 	_available.reset();
 
-#if defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT
+#ifdef WINDOWS_VST_SUPPORT
 	for (VSTBuffers::iterator i = _vst_buffers.begin(); i != _vst_buffers.end(); ++i) {
 		delete *i;
 	}
@@ -210,7 +210,7 @@ BufferSet::ensure_buffers(DataType type, size_t num_buffers, size_t buffer_capac
 		}
 	}
 
-#if defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT
+#ifdef WINDOWS_VST_SUPPORT
 	// As above but for VST
 	if (type == DataType::MIDI) {
 		while (_vst_buffers.size() < _buffers[type].size()) {
@@ -352,7 +352,7 @@ BufferSet::flush_lv2_midi(bool input, size_t i, pframes_t n_samples, samplecnt_t
 	}
 }
 
-#if defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT
+#ifdef WINDOWS_VST_SUPPORT
 
 VstEvents*
 BufferSet::get_vst_midi (size_t b)

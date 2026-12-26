@@ -53,18 +53,21 @@ LoopGrid::LoopGrid (Editor& e)
 	: Area (5 * cell_w + divider_w, 100)
 	, _editor (e)
 	, _sx (0)
-	, _end ([this] () { queue_draw (); })
+	, _end ([this] () { queue_draw (); }, 0)
+	, _state (0)
 	, _hover (Nothing)
 	, _hover_row (-1)
 	, _hover_col (-1)
 	, _q (2)
 {
-	_timer = Timers::super_rapid_connect (sigc::mem_fun (*this, &LoopGrid::poll));
+	_timer      = Timers::super_rapid_connect (sigc::mem_fun (*this, &LoopGrid::poll));
+	_turn_timer = Timers::smooth_connect (sigc::mem_fun (*this, &LoopGrid::turn));
 }
 
 LoopGrid::~LoopGrid ()
 {
 	_timer.disconnect ();
+	_turn_timer.disconnect ();
 }
 
 void
@@ -135,10 +138,70 @@ LoopGrid::part_at (double x, double y, int& row, int& col) const
 	return Nothing;
 }
 
+/** the cells that sound turn with each frame, and only they are painted */
+void
+LoopGrid::turn ()
+{
+	if (!_session || _session->deletion_in_progress () || !get_mapped ()) {
+		return;
+	}
+	const Gtk::Allocation a = get_allocation ();
+	const double          s = scale ();
+	for (auto const& r : rows ()) {
+		for (int k = 0; r.box && k < n_scenes; ++k) {
+			TriggerPtr t = trigger (r, k);
+			if (t && t->active ()) {
+				queue_draw_area (a.get_x () + (int) floor ((k * cell_w - _sx) * s), a.get_y () + (int) floor (r.y * s), (int) ceil (cell_w * s) + 1, (int) ceil (r.h * s) + 1);
+			}
+		}
+	}
+}
+
 void
 LoopGrid::poll ()
 {
-	if (_session && !_session->deletion_in_progress () && get_mapped ()) {
+	if (!_session || _session->deletion_in_progress () || !get_mapped ()) {
+		return;
+	}
+	/* everything that paint() shows; without changes there is nothing to do */
+	size_t h = 0;
+	mix (h, top ());
+	mix (h, TriggerBox::cue_recording ());
+	for (auto const& r : rows ()) {
+		mix (h, r.y);
+		mix (h, r.h);
+		mix (h, (Color) r.view->route ()->presentation_info ().color ());
+		if (!r.box) {
+			continue;
+		}
+		mix (h, (int) r.box->record_enabled ());
+		mix (h, r.box->armed ());
+		mix (h, r.box->currently_playing () != 0);
+		for (int k = 0; k < n_scenes; ++k) {
+			TriggerPtr t = trigger (r, k);
+			if (!t) {
+				continue;
+			}
+			std::shared_ptr<Region> const g = t->the_region ();
+			mix (h, (void const*) g.get ());
+			mix (h, t->armed ());
+			if (!g) {
+				if (t->armed () && r.box->armed ()) {
+					mix (h, blink_on (1));
+				}
+				continue;
+			}
+			const Trigger::State st = t->state ();
+			mix (h, g->name ());
+			mix (h, (int) st);
+			mix (h, t->active ());
+			if (st == Trigger::WaitingToStart || st == Trigger::WaitingToStop || st == Trigger::WaitingForRetrigger) {
+				mix (h, blink_on (.4));
+			}
+		}
+	}
+	if (h != _state) {
+		_state = h;
 		queue_draw ();
 	}
 }
@@ -184,7 +247,7 @@ LoopGrid::paint_cell (cairo_t* cr, Row const& row, int col, double x, double y, 
 		fill_rounded (cr, x, y, w, h, 6, hover ? 0x353535ff : 0x2a2a2aff);
 		if (row.box->armed () && t && t->armed ()) {
 			cairo_arc (cr, x + w / 2, y + h / 2, 7, 0, 2 * M_PI);
-			set_color (cr, fmod (g_get_monotonic_time () / 1e6, 1) < .5 ? 0xe5352dff : 0x7a1d19ff);
+			set_color (cr, blink_on (1) ? 0xe5352dff : 0x7a1d19ff);
 			if (row.box->record_enabled () == Recording) {
 				cairo_new_path (cr);
 				fill_rounded (cr, x, y, w, h, 6, 0xb3262bff);
@@ -199,7 +262,7 @@ LoopGrid::paint_cell (cairo_t* cr, Row const& row, int col, double x, double y, 
 	}
 	const Trigger::State st      = t->state ();
 	const bool           playing = t->active (), queued = st == Trigger::WaitingToStart || st == Trigger::WaitingToStop || st == Trigger::WaitingForRetrigger;
-	const bool           blink   = queued && fmod (g_get_monotonic_time () / 1e6, .4) < .2;
+	const bool           blink   = queued && blink_on (.4);
 
 	cairo_save (cr);
 	rounded (cr, x, y, w, h, 6);
@@ -259,9 +322,11 @@ LoopGrid::paint (cairo_t* cr, double w, double h)
 	cairo_save (cr);
 	cairo_rectangle (cr, 0, y0, w, h - y0 - scene_h);
 	cairo_clip (cr);
+	double left, above, right, below;
+	cairo_clip_extents (cr, &left, &above, &right, &below);
 	for (size_t i = 0; i < v.size (); ++i) {
 		Row const& r = v[i];
-		if (r.y > h || r.y + r.h < y0) {
+		if (r.y > below || r.y + r.h < above) {
 			continue;
 		}
 		if (r.box) {
@@ -269,7 +334,7 @@ LoopGrid::paint (cairo_t* cr, double w, double h)
 			if (_hover_row != (int) i) {
 				_hover_col = -1;
 			}
-			for (int k = std::max (0, (int) (_sx / cell_w)); k < n_scenes && k * cell_w - _sx < gw; ++k) {
+			for (int k = std::max (0, (int) ((_sx + left) / cell_w)); k < n_scenes && k * cell_w - _sx < std::min (gw, right); ++k) {
 				paint_cell (cr, r, k, k * cell_w - _sx + 1.5, r.y + 1.5, cell_w - 3, r.h - 3);
 			}
 			_hover_col = keep;

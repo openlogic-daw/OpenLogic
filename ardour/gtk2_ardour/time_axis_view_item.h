@@ -151,6 +151,7 @@ public:
 		uint32_t    color;
 		char const* icon;
 		double      x; ///< position in the timeline, in pixels
+		double      anchor = -1; ///< from the start in pixels, while it is dragged
 		bool        selected, muted, recording, dragging;
 	};
 	virtual void logic_look (LogicLook&) const;

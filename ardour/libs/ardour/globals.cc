@@ -38,9 +38,6 @@
 
 #include <sys/stat.h>
 #include <sys/types.h>
-#ifndef PLATFORM_WINDOWS
-#include <sys/resource.h>
-#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <time.h>
@@ -48,14 +45,8 @@
 #include <glib.h>
 #include "pbd/gstdio_compat.h"
 
-#ifdef PLATFORM_WINDOWS
 #include <stdio.h>   // for _setmaxstdio
 #include <windows.h> // for LARGE_INTEGER
-#endif
-
-#ifdef COMPILER_MSVC
-#include <io.h>
-#endif
 
 #ifdef HAVE_FFTW35F
 #include <fftw3.h>
@@ -63,10 +54,6 @@
 
 #ifdef WINDOWS_VST_SUPPORT
 #include <fst.h>
-#endif
-
-#ifdef LXVST_SUPPORT
-#include "ardour/linux_vst_support.h"
 #endif
 
 #if defined(__SSE__) || defined(USE_XMMINTRIN)
@@ -137,10 +124,6 @@
 
 #include "audiographer/routines.h"
 
-#if defined(__APPLE__)
-#include <CoreFoundation/CoreFoundation.h>
-#endif
-
 #include "pbd/i18n.h"
 
 ARDOUR::RCConfiguration* ARDOUR::Config  = 0;
@@ -174,10 +157,6 @@ PBD::Mutex ARDOUR::fft_planner_lock;
 
 static bool have_old_configuration_files = false;
 static bool running_from_gui             = false;
-
-#if !(defined PLATFORM_WINDOWS || defined __APPLE__)
-static int  cpu_dma_latency_fd           = -1;
-#endif
 
 namespace ARDOUR {
 extern void setup_enum_writer ();
@@ -277,20 +256,6 @@ setup_hardware_optimization (bool try_optimization)
 			generic_mix_functions = false;
 		}
 
-#elif defined(__APPLE__) && defined(BUILD_VECLIB_OPTIMIZATIONS)
-
-		if (floor (kCFCoreFoundationVersionNumber) > kCFCoreFoundationVersionNumber10_4) { /* at least Tiger */
-			compute_peak          = veclib_compute_peak;
-			find_peaks            = veclib_find_peaks;
-			apply_gain_to_buffer  = veclib_apply_gain_to_buffer;
-			mix_buffers_with_gain = veclib_mix_buffers_with_gain;
-			mix_buffers_no_gain   = veclib_mix_buffers_no_gain;
-			copy_vector           = default_copy_vector;
-
-			generic_mix_functions = false;
-
-			info << "Apple VecLib H/W specific optimizations in use" << endmsg;
-		}
 #endif
 
 		/* consider FPU denormal handling to be "h/w optimization" */
@@ -316,46 +281,11 @@ setup_hardware_optimization (bool try_optimization)
 static void
 release_dma_latency (bool log = true)
 {
-#if !(defined PLATFORM_WINDOWS || defined __APPLE__)
-	if (cpu_dma_latency_fd >= 0) {
-		::close (cpu_dma_latency_fd);
-		if (log) {
-			info << _("Released CPU DMA latency request") << endmsg;
-		}
-	}
-	cpu_dma_latency_fd = -1;
-#endif
 }
 
 static bool
 request_dma_latency ()
 {
-#if !(defined PLATFORM_WINDOWS || defined __APPLE__)
-	if (!Glib::file_test ("/dev/cpu_dma_latency", Glib::FILE_TEST_EXISTS)) {
-		return false;
-	}
-
-	/* maximum latency in usecs, or 0 to prevent transitions to deep sleep states */
-	int32_t target = Config->get_cpu_dma_latency ();
-
-	if (target < 0) {
-		release_dma_latency ();
-		return true;
-	}
-
-	release_dma_latency (false);
-
-	cpu_dma_latency_fd = ::open("/dev/cpu_dma_latency", O_WRONLY);
-	if (cpu_dma_latency_fd < 0) {
-		warning << string_compose (_("Could not set CPU DMA latency to %1 usec (%2)"), target, strerror (errno)) << endmsg;
-		return false;
-	}
-	if (::write (cpu_dma_latency_fd, &target, sizeof(target)) > 0) {
-		info << string_compose (_("Set CPU DMA latency to %1 usec"), target) << endmsg;
-	} else {
-		warning << string_compose (_("Could not set CPU DMA latency to %1 usec (%2)"), target, strerror (errno)) << endmsg;
-	}
-#endif
 	return true;
 }
 
@@ -370,32 +300,6 @@ config_changed (std::string what_changed)
 static void
 lotsa_files_please ()
 {
-#ifndef PLATFORM_WINDOWS
-	struct rlimit rl;
-
-	if (getrlimit (RLIMIT_NOFILE, &rl) == 0) {
-#ifdef __APPLE__
-		/* See the COMPATIBILITY note on the Apple setrlimit() man page */
-		rl.rlim_cur = min ((rlim_t)OPEN_MAX, rl.rlim_max);
-#else
-		rl.rlim_cur = rl.rlim_max;
-#endif
-
-		if (setrlimit (RLIMIT_NOFILE, &rl) != 0) {
-			if (rl.rlim_cur == RLIM_INFINITY) {
-				error << _("Could not set system open files limit to \"unlimited\"") << endmsg;
-			} else {
-				error << string_compose (_("Could not set system open files limit to %1"), rl.rlim_cur) << endmsg;
-			}
-		} else {
-			if (rl.rlim_cur != RLIM_INFINITY) {
-				info << string_compose (_("Your system is configured to limit %1 to %2 open files"), PROGRAM_NAME, rl.rlim_cur) << endmsg;
-			}
-		}
-	} else {
-		error << string_compose (_("Could not get system open files limit (%1)"), strerror (errno)) << endmsg;
-	}
-#else
 	/* this only affects stdio. 2048 is the maximum possible (512 the default).
 	 *
 	 * If we want more, we'll have to replaces the POSIX I/O interfaces with
@@ -410,7 +314,6 @@ lotsa_files_please ()
 	} else {
 		error << string_compose (_("Could not set system open files limit. Current limit is %1 open files"), _getmaxstdio ()) << endmsg;
 	}
-#endif
 }
 
 static int
@@ -710,12 +613,6 @@ ARDOUR::init (bool try_optimization, const char* localedir, bool with_gui)
 	}
 #endif
 
-#ifdef LXVST_SUPPORT
-	if (Config->get_use_lxvst () && vstfx_init (0)) {
-		return false;
-	}
-#endif
-
 	Port::setup_resampler (Config->get_port_resampler_quality ());
 
 	setup_hardware_optimization (try_optimization);
@@ -861,9 +758,6 @@ ARDOUR::cleanup ()
 	fst_exit ();
 #endif
 
-#ifdef LXVST_SUPPORT
-	vstfx_exit ();
-#endif
 	delete &PluginManager::instance ();
 	delete Config;
 	PBD::cleanup ();
@@ -975,11 +869,7 @@ ARDOUR::setup_fpu ()
 */
 
 
-#if defined(PLATFORM_WINDOWS) || defined(__APPLE__)
 static const bool translate_by_default = false;
-#else
-static const bool translate_by_default = true;
-#endif
 
 string
 ARDOUR::translation_enable_path ()

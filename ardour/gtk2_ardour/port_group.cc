@@ -675,29 +675,6 @@ PortGroupList::gather (ARDOUR::Session* session, ARDOUR::DataType type, bool inp
 
 				string lp = p;
 
-#if 0
-				/* We'd like to be able to clean up pipewire
-				   MIDI port names, but that results in port
-				   names that do not match the actual port
-				   names, and this will cause attempts to
-				   connect ports (and also to display
-				   connections) to fail.
-
-				   We would need some sort of
-				   indirection/aliasing so that the displayed
-				   name and the "real" name were both available
-				   to the port matrix.
-				*/
-				lp = ARDOUR::maybe_clean_pipewire_midi_port_name (lp);
-				/* This is one context where we need the prefix
-				 * to be able to put the ports into a port
-				 * group
-				 */
-				if (lp.find (':') == string::npos) {
-					lp = string (X_("system:")) + lp;
-				}
-#endif
-
 				/* Ignore our own monitor ports */
 				string llp = lp;
 				string monitor = _("Monitor");

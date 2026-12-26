@@ -33,9 +33,7 @@
 #include <cstdlib>
 #include <cstdio> // so libraptor doesn't complain
 #include <cmath>
-#ifndef COMPILER_MSVC
 #include <dirent.h>
-#endif
 #include <sys/stat.h>
 #include <cerrno>
 #include <utility>
@@ -61,10 +59,6 @@
 #include "ardour/port.h"
 #include "ardour/session.h"
 #include "ardour/types.h"
-
-#ifdef AUDIOUNIT_SUPPORT
-#include "ardour/audio_unit.h"
-#endif
 
 #include "pbd/stl_delete.h"
 
@@ -228,27 +222,9 @@ ARDOUR::find_plugin(Session& session, string identifier, PluginType type)
 		break;
 #endif
 
-#ifdef LXVST_SUPPORT
-	case ARDOUR::LXVST:
-		plugs = mgr.lxvst_plugin_info();
-		break;
-#endif
-
-#ifdef MACVST_SUPPORT
-	case ARDOUR::MacVST:
-		plugs = mgr.mac_vst_plugin_info();
-		break;
-#endif
-
 #ifdef VST3_SUPPORT
 	case ARDOUR::VST3:
 		plugs = mgr.vst3_plugin_info();
-		break;
-#endif
-
-#ifdef AUDIOUNIT_SUPPORT
-	case ARDOUR::AudioUnit:
-		plugs = mgr.au_plugin_info();
 		break;
 #endif
 
@@ -264,7 +240,7 @@ ARDOUR::find_plugin(Session& session, string identifier, PluginType type)
 		}
 	}
 
-#if defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT
+#ifdef WINDOWS_VST_SUPPORT
 	/* hmm, we didn't find it. could be because in older versions of Ardour.
 	 * we used to store the name of a VST plugin, not its unique ID. so try
 	 * again.
@@ -277,23 +253,6 @@ ARDOUR::find_plugin(Session& session, string identifier, PluginType type)
 			}
 		}
 	}
-#endif
-
-#ifdef AUDIOUNIT_SUPPORT
-	if (type == ARDOUR::AudioUnit) {
-		/* old versions saved three 32bit (really OSType) integers
-		 * e.g. 112233-445566-778899 (due to stringstream misinterpreting OSType)
-		 * instead of using Apple's UTCreateStringForOSType, which results in
-		 * "aaaa - bbbb - cccc"
-		 */
-		identifier = AUPluginInfo::convert_old_unique_id (identifier);
-		for (i = plugs.begin(); i != plugs.end(); ++i) {
-			if (identifier == (*i)->unique_id){
-				return (*i)->load (session);
-			}
-		}
-	}
-
 #endif
 
 	return PluginPtr ();

@@ -40,11 +40,6 @@
 
 #include "pbd/i18n.h"
 
-#if defined(COMPILER_MSVC) && defined(WAF_BUILD)
-#include <direct.h> // for _getcwd
-#define getcwd _getcwd
-#endif
-
 using namespace std;
 using namespace PBD;
 

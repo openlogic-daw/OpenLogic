@@ -1242,18 +1242,6 @@ RegionFxPlugin::control_factory(const Evoral::Parameter& param)
 	ParameterDescriptor               desc(param);
 	std::shared_ptr<AutomationList> list;
 
-#if 0
-	if (param.type() == PluginAutomation) {
-		_plugin->get_parameter_descriptor(param.id(), desc);
-		control = new IOPlug::PluginControl (pi, param, desc);
-	} else if (param.type() == PluginPropertyAutomation) {
-		desc = _plugin->get_property_descriptor (param.id());
-		if (desc.datatype != Variant::NOTHING) {
-			control = new IOPlug::PluginPropertyControl(pi, param, desc, list);
-		}
-	}
-#endif
-
 	if (!control) {
 		std::shared_ptr<AutomationList> list;
 		control = new AutomationControl (_session, param, desc, list);

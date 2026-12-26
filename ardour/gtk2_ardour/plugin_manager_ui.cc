@@ -235,12 +235,6 @@ PluginManagerUI::PluginManagerUI ()
 	/* clang-format on */
 
 	/* prefs / plugin-paths buttons */
-#if defined LXVST_SUPPORT
-	ArdourWidgets::ArdourButton* btn_lxvst = manage (new ArdourWidgets::ArdourButton (_("Linux VST2 Path")));
-	ArdourWidgets::set_tooltip (*btn_lxvst, _("Configure where to look for VST2 plugins."));
-	btn_lxvst->signal_clicked.connect (sigc::bind (sigc::mem_fun (*this, &PluginManagerUI::vst_path_cb), LXVST));
-	b_paths->pack_start (*btn_lxvst);
-#endif
 #ifdef WINDOWS_VST_SUPPORT
 	ArdourWidgets::ArdourButton* btn_winvst = manage (new ArdourWidgets::ArdourButton (_("Windows VST2 Path")));
 	ArdourWidgets::set_tooltip (*btn_winvst, _("Configure where to look for VST2 plugins."));
@@ -764,15 +758,6 @@ PluginManagerUI::vst_path_cb (ARDOUR::PluginType t)
 			    PluginManager::instance ().get_default_windows_vst_path (),
 			    sigc::mem_fun (*Config, &RCConfiguration::get_plugin_path_vst),
 			    sigc::mem_fun (*Config, &RCConfiguration::set_plugin_path_vst));
-			break;
-#endif
-#ifdef LXVST_SUPPORT
-		case LXVST:
-			edit_vst_path (
-			    _("Set Linux VST2 Search Path"),
-			    PluginManager::instance ().get_default_lxvst_path (),
-			    sigc::mem_fun (*Config, &RCConfiguration::get_plugin_path_lxvst),
-			    sigc::mem_fun (*Config, &RCConfiguration::set_plugin_path_lxvst));
 			break;
 #endif
 #ifdef VST3_SUPPORT

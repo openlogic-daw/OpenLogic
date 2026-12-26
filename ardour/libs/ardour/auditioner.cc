@@ -510,14 +510,6 @@ Auditioner::play_audition (samplecnt_t nframes)
 		return 0;
 	}
 
-#if 0 // TODO
-	if (_seeking && _seek_complete) {
-		// set FADE-IN
-	} else if (_seek_sample >= 0 && _seek_sample < length && !_seeking) {
-		// set FADE-OUT -- use/override amp? || use region-gain ?
-	}
-#endif
-
 	if (_seeking && _seek_complete) {
 		_seek_complete = false;
 		_seeking = false;

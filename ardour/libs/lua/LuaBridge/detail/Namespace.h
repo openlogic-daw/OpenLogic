@@ -131,34 +131,6 @@ private:
 
     VF: This function looks handy, why aren't we using it?
   */
-#if 0
-  static int luaError (lua_State* L, std::string message)
-  {
-    assert (lua_isstring (L, lua_upvalueindex (1)));
-    std::string s;
-
-    // Get information on the caller's caller to format the message,
-    // so the error appears to originate from the Lua source.
-    lua_Debug ar;
-    int result = lua_getstack (L, 2, &ar);
-    if (result != 0)
-    {
-      lua_getinfo (L, "Sl", &ar);
-      s = ar.short_src;
-      if (ar.currentline != -1)
-      {
-        // poor mans int to string to avoid <strstrream>.
-        lua_pushnumber (L, ar.currentline);
-        s = s + ":" + lua_tostring (L, -1) + ": ";
-        lua_pop (L, 1);
-      }
-    }
-
-    s = s + message;
-
-    return luaL_error (L, s.c_str ());
-  }
-#endif
 
   //----------------------------------------------------------------------------
   /**
@@ -424,11 +396,6 @@ private:
       lua_insert (L, -2);
       rawsetfield (L, -5, name);
 
-#if 0
-      lua_pushlightuserdata (L, this);
-      lua_pushcclosure (L, &tostringMetaMethod, 1);
-      rawsetfield (L, -2, "__tostring");
-#endif
       lua_pushcfunction (L, &CFunc::indexMetaMethod);
       rawsetfield (L, -2, "__index");
       lua_pushcfunction (L, &CFunc::newindexMetaMethod);
@@ -706,45 +673,6 @@ private:
     }
 
     //--------------------------------------------------------------------------
-#if 0 // unused
-    /**
-      Add or replace a static property member.
-
-      If the set function is null, the property is read-only.
-    */
-    template <class U>
-    Class <T>& addStaticProperty (char const* name, U (*get)(), void (*set)(U) = 0)
-    {
-      typedef U (*get_t)();
-      typedef void (*set_t)(U);
-
-      assert (lua_istable (L, -1));
-
-      rawgetfield (L, -1, "__propget");
-      assert (lua_istable (L, -1));
-      new (lua_newuserdata (L, sizeof (get))) get_t (get);
-      lua_pushcclosure (L, &CFunc::Call <U (*) (void)>::f, 1);
-      rawsetfield (L, -2, name);
-      lua_pop (L, 1);
-
-      rawgetfield (L, -1, "__propset");
-      assert (lua_istable (L, -1));
-      if (set != 0)
-      {
-        new (lua_newuserdata (L, sizeof (set))) set_t (set);
-        lua_pushcclosure (L, &CFunc::Call <void (*) (U)>::f, 1);
-      }
-      else
-      {
-        lua_pushstring (L, name);
-        lua_pushcclosure (L, &CFunc::readOnlyError, 1);
-      }
-      rawsetfield (L, -2, name);
-      lua_pop (L, 1);
-
-      return *this;
-    }
-#endif
 
     /**
       Add or replace a Metatable Metamethod calling a lua_CFunction.
@@ -890,26 +818,6 @@ private:
       return *this;
     }
 
-#if 0 // unused
-    // read-only
-    template <class TG>
-    Class <T>& addProperty (char const* name, TG (T::* get) () const)
-    {
-      // Add to __propget in class and const tables.
-      rawgetfield (L, -2, "__propget");
-      rawgetfield (L, -4, "__propget");
-      typedef TG (T::*get_t) () const;
-      new (lua_newuserdata (L, sizeof (get_t))) get_t (get);
-      lua_pushcclosure (L, &CFunc::CallConstMember <get_t>::f, 1);
-      lua_pushvalue (L, -1);
-      rawsetfield (L, -4, name);
-      rawsetfield (L, -2, name);
-      lua_pop (L, 2);
-
-      return *this;
-    }
-#endif
-
     //--------------------------------------------------------------------------
     /**
       Add or replace a property member, by proxy.
@@ -952,25 +860,6 @@ private:
       return *this;
     }
 
-#if 0 // unused
-    // read-only
-    template <class TG, class TS>
-    Class <T>& addProperty (char const* name, TG (*get) (T const*))
-    {
-      // Add to __propget in class and const tables.
-      rawgetfield (L, -2, "__propget");
-      rawgetfield (L, -4, "__propget");
-      typedef TG (*get_t) (T const*);
-      new (lua_newuserdata (L, sizeof (get_t))) get_t (get);
-      lua_pushcclosure (L, &CFunc::Call <get_t>::f, 1);
-      lua_pushvalue (L, -1);
-      rawsetfield (L, -4, name);
-      rawsetfield (L, -2, name);
-      lua_pop (L, 2);
-
-      return *this;
-    }
-#endif
     //--------------------------------------------------------------------------
     /**
         Add or replace a member function.
@@ -1183,17 +1072,6 @@ private:
 
       m_stackSize = parent->m_stackSize + 3;
       parent->m_stackSize = 0;
-
-#if 0 // don't allow to duplicates handlers for same array-type
-      assert (lua_istable (L, -1));
-      lua_rawgetp (L, LUA_REGISTRYINDEX, ClassInfo <T>::getClassKey ());
-      if (lua_istable (L, -1)) {
-        lua_pushnil (L);
-        lua_pushnil (L);
-        return;
-      }
-      lua_pop (L, 1);
-#endif
 
       assert (lua_istable (L, -1));
       rawgetfield (L, -1, name);
@@ -1667,10 +1545,6 @@ private:
       rawsetfield (L, -2, "__propset");
       lua_pushvalue (L, -1);
       rawsetfield (L, -3, name);
-#if 0
-      lua_pushcfunction (L, &tostringMetaMethod);
-      rawsetfield (L, -2, "__tostring");
-#endif
       if (Security::hideMetatables ())
       {
         lua_pushboolean (L, false);
@@ -1837,39 +1711,6 @@ public:
 
       If the set function is omitted or null, the property is read-only.
   */
-#if 0 // unused
-  template <class TG, class TS>
-  Namespace& addProperty (char const* name, TG (*get) (), void (*set)(TS) = 0)
-  {
-    assert (lua_istable (L, -1));
-
-    rawgetfield (L, -1, "__propget");
-    assert (lua_istable (L, -1));
-    typedef TG (*get_t) ();
-    new (lua_newuserdata (L, sizeof (get_t))) get_t (get);
-    lua_pushcclosure (L, &CFunc::Call <TG (*) (void)>::f, 1);
-    rawsetfield (L, -2, name);
-    lua_pop (L, 1);
-
-    rawgetfield (L, -1, "__propset");
-    assert (lua_istable (L, -1));
-    if (set != 0)
-    {
-      typedef void (*set_t) (TS);
-      new (lua_newuserdata (L, sizeof (set_t))) set_t (set);
-      lua_pushcclosure (L, &CFunc::Call <void (*) (TS)>::f, 1);
-    }
-    else
-    {
-      lua_pushstring (L, name);
-      lua_pushcclosure (L, &CFunc::readOnlyError, 1);
-    }
-    rawsetfield (L, -2, name);
-    lua_pop (L, 1);
-
-    return *this;
-  }
-#endif
 
   //----------------------------------------------------------------------------
   /**
@@ -1977,9 +1818,6 @@ public:
       .addFunction ("clear", (void (LT::*)())&LT::clear)
       .addFunction ("empty", (bool (LT::*)()const)&LT::empty)
       .addFunction ("size", (T_SIZE (LT::*)()const)&LT::size)
-#if 0 // needs work for AutomationTypeSet (T is-a enum not a class instance)
-      .addExtCFunction ("insert", &CFunc::setInsert<T, LT>)
-#endif
       .addExtCFunction ("iter", &CFunc::setIter<T, LT>)
       .addExtCFunction ("table", &CFunc::setToTable<T, LT>);
   }

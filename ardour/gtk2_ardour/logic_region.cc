@@ -48,32 +48,17 @@ update_bar_lines (Editor& e)
 		TempoMap::SharedPtr map (TempoMap::use ());
 		const samplepos_t   from = std::max<samplepos_t> (0, e.leftmost_sample ());
 		const samplepos_t   to   = from + e.current_page_samples ();
-		int                 bar  = std::max (1, map->bbt_at (timepos_t (from)).bars);
 		const double        end  = e.sample_to_pixel (to);
-		int                 step = 1;
-		while (v.size () < 4000) {
-			const double x = rint (e.time_to_pixel_unrounded (timepos_t (map->quarters_at (BBT_Argument (bar, 1, 0)))));
+		auto                x_of = [&] (int bar) { return e.time_to_pixel_unrounded (timepos_t (map->quarters_at (BBT_Argument (bar, 1, 0)))); };
+		int                 bar  = std::max (1, map->bbt_at (timepos_t (from)).bars);
+		/* with less than 4 px between them the lines would fill the lane */
+		const int           step = std::max (1, (int) ceil (4 / std::max (.05, x_of (bar + 1) - x_of (bar))));
+		for (bar = (bar - 1) / step * step + 1; v.size () < 4000; bar += step) {
+			const double x = rint (x_of (bar));
 			if (x > end) {
 				break;
 			}
 			v.push_back (x);
-			if (v.size () == 2 && v[1] - v[0] < 4) {
-				/* the lines would fill the lane */
-				step = std::max (2, (int) ceil (4 / std::max (.05, v[1] - v[0])));
-				v.pop_back ();
-				bar = ((bar - 1) / step) * step + 1;
-				v.clear ();
-				while (v.size () < 4000) {
-					const double y = rint (e.time_to_pixel_unrounded (timepos_t (map->quarters_at (BBT_Argument (bar, 1, 0)))));
-					if (y > end) {
-						break;
-					}
-					v.push_back (y);
-					bar += step;
-				}
-				break;
-			}
-			bar += step;
 		}
 	}
 	if (v == bars) {
@@ -178,6 +163,10 @@ RegionFrame::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Contex
 		if (x >= L && x < R) {
 			fill_rect (cr, (x - L) / s, 0, 1, h, 0x00000033);
 		}
+	}
+
+	if (look.anchor >= 0) {
+		fill_rect (cr, (self.x0 + look.anchor - L) / s, 0, 1, h, 0xffa23aff);
 	}
 
 	/* the name stays visible while the start is scrolled out */

@@ -38,6 +38,7 @@
 #include "editor.h"
 #include "editor_cursors.h"
 #include "logic_browser.h"
+#include "logic_capture.h"
 #include "logic_dialogs.h"
 #include "logic_editors.h"
 #include "logic_glass.h"
@@ -126,6 +127,7 @@ Editor::logic_poll ()
 	if (_session && !_session->deletion_in_progress () && !_session->loading ()) {
 		Logic::Stacks::poll (*_session);
 		Logic::Takes::poll (*this);
+		Logic::Capture::poll (_session);
 	}
 }
 
@@ -181,10 +183,9 @@ Editor::logic_toggle_bottom (int which)
 	const bool was_visible = _logic_bottom == which && _bottom_hbox.get_mapped ();
 	make_visible ();
 	if (was_visible || !_bottom_hbox.get_mapped ()) {
-		Logic::slide_panel (GTK_WIDGET (_bottom_hbox.gobj ()), GTK_WIDGET (content_bottom_pane.gobj ()), !was_visible, [this, which, was_visible] () {
-			logic_show_bottom (which);
-			show_att_bottom (!was_visible);
-		});
+		/* at once, nothing slides in Logic */
+		logic_show_bottom (which);
+		show_att_bottom (!was_visible);
 	} else {
 		logic_show_bottom (which);
 	}
@@ -400,8 +401,11 @@ Editor::logic_set_tempo_adapts (bool yn)
 
 /** after a recording, in Adapt mode the project takes its tempo */
 void
-Editor::logic_recorded (std::shared_ptr<Region> r)
+Editor::logic_recorded (std::shared_ptr<Region> r, std::set<PBD::ID> const& made)
 {
+	if (!made.empty ()) {
+		logic_select ([&] (std::shared_ptr<Region> x) { return made.count (x->id ()) > 0; }, _("select recorded regions"));
+	}
 	if (!r || !logic_tempo_adapts () || r->data_type () != DataType::AUDIO) {
 		return;
 	}
@@ -622,18 +626,6 @@ Editor::logic_track_color ()
 		}
 	}
 }
-
-void
-Editor::logic_select_all_none ()
-{
-	if (selection->empty ()) {
-		select_all_objects (SelectionSet);
-	} else {
-		deselect_all ();
-	}
-}
-
-/* ---- Global tracks, ruler and playhead ---- */
 
 bool
 Editor::logic_globals_shown () const

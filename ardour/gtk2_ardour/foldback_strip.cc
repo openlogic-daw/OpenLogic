@@ -202,9 +202,7 @@ FoldbackSend::button_release (GdkEventButton* ev)
 		remove_me ();
 		return true;
 	} else if (Keyboard::is_button2_event (ev)
-#ifndef __APPLE__
 	           && (Keyboard::no_modifier_keys_pressed (ev) && ((ev->state & Gdk::BUTTON2_MASK) == Gdk::BUTTON2_MASK))
-#endif
 	) {
 		_send_proc->enable (!_send_proc->enabled ());
 		return true;

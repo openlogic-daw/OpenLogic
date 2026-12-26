@@ -449,24 +449,6 @@ lua_forkexec (lua_State *L)
 	return 1;
 }
 
-#ifndef PLATFORM_WINDOWS
-static int
-lua_exec (std::string cmd)
-{
-	// args are free()ed in ~SystemExec
-	char** args = (char**) malloc (4 * sizeof(char*));
-	args[0] = strdup ("/bin/sh");
-	args[1] = strdup ("-c");
-	args[2] = strdup (cmd.c_str());
-	args[3] = 0;
-	ARDOUR::SystemExec x ("/bin/sh", args, true);
-	if (x.start()) {
-		return -1;
-	}
-	return x.wait ();
-}
-#endif
-
 ////////////////////////////////////////////////////////////////////////////////
 
 static int
@@ -565,9 +547,6 @@ LuaInstance::register_hooks (lua_State* L)
 		.endClass()
 		.endNamespace ();
 
-#if 0 // Dump size -> libs/ardour/luabindings.cc
-	printf ("LuaInstance: registered %d signals\n", LuaSignal::LAST_SIGNAL);
-#endif
 }
 
 void
@@ -933,11 +912,6 @@ LuaInstance::register_classes (lua_State* L, bool sandbox)
 		.addData ("markers", &Selection::markers)
 		.addData ("lines", &Selection::lines)
 		.addData ("points", &Selection::points)
-#if 0
-		.addData ("playlists", &Selection::playlists)
-		.addData ("midi_regions", &Selection::midi_regions)
-		.addData ("midi_notes", &Selection::midi_notes) // cut buffer only
-#endif
 		.endClass ()
 
 		.beginClass <EditingContext> ("EditingContext")
@@ -977,10 +951,6 @@ LuaInstance::register_classes (lua_State* L, bool sandbox)
 
 		.addRefFunction ("find_location_from_marker", &EditingContext::find_location_from_marker)
 		.addFunction ("find_marker_from_location_id", &EditingContext::find_marker_from_location_id)
-#if 0
-		.addFunction ("get_regionviews_by_id", &EditingContext::get_regionviews_by_id)
-		.addFunction ("get_per_region_note_selection", &EditingContext::get_per_region_note_selection)
-#endif
 		.endClass ()
 
 		.deriveClass <PublicEditor, EditingContext> ("Editor")
@@ -1037,9 +1007,6 @@ LuaInstance::register_classes (lua_State* L, bool sandbox)
 
 		.addFunction ("set_selected_track", &PublicEditor::set_selected_track)
 		.addFunction ("ensure_time_axis_view_is_visible", &PublicEditor::ensure_time_axis_view_is_visible)
-#if 0 // TimeAxisView&  can't be bound (pure virtual fn)
-		.addFunction ("set_selected_mixer_strip", &PublicEditor::set_selected_mixer_strip)
-#endif
 		.addFunction ("hide_track_in_display", &PublicEditor::hide_track_in_display)
 		.addFunction ("show_track_in_display", &PublicEditor::show_track_in_display)
 		.addFunction ("set_visible_track_count", &PublicEditor::set_visible_track_count)
@@ -1079,10 +1046,6 @@ LuaInstance::register_classes (lua_State* L, bool sandbox)
 		.addFunction ("get_videotl_bar_height", &PublicEditor::get_videotl_bar_height)
 		.addFunction ("set_video_timeline_height", &PublicEditor::set_video_timeline_height)
 
-#if 0
-		.addFunction ("get_equivalent_regions", &PublicEditor::get_equivalent_regions)
-		.addFunction ("drags", &PublicEditor::drags)
-#endif
 		.addFunction ("get_track_views", &PublicEditor::get_track_views)
 		.addFunction ("rtav_from_route", &PublicEditor::rtav_from_route)
 
@@ -1090,19 +1053,6 @@ LuaInstance::register_classes (lua_State* L, bool sandbox)
 
 		.addFunction ("get_smart_mode", &PublicEditor::get_smart_mode)
 		.addRefFunction ("get_pointer_position", &PublicEditor::get_pointer_position)
-
-#if 0
-		.addFunction ("get_regions_at", &PublicEditor::get_regions_at)
-		.addFunction ("get_regions_after", &PublicEditor::get_regions_after)
-		.addFunction ("get_regions_from_selection_and_mouse", &PublicEditor::get_regions_from_selection_and_mouse)
-#endif
-
-#if 0
-		.addFunction ("mouse_add_new_tempo_event", &PublicEditor::mouse_add_new_tempo_event)
-		.addFunction ("mouse_add_new_meter_event", &PublicEditor::mouse_add_new_meter_event)
-		.addFunction ("edit_tempo_section", &PublicEditor::edit_tempo_section)
-		.addFunction ("edit_meter_section", &PublicEditor::edit_meter_section)
-#endif
 
 		.addFunction ("access_action", &PublicEditor::access_action)
 		.addFunction ("set_toggleaction", &PublicEditor::set_toggleaction)
@@ -1207,9 +1157,6 @@ LuaInstance::register_classes (lua_State* L, bool sandbox)
 	if (!sandbox) {
 		luabridge::getGlobalNamespace (L)
 			.beginNamespace ("os")
-#ifndef PLATFORM_WINDOWS
-			.addFunction ("execute", &lua_exec)
-#endif
 			.addCFunction ("forkexec", &lua_forkexec)
 			.endNamespace ();
 	}

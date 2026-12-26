@@ -27,20 +27,8 @@
 #include "ardour/windows_vst_plugin.h"
 #endif
 
-#ifdef LXVST_SUPPORT
-#include "ardour/lxvst_plugin.h"
-#endif
-
-#ifdef MACVST_SUPPORT
-#include "ardour/mac_vst_plugin.h"
-#endif
-
 #ifdef VST3_SUPPORT
 #include "ardour/vst3_plugin.h"
-#endif
-
-#ifdef AUDIOUNIT_SUPPORT
-#include "ardour/audio_unit.h"
 #endif
 
 #include "pbd/i18n.h"
@@ -88,13 +76,6 @@ PlugInsertBase::parse_plugin_type (XMLNode const& node, PluginType& type, std::s
 		}
 #endif
 
-#ifdef LXVST_SUPPORT
-		/*There shouldn't be any older sessions with linuxVST support.. but anyway..*/
-		if (type == ARDOUR::LXVST) {
-			prop = node.property ("id");
-		}
-#endif
-
 		/* recheck  */
 		if (prop == 0) {
 			error << _("Plugin has no unique ID field") << endmsg;
@@ -114,27 +95,10 @@ PlugInsertBase::find_and_load_plugin (Session& s, XMLNode const& node, PluginTyp
 
 	/* treat VST plugins equivalent if they have the same uniqueID
 	 * allow to move sessions windows <> linux */
-#ifdef LXVST_SUPPORT
-	if (plugin == 0 && (type == ARDOUR::Windows_VST || type == ARDOUR::MacVST)) {
-		type = ARDOUR::LXVST;
-		plugin = find_plugin (s, unique_id, type);
-		if (plugin) {
-			any_vst = true;
-		}
-	}
-#endif
 
 #ifdef WINDOWS_VST_SUPPORT
 	if (plugin == 0 && (type == ARDOUR::LXVST || type == ARDOUR::MacVST)) {
 		type = ARDOUR::Windows_VST;
-		plugin = find_plugin (s, unique_id, type);
-		if (plugin) { any_vst = true; }
-	}
-#endif
-
-#ifdef MACVST_SUPPORT
-	if (plugin == 0 && (type == ARDOUR::Windows_VST || type == ARDOUR::LXVST)) {
-		type = ARDOUR::MacVST;
 		plugin = find_plugin (s, unique_id, type);
 		if (plugin) { any_vst = true; }
 	}
@@ -238,17 +202,8 @@ PlugInsertBase::plugin_factory (std::shared_ptr<Plugin> other)
 #ifdef WINDOWS_VST_SUPPORT
 	std::shared_ptr<WindowsVSTPlugin> vp;
 #endif
-#ifdef LXVST_SUPPORT
-	std::shared_ptr<LXVSTPlugin> lxvp;
-#endif
-#ifdef MACVST_SUPPORT
-	std::shared_ptr<MacVSTPlugin> mvp;
-#endif
 #ifdef VST3_SUPPORT
 	std::shared_ptr<VST3Plugin> vst3;
-#endif
-#ifdef AUDIOUNIT_SUPPORT
-	std::shared_ptr<AUPlugin> ap;
 #endif
 
 	if ((lp = std::dynamic_pointer_cast<LadspaPlugin> (other)) != 0) {
@@ -261,21 +216,9 @@ PlugInsertBase::plugin_factory (std::shared_ptr<Plugin> other)
 	} else if ((vp = std::dynamic_pointer_cast<WindowsVSTPlugin> (other)) != 0) {
 		return std::shared_ptr<Plugin> (new WindowsVSTPlugin (*vp));
 #endif
-#ifdef LXVST_SUPPORT
-	} else if ((lxvp = std::dynamic_pointer_cast<LXVSTPlugin> (other)) != 0) {
-		return std::shared_ptr<Plugin> (new LXVSTPlugin (*lxvp));
-#endif
-#ifdef MACVST_SUPPORT
-	} else if ((mvp = std::dynamic_pointer_cast<MacVSTPlugin> (other)) != 0) {
-		return std::shared_ptr<Plugin> (new MacVSTPlugin (*mvp));
-#endif
 #ifdef VST3_SUPPORT
 	} else if ((vst3 = std::dynamic_pointer_cast<VST3Plugin> (other)) != 0) {
 		return std::shared_ptr<Plugin> (new VST3Plugin (*vst3));
-#endif
-#ifdef AUDIOUNIT_SUPPORT
-	} else if ((ap = std::dynamic_pointer_cast<AUPlugin> (other)) != 0) {
-		return std::shared_ptr<Plugin> (new AUPlugin (*ap));
 #endif
 	}
 

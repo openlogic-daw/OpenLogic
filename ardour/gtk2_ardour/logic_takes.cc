@@ -174,7 +174,7 @@ static bool                                     was_recording = false;
 static int                                      settle        = 0;
 static std::map<PBD::ID, std::set<PBD::ID> >    before;
 
-static void
+void
 fold (Editor& e, std::shared_ptr<Track> t, std::set<PBD::ID> const& old)
 {
 	std::shared_ptr<Playlist>             pl = t->playlist ();
@@ -205,7 +205,9 @@ fold (Editor& e, std::shared_ptr<Track> t, std::set<PBD::ID> const& old)
 	}
 
 	auto copy_to = [] (std::shared_ptr<Playlist> p, std::shared_ptr<Region> r) {
-		p->add_region (RegionFactory::create (std::shared_ptr<Region const> (r), true), r->position ());
+		std::shared_ptr<Region> c = RegionFactory::create (std::shared_ptr<Region const> (r), true);
+		c->set_name (r->name ());
+		p->add_region (c, r->position ());
 	};
 
 	/* what was there before is a take too, unless it already is the comp of some */
@@ -288,19 +290,29 @@ poll (Editor& e)
 	was_recording = now;
 	if (settle && !now && !s->transport_rolling () && --settle == 0) {
 		std::shared_ptr<Region> last;
+		std::set<PBD::ID>       made;
 		for (auto const& b : before) {
 			if (std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (s->route_by_id (b.first))) {
 				const std::set<PBD::ID>& old = b.second;
+				/* Logic calls them like their track, not "Take6_Inst 1-4.1" */
 				t->playlist ()->foreach_region ([&] (std::shared_ptr<Region> r) {
 					if (!old.count (r->id ())) {
-						last = r;
+						r->set_name (t->name ());
 					}
 				});
 				fold (e, t, old);
+				t->playlist ()->foreach_region ([&] (std::shared_ptr<Region> r) {
+					if (!old.count (r->id ())) {
+						last = r;
+						made.insert (r->id ());
+					}
+				});
 			}
 		}
 		before.clear ();
-		e.logic_recorded (last);
+		e.logic_recorded (last, made);
+		/* the copy that Ardour made when the recording ended has no takes yet */
+		s->maybe_write_autosave ();
 	}
 }
 
@@ -328,6 +340,7 @@ TakeLanes::compute_bounding_box () const
 void
 TakeLanes::changed ()
 {
+	_used = parts ();
 	begin_change ();
 	set_bbox_dirty ();
 	end_change ();
@@ -400,7 +413,7 @@ TakeLanes::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 	cairo_t*          cr   = ctx->cobj ();
 	PublicEditor&     e    = _view.editor ();
 	const Tones       c    = tones ((Color) t->presentation_info ().color () | 0xff);
-	std::vector<Part> used = parts ();
+	std::vector<Part> used = _used;
 	auto              x_of = [&] (timepos_t const& p) { return self.x0 + e.sample_to_pixel (p.samples ()); };
 
 	cairo_save (cr);
@@ -510,7 +523,7 @@ TakeLanes::event (GdkEvent* ev)
 
 	/* an edge of a part that is in use */
 	auto edge_at = [&] (Part& found, bool& left) {
-		for (auto const& p : parts ()) {
+		for (auto const& p : _used) {
 			if (p.lane != lane) {
 				continue;
 			}
@@ -545,7 +558,7 @@ TakeLanes::event (GdkEvent* ev)
 				_to    = _from;
 				_fixed = left ? part.b : part.a;
 				if (!_region) {
-					_region = region_at (lane, left ? part.a : part.a);
+					_region = region_at (lane, part.a);
 				}
 			} else if (_region && Takes::quick_swipe) {
 				_grab = Swipe;
@@ -588,7 +601,7 @@ TakeLanes::event (GdkEvent* ev)
 				int        other = _lane;
 				if (!grows) {
 					/* the neighbour takes the place, there are no gaps */
-					for (auto const& p : parts ()) {
+					for (auto const& p : _used) {
 						if (p.lane != _lane && (_left ? p.b : p.a).distance (_from).abs () < reach) {
 							other = p.lane;
 						}
@@ -599,6 +612,7 @@ TakeLanes::event (GdkEvent* ev)
 				}
 			}
 			_region.reset ();
+			_view.poll ();
 			redraw ();
 			return true;
 		}

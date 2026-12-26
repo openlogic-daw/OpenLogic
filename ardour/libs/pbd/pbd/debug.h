@@ -30,11 +30,7 @@
 #include "pbd/timing.h"
 
 /* check for __PTW32_VERSION */
-#if defined (COMPILER_MSVC) && !defined (WAF_BUILD)
-#include <ardourext/pthread.h>
-#else
 #include <pthread.h>
-#endif
 
 namespace PBD {
 

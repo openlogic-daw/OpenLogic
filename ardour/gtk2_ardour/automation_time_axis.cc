@@ -1063,7 +1063,7 @@ AutomationTimeAxisView::logic_poll ()
 		y += (1. - _line->model_to_view_coord_y (_control->get_value ())) * (height - 2.5);
 	} else {
 		ControlPoint* p = _line->nth (_line->npoints () - 1);
-		x               = p->get_x ();
+		x               = p->get_x () + p->size () / 2; /* the point is what is grabbed there */
 		y += p->get_y ();
 	}
 	if (!_logic_flat) {

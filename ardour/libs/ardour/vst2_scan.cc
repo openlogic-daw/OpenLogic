@@ -26,21 +26,12 @@
 #include <glibmm/fileutils.h>
 #include <glibmm/miscutils.h>
 
-#ifdef COMPILER_MSVC
-#include <sys/utime.h>
-#include <io.h>
-#else
 #include <utime.h>
-#endif
 
-#ifdef PLATFORM_WINDOWS
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <stdint.h>
-#else
-#include <sys/utsname.h>
-#endif
 
 #include "pbd/basename.h"
 #include "pbd/error.h"
@@ -217,28 +208,6 @@ vstfx_parse_vst_state (ARDOUR::VST2Info& nfo, VSTState* vstfx, bool verbose)
 	nfo.n_midi_outputs = vstfx_midi_output (vstfx) ? 1 : 0;
 	nfo.is_instrument = (plugin->flags & effFlagsIsSynth) ? 1 : 0;
 
-#ifdef __APPLE__
-	if (nfo.has_editor) {
-		/* we only support Cocoa UIs (just like Reaper) */
-		nfo.has_editor = (plugin->dispatcher (plugin, effCanDo, 0, 0, const_cast<char*> ("hasCockosViewAsConfig"), 0.0f) & 0xffff0000) == 0xbeef0000;
-	}
-#endif
-
-#if 0
-	for (int i = 0; i < plugin->numParams; ++i) {
-		char name[VestigeMaxLabelLen];
-		char label[VestigeMaxLabelLen];
-
-		/* Not all plugins give parameters labels as well as names */
-		strcpy (name, "No Name");
-		strcpy (label, "No Label");
-
-		plugin->dispatcher (plugin, effGetParamName, i, 0, name, 0);
-		plugin->dispatcher (plugin, 6 /* effGetParamLabel */, i, 0, label, 0);
-
-		nfp.param[name] = label;
-	}
-#endif
 }
 
 static void
@@ -252,16 +221,6 @@ vst2_close (VSTState* vstfx, ARDOUR::PluginType type)
 #ifdef WINDOWS_VST_SUPPORT
 		case ARDOUR::Windows_VST:
 			fst_close (vstfx);
-			break;
-#endif
-#ifdef LXVST_SUPPORT
-		case ARDOUR::LXVST:
-			vstfx_close (vstfx);
-			break;
-#endif
-#ifdef MACVST_SUPPORT
-		case ARDOUR::MacVST:
-			mac_vst_close (vstfx);
 			break;
 #endif
 		default:
@@ -280,16 +239,6 @@ vst2_unload (VSTHandle* h, ARDOUR::PluginType type)
 			fst_unload (&h);
 			break;
 #endif
-#ifdef LXVST_SUPPORT
-		case ARDOUR::LXVST:
-			vstfx_unload (h);
-			break;
-#endif
-#ifdef MACVST_SUPPORT
-		case ARDOUR::MacVST:
-			mac_vst_unload (h);
-			break;
-#endif
 		default:
 			assert (0);
 			break;
@@ -304,16 +253,6 @@ vst2_load (const char* dllpath, ARDOUR::PluginType type)
 #ifdef WINDOWS_VST_SUPPORT
 		case ARDOUR::Windows_VST:
 			h = fst_load (dllpath);
-			break;
-#endif
-#ifdef LXVST_SUPPORT
-		case ARDOUR::LXVST:
-			h = vstfx_load (dllpath);
-			break;
-#endif
-#ifdef MACVST_SUPPORT
-		case ARDOUR::MacVST:
-			h = mac_vst_load (dllpath);
 			break;
 #endif
 		default:
@@ -333,16 +272,6 @@ vst2_instantiate (VSTHandle* h, ARDOUR::PluginType type)
 			s = fst_instantiate (h, simple_master_callback, 0);
 			break;
 #endif
-#ifdef LXVST_SUPPORT
-		case ARDOUR::LXVST:
-			s = vstfx_instantiate (h, simple_master_callback, 0);
-			break;
-#endif
-#ifdef MACVST_SUPPORT
-		case ARDOUR::MacVST:
-			s = mac_vst_instantiate (h, simple_master_callback, 0);
-			break;
-#endif
 		default:
 			assert (0);
 			break;
@@ -350,7 +279,6 @@ vst2_instantiate (VSTHandle* h, ARDOUR::PluginType type)
 	return s;
 }
 
-#ifdef PLATFORM_WINDOWS
 static std::string
 dll_info (std::string path)
 {
@@ -412,7 +340,6 @@ errorout:
 	close (fd);
 	return rv;
 }
-#endif
 
 std::string
 ARDOUR::vst2_id_to_str (int32_t id)
@@ -431,21 +358,11 @@ ARDOUR::vst2_id_to_str (int32_t id)
 std::string
 ARDOUR::vst2_arch ()
 {
-#ifndef PLATFORM_WINDOWS
-	struct utsname utb;
-	if (uname (&utb) >= 0) {
-		return utb.machine;
-	}
-#endif
 
 #if ( defined(__x86_64__) || defined(_M_X64) )
 	return "x86_64";
 #elif defined __i386__  || defined _M_IX86
 	return "i386";
-#elif defined __ppc__ && defined  __LP64__
-	return "ppc64";
-#elif defined __ppc__
-	return "ppc";
 #elif defined  __aarch64__
 	return "aarch64";
 #elif defined  __arm__ && defined __ARM_NEON
@@ -672,11 +589,9 @@ ARDOUR::vst2_scan_and_cache (std::string const& path, ARDOUR::PluginType type, s
 	root->set_property ("binary", path);
 	root->set_property ("arch", vst2_arch ());
 
-#ifdef PLATFORM_WINDOWS
 	if (type == ARDOUR::Windows_VST) {
 		PBD::info << "File type: " << dll_info (path) << endmsg;
 	}
-#endif
 
 	try {
 		std::vector<VST2Info> nfo;

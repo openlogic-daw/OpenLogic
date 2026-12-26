@@ -121,17 +121,6 @@ LTCFileReader::LTCFileReader (std::string path, double expected_fps, LTC_TV_STAN
 
 	_apv = _info.samplerate / _expected_fps;
 
-#if 0 // TODO allow to auto-detect
-	if (expected_fps == 25.0) {
-		_ltc_tv_standard = LTC_TV_625_50;
-	}
-	else if (expected_fps == 30.0) {
-		_ltc_tv_standard = LTC_TV_525_60;
-	}
-	else {
-		_ltc_tv_standard = LTC_TV_FILM_24;
-	}
-#endif
 	_reader = new LTCReader (rintf (_apv), _ltc_tv_standard);
 }
 
@@ -149,11 +138,7 @@ LTCFileReader::open ()
 		return 0;
 	}
 
-#ifdef PLATFORM_WINDOWS
 	int fd = g_open (_path.c_str (), O_RDONLY, 0444);
-#else
-	int fd = ::open (_path.c_str (), O_RDONLY, 0444);
-#endif
 	if (fd == -1) {
 		error << string_compose (_("LTCFileReader: cannot open file \"%1\""), _path) << endmsg;
 		return -1;

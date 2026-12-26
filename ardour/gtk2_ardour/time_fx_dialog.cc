@@ -404,12 +404,6 @@ TimeFXDialog::options_changed ()
 	antialias_button.hide ();
 
 	switch (mode) {
-#ifdef HAVE_SOUNDTOUCH
-		case 8:
-			quick_button.show ();
-			antialias_button.show ();
-			break;
-#endif
 		case 7:
 			break;
 		default:

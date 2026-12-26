@@ -80,10 +80,6 @@ protected:
 	/* route UI */
 	void set_button_names ();
 	void check_rec_enable_sensitivity ();
-#if 0
-	void route_rec_enable_changed ();
-	void blink_rec_display (bool onoff);
-#endif
 
 private:
 	void init ();

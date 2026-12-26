@@ -32,10 +32,8 @@
 #include <iostream>
 #include <string>
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
 #include <dbghelp.h>
-#endif
 
 void
 PBD::trace_twb ()
@@ -77,7 +75,7 @@ PBD::stacktrace (std::ostream& out, int levels, size_t start)
 	}
 }
 
-#elif defined PLATFORM_WINDOWS
+#else
 
 #if !defined CaptureStackBackTrace
 #define CaptureStackBackTrace RtlCaptureStackBackTrace
@@ -120,14 +118,6 @@ PBD::stacktrace (std::ostream& out, int levels, size_t start)
 	out.flush ();
 
 	free (symbol);
-}
-
-#else
-
-void
-PBD::stacktrace (std::ostream& out, int, size_t)
-{
-	out << "stack tracing is not enabled on this platform" << std::endl;
 }
 
 #endif

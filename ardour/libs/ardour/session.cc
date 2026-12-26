@@ -1815,12 +1815,6 @@ Session::punch_is_possible () const
 bool
 Session::loop_is_possible () const
 {
-#if 0 /* maybe prevent looping even when not rolling ? */
-	if (get_record_enabled () && punch_active ()) {
-			return false;
-		}
-	}
-#endif
 	return _punch_or_loop.load () != OnlyPunch;
 }
 
@@ -2415,28 +2409,6 @@ Session::audible_sample (bool* latent_locate) const
 	if (!transport_rolling()) {
 		return ret;
 	}
-
-#if 0 // TODO looping
-	if (_transport_fsm->transport_speed() > 0.0f) {
-		if (play_loop && have_looped) {
-			/* the play-position wrapped at the loop-point
-			 * ardour is already playing the beginning of the loop,
-			 * but due to playback latency, the "audible frame"
-			 * is still at the end of the loop.
-			 */
-			Location *location = _locations->auto_loop_location();
-			sampleoffset_t lo = location->start() - ret;
-			if (lo > 0) {
-				ret = location->end () - lo;
-				if (latent_locate) {
-					*latent_locate = true;
-				}
-			}
-		}
-	} else if (_transport_fsm->transport_speed() < 0.0f) {
-		/* XXX wot? no backward looping? */
-	}
-#endif
 
 	return std::max ((samplepos_t)0, ret);
 }

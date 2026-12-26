@@ -38,11 +38,7 @@
 #include "pbd/gstdio_compat.h"
 #include "pbd/progress.h"
 
-#ifdef COMPILER_MSVC
-#include <sys/utime.h>
-#else
 #include <utime.h>
-#endif
 
 #include <glibmm/convert.h>
 #include <glibmm/fileutils.h>
@@ -252,11 +248,7 @@ SndFileSource::SndFileSource (Session& s, const AudioFileSource& other, const st
 
 	/* flac is either read or write -- never both,
 	 * so we need to special-case ::open () */
-#ifdef PLATFORM_WINDOWS
 	int fd = g_open (_path.c_str(), O_CREAT | O_RDWR, 0644);
-#else
-	int fd = ::open (_path.c_str(), O_CREAT | O_RDWR, 0644);
-#endif
 	if (fd == -1) {
 		throw failed_constructor();
 	}
@@ -266,21 +258,6 @@ SndFileSource::SndFileSource (Session& s, const AudioFileSource& other, const st
 	if (_sndfile == 0) {
 		throw failed_constructor();
 	}
-
-#if 0
-	/* setting flac compression quality above the default does not produce a significant size
-	 * improvement (not for large raw recordings anyway, the_CLA tests 2017-10-02, >> 250MB files,
-	 * ~1% smaller), but does have a significant encoding speed penalty.
-	 *
-	 * We still may expose this as option someday though, perhaps for opposite reason: "fast encoding"
-	 */
-	double flac_quality = 1; // libsndfile uses range 0..1 (mapped to flac 0..8), default is (5/8)
-	if (sf_command (_sndfile, SFC_SET_COMPRESSION_LEVEL, &flac_quality, sizeof (double)) != SF_TRUE) {
-		char errbuf[256];
-		sf_error_str (_sndfile, errbuf, sizeof (errbuf) - 1);
-		error << string_compose (_("Cannot set flac compression level: %1"), errbuf) << endmsg;
-	}
-#endif
 
 	Sample buf[8192];
 	samplecnt_t off = 0;
@@ -367,11 +344,7 @@ SndFileSource::open ()
 // because g_open will expand to "open" on non-POSIX systems and needs the
 // global namespace qualifier. The problem is since since C99 ::g_open will
 // apparently expand to ":: open"
-#ifdef PLATFORM_WINDOWS
 	int fd = g_open (_path.c_str(), writable() ? O_CREAT | O_RDWR : O_RDONLY, writable() ? 0644 : 0444);
-#else
-	int fd = ::open (_path.c_str(), writable() ? O_CREAT | O_RDWR : O_RDONLY, writable() ? 0644 : 0444);
-#endif
 
 	if (fd == -1) {
 		error << string_compose (
@@ -392,9 +365,7 @@ SndFileSource::open ()
 	}
 
 	if (_channel >= _info.channels) {
-#ifndef HAVE_COREAUDIO
 		error << string_compose(_("SndFileSource: file only contains %1 channels; %2 is invalid as a channel number"), _info.channels, _channel) << endmsg;
-#endif
 		sf_close (_sndfile);
 		_sndfile = 0;
 		return -1;
@@ -778,11 +749,7 @@ SndFileSource::get_soundfile_info (const string& path, SoundFileInfo& info, stri
 		return false;
 	}
 
-#ifdef PLATFORM_WINDOWS
 	int fd = g_open (path.c_str(), O_RDONLY, 0444);
-#else
-	int fd = ::open (path.c_str(), O_RDONLY, 0444);
-#endif
 
 	if (fd == -1) {
 		error << string_compose ( _("SndFileSource: cannot open file \"%1\" for reading"), path)

@@ -60,11 +60,13 @@ private:
 	void             cell_menu (Row const&, int col, GdkEventButton*);
 	void             quantize_menu ();
 	void             poll ();
+	void             turn ();
 	ARDOUR::TriggerPtr trigger (Row const&, int col) const;
 
 	Editor&                                    _editor;
 	double                                     _sx;
 	Elastic                                    _end;
+	size_t                                     _state;
 	Part                                       _hover;
 	int                                        _hover_row, _hover_col;
 	int                                        _q;
@@ -72,7 +74,7 @@ private:
 	std::map<PBD::ID, std::vector<float> >     _rings;
 	ARDOUR::TriggerPtr                         _held;
 	std::unique_ptr<Gtk::Menu>                 _menu;
-	sigc::connection                           _timer;
+	sigc::connection                           _timer, _turn_timer;
 };
 
 } // namespace Logic

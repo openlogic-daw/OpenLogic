@@ -279,11 +279,9 @@ VideoMonitor::parse_output (std::string d, size_t /*s*/)
 		line = d.substr(start,end-start);
 		start=end+1;
 		if (line.length() <4 || line.at(0)!='@') continue;
-#if 1 /* DEBUG */
 		if (debug_enable) {
 			printf("xjadeo: '%s'\n", line.c_str());
 		}
-#endif
 		int status = atoi(line.substr(1,3));
 		switch(status / 100) {
 			case 4: /* errors */
@@ -345,9 +343,6 @@ VideoMonitor::parse_output (std::string d, size_t /*s*/)
 				if (equalsign != std::string::npos) {
 					std::string key = line.substr(5, equalsign - 5);
 					std::string value = line.substr(equalsign + 1);
-#if 0 /* DEBUG */
-					std::cout << "parsed: " << key << " => " << value << std::endl;
-#endif
 					if       (key ==  "windowpos") {
 						knownstate |= 16;
 						if (xjadeo_settings["window xy"] != value) {
@@ -539,9 +534,6 @@ VideoMonitor::manual_seek (samplepos_t when, bool /*force*/, ARDOUR::sampleoffse
 	if (video_frame == manually_seeked_frame) { return; }
 	manually_seeked_frame = video_frame;
 
-#if 0 /* DEBUG */
-	std::cout <<"seek: " << video_frame << std::endl;
-#endif
 	std::ostringstream osstream; osstream << video_frame;
 	process->write_to_stdin("seek " + osstream.str() + "\n");
 

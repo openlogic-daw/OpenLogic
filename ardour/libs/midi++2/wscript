@@ -25,11 +25,9 @@ libmidi_sources = [
 ]
 
 def options(opt):
-    opt.add_option('--test', action='store_true', default=False, dest='build_tests',
-                    help="Build unit tests")
+    pass
 
 def configure(conf):
-    autowaf.check_pkg(conf, 'cppunit', uselib_store='CPPUNIT', atleast_version='1.12.0', mandatory=False)
     autowaf.check_pkg(conf, 'libxml-2.0', uselib_store='XML')
     autowaf.check_pkg(conf, 'sigc++-2.0', uselib_store='SIGCPP', atleast_version='2.0')
 
@@ -52,17 +50,3 @@ def build(bld):
     obj.use          = 'libpbd libevoral libtemporal'
     obj.vnum         = LIBMIDIPP_LIB_VERSION
     obj.install_path = bld.env['LIBDIR']
-
-    if bld.env['BUILD_TESTS'] and bld.is_defined('HAVE_CPPUNIT'):
-        # Unit tests
-        obj              = bld(features = 'cxx cxxprogram')
-        obj.source       = '''
-                test/MidnamTest.cpp
-                test/testrunner.cpp
-        '''
-        obj.includes     = ['.', './src']
-        obj.use          = 'libmidipp'
-        obj.uselib       = 'GLIBMM SIGCPP XML OSX CPPUNIT'
-        obj.target       = 'run-tests'
-        obj.name         = 'libmidipp-tests'
-        obj.install_path = ''

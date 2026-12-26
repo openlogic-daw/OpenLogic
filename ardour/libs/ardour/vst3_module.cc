@@ -20,15 +20,8 @@
 #  define nullptr 0
 #endif
 
-#ifdef __APPLE__
-#include <Carbon/Carbon.h>
-#undef nil
-#elif defined PLATFORM_WINDOWS
 #include <windows.h>
 #include <glibmm.h>
-#else
-#include <dlfcn.h>
-#endif
 
 #include <glibmm/miscutils.h>
 
@@ -50,80 +43,6 @@
 
 using namespace PBD;
 using namespace ARDOUR;
-
-#ifdef __APPLE__
-
-class VST3MacModule : public VST3PluginModule
-{
-public:
-	VST3MacModule (std::string const& path)
-	{
-#ifndef NDEBUG
-		_path = path;
-#endif
-		CFURLRef url = CFURLCreateFromFileSystemRepresentation (0, (const UInt8*)path.c_str (), (CFIndex)path.length (), true);
-		if (url) {
-			_bundle = CFBundleCreate (kCFAllocatorDefault, url);
-			CFRelease (url);
-		}
-
-		if (!_bundle) {
-			throw failed_constructor ();
-		}
-
-		if (!CFBundleLoadExecutable (_bundle)) {
-			CFRelease (_bundle);
-			_bundle = 0;
-			throw failed_constructor ();
-		}
-
-		if (!init ()) {
-			CFRelease (_bundle);
-			_bundle = 0;
-			throw failed_constructor ();
-		}
-	}
-
-	~VST3MacModule ()
-	{
-		release_factory ();
-		if (_bundle) {
-			exit ();
-			CFRelease (_bundle);
-		}
-	}
-
-	void* fn_ptr (const char* name) const
-	{
-		CFStringRef str = CFStringCreateWithCString (NULL, name, kCFStringEncodingUTF8);
-		void*       fn  = CFBundleGetFunctionPointerForName (_bundle, str);
-		if (str) {
-			CFRelease (str);
-		}
-		return fn;
-	}
-
-private:
-	bool init ()
-	{
-		typedef bool (*init_fn_t) (CFBundleRef);
-		init_fn_t fn = (init_fn_t)fn_ptr ("bundleEntry");
-		DEBUG_TRACE (DEBUG::VST3Config, string_compose ("Calling bundleEntry for '%1' @%2\n", _path, (void*)fn));
-		return (fn && fn (_bundle));
-	}
-
-	bool exit ()
-	{
-		typedef bool (*exit_fn_t) ();
-		exit_fn_t fn = (exit_fn_t)fn_ptr ("bundleExit");
-		DEBUG_TRACE (DEBUG::VST3Config, string_compose ("Calling bundleExit for '%1' @%2\n", _path, (void*) fn));
-		return (fn && fn ());
-	}
-
-	CFBundleRef _bundle;
-};
-
-#elif defined PLATFORM_WINDOWS
 
 class VST3WindowsModule : public VST3PluginModule
 {
@@ -185,74 +104,6 @@ private:
 	HMODULE _handle;
 };
 
-#else
-
-class VST3LinuxModule : public VST3PluginModule
-{
-public:
-	VST3LinuxModule (std::string const& path)
-	{
-#ifndef NDEBUG
-		_path = path;
-#endif
-		if ((_dll = dlopen (path.c_str (), RTLD_LOCAL | RTLD_LAZY)) == 0) {
-			PBD::error << string_compose (_("Could not load VST3 plugin '%1': %2"), path, dlerror ()) << endmsg;
-			throw failed_constructor ();
-		}
-
-		void* m_entry = dlsym (_dll, "ModuleEntry");
-		void* m_exit  = dlsym (_dll, "ModuleExit");
-
-		if (!m_entry || !m_exit) {
-			PBD::error << string_compose (_("Invalid VST3 plugin: '%1'"), path) << endmsg;
-			dlclose (_dll);
-			_dll = 0;
-			throw failed_constructor ();
-		}
-
-		if (!init ()) {
-			dlclose (_dll);
-			_dll = 0;
-			throw failed_constructor ();
-		}
-	}
-
-	~VST3LinuxModule ()
-	{
-		release_factory ();
-		if (_dll) {
-			exit ();
-			dlclose (_dll);
-		}
-	}
-
-	void* fn_ptr (const char* name) const
-	{
-		return dlsym (_dll, name);
-	}
-
-private:
-	bool init ()
-	{
-		typedef bool (*init_fn_t) (void*);
-		init_fn_t fn = (init_fn_t)fn_ptr ("ModuleEntry");
-		DEBUG_TRACE (DEBUG::VST3Config, string_compose ("Calling ModuleEntry for '%1' @%2\n", _path, (void*)fn));
-		return (fn && fn (_dll));
-	}
-
-	bool exit ()
-	{
-		typedef bool (*exit_fn_t) ();
-		exit_fn_t fn = (exit_fn_t)fn_ptr ("ModuleExit");
-		DEBUG_TRACE (DEBUG::VST3Config, string_compose ("Calling ModuleExit for '%1' @%2\n", _path, (void*)fn));
-		return (fn && fn ());
-	}
-
-	void* _dll;
-};
-
-#endif
-
 Steinberg::IPluginFactory*
 VST3PluginModule::factory ()
 {
@@ -277,11 +128,5 @@ VST3PluginModule::release_factory ()
 std::shared_ptr<VST3PluginModule>
 VST3PluginModule::load (std::string const& path)
 {
-#ifdef __APPLE__
-	return std::shared_ptr<VST3PluginModule> (new VST3MacModule (path));
-#elif defined PLATFORM_WINDOWS
 	return std::shared_ptr<VST3PluginModule> (new VST3WindowsModule (path));
-#else
-	return std::shared_ptr<VST3PluginModule> (new VST3LinuxModule (path));
-#endif
 }

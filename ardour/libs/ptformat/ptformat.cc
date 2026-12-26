@@ -41,10 +41,6 @@
 #define MAX_CONTENT_TYPE	0x3000
 #define MAX_CHANNELS_PER_TRACK	8
 
-#if 0
-#define DEBUG
-#endif
-
 #ifdef DEBUG
 #define verbose_printf(...) printf("XXX PTFORMAT XXX: " __VA_ARGS__)
 #else

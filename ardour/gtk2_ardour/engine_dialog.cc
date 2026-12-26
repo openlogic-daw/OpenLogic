@@ -132,12 +132,10 @@ EngineControl::EngineControl ()
 	int            row;
 
 	if (!UIConfiguration::instance().get_allow_to_resize_init_dialog ()) {
-#ifndef __APPLE__
 		// For some reason this allow correct exposure of the dialog,
 		// noticed by adding debug prints.
 		// Note that also allowing resize, does not help. it's a mystery.
 		printf ("\n");
-#endif
 		set_resizable (false);
 	}
 	set_name (X_("AudioMIDISetup"));
@@ -2836,15 +2834,10 @@ EngineControl::on_monitor_expand ()
 		lbl_monitor_model.show ();
 		monitor_model_combo.show ();
 	} else {
-#if 1 // always keep expanded
 		/* This helps overall layout. The text "Record monitoring handled by:"
 		 * is the longest label. Hiding it changes the layout significantly.
 		 */
 		monitor_expander.set_expanded (true);
-#else
-		lbl_monitor_model.hide ();
-		monitor_model_combo.hide ();
-#endif
 	}
 }
 

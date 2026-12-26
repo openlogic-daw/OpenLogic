@@ -56,11 +56,6 @@
 
 // if these headers come before sigc++ is included
 // the parser throws ObjC++ errors. (nil is a keyword)
-#ifdef HAVE_COREAUDIO
-#include "ardour/coreaudiosource.h"
-#include <AudioToolbox/ExtendedAudioFile.h>
-#include <AudioToolbox/AudioFormat.h>
-#endif // HAVE_COREAUDIO
 
 #include "pbd/i18n.h"
 
@@ -200,12 +195,6 @@ AudioFileSource::get_soundfile_info (const string& path, SoundFileInfo& _info, s
 		return true;
 	}
 
-#ifdef HAVE_COREAUDIO
-	if (CoreAudioSource::get_soundfile_info (path, _info, error_msg) == 0) {
-		return true;
-	}
-#endif // HAVE_COREAUDIO
-
 	if (Mp3FileSource::get_soundfile_info (path, _info, error_msg) == 0) {
 		return true;
 	}
@@ -337,17 +326,6 @@ AudioFileSource::safe_audio_file_extension(const string& file)
 		/* minimp3 can read mp2, mp3 */
 		".mp2", ".MP2",
 		".mp3", ".MP3",
-#ifdef HAVE_COREAUDIO
-		".aac", ".AAC",
-		".adts", ".ADTS",
-		".ac3", ".AC3",
-		".amr", ".AMR",
-		".mpa", ".MPA",
-		".mpeg", ".MPEG",
-		".mp1", ".MP1",
-		".mp4", ".MP4",
-		".sd2", ".SD2", // libsndfile supports sd2 also, but the resource fork is required to open.
-#endif // HAVE_COREAUDIO
 	};
 
 	for (size_t n = 0; n < sizeof(suffixes)/sizeof(suffixes[0]); ++n) {

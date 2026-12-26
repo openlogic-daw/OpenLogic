@@ -56,11 +56,6 @@ using namespace VideoUtils;
 #define MIN(a,b) ( (a) < (b) ? (a) : (b) )
 #endif
 
-#ifdef COMPILER_MSVC
-#include <io.h>
-#define R_OK 4
-#endif
-
 AddVideoDialog::AddVideoDialog (Session* s)
 	: ArdourDialog (_("Set Video Track"))
 	, seek_slider (0,1000,1)
@@ -120,10 +115,6 @@ AddVideoDialog::AddVideoDialog (Session* s)
 	/* file chooser */
 	chooser.set_border_width (4);
 	Gtkmm2ext::add_volume_shortcuts (chooser);
-#ifdef __APPLE__
-	/* some broken redraw behaviour - this is a bandaid */
-	chooser.signal_selection_changed().connect (mem_fun (chooser, &Widget::queue_draw));
-#endif
 	chooser.set_current_folder (dstdir);
 
 	Gtk::FileFilter video_filter;
@@ -204,10 +195,6 @@ AddVideoDialog::AddVideoDialog (Session* s)
 
 	/* xjadeo checkbox */
 	if (ARDOUR_UI::instance()->video_timeline->found_xjadeo()
-#ifndef PLATFORM_WINDOWS
-			/* TODO xjadeo setup w/ xjremote */
-			&& video_get_docroot(Config).size() > 0
-#endif
 		 ) {
 		xjadeo_checkbox.set_active(true);  /* set in ardour_ui.cpp ?! */
 	} else {
@@ -338,11 +325,7 @@ AddVideoDialog::file_name (bool &local_file)
 
 		/* check if video server is running locally */
 		if (
-#ifdef PLATFORM_WINDOWS
 				(video_get_docroot(Config).size() > 0 || !show_advanced)
-#else
-				video_get_docroot(Config).size() > 0
-#endif
 				&&
 				(0 == video_server_url.compare (0, 16, "http://127.0.0.1") || 0 == video_server_url.compare (0, 16, "http://localhost"))
 		   )
@@ -352,10 +335,8 @@ AddVideoDialog::file_name (bool &local_file)
 			CURL *curl;
 			curl = curl_easy_init();
 			char *ue = curl_easy_unescape(curl, uri.c_str(), uri.length(), &plen);
-#ifdef PLATFORM_WINDOWS
 			char *tmp;
 			while ((tmp = strchr(ue, '/'))) *tmp = '\\';
-#endif
 			std::string path = video_get_docroot(Config) + ue;
 			if (!::access(path.c_str(), R_OK)) {
 				uri = path;
@@ -471,13 +452,6 @@ AddVideoDialog::harvid_list_view_activated (const Gtk::TreeModel::Path& path, Gt
 	if (!iter) return;
 	std::string type = (*iter)[harvid_list_columns.id];
 	std::string url = (*iter)[harvid_list_columns.uri];
-
-#if 0
-	printf ("A: %s %s %s\n",
-			((std::string)((*iter)[harvid_list_columns.id])).c_str(),
-			((std::string)((*iter)[harvid_list_columns.uri])).c_str(),
-			((std::string)((*iter)[harvid_list_columns.filename])).c_str());
-#endif
 
 	if (type == Gtk::Stock::DIRECTORY.id) {
 		harvid_request(url.c_str());

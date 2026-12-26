@@ -546,9 +546,6 @@ ExportVideoDialog::launch_export ()
 		}
 
 		sampleoffset_t av_offset = ARDOUR_UI::instance ()->video_timeline->get_offset ();
-#if 0 /* DEBUG */
-		printf("audio-range -- AV offset: %lld\n", av_offset);
-#endif
 		if (av_offset > 0) {
 			start = av_offset;
 		}
@@ -561,9 +558,6 @@ ExportVideoDialog::launch_export ()
 		start = _session->current_start_sample ();
 		end   = _session->current_end_sample ();
 	}
-#if 0 /* DEBUG */
-	printf("audio export-range %lld -> %lld\n", start, end);
-#endif
 
 	const sampleoffset_t vstart = ARDOUR_UI::instance ()->video_timeline->get_offset ();
 	const sampleoffset_t vend   = vstart + ARDOUR_UI::instance ()->video_timeline->get_duration ();
@@ -722,11 +716,6 @@ ExportVideoDialog::encode_video ()
 			snend = _export_range.end_sample ();
 		}
 
-#if 0 /* DEBUG */
-		printf("AV offset: %lld Vid-len: %lld Vid-end: %lld || start:%lld || end:%lld\n",
-				av_offset, vid_duration, av_offset+vid_duration, start, snend); // XXX
-#endif
-
 		if (av_offset > start && av_offset + vid_duration < snend) {
 			_transcoder->set_leadinout ((av_offset - start) / (double)_session->nominal_sample_rate (),
 			                            (snend - (av_offset + vid_duration)) / (double)_session->nominal_sample_rate ());
@@ -736,12 +725,6 @@ ExportVideoDialog::encode_video ()
 			_transcoder->set_leadinout (0, (snend - (av_offset + vid_duration)) / (double)_session->nominal_sample_rate ());
 			_transcoder->set_avoffset ((av_offset - start) / (double)_session->nominal_sample_rate ());
 		}
-#if 0
-		else if (start > av_offset) {
-			std::ostringstream osstream; osstream << ((start - av_offset) / (double)_session->nominal_sample_rate());
-			ffs["-ss"] = osstream.str();
-		}
-#endif
 		else {
 			_transcoder->set_avoffset ((av_offset - start) / (double)_session->nominal_sample_rate ());
 		}

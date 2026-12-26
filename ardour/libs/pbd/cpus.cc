@@ -23,30 +23,13 @@
 
 #include <stdlib.h>
 
-#ifdef __linux__
-#include <unistd.h>
-#elif defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
-#include <stddef.h>
-#include <sys/types.h>
-#include <sys/sysctl.h>
-#elif defined(PLATFORM_WINDOWS)
 #include <windows.h>
-#endif
 
 #include "pbd/cpus.h"
-
-#if defined(COMPILER_MSVC) && !defined(__PTW32_VERSION)
-#ifndef WAF_BUILD
-#include <ardourext/pthread.h>  // Gets us '__PTW32_VERSION'
-#else
-#include <pthread.h>
-#endif
-#endif
 
 int32_t
 PBD::max_mmcss_threads_per_process ()
 {
-#ifdef PLATFORM_WINDOWS
 	DWORD dwType = REG_DWORD;
 	DWORD dwSize = 4;
 	int32_t rv   = 32;
@@ -59,9 +42,6 @@ PBD::max_mmcss_threads_per_process ()
 		}
 	}
 	return 32;
-#else
-	return INT32_MAX;
-#endif
 }
 
 uint32_t
@@ -75,26 +55,12 @@ PBD::hardware_concurrency()
 	}
 #if defined(__PTW32_VERSION) || defined(__hpux)
 	return pthread_num_processors_np();
-#elif defined(__APPLE__)
-	int count;
-	size_t size=sizeof(count);
-# ifdef MIXBUS
-	return sysctlbyname ("hw.logicalcpu", &count, &size, NULL, 0) ? 1 : count;
-# else
-	return sysctlbyname ("hw.physicalcpu", &count, &size, NULL, 0) ? 1 :count;
-# endif
-#elif defined(__FreeBSD__)
-	int count;
-	size_t size=sizeof(count);
-	return sysctlbyname ("hw.ncpu", &count, &size, NULL, 0) ? 1 : count;
 #elif defined(HAVE_UNISTD_H) && defined(_SC_NPROCESSORS_ONLN)
 	int const count = sysconf (_SC_NPROCESSORS_ONLN);
 	return count > 1 ? count : 1;
-#elif defined(PLATFORM_WINDOWS)
+#else
 	SYSTEM_INFO sys_info;
 	GetSystemInfo (&sys_info);
 	return sys_info.dwNumberOfProcessors;
-#else
-	return 1;
 #endif
 }

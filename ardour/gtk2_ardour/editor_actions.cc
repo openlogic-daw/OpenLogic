@@ -231,6 +231,25 @@ Editor::register_actions ()
 	reg_sens (editor_actions, "logic-notes", _("Show/Hide Note Pad"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_side), 1));
 	reg_sens (editor_actions, "logic-files", _("Show/Hide Project Files"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_side), 2));
 	reg_sens (editor_actions, "logic-marker-list", _("Open Marker List"), sigc::mem_fun (*this, &Editor::logic_marker_list));
+	reg_sens (editor_actions, "logic-flex", _("Show/Hide Flex"), sigc::mem_fun (*this, &Editor::logic_flex));
+	reg_sens (editor_actions, "logic-piano-roll", _("Show/Hide Piano Roll"), sigc::mem_fun (*this, &Editor::logic_piano_roll));
+	reg_sens (editor_actions, "logic-repeat-section", _("Repeat Section Between Locators"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_section), CopyPasteSection));
+	reg_sens (editor_actions, "logic-cut-section", _("Cut Section Between Locators"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_section), DeleteSection));
+	reg_sens (editor_actions, "logic-insert-silence", _("Insert Silence Between Locators"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_section), InsertSection));
+	reg_sens (editor_actions, "logic-invert", _("Invert Selection"), sigc::mem_fun (*this, &Editor::logic_invert));
+	reg_sens (editor_actions, "logic-same-position", _("Select Equal Subpositions"), sigc::mem_fun (*this, &Editor::logic_select_same_position));
+	reg_sens (editor_actions, "logic-select-muted", _("Select Muted Regions"), [this] () { logic_select ([] (std::shared_ptr<Region> r) { return r->muted (); }, _("select muted regions")); });
+	reg_sens (editor_actions, "logic-mute-regions", _("Mute Regions On/Off"), sigc::mem_fun (*this, &Editor::logic_mute));
+	reg_sens (editor_actions, "logic-join", _("Join Regions Per Track"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_join), false));
+	reg_sens (editor_actions, "logic-join-tracks", _("Join Regions Across Tracks"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_join), true));
+	reg_sens (editor_actions, "logic-remove-silence", _("Remove Silence from Audio Region…"), sigc::mem_fun (*this, &Editor::logic_remove_silence));
+	reg_sens (editor_actions, "logic-capture", _("Capture as Recording"), sigc::mem_fun (*this, &Editor::logic_capture));
+	reg_sens (editor_actions, "logic-audio-to-midi", _("Create MIDI Track from Audio Region"), sigc::mem_fun (*this, &Editor::logic_audio_to_midi));
+	reg_sens (editor_actions, "logic-to-sampler", _("Convert to New Sampler Track"), sigc::mem_fun (*this, &Editor::logic_to_sampler));
+	reg_sens (editor_actions, "logic-project-settings", _("Project Settings…"), [this] () { Logic::project_settings (*this); });
+	for (int n = 1; n <= 9; ++n) {
+		reg_sens (editor_actions, string_compose ("logic-screenset-%1", n).c_str (), string_compose (_("Screenset %1"), n).c_str (), sigc::bind (sigc::ptr_fun (&Logic::Menus::screenset), n));
+	}
 	reg_sens (editor_actions, "logic-track-color", _("Assign Track Color"), sigc::mem_fun (*this, &Editor::logic_track_color));
 
 	reg_sens (editor_actions, "playhead-to-next-region-boundary", _("Playhead to Next Region Boundary"), sigc::bind (sigc::mem_fun(*this, &Editor::cursor_to_next_region_boundary), true));

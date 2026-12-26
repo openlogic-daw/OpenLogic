@@ -24,7 +24,6 @@
 #include <stdio.h>
 
 #include "pbd/compose.h"
-#include "pbd/debug_rt_alloc.h"
 #include "pbd/pthread_utils.h"
 
 #include "temporal/superclock.h"
@@ -47,18 +46,6 @@ using namespace ARDOUR;
 using namespace PBD;
 using namespace std;
 
-#ifdef DEBUG_RT_ALLOC
-static Graph* graph = 0;
-
-extern "C" {
-
-int
-alloc_allowed ()
-{
-	return !graph->in_process_thread ();
-}
-}
-#endif
 
 Graph::Graph (Session& session)
 	: SessionHandleRef (session)
@@ -83,10 +70,6 @@ Graph::Graph (Session& session)
 
 	reset_thread_list ();
 
-#ifdef DEBUG_RT_ALLOC
-	graph             = this;
-	pbd_alloc_allowed = &::alloc_allowed;
-#endif
 }
 
 void
@@ -366,9 +349,7 @@ Graph::helper_thread ()
 		PBD::notify_event_loops_about_thread_creation (pthread_self (), name, 64);
 	}
 
-	suspend_rt_malloc_checks ();
 	ProcessThread* pt = new ProcessThread ();
-	resume_rt_malloc_checks ();
 
 	pt->get_buffers ();
 
@@ -386,7 +367,6 @@ Graph::main_thread ()
 {
 	/* first time setup */
 
-	suspend_rt_malloc_checks ();
 	ProcessThread* pt = new ProcessThread ();
 
 	/* This is needed for ARDOUR::Session requests called from rt-processors
@@ -398,7 +378,6 @@ Graph::main_thread ()
 		SessionEvent::create_per_thread_pool (name, 64);
 		PBD::notify_event_loops_about_thread_creation (pthread_self (), name, 64);
 	}
-	resume_rt_malloc_checks ();
 
 	pt->get_buffers ();
 

@@ -256,13 +256,8 @@ void
 TrackRecordAxis::set_button_names ()
 {
 	mute_button->set_text (S_("Mute|M"));
-#if 0
-	monitor_input_button->set_text (S_("MonitorInput|I"));
-	monitor_disk_button->set_text (S_("MonitorDisk|D"));
-#else
 	monitor_input_button->set_text (S_("Monitor|In"));
 	monitor_disk_button->set_text (S_("Monitor|Disk"));
-#endif
 
 	/* Solo/Listen is N/A */
 }
@@ -305,13 +300,6 @@ void
 TrackRecordAxis::parameter_changed (std::string const& p)
 {
 	if (p == "editor-stereo-only-meters") {
-#if 0
-		if (UIConfiguration::instance ().get_editor_stereo_only_meters ()) {
-			_level_meter->set_max_audio_meter_count (2);
-		} else {
-			_level_meter->set_max_audio_meter_count (0);
-		}
-#endif
 	} else if (p == "time-axis-name-ellipsize-mode") {
 		set_name_ellipsize_mode ();
 	}

@@ -55,9 +55,6 @@ FittedCanvasWidget::FittedCanvasWidget (float w, float h, bool follow_scale)
 	 * they are in-between 2 meters that got invalidated (for example)
 	 */
 	//	set_single_exposure(false);
-#ifdef __APPLE__
-	//	use_intermediate_surface (false);
-#endif
 }
 
 void

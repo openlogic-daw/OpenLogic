@@ -40,6 +40,15 @@ unsigned int fps_interval ();
 
 sigc::connection fps_connect(const sigc::slot<void>& slot);
 
+/** OpenLogic: once for each frame of the monitor (60, 144... per second), for
+ * what moves on the screen. It has to be cheap when nothing changes, and what
+ * it moves has to depend on the time that has passed, not on the calls. */
+sigc::connection smooth_connect(const sigc::slot<void>& slot);
+
+/** Waits until the system has put on the screen what it was given. Returns at
+ * once where that is not possible. */
+void wait_for_screen ();
+
 class TimerSuspender {
 	public:
 		TimerSuspender ();

@@ -1907,16 +1907,6 @@ PluginPinWidget::sc_input_press (GdkEventButton *ev, std::weak_ptr<ARDOUR::Port>
 			citems.push_back (SeparatorElem ());
 		}
 
-#if 0
-		// TODO add system inputs, too ?!
-		std::shared_ptr<ARDOUR::BundleList> b = _session->bundles ();
-		for (ARDOUR::BundleList::iterator i = b->begin(); i != b->end(); ++i) {
-			for (uint32_t j = 0; j < i->nchannels ().n_total (); ++j) {
-			}
-			//maybe_add_bundle_to_input_menu (*i, current);
-		}
-#endif
-
 		uint32_t added = 0;
 
 		if (p) {
@@ -1926,11 +1916,6 @@ PluginPinWidget::sc_input_press (GdkEventButton *ev, std::weak_ptr<ARDOUR::Port>
 				added += maybe_add_route_to_input_menu (*i, p->type (), wp);
 			}
 		}
-#if 0
-		else {
-			queue_idle_update ():
-		}
-#endif
 
 		if (added > 0) {
 			citems.push_back (SeparatorElem ());

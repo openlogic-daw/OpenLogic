@@ -437,7 +437,7 @@ Transcription::getRemainingFeatures()
         {
             start=100*OutArray[3*i+1];
             endd=100*OutArray[3*i+2]-5;
-            for(j=start;j<endd;j++)
+            for(j=start;j<endd && j<Msec;j++)
             {
                 n=OutArray[3*i];
                 OutArray2[j*88+n]=OutArray[3*i];
@@ -470,7 +470,7 @@ Transcription::getRemainingFeatures()
             }
             else 
             {
-                if (starts[n] > 0.)
+                if (starts[n] >= 0.)
                 {
                     Feature feature;
                     feature.hasTimestamp = true;
@@ -489,7 +489,7 @@ Transcription::getRemainingFeatures()
      
     for(n=0;n<88;n++)
     {
-        if (starts[n] > 0.)
+        if (starts[n] >= 0.)
         {
             Feature feature;
             feature.hasTimestamp = true;

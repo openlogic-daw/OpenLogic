@@ -19,15 +19,9 @@
 #ifndef __libcanvas_visibility_h__
 #define __libcanvas_visibility_h__
 
-#if defined(COMPILER_MSVC)
-  #define LIBCANVAS_DLL_IMPORT __declspec(dllimport)
-  #define LIBCANVAS_DLL_EXPORT __declspec(dllexport)
-  #define LIBCANVAS_DLL_LOCAL
-#else
   #define LIBCANVAS_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBCANVAS_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBCANVAS_DLL_LOCAL  __attribute__ ((visibility ("hidden")))
-#endif
 
 #ifdef LIBCANVAS_STATIC // libcanvas is not a DLL
 #define LIBCANVAS_API

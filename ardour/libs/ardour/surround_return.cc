@@ -30,12 +30,6 @@
 #include "ardour/surround_send.h"
 #include "ardour/uri_map.h"
 
-#ifdef __APPLE__
-#include <AudioUnit/AudioUnit.h>
-#include <AudioToolbox/AudioUnitUtilities.h>
-#include "AUParamInfo.h"
-#endif
-
 #include "pbd/i18n.h"
 
 using namespace ARDOUR;
@@ -75,11 +69,6 @@ SurroundReturn::SurroundReturn (Session& s, Route* r)
 	, _lufs_meter (s.nominal_sample_rate (), 5)
 	, _output_format_control (new OutputFormatControl (false, _("Output Format"), PBD::Controllable::Toggle))
 	, _binaural_render_control (new BinauralRenderControl (false, _("Binaural Renderer"), PBD::Controllable::Toggle))
-#ifdef __APPLE__
-	, _au (0)
-	, _au_buffers (0)
-	, _au_samples_processed (0)
-#endif
 	, _have_au_renderer (false)
 	, _current_n_channels (max_object_id)
 	, _total_n_channels (max_object_id)
@@ -130,194 +119,10 @@ SurroundReturn::SurroundReturn (Session& s, Route* r)
 		}
 	}
 
-#ifdef __APPLE__
-	AudioComponentDescription auDescription = {
-		kAudioUnitType_Mixer,
-		'3dem' /* kAudioUnitSubType_SpatialMixer */,
-		kAudioUnitManufacturer_Apple,
-		0,
-		0
-	};
-
-	AudioComponent comp = AudioComponentFindNext (NULL, &auDescription);
-	if (comp && noErr == AudioComponentInstanceNew (comp, &_au)) {
-		ComponentResult err;
-
-		AudioStreamBasicDescription streamFormat;
-		streamFormat.mChannelsPerFrame = 12;
-		streamFormat.mSampleRate       = _session.sample_rate ();
-		streamFormat.mFormatID         = kAudioFormatLinearPCM;
-		streamFormat.mFormatFlags      = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked | kAudioFormatFlagIsNonInterleaved;
-		streamFormat.mBitsPerChannel   = 32;
-		streamFormat.mFramesPerPacket  = 1;
-		streamFormat.mBytesPerPacket   = 4;
-		streamFormat.mBytesPerFrame    = 4;
-
-		err = AudioUnitSetProperty (_au,
-		                            kAudioUnitProperty_StreamFormat,
-		                            kAudioUnitScope_Input,
-		                            0,
-		                            &streamFormat,
-		                            sizeof (AudioStreamBasicDescription));
-
-		if (err != noErr) {
-			return;
-		}
-
-		streamFormat.mChannelsPerFrame = 2;
-
-		err = AudioUnitSetProperty (_au,
-		                            kAudioUnitProperty_StreamFormat,
-		                            kAudioUnitScope_Output,
-		                            0,
-		                            &streamFormat,
-		                            sizeof (AudioStreamBasicDescription));
-
-		if (err != noErr) {
-			return;
-		}
-
-		AudioChannelLayout chanelLayout;
-		chanelLayout.mChannelLayoutTag          = 0xc0000c; // kAudioChannelLayoutTag_Atmos_7_1_4;
-		chanelLayout.mChannelBitmap             = 0;
-		chanelLayout.mNumberChannelDescriptions = 0;
-
-		err = AudioUnitSetProperty (_au,
-		                            kAudioUnitProperty_AudioChannelLayout,
-		                            kAudioUnitScope_Input,
-		                            0,
-		                            &chanelLayout,
-		                            sizeof (chanelLayout));
-
-		if (err != noErr) {
-			return;
-		}
-
-		UInt32 renderingAlgorithm = 7; // kSpatializationAlgorithm_UseOutputType;
-
-		err = AudioUnitSetProperty (_au,
-		                            3000 /*kAudioUnitProperty_SpatializationAlgorithm*/,
-		                            kAudioUnitScope_Input,
-		                            0,
-		                            &renderingAlgorithm,
-		                            sizeof (renderingAlgorithm));
-
-		if (err != noErr) {
-			return;
-		}
-
-		UInt32 sourceMode = 3; // kSpatialMixerSourceMode_AmbienceBed;
-
-		err = AudioUnitSetProperty (_au,
-		                            3005 /*kAudioUnitProperty_SpatialMixerSourceMode*/,
-		                            kAudioUnitScope_Input,
-		                            0,
-		                            &sourceMode,
-		                            sizeof (sourceMode));
-
-		if (err != noErr) {
-			return;
-		}
-
-		AURenderCallbackStruct renderCallbackInfo;
-		renderCallbackInfo.inputProc       = _render_callback;
-		renderCallbackInfo.inputProcRefCon = this;
-
-		err  = AudioUnitSetProperty (_au,
-		                             kAudioUnitProperty_SetRenderCallback,
-		                             kAudioUnitScope_Input,
-		                             0, (void*)&renderCallbackInfo,
-		                             sizeof (renderCallbackInfo));
-
-		if (err != noErr) {
-			return;
-		}
-
-		_au_buffers = (AudioBufferList*)malloc (offsetof (AudioBufferList, mBuffers) + 2 * sizeof (::AudioBuffer));
-
-		_au_buffers->mNumberBuffers = 2;
-
-		err = AudioUnitInitialize (_au);
-		if (err != noErr) {
-			return;
-		}
-
-		{
-			UInt32 dataSize;
-			Boolean isWritable;
-			if (noErr == AudioUnitGetPropertyInfo (_au, kAudioUnitProperty_FactoryPresets, kAudioUnitScope_Global, 0, &dataSize, &isWritable)) {
-				CFArrayRef presets;
-				assert (dataSize == sizeof (presets));
-
-				if (noErr == AudioUnitGetProperty (_au, kAudioUnitProperty_FactoryPresets, kAudioUnitScope_Global, 0, (void*) &presets, &dataSize) && presets) {
-
-					CFIndex cnt = CFArrayGetCount (presets);
-
-					for (CFIndex i = 0; i < cnt; ++i) {
-						AUPreset const* preset = (AUPreset const*) CFArrayGetValueAtIndex (presets, i);
-						_au_presets.push_back (*preset);
-
-						std::string name = CFStringRefToStdString (preset->presetName);
-						std::cout << "FOUND PRESET "<< preset->presetNumber << " - " <<  name << "\n";
-					}
-					CFRelease (presets);
-				}
-			}
-		}
-
-		AudioUnitScope scopes[] = {
-			kAudioUnitScope_Global,
-			kAudioUnitScope_Output,
-			kAudioUnitScope_Input
-		};
-		for (uint32_t i = 0; i < sizeof (scopes) / sizeof (scopes[0]); ++i) {
-			AUParamInfo param_info (_au, false, /* include read only */ false, scopes[i]);
-			for (uint32_t i = 0; i < param_info.NumParams(); ++i) {
-
-				const CAAUParameter* param = param_info.GetParamInfo ( param_info.ParamID (i));
-				const AudioUnitParameterInfo& info (param->ParamInfo());
-
-				if (!(info.flags & kAudioUnitParameterFlag_NonRealTime) && (info.flags & kAudioUnitParameterFlag_IsWritable)) {
-
-					AUParameter d;
-					d.id = param_info.ParamID (i);
-					d.scope = param_info.GetScope ();
-					d.element = param_info.GetElement ();
-
-					d.lower = info.minValue;
-					d.upper = info.maxValue;
-					d.normal = info.defaultValue;
-
-					const int len = CFStringGetLength (param->GetName());
-					char local_buffer[len * 2];
-					if (CFStringGetCString (param->GetName(), local_buffer,len * 2, kCFStringEncodingUTF8)) {
-						d.label = local_buffer;
-					}
-					_au_params.push_back(d);
-				}
-			}
-		}
-
-#if 1 // RAMP up reverb
-		load_au_preset (1);
-		set_au_param (0, 0.6); // +8dB global reverb
-#endif
-
-		_have_au_renderer = true;
-	}
-#endif
 }
 
 SurroundReturn::~SurroundReturn ()
 {
-#ifdef __APPLE__
-	if (_au) {
-		AudioOutputUnitStop (_au);
-		AudioUnitUninitialize (_au);
-		CloseComponent (_au);
-	}
-	free (_au_buffers);
-#endif
 }
 
 int
@@ -684,39 +489,6 @@ SurroundReturn::run (BufferSet& bufs, samplepos_t start_sample, samplepos_t end_
 
 	_lufs_meter.run (data, meter_nframes);
 
-#ifdef __APPLE__
-	if (_au && _have_au_renderer && _binaural_render_control->get_value () != 0) {
-		for (uint32_t i = 0; i < 12; ++i) {
-			_au_data[i] = _surround_bufs.get_audio (i).data (0);
-		}
-
-		_au_buffers->mNumberBuffers = 2;
-		for (uint32_t i = 0; i < 2; ++i) {
-			_au_buffers->mBuffers[i].mNumberChannels = 1;
-			_au_buffers->mBuffers[i].mDataByteSize   = nframes * sizeof (Sample);
-			_au_buffers->mBuffers[i].mData           = _surround_bufs.get_audio (12 + i).data (0);
-		}
-		AudioUnitRenderActionFlags flags = 0;
-		AudioTimeStamp             ts;
-		ts.mSampleTime = _au_samples_processed;
-		ts.mFlags      = kAudioTimeStampSampleTimeValid;
-
-		OSErr err = AudioUnitRender (_au, &flags, &ts, /*bus*/ 0, nframes, _au_buffers);
-		if (err == noErr) {
-			_au_samples_processed += nframes;
-			uint32_t limit = std::min<uint32_t> (_au_buffers->mNumberBuffers, 2);
-			for (uint32_t i = 0; i < limit; ++i) {
-				if (_au_buffers->mBuffers[i].mData == 0 || _au_buffers->mBuffers[i].mNumberChannels != 1) {
-					continue;
-				}
-				Sample* expected_buffer_address = bufs.get_audio (12 + i).data (0);
-				if (expected_buffer_address != _au_buffers->mBuffers[i].mData) {
-					memcpy (expected_buffer_address, _au_buffers->mBuffers[i].mData, nframes * sizeof (Sample));
-				}
-			}
-		}
-	}
-#endif
 }
 
 void
@@ -939,64 +711,11 @@ SurroundReturn::state () const
 bool
 SurroundReturn::load_au_preset (size_t id)
 {
-#ifdef __APPLE__
-	if (_au && _have_au_renderer && id < _au_presets.size ()) {
-		AUPreset* preset = &_au_presets[id];
-		if (noErr == AudioUnitSetProperty (_au, kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0, preset, sizeof (AUPreset))) {
-			AudioUnitParameter changedUnit;
-			changedUnit.mAudioUnit = _au;
-			changedUnit.mParameterID = kAUParameterListener_AnyParameter;
-			AUParameterListenerNotify (NULL, NULL, &changedUnit);
-			return true;
-		}
-	}
-#endif
 	return false;
 }
 
 bool
 SurroundReturn::set_au_param (size_t id, float val)
 {
-#ifdef __APPLE__
-	if (_au && _have_au_renderer && id < _au_params.size ()) {
-		const AUParameter& d (_au_params[id]);
-		val = std::max (0.f, std::min (1.f, val));
-		float v = d.lower + val * (d.upper - d.lower);
-		return noErr == AudioUnitSetParameter (_au, d.id, d.scope, d.element, v, 0);
-	}
-#endif
 	return false;
 }
-
-#ifdef __APPLE__
-OSStatus
-SurroundReturn::_render_callback (void*                       userData,
-                                  AudioUnitRenderActionFlags* ioActionFlags,
-                                  const AudioTimeStamp*       inTimeStamp,
-                                  UInt32                      inBusNumber,
-                                  UInt32                      inNumberSamples,
-                                  AudioBufferList*            ioData)
-{
-	if (userData) {
-		return ((SurroundReturn*)userData)->render_callback (ioActionFlags, inTimeStamp, inBusNumber, inNumberSamples, ioData);
-	}
-	return paramErr;
-}
-
-OSStatus
-SurroundReturn::render_callback (AudioUnitRenderActionFlags*,
-                                 const AudioTimeStamp*,
-                                 UInt32           bus,
-                                 UInt32           inNumberSamples,
-                                 AudioBufferList* ioData)
-{
-	uint32_t limit = std::min<uint32_t> (ioData->mNumberBuffers, 12);
-
-	for (uint32_t i = 0; i < limit; ++i) {
-		ioData->mBuffers[i].mNumberChannels = 1;
-		ioData->mBuffers[i].mDataByteSize   = sizeof (Sample) * inNumberSamples;
-		ioData->mBuffers[i].mData           = _au_data[i];
-	}
-	return noErr;
-}
-#endif

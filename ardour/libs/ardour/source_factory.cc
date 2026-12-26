@@ -43,10 +43,6 @@
 #include "ardour/source.h"
 #include "ardour/source_factory.h"
 
-#ifdef HAVE_COREAUDIO
-#include "ardour/coreaudiosource.h"
-#endif
-
 #include "pbd/i18n.h"
 
 using namespace ARDOUR;
@@ -213,22 +209,6 @@ SourceFactory::create (Session& s, const XMLNode& node, bool defer_peaks)
 			} catch (failed_constructor& err) {
 			}
 
-#ifdef HAVE_COREAUDIO
-			try {
-				Source* src = new CoreAudioSource (s, node);
-				std::shared_ptr<Source> ret (src);
-				BOOST_MARK_SOURCE (ret);
-
-				if (setup_peakfile (ret, defer_peaks)) {
-					throw failed_constructor ();
-				}
-
-				ret->check_for_analysis_data_on_disk ();
-				SourceCreated (ret);
-				return ret;
-			} catch (...) {
-			}
-#endif
 			/* this is allowed to throw */
 			throw failed_constructor ();
 		}
@@ -270,27 +250,6 @@ SourceFactory::createExternal (DataType type, Session& s, const string& path,
 			return ret;
 		} catch (failed_constructor& err) {
 		}
-
-#ifdef HAVE_COREAUDIO
-		try {
-			AudioSource* src = new CoreAudioSource (s, path, chn, flags);
-			std::shared_ptr<Source> ret (src);
-			BOOST_MARK_SOURCE (ret);
-			if (setup_peakfile (ret, defer_peaks)) {
-				throw failed_constructor ();
-			}
-			ret->check_for_analysis_data_on_disk ();
-			{
-				Source::WriterLock lm (src->mutex ());
-				src->estimate_tempo ();
-			}
-			if (announce) {
-				SourceCreated (ret);
-			}
-			return ret;
-		} catch (...) {
-		}
-#endif
 
 		/* only create mp3s for audition: no announce, no peaks */
 		if (!announce && (!AudioFileSource::get_build_peakfiles () || defer_peaks)) {
@@ -431,11 +390,6 @@ SourceFactory::createForRecovery (DataType type, Session& s, const std::string& 
 			afs->write (data.get(), nread);
 		}
 
-#if 0
-		source.reset ();
-		//g_rename (path.c_str (), (path + ".corrupt").c_str());
-		g_unlink (path.c_str ());
-#endif
 	}
 
 	BOOST_MARK_SOURCE (ret);

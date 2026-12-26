@@ -97,18 +97,6 @@ UIConfiguration::UIConfiguration ()
 {
 
 /* Uncomment the following to get a list of all config variables */
-#if 0
-#undef  UI_CONFIG_VARIABLE
-#define UI_CONFIG_VARIABLE(Type,var,name,value) _my_variables.insert (std::make_pair ((name), &(var)));
-#define CANVAS_FONT_VARIABLE(var,name) /* no need for metadata for these */
-#include "ui_config_vars.inc.h"
-#undef  UI_CONFIG_VARIABLE
-#undef  CANVAS_FONT_VARIABLE
-
-	for (auto const & s : _my_variables) {
-		std::cerr << s.first << std::endl;
-	}
-#endif
 
 	/* This is global across all Configuration objects */
 
@@ -194,10 +182,6 @@ UIConfiguration::reset_dpi ()
 	long val = get_font_scale();
 
 	/* FT2 rendering - used by GnomeCanvas, sigh */
-
-#ifndef PLATFORM_WINDOWS // HAVE_PANGOFT2
-	pango_ft2_font_map_set_resolution ((PangoFT2FontMap*) pango_ft2_font_map_new(), val/1024, val/1024); // XXX pango_ft2_font_map_new leaks
-#endif
 
 	/* Cairo rendering, in case there is any */
 

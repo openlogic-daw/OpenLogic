@@ -958,7 +958,6 @@ PluginInsert::connect_and_run (BufferSet& bufs, samplepos_t start, samplepos_t e
 					continue;
 				}
 
-#if 1
 				/* 2. VST3: events between now and end. */
 				timepos_t start_time (start);
 				timepos_t now (start_time);
@@ -1016,7 +1015,6 @@ PluginInsert::connect_and_run (BufferSet& bufs, samplepos_t start, samplepos_t e
 			}
 		}
 	}
-#endif
 
 	if (_signal_analysis_collect_nsamples_max > 0) {
 		if (_signal_analysis_collect_nsamples < _signal_analysis_collect_nsamples_max) {

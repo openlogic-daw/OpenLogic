@@ -31,8 +31,11 @@ public:
 	/** @p more is the original menu, without owner */
 	static void track (Editor&, RouteTimeAxisView&, Gtk::Menu* more);
 	static void region (Editor&, Gtk::Menu* more);
+	/** where a track has no region */
+	static void empty (Editor&, Gtk::Menu* more);
 
 	static void rename_track (Editor&);
+	static void screenset (int);
 	static void duplicate_tracks (Editor&, bool content);
 
 private:
@@ -48,7 +51,6 @@ private:
 	static void help (Gtk::Menu&);
 	static void create_items (Gtk::Menu&);
 	static void select_and_remove_unused (Editor&);
-	static void screenset (int);
 };
 
 } // namespace Logic

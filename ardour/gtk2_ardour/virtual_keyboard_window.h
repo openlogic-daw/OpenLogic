@@ -32,6 +32,7 @@
 #include "widgets/ardour_knob.h"
 
 #include "ardour_window.h"
+#include "logic_widgets.h"
 #include "pianokeyboard.h"
 
 namespace ARDOUR {
@@ -99,6 +100,8 @@ protected:
 	bool on_focus_in_event (GdkEventFocus*);
 
 private:
+	bool title_press (GdkEventButton*);
+	bool title_hover (bool);
 	void on_unmap ();
 	bool on_key_press_event (GdkEventKey*);
 	bool on_key_release_event (GdkEventKey*);
@@ -160,6 +163,9 @@ private:
 
 	sigc::connection _bender_connection;
 	int              _pitch_bend_target;
+
+	bool           _close_hover;
+	Logic::Painter _title;
 };
 
 #endif

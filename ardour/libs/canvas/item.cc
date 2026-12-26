@@ -882,20 +882,21 @@ Item::render_children (Rect const & area, Cairo::RefPtr<Cairo::Context> context)
 		return;
 	}
 
-	ensure_lut ();
-	std::vector<Item*> items = _lut->get (area);
+	/* a single pass: the lookup table would convert the box of every item to
+	 * window coordinates to choose them, and then it would be done here again
+	 */
 
 #ifdef CANVAS_DEBUG
 	if (_canvas->debug_render() || DEBUG_ENABLED(PBD::DEBUG::CanvasRender)) {
 		cerr << string_compose (">>>> %1%8 %2 @ %7 render %5 @ %6 %3 items out of %4\n",
-		                        _canvas->render_indent(), (name.empty() ? string ("[unnamed]") : name), items.size(), _items.size(), area, _position, 0 /* this */,
+		                        _canvas->render_indent(), (name.empty() ? string ("[unnamed]") : name), _items.size(), _items.size(), area, _position, 0 /* this */,
 		                        whatami());
 	}
 #endif
 
 	++render_depth;
 
-	for (auto const & item : items) {
+	for (auto const & item : _items) {
 
 		if (!item->visible ()) {
 #ifdef CANVAS_DEBUG
@@ -970,14 +971,7 @@ Item::render_children (Rect const & area, Cairo::RefPtr<Cairo::Context> context)
 void
 Item::prepare_for_render_children (Rect const & area) const
 {
-	if (_items.empty()) {
-		return;
-	}
-
-	ensure_lut ();
-	std::vector<Item*> items = _lut->get (area);
-
-	for (auto const & item : items) {
+	for (auto const & item : _items) {
 
 		if (!item->needs_prepare_for_render()) {
 			continue;

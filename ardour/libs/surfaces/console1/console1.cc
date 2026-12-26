@@ -108,14 +108,7 @@ Console1::set_active (bool yn)
 std::string
 Console1::input_port_name () const
 {
-#ifdef __APPLE__
-	/* the origin of the numeric magic identifiers is known only to Ableton
-	   and may change in time. This is part of how CoreMIDI works.
-	*/
-	return X_ ("system:midi_capture_2849385499");
-#else
 	return X_ ("Console1 Recv");
-#endif
 }
 
 XMLNode&
@@ -149,14 +142,7 @@ Console1::set_state (const XMLNode& node, int version)
 std::string
 Console1::output_port_name () const
 {
-#ifdef __APPLE__
-	/* the origin of the numeric magic identifiers is known only to Ableton
-	   and may change in time. This is part of how CoreMIDI works.
-	*/
-	return X_ ("system:midi_playback_1721623007");
-#else
 	return X_ ("Console1 Send");
-#endif
 }
 
 void

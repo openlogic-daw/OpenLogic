@@ -37,22 +37,6 @@ SystemExec::initialize ()
 	if (_initialized) {
 		return;
 	}
-#ifndef PLATFORM_WINDOWS
-	PBD::Mutex::Lock lk (_init_mutex);
-	if (_initialized) {
-		return;
-	}
-	PBD::Searchpath vfsp (
-	    ARDOUR::ardour_dll_directory () //< deployed
-	    + G_SEARCHPATH_SEPARATOR_S + Glib::build_filename (ARDOUR::ardour_dll_directory (), "vfork") //< src-tree (ardev, etc)
-	);
-
-	if (!PBD::find_file (vfsp, "ardour-exec-wrapper", _vfork_exec)) {
-		PBD::fatal << "child process app 'ardour-exec-wrapper' was not found in search path:\n"
-		           << vfsp.to_string () << endmsg;
-		abort (); /*NOTREACHED*/
-	}
-#endif
 	_initialized = true;
 }
 

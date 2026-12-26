@@ -57,10 +57,13 @@ public:
 	virtual ~MidiEditor ();
 
 	virtual void set_region (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
-	/** redraws when the notes or the playhead have changed */
+	/** redraws when the notes have changed */
 	void poll ();
 
 	void select_all ();
+	void invert_selection ();
+	/** the notes at the same place of their bars */
+	void select_same_position ();
 	void remove_selected ();
 	void transpose (int);
 	void humanize ();
@@ -72,8 +75,6 @@ public:
 	virtual bool key (GdkEventKey*);
 
 protected:
-	typedef std::function<void (Note const&)> Each;
-
 	std::shared_ptr<ARDOUR::MidiModel> model () const;
 	ARDOUR::Session*                   session () const;
 	/** notes that sound in the region */
@@ -96,7 +97,13 @@ protected:
 	void stop_audition ();
 	void take_keys ();
 	void prune ();
-	virtual size_t extra_state () const { return 0; }
+	void select (std::function<bool (Note const&)> const&);
+	/** before the notes are compared */
+	virtual void sync () {}
+	/** once per frame: what moves with the playhead */
+	virtual void follow () {}
+	/** where its line is painted, in design pixels; out of the view if there is none */
+	virtual double playhead_x () const { return -1; }
 
 	Editor&                            _editor;
 	std::weak_ptr<ARDOUR::MidiRegion>  _region;
@@ -105,6 +112,12 @@ protected:
 	int                                _sounding, _sounding_channel;
 	size_t                             _state;
 	std::unique_ptr<Gtk::Menu>         _menu;
+
+private:
+	void frame ();
+
+	double           _line; ///< the last playhead_x ()
+	sigc::connection _frame_timer;
 };
 
 /** Keys, grid and note inspector */
@@ -123,7 +136,7 @@ public:
 	void set_tool (Tool);
 	Tool tool () const { return _tool; }
 	void set_catch (bool yn) { _catch = yn; }
-	void run_quantize ();
+	void quantize ();
 	enum Snap { SnapSmart, SnapBar, SnapBeat, SnapDivision, SnapNone };
 	void set_snap (Snap s) { _snap = s; }
 	Snap snap_to () const { return _snap; }
@@ -149,11 +162,17 @@ protected:
 	bool on_motion_notify_event (GdkEventMotion*);
 	bool on_leave_notify_event (GdkEventCrossing*);
 	bool on_scroll_event (GdkEventScroll*);
-	size_t extra_state () const;
+	void   follow ();
+	double playhead_x () const;
 
 private:
 	enum Grab { Nothing, Move, Resize, Draw, Rubber, Strength, Swing, VelocitySlider, VelocityTool, HBar, VBar, Keys, Erase, Paint, Locate };
 
+	static constexpr double key_h = 16, ins_w = 230;
+	/* rows of the note inspector */
+	static constexpr double y_quant = 90, y_strength = 123, y_swing = 162, y_velocity = 213;
+
+	void   run_quantize ();
 	double grid_x () const { return 276; }
 	double grid_y () const { return 40; }
 	double view_w () const;
@@ -178,6 +197,7 @@ private:
 	double beat_at (double x) const;
 	Note   note_at (double x, double y, bool* edge = 0) const;
 	void   slider_to (double x);
+	void   drag ();
 	void   commit ();
 	void   quantize_menu ();
 	void   erase_at (double x, double y);
@@ -189,6 +209,7 @@ private:
 	bool   _catch, _in_scale, _center, _scroll;
 	Snap   _snap;
 	Elastic _ex, _ey;
+	Stopwatch _clock;
 	int    _q;
 	double _strength, _swing;
 
@@ -271,7 +292,8 @@ protected:
 	bool on_motion_notify_event (GdkEventMotion*);
 	bool on_leave_notify_event (GdkEventCrossing*);
 	bool on_scroll_event (GdkEventScroll*);
-	size_t extra_state () const;
+	void sync ();
+	void follow ();
 
 private:
 	struct Row {
@@ -285,13 +307,15 @@ private:
 
 	void   load ();
 	void   save ();
-	void   store (Row const&);
+	void   store (std::vector<Row>);
+	std::vector<Row> some (std::set<int> const& which) const;
 	bool   cell_at (double x, double y, int& row, int& step) const;
 	double cell_x (int) const;
 	double cell_w () const;
 
 	std::vector<Row> _rows;
 	int              _mode, _steps;
+	int              _now = -1; ///< the step that sounds
 	double           _sy;
 	int              _grab_row, _grab_step, _hover_row, _hover_part;
 	bool             _grab_on;
@@ -331,7 +355,7 @@ protected:
 	bool on_button_release_event (GdkEventButton*);
 	bool on_motion_notify_event (GdkEventMotion*);
 	bool on_scroll_event (GdkEventScroll*);
-	size_t extra_state () const;
+	double playhead_x () const;
 
 private:
 	struct Head {
@@ -360,8 +384,8 @@ class SmartTempo : public Area
 {
 public:
 	SmartTempo (Editor&);
+	~SmartTempo ();
 	void set_region (std::shared_ptr<ARDOUR::Region>);
-	void poll ();
 
 	/** beats per minute of an audio region, 0 when there is none. @p first is the
 	 * time in seconds of the first strong beat */
@@ -374,6 +398,7 @@ protected:
 	bool on_leave_notify_event (GdkEventCrossing*);
 
 private:
+	void follow ();
 	struct Button {
 		std::string            text;
 		double                 x, w;
@@ -388,7 +413,9 @@ private:
 	std::vector<double>           _onsets; ///< seconds
 	std::vector<float>            _peaks;
 	std::vector<Button>           _buttons;
-	int                           _hover, _head;
+	int                           _hover;
+	double                        _head; ///< x of the playhead
+	sigc::connection              _timer;
 };
 
 } // namespace Logic

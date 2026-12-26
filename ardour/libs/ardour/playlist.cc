@@ -858,19 +858,10 @@ Playlist::remove_region_internal (std::shared_ptr<Region> region, ThawList& thaw
 		}
 	}
 
-#if 0
-	for (set<std::shared_ptr<Region> >::iterator x = all_regions.begin(); x != all_regions.end(); ++x) {
-		if ((*x) == region) {
-			all_regions.erase (x);
-			break;
-		}
-	}
-#else /* sync_all_regions_with_regions */
 	all_regions.clear ();
 	for (auto const& r: regions) {
 		all_regions.insert (r);
 	}
-#endif
 
 	return -1;
 }
@@ -3608,16 +3599,4 @@ Playlist::finish_domain_bounce (Temporal::DomainBounceInfo& cmd)
 void
 Playlist::time_domain_changed ()
 {
-#if 0
-	using namespace Temporal;
-
-	TimeDomainProvider::time_domain_changed ();
-
-	Temporal::TimeDomain to = time_domain();
-	Temporal::TimeDomain from = (to == AudioTime ? BeatTime : AudioTime);
-
-	for (auto & region  : regions) {
-		region->swap_time_domain (from, to);
-	}
-#endif
 }

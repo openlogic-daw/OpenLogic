@@ -21,12 +21,15 @@
 #pragma once
 
 #include <set>
+#include <string>
+
+#include <cairo.h>
 
 #include <ytkmm/window.h>
-#include <ytkmm/drawingarea.h>
 #include <ytkmm/box.h>
 #include <ytkmm/label.h>
-#include <ydkmm/pixbuf.h>
+#include <ytkmm/drawingarea.h>
+#include <ydkmm/screen.h>
 
 #include "pbd/signals.h"
 
@@ -40,6 +43,9 @@ public:
 	static Splash* instance();
 	static void drop();
 	static bool exists ();
+	/** OpenLogic: a project is going to be read from @p file; from here on it is
+	 * the small window with the progress bar */
+	static void project (std::string const& file);
 
 	void display ();
 	void pop_back_for (Gtk::Window&);
@@ -53,12 +59,19 @@ public:
 	void hide ();
 
 private:
-	Splash ();
+	Splash (bool loading = false);
 	static Splash* the_splash;
 
-	Glib::RefPtr<Gdk::Pixbuf> pixbuf;
 	Gtk::DrawingArea darea;
-	Glib::RefPtr<Pango::Layout> layout;
+
+	std::string _status;
+	bool        _loading;
+	int         _done, _total; ///< tracks
+
+	void place ();
+	void set_loading (bool);
+	void paint_card (cairo_t*);
+	void paint_progress (cairo_t*);
 
 	void pop_front ();
 	std::set<Gtk::Window*> _window_stack;

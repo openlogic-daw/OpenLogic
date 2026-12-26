@@ -57,15 +57,11 @@ value_as_string(const ARDOUR::ParameterDescriptor& desc,
 	           || desc.type == MainOutVolume
 	           || desc.type == SurroundSendLevel
 	           || desc.type == InsertReturnLevel) {
-#ifdef PLATFORM_WINDOWS
 		if (v < GAIN_COEFF_SMALL) {
 			snprintf(buf, sizeof(buf), "-inf dB");
 		} else {
 			snprintf(buf, sizeof(buf), "%.2f dB", accurate_coefficient_to_dB (v));
 		}
-#else
-		snprintf(buf, sizeof(buf), "%.2f dB", accurate_coefficient_to_dB (v));
-#endif
 	} else if (desc.type == PanWidthAutomation) {
 		snprintf (buf, sizeof (buf), "%d%%", (int) floor (100.0 * v));
 	} else if (desc.type == MidiPitchBenderAutomation) {

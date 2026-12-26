@@ -24,25 +24,14 @@
  */
 #include <cmath>
 
-#ifdef COMPILER_MSVC
-#include <float.h>
-
-// 'std::isinf()' and 'std::isnan()' are not available in MSVC.
-#define isinf_local(val) !((bool)_finite((double)val))
-#define isnan_local(val) (bool)_isnan((double)val)
-#else
 #define isinf_local std::isinf
 #define isnan_local std::isnan
-#endif
 
 #include "pbd/enumwriter.h"
 #include "pbd/types_convert.h"
 #include "evoral/midi_util.h"
 
 #include "ardour/amp.h"
-#ifdef HAVE_BEATBOX
-#include "ardour/beatbox.h"
-#endif
 #include "ardour/buffer_set.h"
 #include "ardour/debug.h"
 #include "ardour/delivery.h"
@@ -86,6 +75,7 @@ MidiTrack::MidiTrack (Session& sess, string name, TrackMode mode)
 	, _immediate_event_buffer(6096)
 	, _user_immediate_event_buffer(2048)
 	, _step_edit_ring_buffer(64) // FIXME: size?
+	, _logic_heard (16384)
 	, _note_mode (Sustained)
 	, _step_editing (false)
 	, _input_active (true)
@@ -123,10 +113,6 @@ MidiTrack::init ()
 
 	_disk_writer->DataRecorded.connect_same_thread (*this, std::bind (&MidiTrack::data_recorded, this, _1));
 
-#ifdef HAVE_BEATBOX
-	_beatbox.reset (new BeatBox (_session));
-	add_processor (_beatbox, PostFader);
-#endif
 
 	return 0;
 }
@@ -1018,6 +1004,15 @@ void
 MidiTrack::filter_input (BufferSet& bufs)
 {
 	_capture_filter.filter (bufs);
+
+	if (!_session.transport_rolling () || _session.actively_recording () || bufs.count ().n_midi () == 0) {
+		return;
+	}
+	for (auto const& ev : bufs.get_midi (0)) {
+		if (ev.size () <= 3) {
+			_logic_heard.write (_session.transport_sample () + ev.time (), ev.event_type (), ev.size (), ev.buffer ());
+		}
+	}
 }
 
 void

@@ -47,7 +47,6 @@ Session::set_controls (std::shared_ptr<AutomationControlList> cl, double val, Co
 		return;
 	}
 
-#if 1
 	/* This is called by the GUI thread, so we can wait if neccessary to prevent
 	 * "POOL OUT OF MEMORY" fatal errors.
 	 *
@@ -69,7 +68,6 @@ Session::set_controls (std::shared_ptr<AutomationControlList> cl, double val, Co
 		}
 		while (SessionEvent::pool_available () < 8 && --timeout > 0);
 	}
-#endif
 
 	std::shared_ptr<WeakAutomationControlList> wcl (new WeakAutomationControlList);
 	for (AutomationControlList::iterator ci = cl->begin(); ci != cl->end(); ++ci) {

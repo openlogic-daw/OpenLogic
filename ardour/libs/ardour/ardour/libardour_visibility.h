@@ -18,15 +18,9 @@
 
 #pragma once
 
-#if defined(COMPILER_MSVC)
-  #define LIBARDOUR_DLL_IMPORT __declspec(dllimport)
-  #define LIBARDOUR_DLL_EXPORT __declspec(dllexport)
-  #define LIBARDOUR_DLL_LOCAL
-#else
   #define LIBARDOUR_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBARDOUR_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBARDOUR_DLL_LOCAL  __attribute__ ((visibility ("hidden")))
-#endif
 
 #ifdef LIBARDOUR_STATIC // libardour is not a DLL
 #define LIBARDOUR_API

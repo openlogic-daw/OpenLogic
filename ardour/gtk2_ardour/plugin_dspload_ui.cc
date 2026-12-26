@@ -129,11 +129,7 @@ PluginLoadStatsGui::draw_bar (GdkEventExpose* ev)
 	const double base_mult = std::max (1.0, cycle_ms / 2.0);
 	const double log_base = log1p (base_mult);
 
-#if 0 // Linear
-# define DEFLECT(T) ( (T) * w * 8. / (9. * cycle_ms) )
-#else
 # define DEFLECT(T) ( log1p((T) * base_mult / cycle_ms) * w * 8. / (9 * log_base) )
-#endif
 
 	cairo_save (cr);
 	rounded_rectangle (cr, x0, y0, w, h, 7);
@@ -186,11 +182,7 @@ PluginLoadStatsGui::draw_bar (GdkEventExpose* ev)
 
 	for (int i = 1; i < 9; ++i) {
 		int text_width, text_height;
-#if 0 // Linear
-		double v = cycle_ms * i / 8.;
-#else
 		double v = (exp (i * log_base / 8) - 1) * cycle_ms / base_mult;
-#endif
 		double decimal = v > 10 ? 10 : 100;
 		layout->set_text (string_compose ("%1", rint (decimal * v) / decimal));
 		layout->get_pixel_size (text_width, text_height);

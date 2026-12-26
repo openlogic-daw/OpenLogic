@@ -18,15 +18,9 @@
 
 #pragma once
 
-#if defined(COMPILER_MSVC)
-  #define LIBMIDIPP_DLL_IMPORT __declspec(dllimport)
-  #define LIBMIDIPP_DLL_EXPORT __declspec(dllexport)
-  #define LIBMIDIPP_DLL_LOCAL
-#else
   #define LIBMIDIPP_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBMIDIPP_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBMIDIPP_DLL_LOCAL  __attribute__ ((visibility ("hidden")))
-#endif
 
 #ifdef LIBMIDIPP_STATIC // libmidi is not a DLL
   #define LIBMIDIPP_API

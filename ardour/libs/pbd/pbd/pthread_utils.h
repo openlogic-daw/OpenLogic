@@ -36,11 +36,7 @@
 #endif  /* __PTW32_VERSION */
 #endif  /* PTHREAD_MACROS_DEFINED */
 
-#if defined (COMPILER_MSVC) && !defined (WAF_BUILD)
-#include <ardourext/pthread.h>
-#else
 #include <pthread.h>
-#endif
 #include <signal.h>
 #include <string>
 #include <stdint.h>
@@ -130,9 +126,5 @@ namespace PBD {
  * however, pthread_create() with attributes, ignores the policy and
  * only sets the priority (when PTHREAD_EXPLICIT_SCHED is used).
  */
-#ifdef PLATFORM_WINDOWS
 #define PBD_SCHED_FIFO SCHED_OTHER
-#else
-#define PBD_SCHED_FIFO SCHED_FIFO
-#endif
 #endif /* __pbd_pthread_utils__ */

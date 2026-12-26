@@ -22,10 +22,8 @@
 #include <ytkmm/stock.h>
 
 #include "pbd/whitespace.h"
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
 #include <ydk/gdkwin32.h>
-#endif
 
 #include <glibmm/markup.h>
 
@@ -61,7 +59,6 @@ Prompter::init (bool with_cancel)
 	set_decorated (false);
 	set_has_separator (false);
 	set_resizable (false);
-#ifdef PLATFORM_WINDOWS
 	signal_realize ().connect ([this] () {
 		/* round corners, DWMWA_WINDOW_CORNER_PREFERENCE */
 		typedef HRESULT (WINAPI * Set) (HWND, DWORD, LPCVOID, DWORD);
@@ -72,7 +69,6 @@ Prompter::init (bool with_cancel)
 			}
 		}
 	});
-#endif
 	/* there is no title bar: the title goes inside, and it is dragged by any place */
 	add_events (Gdk::BUTTON_PRESS_MASK);
 	signal_button_press_event ().connect ([this] (GdkEventButton* ev) {

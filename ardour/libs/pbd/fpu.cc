@@ -35,13 +35,7 @@
 
 /* x86 CPU  - need __cpuid to query flags */
 #if (defined __x86_64__) || (defined __i386__) || (defined _M_X64) || (defined _M_IX86)
-# ifdef PLATFORM_WINDOWS
 #  include <intrin.h>
-# elif defined(__GNUC__) || defined(__clang__)
-#  include <cpuid.h>
-# else
-#  error "Unsupported compiler: need __cpuid and __cpuidex for CPU detection"
-# endif
 #endif
 
 #include "pbd/compose.h"
@@ -56,7 +50,6 @@ using namespace std;
 FPU* FPU::_instance (0);
 
 #if (defined __x86_64__) || (defined __i386__) || (defined _M_X64) || (defined _M_IX86)
-#ifdef PLATFORM_WINDOWS
 /* Use MSVC/mingw intrinsic to get CPUID */
 static void cpuid(int reg[4], int cpuid_leaf)
 {
@@ -67,18 +60,6 @@ static void cpuidex(int reg[4], int cpuid_leaf, int cpuid_level)
 {
 	__cpuidex(reg, cpuid_leaf, cpuid_level);
 }
-#else
-/* use __cpuid() with the same API to match the MSVC/mingw intrinsic */
-static void cpuid(int reg[4], int cpuid_leaf)
-{
-	__cpuid_count(cpuid_leaf, 0, reg[0], reg[1], reg[2], reg[3]);
-}
-/* Get extended features of CPUID */
-static void cpuidex(int reg[4], int cpuid_leaf, int cpuid_level)
-{
-	__cpuid_count(cpuid_leaf, cpuid_level, reg[0], reg[1], reg[2], reg[3]);
-}
-#endif // PLATFORM_WINDOWS
 
 #ifndef HAVE_XGETBV // Allow definition by build system
 	#if defined(__MINGW32__) && defined(__MINGW64_VERSION_MAJOR) && __MINGW64_VERSION_MAJOR >= 5
@@ -91,41 +72,14 @@ static void cpuidex(int reg[4], int cpuid_leaf, int cpuid_level)
 
 #ifndef HAVE_XGETBV
 
-#ifdef COMPILER_MSVC
-
-// '_xgetbv()' was only available from VC10 onwards
-__declspec(noinline) static uint64_t
-_xgetbv (uint32_t xcr)
-{
-	return 0;
-
-	// N.B.  The following would probably work for a pre-VC10 build,
-	// although it might suffer from optimization issues.  We'd need
-	// to place this function into its own (unoptimized) source file.
-	__asm {
-			 mov ecx, [xcr]
-			 __asm _emit 0x0f __asm _emit 0x01 __asm _emit 0xd0 /*xgetbv*/
-	}
-}
-
-#else
-
 static uint64_t
 _xgetbv (uint32_t xcr)
 {
-#ifdef __APPLE__
-	/* it would be nice to make this work on OS X but as long we use veclib,
-	   we don't really need to know about SSE/AVX on that platform.
-	*/
-	return 0;
-#else
 	uint32_t eax, edx;
 	__asm__ volatile ("xgetbv" : "=a" (eax), "=d" (edx) : "c" (xcr));
 	return (static_cast<uint64_t>(edx) << 32) | eax;
-#endif
 }
 
-#endif /* !COMPILER_MSVC */
 #endif /* !HAVE_XGETBV */
 #endif /* ARCH_X86 */
 
@@ -254,18 +208,10 @@ FPU::FPU ()
 			*/
 
 #ifndef HAVE_POSIX_MEMALIGN
-#  ifdef PLATFORM_WINDOWS
 			fxbuf = (char **) _aligned_malloc (sizeof (char *), 16);
 			assert (fxbuf);
 			*fxbuf = (char *) _aligned_malloc (512, 16);
 			assert (*fxbuf);
-#  else
-#  warning using default malloc for aligned memory
-			fxbuf = (char **) malloc (sizeof (char *));
-			assert (fxbuf);
-			*fxbuf = (char *) malloc (512);
-			assert (*fxbuf);
-#  endif
 #else
 			(void) posix_memalign ((void **) &fxbuf, 16, sizeof (char *));
 			assert (fxbuf);
@@ -275,30 +221,12 @@ FPU::FPU ()
 
 			memset (*fxbuf, 0, 512);
 
-#ifdef COMPILER_MSVC
-			char* buf = *fxbuf;
-#ifdef _WIN64
-			/* For 64-bit compilation, MSVC doesn't support inline assembly !!
-			   ( https://docs.microsoft.com/en-us/cpp/assembler/inline/inline-assembler?view=msvc-160 ) */
-
-			/* but instead, it uses something called 'x64 intrinsics'
-			   1: ( https://docs.microsoft.com/en-us/cpp/intrinsics/x64-amd64-intrinsics-list?view=msvc-160 )
-			   2: ( https://software.intel.com/sites/landingpage/IntrinsicsGuide/#text=_fxsave ) */
-			_fxsave (buf);
-#else
-			__asm {
-				mov eax, buf
-					fxsave   [eax]
-					};
-#endif
-#else
 			asm volatile (
 				"fxsave (%0)"
 				:
 				: "r" (*fxbuf)
 				: "memory"
 				);
-#endif
 
 			uint32_t mxcsr_mask = *((uint32_t*) &((*fxbuf)[28]));
 

@@ -30,22 +30,9 @@
 #include <unistd.h>
 #endif
 
-#ifndef COMPILER_MSVC
 #include <dirent.h>
-#endif
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
-#else
-#include <poll.h>
-#include <fcntl.h>
-#include <sys/types.h>
-#include <sys/wait.h>
-#include <sys/socket.h>
-#include <sys/ioctl.h>
-#include <sys/time.h>
-#include <sys/resource.h>
-#endif
 
 #include <glibmm/miscutils.h>
 
@@ -59,10 +46,6 @@ using namespace PBD;
 
 static void * interposer_thread (void *arg);
 
-#ifndef PLATFORM_WINDOWS /* POSIX Process only */
-static void close_fd (int& fd) { if (fd >= 0) ::close (fd); fd = -1; }
-#endif
-
 void
 SystemExec::init ()
 {
@@ -72,14 +55,10 @@ SystemExec::init ()
 	pin[1] = -1;
 	nicelevel = 0;
 	envp = NULL;
-#ifdef PLATFORM_WINDOWS
 	stdinP[0] = stdinP[1] = INVALID_HANDLE_VALUE;
 	stdoutP[0] = stdoutP[1] = INVALID_HANDLE_VALUE;
 	stderrP[0] = stderrP[1] = INVALID_HANDLE_VALUE;
 	w_args = NULL;
-#else
-	argx = NULL;
-#endif
 }
 
 SystemExec::SystemExec (std::string c, std::string a, bool supress_ld_env)
@@ -97,9 +76,7 @@ SystemExec::SystemExec (std::string c, char **a, bool supress_ld_env)
 {
 	init ();
 
-#ifdef PLATFORM_WINDOWS
 	make_wargs(a);
-#endif
 	make_envp (supress_ld_env);
 }
 
@@ -108,7 +85,6 @@ SystemExec::SystemExec (std::string command, const std::map<char, std::string> s
 	init ();
 	make_argp_escaped(command, subs);
 
-#ifdef PLATFORM_WINDOWS
 	if (argp[0] && strlen (argp[0]) > 0) {
 		std::string wa = argp[0];
 		// only add quotes to command if required..
@@ -133,17 +109,6 @@ SystemExec::SystemExec (std::string command, const std::map<char, std::string> s
 		}
 		w_args = strdup(wa.c_str());
 	}
-#else
-	if (find_file (Searchpath (Glib::getenv ("PATH")), argp[0], cmd)) {
-		// argp[0] exists in $PATH` - set it to the actual path where it was found
-		free (argp[0]);
-		argp[0] = strdup(cmd.c_str ());
-	}
-	// else argp[0] not found in path - leave it as-is, it might be an absolute path
-
-	// Glib::find_program_in_path () is only available in Glib >= 2.28
-	// cmd = Glib::find_program_in_path (argp[0]);
-#endif
 	make_envp (supress_ld_env);
 }
 
@@ -160,7 +125,6 @@ SystemExec::format_key_value_parameter (std::string key, std::string value)
 		start_pos += 1;
 	}
 
-#ifdef PLATFORM_WINDOWS
 	/* SystemExec::make_wargs() adds quotes around the complete argument
 	 * windows uses CreateProcess() with a parameter string
 	 * (and not an array list of separate arguments like Unix)
@@ -171,7 +135,6 @@ SystemExec::format_key_value_parameter (std::string key, std::string value)
 		v1.replace(start_pos, 1, "\\\"");
 		start_pos += 2;
 	}
-#endif
 
 	size_t len = key.length() + v1.length() + 2;
 	char *mds = (char*) calloc(len, sizeof(char));
@@ -264,17 +227,7 @@ SystemExec::~SystemExec ()
 		}
 		free (argp);
 	}
-#ifdef PLATFORM_WINDOWS
 	if (w_args) free(w_args);
-#else
-	if (argx) {
-		/* argx[0 .. 8] are fixed parameters to vfork-exec-wrapper */
-		for (int i = 0; i < 9; ++i) {
-			free (argx[i]);
-		}
-		free (argx);
-	}
-#endif
 	pthread_mutex_destroy(&write_lock);
 }
 
@@ -288,17 +241,7 @@ interposer_thread (void *arg) {
 string
 SystemExec::to_s () const
 {
-#ifdef PLATFORM_WINDOWS
 	return string (w_args ? w_args : "");
-#else
-	stringstream out;
-	if (argp) {
-		for (int i = 0; argp[i]; ++i) {
-			out << argp[i] << " ";
-		}
-	}
-	return out.str();
-#endif
 }
 
 size_t
@@ -319,8 +262,6 @@ SystemExec::write_to_stdin (const char* data, size_t len)
 	}
 	return write_to_stdin ((const void*)data, len);
 }
-
-#ifdef PLATFORM_WINDOWS /* Windows Process */
 
 /* HELPER FUNCTIONS */
 
@@ -539,16 +480,7 @@ SystemExec::output_interposer()
 {
 	DWORD bytesRead = 0;
 	char data[8192];
-#if 0 // untested code to set up nonblocking
-	unsigned long l = 1;
-	ioctlsocket(stdoutP[0], FIONBIO, &l);
-#endif
 	while(1) {
-#if 0 // for non-blocking pipes..
-		DWORD bytesAvail = 0;
-		PeekNamedPipe(stdoutP[0], 0, 0, 0, &bytesAvail, 0);
-		if (bytesAvail < 1) {Sleep(500); printf("N/A\n"); continue;}
-#endif
 		if (stdoutP[0] == INVALID_HANDLE_VALUE) break;
 		if (!ReadFile(stdoutP[0], data, 8191, &bytesRead, 0)) {
 			DWORD err =  GetLastError();
@@ -600,363 +532,3 @@ SystemExec::write_to_stdin (const void* data, size_t bytes)
 
 
 /* end windows process */
-#else
-/* UNIX/POSIX process */
-
-extern char **environ;
-
-void
-SystemExec::make_envp (bool supress_ld_env)
-{
-	int i = 0, j = 0;
-	envp = (char **) calloc (1, sizeof(char*));
-	/* copy current environment */
-	for (i = 0; environ[i]; ++i) {
-#ifdef __APPLE__
-		if (supress_ld_env && 0 == strncmp (environ[i], "DYLD_FALLBACK_LIBRARY_PATH", 26)) {
-			continue;
-		}
-#else
-		if (supress_ld_env && 0 == strncmp (environ[i], "LD_LIBRARY_PATH", 15)) {
-			continue;
-		}
-#endif
-	  envp[j++] = strdup(environ[i]);
-	  envp = (char **) realloc(envp, (j + 1) * sizeof(char*));
-	}
-	envp[j] = 0;
-}
-
-void
-SystemExec::make_argp(std::string args)
-{
-	int argn = 1;
-	char *cp1;
-	char *cp2;
-
-	char *carg = strdup(args.c_str());
-
-	argp = (char **) malloc((argn + 1) * sizeof(char *));
-	if (argp == (char **) 0) {
-		free(carg);
-		return; // FATAL
-	}
-
-	argp[0] = strdup(cmd.c_str());
-
-	/* TODO: quotations and escapes
-	 * http://stackoverflow.com/questions/1511797/convert-string-to-argv-in-c
-	 *
-	 * It's actually not needed. All relevant invocations specify 'argp' directly.
-	 * Only 'xjadeo -L -R' uses this function and that uses neither quotations
-	 * nor arguments with white-space.
-	 */
-	for (cp1 = cp2 = carg; *cp2 != '\0'; ++cp2) {
-		if (*cp2 == ' ') {
-			*cp2 = '\0';
-			argp[argn++] = strdup(cp1);
-			cp1 = cp2 + 1;
-			argp = (char **) realloc(argp, (argn + 1) * sizeof(char *));
-		}
-	}
-	if (cp2 != cp1) {
-		argp[argn++] = strdup(cp1);
-		argp = (char **) realloc(argp, (argn + 1) * sizeof(char *));
-	}
-	argp[argn] = (char *) 0;
-	free(carg);
-}
-
-void
-SystemExec::terminate ()
-{
-	::pthread_mutex_lock(&write_lock);
-
-	/* close stdin in an attempt to get the child to exit cleanly.
-	 */
-
-	close_stdin();
-
-	if (pid) {
-		::usleep(200000);
-		sched_yield();
-		wait(WNOHANG);
-	}
-
-	/* if pid is non-zero, the child task is still executing (i.e. it did
-	 * not exit in response to stdin being closed). try to kill it.
-	 */
-
-	if (pid) {
-		::kill(pid, SIGTERM);
-		::usleep(250000);
-		sched_yield();
-		wait(WNOHANG);
-	}
-
-	if (pid) {
-		::kill(pid, SIGINT);
-		::usleep(250000);
-		sched_yield();
-		wait(WNOHANG);
-	}
-
-	/* if pid is non-zero, the child task is STILL executing after being
-	 * sent SIGTERM. Act tough ... send SIGKILL
-	 */
-
-	if (pid) {
-		::fprintf(stderr, "Process is still running! trying SIGKILL\n");
-		::kill(pid, SIGKILL);
-	}
-
-	wait();
-	if (thread_active) pthread_join(thread_id_tt, NULL);
-	thread_active = false;
-	assert(pid == 0);
-	::pthread_mutex_unlock(&write_lock);
-}
-
-int
-SystemExec::wait (int options)
-{
-	int status = 0;
-	int ret;
-
-	if (pid == 0) return -1;
-
-	ret = waitpid (pid, &status, options);
-
-	if (ret == pid) {
-		if (WEXITSTATUS(status) || WIFSIGNALED(status)) {
-			pid=0;
-		}
-	} else {
-		if (ret != 0) {
-			if (errno == ECHILD) {
-				/* no currently running children, reset pid */
-				pid=0;
-			}
-		} /* else the process is still running */
-	}
-	return WEXITSTATUS (status);
-}
-
-bool
-SystemExec::is_running ()
-{
-	int status = 0;
-	if (pid == 0) {
-		return false;
-	}
-	if (::waitpid (pid, &status, WNOHANG)==0) {
-		return true;
-	}
-	return false;
-}
-
-int
-SystemExec::start (StdErrMode stderr_mode, const char *vfork_exec_wrapper)
-{
-	if (is_running ()) {
-		return 0;
-	}
-
-	int r;
-
-	if (::pipe(pin) < 0 || ::pipe(pout) < 0 || ::pipe(pok) < 0) {
-		/* Something unexpected went wrong creating a pipe. */
-		return -1;
-	}
-
-	r = ::vfork();
-	if (r < 0) {
-		/* failed to fork */
-		return -2;
-	}
-
-	if (r > 0) {
-		/* main */
-		pid = r;
-
-		/* check if execve was successful. */
-		close_fd (pok[1]);
-		char buf;
-		for (;;) {
-			ssize_t n = ::read (pok[0], &buf, 1);
-			if (n == 1) {
-				/* child process returned from execve */
-				pid=0;
-				close_fd (pok[0]);
-				close_fd (pok[1]);
-				close_fd (pin[1]);
-				close_fd (pin[0]);
-				close_fd (pout[1]);
-				close_fd (pout[0]);
-				return -3;
-			} else if (n == -1) {
-				if (errno==EAGAIN || errno==EINTR) {
-					continue;
-				}
-			}
-			break;
-		}
-
-		close_fd (pok[0]);
-		/* child started successfully */
-
-		close_fd (pout[1]);
-		close_fd (pin[0]);
-
-		int rv = pthread_create_and_store ("ExecStdOut", &thread_id_tt, interposer_thread, this, 0);
-		thread_active=true;
-
-		if (rv) {
-			thread_active=false;
-			terminate();
-			return -2;
-		}
-		return 0; /* all systems go - return to main */
-	}
-
-	/* XXX this should be done before vfork()
-	 * calling malloc here only increases the time vfork() blocks
-	 */
-	int argn = 0;
-	for (int i = 0; argp[i]; ++i) { argn++; }
-
-	argx = (char **) malloc ((argn + 10) * sizeof(char*));
-	argx[0] = strdup (vfork_exec_wrapper);
-
-#define FDARG(NUM, FDN) \
-	argx[NUM] = (char*) calloc(6, sizeof(char)); snprintf(argx[NUM], 6, "%d", FDN);
-
-	FDARG (1, pok[0])
-	FDARG (2, pok[1])
-	FDARG (3, pin[0])
-	FDARG (4, pin[1])
-	FDARG (5, pout[0])
-	FDARG (6, pout[1])
-	FDARG (7, stderr_mode)
-	FDARG (8, nicelevel)
-
-	for (int i = 0; argp[i]; ++i) {
-		argx[9+i] = argp[i];
-	}
-	argx[argn+9] = NULL;
-
-	::execve (argx[0], argx, envp);
-
-	/* if we reach here something went wrong.. */
-	char buf = 0;
-	(void) ::write (pok[1], &buf, 1);
-	close_fd (pok[1]);
-	_exit (EXIT_FAILURE);
-	return -1;
-}
-
-void
-SystemExec::output_interposer ()
-{
-	int rfd = pout[0];
-	char buf[BUFSIZ];
-	ssize_t r;
-	unsigned long l = 1;
-
-	ioctl (rfd, FIONBIO, &l); // set non-blocking I/O
-
-	for (;fcntl (rfd, F_GETFL) != -1;) {
-		r = read (rfd, buf, BUFSIZ - 1);
-		if (r < 0 && (errno == EINTR || errno == EAGAIN)) {
-
-#ifdef __APPLE__
-again:
-#endif
-
-			/* wait till ready to read */
-			struct pollfd pfd;
-
-			pfd.fd = rfd;
-			pfd.events = POLLIN|POLLERR|POLLHUP|POLLNVAL;
-
-#ifdef __APPLE__
-			/* on macOS poll() will not return when the pipe
-			 * is closed in an EOF state.
-			 * Work around with a timeout and fail next time
-			 * when with POLLNVAL.
-			 */
-			int rv = poll (&pfd, 1, 1000);
-#else
-			int rv = poll (&pfd, 1, -1);
-#endif
-
-			if (rv == -1) {
-				break;
-			}
-
-			if (pfd.revents & (POLLERR|POLLHUP|POLLNVAL)) {
-				break;
-			}
-
-			if (rv == 1 && pfd.revents & POLLIN) {
-				/* back to read(2) call */
-				continue;
-			}
-#ifdef __APPLE__
-			if (rv == 0) {
-				/* Timeout, poll again */
-				goto again;
-			}
-#endif
-		}
-		if (r <= 0) {
-			break;
-		}
-		buf[r]=0;
-		std::string rv = std::string (buf, r);
-		ReadStdout (rv, r); /* EMIT SIGNAL */
-	}
-	Terminated (); /* EMIT SIGNAL */
-}
-
-void
-SystemExec::close_stdin()
-{
-	if (pin[1] < 0) {
-		return;
-	}
-	fsync (pin[1]);
-	close_fd (pin[0]);
-	close_fd (pin[1]);
-	fsync (pout[0]);
-}
-
-size_t
-SystemExec::write_to_stdin (const void* data, size_t bytes)
-{
-	ssize_t r;
-	size_t c;
-	::pthread_mutex_lock (&write_lock);
-
-	c = 0;
-	while (c < bytes) {
-		for (;;) {
-			r = ::write (pin[1], &((const char*)data)[c], bytes - c);
-			if (r >= 0) {
-				break;
-			}
-			if (errno == EINTR || errno == EAGAIN) {
-				g_usleep(100000);
-				continue;
-			}
-			::pthread_mutex_unlock(&write_lock);
-			return c;
-		}
-		c += r;
-	}
-	fsync (pin[1]);
-	::pthread_mutex_unlock(&write_lock);
-	return c;
-}
-
-#endif // end UNIX process

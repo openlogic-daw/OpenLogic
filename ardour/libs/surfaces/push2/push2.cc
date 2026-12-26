@@ -64,9 +64,7 @@
 
 #include "pbd/i18n.h"
 
-#ifdef PLATFORM_WINDOWS
 #define random() rand()
-#endif
 
 using namespace ARDOUR;
 using namespace PBD;
@@ -992,27 +990,13 @@ Push2::pad_filter (MidiBuffer& in, MidiBuffer& out) const
 std::string
 Push2::input_port_name () const
 {
-#ifdef __APPLE__
-	/* the origin of the numeric magic identifiers is known only to Ableton
-	   and may change in time. This is part of how CoreMIDI works.
-	*/
-	return X_("system:midi_capture_1319078870");
-#else
 	return X_("Ableton Push 2 MIDI 1 in");
-#endif
 }
 
 std::string
 Push2::output_port_name () const
 {
-#ifdef __APPLE__
-	/* the origin of the numeric magic identifiers is known only to Ableton
-	   and may change in time. This is part of how CoreMIDI works.
-	*/
-	return X_("system:midi_playback_3409210341");
-#else
 	return X_("Ableton Push 2 MIDI 1 out");
-#endif
 }
 
 int

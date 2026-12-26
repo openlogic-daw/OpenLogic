@@ -155,7 +155,6 @@ PatchBankList::refill (std::shared_ptr<MIDI::Name::ChannelNameSet> cns, int cons
 
 		for (BankSet::const_iterator i = generic_banks.begin (); i != generic_banks.end (); ++i) {
 			std::string n = string_compose (_("Bank %1"), (i->first) + 1);
-#if 1
 			typedef std::multimap<unsigned int, std::string> BankByCnt;
 
 			BankByCnt    bc (flip_map (i->second));
@@ -169,7 +168,6 @@ PatchBankList::refill (std::shared_ptr<MIDI::Name::ChannelNameSet> cns, int cons
 			if (bc.size () > cnt) {
 				n += " (...)";
 			}
-#endif
 			_bank_select.add_menu_elem (MenuElemNoMnemonic (n, sigc::bind (sigc::mem_fun (*this, &PatchBankList::select_bank), i->first)));
 			if (i->first == b) {
 				_bank_select.set_text (n);

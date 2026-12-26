@@ -36,7 +36,6 @@ libardour_sources = [
         'automation_control.cc',
         'automation_list.cc',
         'automation_watch.cc',
-        # 'beatbox.cc',
         'broadcast_info.cc',
         'buffer.cc',
         'buffer_manager.cc',
@@ -64,8 +63,6 @@ libardour_sources = [
         'disk_reader.cc',
         'disk_writer.cc',
         'dsp_filter.cc',
-        'ebur128_analysis.cc',
-        'element_import_handler.cc',
         'engine_slave.cc',
         'enums.cc',
         'event_type_map.cc',
@@ -204,7 +201,6 @@ libardour_sources = [
         'rb_effect.cc',
         'rt_task.cc',
         'rt_tasklist.cc',
-        'scala_kbm.cc',
         'scala_scl.cc',
         'scale.cc',
         'scale_provider.cc',
@@ -253,7 +249,6 @@ libardour_sources = [
         'speakers.cc',
         'srcfilesource.cc',
         'stripable.cc',
-        # 'step_sequencer.cc',
         'strip_silence.cc',
         'strum.cc',
         'surround_pannable.cc',
@@ -441,43 +436,19 @@ def build(bld):
         'LIBARDOUR="' + bld.env['lwrcase_dirname'] + '"'
         ]
 
-    if bld.is_defined('HAVE_SOUNDTOUCH'):
-        obj.source += ['st_stretch.cc']
-        #obj.source += ' st_stretch.cc '
-        obj.uselib += ['SOUNDTOUCH']
-    #obj.add_objects = 'default/libs/surfaces/control_protocol/smpte_1.o'
-
     if bld.is_defined('HAVE_SUIL'):
         obj.use += [ 'libsuil' ]
 
     if bld.is_defined('WINDOWS_VST_SUPPORT'):
-        obj.source += [ 'windows_vst_plugin.cc']
+        obj.source += [ 'windows_vst_plugin.cc', 'session_vst.cc', 'vst_plugin.cc', 'vst_state.cc', 'vst2_scan.cc' ]
         obj.defines += [ 'WINDOWS_VST_SUPPORT' ]
         obj.includes += [ '../fst' ]
         obj.use += [ 'vstwin' ]
         obj.uselib += ['GDI32']
 
-    if bld.is_defined('LXVST_SUPPORT'):
-        obj.source += [ 'lxvst_plugin.cc', 'linux_vst_support.cc' ]
-        obj.defines += [ 'LXVST_SUPPORT' ]
-
-    if bld.is_defined('WINDOWS_VST_SUPPORT') or bld.is_defined('LXVST_SUPPORT') or bld.is_defined('MACVST_SUPPORT'):
-        obj.source += [ 'session_vst.cc', 'vst_plugin.cc', 'vst_state.cc', 'vst2_scan.cc' ]
-
-    if bld.is_defined('MACVST_SUPPORT'):
-        obj.source += [ 'mac_vst_plugin.cc', 'mac_vst_support.cc' ]
-        obj.defines += [ 'MACVST_SUPPORT' ]
-
     if bld.is_defined('VST3_SUPPORT'):
         obj.source += [ 'vst3_plugin.cc', 'vst3_module.cc', 'vst3_host.cc', 'vst3_scan.cc' ]
         obj.defines += [ 'VST3_SUPPORT' ]
-
-    if bld.is_defined('HAVE_COREAUDIO'):
-        obj.source += [ 'coreaudiosource.cc', 'caimportable.cc' ]
-        obj.use    += ['libappleutility']
-
-    if bld.is_defined('AUDIOUNIT_SUPPORT'):
-        obj.source += [ 'audio_unit.cc', 'auv2_scan.cc' ]
 
     lua_cxxflags = bld.env['compiler_flags_dict']['pic']
     lua_use = list(obj.use);
@@ -501,17 +472,7 @@ def build(bld):
     avx512f_sources = []
 
     if not Options.options.no_fpu_optimization:
-        if (bld.env['build_target'] == 'i386' or bld.env['build_target'] == 'i686'):
-            obj.source += [ 'sse_functions_xmm.cc', 'sse_functions.s', ]
-            avx_sources = [ 'sse_functions_avx_linux.cc' ]
-            fma_sources = [ 'x86_functions_fma.cc' ]
-            avx512f_sources = [ 'x86_functions_avx512f.cc' ]
-        elif bld.env['build_target'] == 'x86_64':
-            obj.source += [ 'sse_functions_xmm.cc', 'sse_functions_64bit.s', ]
-            avx_sources = [ 'sse_functions_avx_linux.cc' ]
-            fma_sources = [ 'x86_functions_fma.cc' ]
-            avx512f_sources = [ 'x86_functions_avx512f.cc' ]
-        elif bld.env['build_target'] == 'mingw':
+        if bld.env['build_target'] == 'mingw':
             # usability of the 64 bit windows assembler depends on the compiler target,
             # not the build host, which in turn can only be inferred from the name
             # of the compiler.
@@ -527,25 +488,6 @@ def build(bld):
             avx_sources = [ 'sse_functions_avx.cc' ]
             fma_sources = [ 'x86_functions_fma.cc' ]
             avx512f_sources = [ 'x86_functions_avx512f.cc' ]
-        elif bld.env['build_target'] == 'aarch64':
-            obj.source += ['aarch64_neon_functions.cc']
-            obj.defines += [ 'ARM_NEON_SUPPORT' ]
-
-        elif bld.env['build_target'] == 'armhf':
-            # 32bit ARM needs -mfpu=neon
-            arm_neon_cxxflags = list(bld.env['CXXFLAGS'])
-            arm_neon_cxxflags.append (bld.env['compiler_flags_dict']['neon'])
-            bld(features = 'cxx cxxstlib asm',
-                source   = ['arm_neon_functions.cc'],
-                cxxflags = arm_neon_cxxflags,
-                includes = [ '.' ],
-                definfes = obj.defines,
-                use = [ 'libpbd', 'libevoral'],
-                uselib = [ 'GLIBMM', 'XML' ],
-                target   = 'arm_neon_functions')
-
-            obj.use += ['arm_neon_functions' ]
-            obj.defines += [ 'ARM_NEON_SUPPORT' ]
 
         if avx_sources:
             # as long as we want to use AVX intrinsics in this file,
@@ -612,146 +554,6 @@ def build(bld):
             lang = os.path.basename(mo.srcpath()).replace('.mo', '')
             bld.install_as(os.path.join(bld.env['LOCALEDIR'], lang, 'LC_MESSAGES', I18N_PACKAGE + bld.env['MAJOR'] + '.mo'),
                            mo)
-
-    if bld.env['BUILD_TESTS'] and bld.is_defined('HAVE_CPPUNIT'):
-        # Unit tests
-        # only build these common sources once
-        testcommon              = bld(features = 'cxx')
-        testcommon.includes     = obj.includes + ['test', '../pbd', '..']
-        testcommon.source       = ['test/testrunner.cc', 'test/test_needing_session.cc',
-                                   'test/dummy_lxvst.cc', 'test/audio_region_test.cc', 'test/test_util.cc', 'test/test_ui.cc']
-        testcommon.uselib       = ['CPPUNIT','SIGCPP','GLIBMM','GTHREAD', 'OSX', 'FFTW3F', 'USB',
-                                   'SAMPLERATE','XML','LRDF','COREAUDIO','TAGLIB','VAMPSDK','VAMPHOSTSDK','RUBBERBAND']
-        testcommon.use          = ['libpbd', 'libmidipp', 'libevoral', 'libaudiographer', 'libardour']
-        if bld.is_defined('USE_EXTERNAL_LIBS'):
-            testcommon.uselib.extend(['LIBLTC', 'LIBFLUIDSYNTH'])
-        else:
-            testcommon.use.extend(['libltc', 'librubberband', 'libfluidsynth'])
-        testcommon.defines      = [
-            'PACKAGE="libardour' + bld.env['MAJOR'] + 'test"',
-            'DATA_DIR="' + autowaf.normpath(bld.env['DATADIR']) + '"',
-            'CONFIG_DIR="' + autowaf.normpath(bld.env['SYSCONFDIR']) + '"',
-            'LOCALEDIR="' + autowaf.normpath(bld.env['LOCALEDIR']) + '"',
-            ]
-        testcommon.name         = 'testcommon'
-
-        if bld.env['SINGLE_TESTS']:
-            create_ardour_test_program(bld, obj.includes, 'unit-test-audio_engine', 'test_audio_engine', ['test/audio_engine_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-automation_list_property', 'test_automation_list_property', ['test/automation_list_property_test.cc'])
-            #create_ardour_test_program(bld, obj.includes, 'unit-test-bbt', 'test_bbt', ['test/bbt_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-fpu', 'test_fpu', ['test/fpu_test.cc'])
-            #create_ardour_test_program(bld, obj.includes, 'unit-test-tempo', 'test_tempo', ['test/tempo_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-lua_script', 'test_lua_script', ['test/lua_script_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-midi_clock', 'test_midi_clock', ['test/midi_clock_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-resampled_source', 'test_resampled_source', ['test/resampled_source_test.cc'])
-            #create_ardour_test_program(bld, obj.includes, 'unit-test-samplewalk_to_beats', 'test_samplewalk_to_beats', ['test/samplewalk_to_beats_test.cc'])
-            #create_ardour_test_program(bld, obj.includes, 'unit-test-samplepos_plus_beats', 'test_samplepos_plus_beats', ['test/samplepos_plus_beats_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-playlist_equivalent_regions', 'test_playlist_equivalent_regions', ['test/playlist_equivalent_regions_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-playlist_layering', 'test_playlist_layering', ['test/playlist_layering_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-plugins', 'test_plugins', ['test/plugins_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-region_naming', 'test_region_naming', ['test/region_naming_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-control_surface', 'test_control_surfaces', ['test/control_surfaces_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-mtdm', 'test_mtdm', ['test/mtdm_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-sha1', 'test_sha1', ['test/sha1_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-session', 'test_session', ['test/session_test.cc'])
-            create_ardour_test_program(bld, obj.includes, 'unit-test-dsp_load_calculator', 'test_dsp_load_calculator', ['test/dsp_load_calculator_test.cc'])
-
-        test_sources  = [
-            'test/audio_engine_test.cc',
-            'test/automation_list_property_test.cc',
-            #'test/bbt_test.cc',
-            'test/dsp_load_calculator_test.cc',
-            'test/fpu_test.cc',
-            #'test/tempo_test.cc',
-            'test/lua_script_test.cc',
-            'test/midi_clock_test.cc',
-            'test/resampled_source_test.cc',
-            #'test/samplewalk_to_beats_test.cc',
-            #'test/samplepos_plus_beats_test.cc',
-            'test/playlist_equivalent_regions_test.cc',
-            'test/playlist_layering_test.cc',
-            'test/plugins_test.cc',
-            'test/region_naming_test.cc',
-            'test/control_surfaces_test.cc',
-            'test/mtdm_test.cc',
-            'test/sha1_test.cc',
-            'test/session_test.cc',
-        ]
-
-# Tests that don't work
-#                test/playlist_read_test.cc
-#                test/audio_region_read_test.cc
-#                test/combine_regions_test.cc
-#                test/mantis_3356_test.cc
-
-        create_ardour_test_program(bld, obj.includes, 'libardour-tests', 'run-tests', test_sources)
-
-        # Utility to load and save a session
-        load_save_session = bld(features = 'cxx cxxprogram')
-        load_save_session.source = '''
-                    test/test_util.cc
-                    test/test_ui.cc
-                    test/load_save_session.cc
-                    test/dummy_lxvst.cc
-            '''.split()
-
-        load_save_session.includes  = obj.includes
-        load_save_session.includes.append ('test')
-        load_save_session.uselib    = ['CPPUNIT','SIGCPP','GLIBMM','GTHREAD', 'OSX',
-                             'SAMPLERATE','XML','LRDF','COREAUDIO', 'FFTW3F']
-        load_save_session.use       = ['libpbd','libmidipp','libardour']
-        load_save_session.name      = 'libardour-load-save-session'
-        load_save_session.target    = 'load-save-session'
-        load_save_session.install_path = ''
-        load_save_session.defines      = [
-            'PACKAGE="libardour' + bld.env['MAJOR'] + 'profile"',
-            'DATA_DIR="' + autowaf.normpath(bld.env['DATADIR']) + '"',
-            'CONFIG_DIR="' + autowaf.normpath(bld.env['SYSCONFDIR']) + '"',
-            'LOCALEDIR="' + autowaf.normpath(bld.env['LOCALEDIR']) + '"',
-            ]
-
-        # Profiling
-        for p in ['runpc', 'lots_of_regions', 'load_session']:
-            profilingobj = bld(features = 'cxx cxxprogram')
-            profilingobj.source = '''
-                    test/dummy_lxvst.cc
-                    test/test_util.cc
-                    test/test_ui.cc
-            '''.split()
-
-            profilingobj.source.append('test/profiling/%s.cc' % p)
-
-            profilingobj.includes  = obj.includes
-            profilingobj.includes.append ('test')
-            profilingobj.uselib    = ['CPPUNIT','SIGCPP','GLIBMM','GTHREAD',
-                             'SAMPLERATE','XML','LRDF','COREAUDIO', 'FFTW3F']
-            profilingobj.use       = ['libpbd','libmidipp','libardour']
-            profilingobj.name      = 'libardour-profiling'
-            profilingobj.target    = p
-            profilingobj.install_path = ''
-            profilingobj.defines      = [
-                'PACKAGE="libardour' + bld.env['MAJOR'] + 'profile"',
-                'DATA_DIR="' + autowaf.normpath(bld.env['DATADIR']) + '"',
-                'CONFIG_DIR="' + autowaf.normpath(bld.env['SYSCONFDIR']) + '"',
-                'LOCALEDIR="' + autowaf.normpath(bld.env['LOCALEDIR']) + '"',
-                ]
-
-def create_ardour_test_program(bld, includes, name, target, sources):
-    testobj              = bld(features = 'cxx cxxprogram')
-    testobj.includes     = includes + ['test', '../pbd', '..']
-    testobj.source       = sources
-    testobj.uselib       = ['CPPUNIT','SIGCPP','GLIBMM','GTHREAD', 'FFTW3F', 'OSX', 'USB',
-                            'SAMPLERATE','XML','LRDF','COREAUDIO','TAGLIB','VAMPSDK','VAMPHOSTSDK','RUBBERBAND']
-    testobj.use          = [ 'testcommon' ]
-    testobj.name         = name
-    testobj.target       = target
-    testobj.install_path = ''
-    testobj.defines      = [
-        'PACKAGE="libardour' + bld.env['MAJOR'] + 'test"',
-        'DATA_DIR="' + autowaf.normpath(bld.env['DATADIR']) + '"',
-        'CONFIG_DIR="' + autowaf.normpath(bld.env['SYSCONFDIR']) + '"',
-        'LOCALEDIR="' + autowaf.normpath(bld.env['LOCALEDIR']) + '"',
-        ]
 
 def i18n_func(bld):
     autowaf.build_i18n(bld, '.', 'libs/ardour', I18N_PACKAGE + bld.env['MAJOR'], libardour_sources,

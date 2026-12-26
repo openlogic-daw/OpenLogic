@@ -82,15 +82,6 @@ Editor::current_mixer_stripable () const
 	return _logic_inspector ? _logic_inspector->route () : std::shared_ptr<ARDOUR::Route> ();
 }
 
-#ifdef __APPLE__
-void
-Editor::ensure_all_elements_drawn ()
-{
-	controls_layout.queue_draw ();
-	time_bars_event_box.queue_draw ();
-}
-#endif
-
 void
 Editor::create_editor_mixer ()
 {
@@ -98,9 +89,6 @@ Editor::create_editor_mixer ()
 	current_mixer_strip->Hiding.connect (sigc::mem_fun(*this, &Editor::current_mixer_strip_hidden));
 	current_mixer_strip->WidthChanged.connect (sigc::mem_fun (*this, &Editor::mixer_strip_width_changed));
 
-#ifdef __APPLE__
-	current_mixer_strip->WidthChanged.connect (sigc::mem_fun(*this, &Editor::ensure_all_elements_drawn));
-#endif
 	current_mixer_strip->set_embedded (true);
 
 }
@@ -131,9 +119,6 @@ Editor::maybe_add_mixer_strip_width (XMLNode& node) const
 void
 Editor::mixer_strip_width_changed ()
 {
-#ifdef __APPLE__
-	ensure_all_elements_drawn ();
-#endif
 
 	editor_mixer_strip_width = current_mixer_strip->get_width_enum ();
 }

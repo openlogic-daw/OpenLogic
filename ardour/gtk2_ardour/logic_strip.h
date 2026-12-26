@@ -19,6 +19,7 @@
 
 #include "ardour/session_handle.h"
 
+#include "logic_pan.h"
 #include "logic_widgets.h"
 
 namespace ARDOUR {
@@ -62,6 +63,9 @@ public:
 		double setting, eq, input, fx, sends, output, group, mode, icon, pan, db, fader, rec, mute, name, end;
 	};
 	static Rows rows (Where, int fx, int sends);
+	static constexpr double fader_h = 146, cap_h = 36;
+	/** height of a level in the meter, 0 to 1 */
+	static double meter_pos (double db);
 
 protected:
 	void paint (cairo_t*, double, double);
@@ -81,10 +85,12 @@ private:
 
 	Hit    at (double x, double y) const;
 	void   update ();
+	void   update_meter ();
 	void   draw_slot (cairo_t*, double y, double w, std::string const&, Color bg, Color top, Color fg, bool hover, bool strike = false);
 	friend class MixerPanel;
 	void   draw_empty (cairo_t*, double y, double h, std::string const&, bool hover);
 	void   draw_fader (cairo_t*, double y);
+	void   draw_meter (cairo_t*, double y);
 	void   help (Hit const&) const;
 	double left () const { return _where == Mixer ? 5 : 23; }
 	double inner () const;
@@ -106,12 +112,16 @@ private:
 	std::weak_ptr<ARDOUR::Route>  _route;
 	int                           _nfx, _nsends;
 	Hit                           _hover, _grab;
+	PanKnob                       _pan;
 	double                        _grab_y, _grab_value;
 	std::vector<std::pair<std::weak_ptr<ARDOUR::Route>, double> > _grab_db;
 	double                        _level[2], _peak;
+	double                        _held[2];    ///< the mark of the peak in the meter
+	gint64                        _held_at[2]; ///< when it was reached
+	Stopwatch                     _clock;
 	size_t                        _state;
 	std::unique_ptr<Gtk::Menu>    _menu;
-	sigc::connection              _timer;
+	sigc::connection              _timer, _meter_timer;
 };
 
 /** The Mixer at the bottom of the main window */
@@ -150,5 +160,9 @@ private:
 	std::unique_ptr<Gtk::Menu> _menu;
 	sigc::connection           _timer;
 };
+
+/** the value of a level in decibels */
+double control_db (std::shared_ptr<ARDOUR::AutomationControl>);
+bool   is_strip_track (std::shared_ptr<ARDOUR::Route>);
 
 } // namespace Logic

@@ -27,15 +27,8 @@
 #include <iostream>
 #include <sstream>
 
-#ifdef COMPILER_MSVC
-# include <float.h>
-/* isinf() & isnan() are C99 standards, which older MSVC doesn't provide */
-# define ISINF(val) !((bool)_finite((double)val))
-# define ISNAN(val) (bool)_isnan((double)val)
-#else
 # define ISINF(val) std::isinf((val))
 # define ISNAN(val) std::isnan((val))
-#endif
 
 #include <ytkmm/box.h>
 #include <ytkmm/button.h>

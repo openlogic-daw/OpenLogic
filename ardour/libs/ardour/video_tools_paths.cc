@@ -38,11 +38,9 @@
 
 #include "pbd/i18n.h"
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
 #include "shlobj.h"
 #include "pbd/windows_special_dirs.h"
-#endif
 
 using namespace PBD;
 
@@ -52,10 +50,8 @@ bool
 ArdourVideoToolPaths::harvid_exe (std::string &harvid_exe)
 {
 
-#ifdef PLATFORM_WINDOWS
 	std::string reg;
 	std::string program_files = PBD::get_win_special_folder_path (CSIDL_PROGRAM_FILES);
-#endif
 
 	harvid_exe = "";
 
@@ -63,7 +59,6 @@ ArdourVideoToolPaths::harvid_exe (std::string &harvid_exe)
 	if (find_file (PBD::Searchpath(Glib::getenv("PATH")), X_("harvid"), icsd_file_path)) {
 		harvid_exe = icsd_file_path;
 	}
-#ifdef PLATFORM_WINDOWS
 	else if (PBD::windows_query_registry ("Software\\" PROGRAM_NAME "\\v" PROGRAM_VERSION "\\video", "Install_Dir", reg))
 	{
 		harvid_exe = g_build_filename(reg.c_str(), "harvid", "harvid.exe", NULL);
@@ -79,7 +74,6 @@ ArdourVideoToolPaths::harvid_exe (std::string &harvid_exe)
 	else if (Glib::file_test(X_("C:\\Program Files\\harvid\\harvid.exe"), Glib::FILE_TEST_EXISTS)) {
 		harvid_exe = X_("C:\\Program Files\\harvid\\harvid.exe");
 	}
-#endif
 	else
 	{
 		return false;
@@ -91,22 +85,12 @@ bool
 ArdourVideoToolPaths::xjadeo_exe (std::string &xjadeo_exe)
 {
 	std::string xjadeo_file_path;
-#ifdef PLATFORM_WINDOWS
 	std::string reg;
 	std::string program_files = PBD::get_win_special_folder_path (CSIDL_PROGRAM_FILES);
-#endif
 	xjadeo_exe = X_("");
 
 	if (getenv("XJREMOTE")) {
 		xjadeo_exe = getenv("XJREMOTE");
-#ifdef __APPLE__
-	} else if (!Config->get_xjadeo_binary().empty()
-			&& Glib::file_test (Config->get_xjadeo_binary() + "/Contents/MacOS/Jadeo-bin", Glib::FILE_TEST_EXISTS|Glib::FILE_TEST_IS_EXECUTABLE)) {
-		xjadeo_exe = Config->get_xjadeo_binary() + "/Contents/MacOS/Jadeo-bin";
-	} else if (!Config->get_xjadeo_binary().empty()
-			&& Glib::file_test (Config->get_xjadeo_binary() + "/Contents/MacOS/xjremote", Glib::FILE_TEST_EXISTS|Glib::FILE_TEST_IS_EXECUTABLE)) {
-		xjadeo_exe = Config->get_xjadeo_binary() + "/Contents/MacOS/xjremote";
-#endif
 	} else if (!Config->get_xjadeo_binary().empty()
 			&& Glib::file_test (Config->get_xjadeo_binary(), Glib::FILE_TEST_EXISTS|Glib::FILE_TEST_IS_EXECUTABLE)) {
 		xjadeo_exe = Config->get_xjadeo_binary();
@@ -115,15 +99,6 @@ ArdourVideoToolPaths::xjadeo_exe (std::string &xjadeo_exe)
 	} else if (find_file (Searchpath(Glib::getenv("PATH")), X_("xjadeo"), xjadeo_file_path)) {
 		xjadeo_exe = xjadeo_file_path;
 	}
-#ifdef __APPLE__
-	else if (Glib::file_test(X_("/Applications/Jadeo.app/Contents/MacOS/Jadeo-bin"), Glib::FILE_TEST_EXISTS|Glib::FILE_TEST_IS_EXECUTABLE)) {
-		xjadeo_exe = X_("/Applications/Jadeo.app/Contents/MacOS/Jadeo-bin");
-	}
-	else if (Glib::file_test(X_("/Applications/Xjadeo.app/Contents/MacOS/xjremote"), Glib::FILE_TEST_EXISTS|Glib::FILE_TEST_IS_EXECUTABLE)) {
-		xjadeo_exe = X_("/Applications/Xjadeo.app/Contents/MacOS/xjremote");
-	}
-#endif
-#ifdef PLATFORM_WINDOWS
 	else if (PBD::windows_query_registry ("Software\\" PROGRAM_NAME "\\v" PROGRAM_VERSION "\\video", "Install_Dir", reg))
 	{
 		xjadeo_exe = std::string(g_build_filename(reg.c_str(), "xjadeo", "xjadeo.exe", NULL));
@@ -139,7 +114,6 @@ ArdourVideoToolPaths::xjadeo_exe (std::string &xjadeo_exe)
 	else if (Glib::file_test(X_("C:\\Program Files\\xjadeo\\xjadeo.exe"), Glib::FILE_TEST_EXISTS)) {
 		xjadeo_exe = X_("C:\\Program Files\\xjadeo\\xjadeo.exe");
 	}
-#endif
 
 	return (!xjadeo_exe.empty() && Glib::file_test(xjadeo_exe, Glib::FILE_TEST_EXISTS|Glib::FILE_TEST_IS_EXECUTABLE));
 }
@@ -161,10 +135,8 @@ ArdourVideoToolPaths::transcoder_exe (std::string &ffmpeg_exe, std::string &ffpr
 		return true;
 	}
 
-#ifdef PLATFORM_WINDOWS
 	std::string reg;
 	std::string program_files = PBD::get_win_special_folder_path (CSIDL_PROGRAM_FILES);
-#endif
 
 	/* note: some callers pass the same reference "unused" to both &ffmpeg_exe, and &ffprobe_exe) */
 
@@ -178,7 +150,6 @@ ArdourVideoToolPaths::transcoder_exe (std::string &ffmpeg_exe, std::string &ffpr
 	if (find_file (Searchpath(Glib::getenv("PATH")), X_("ffmpeg_harvid"), ff_file_path)) {
 		_ffmpeg_exe = ff_file_path;
 	}
-#ifdef PLATFORM_WINDOWS
 	else if (PBD::windows_query_registry ("Software\\" PROGRAM_NAME "\\v" PROGRAM_VERSION "\\video", "Install_Dir", reg))
 	{
 		_ffmpeg_exe = g_build_filename(reg.c_str(), X_("harvid"), X_("ffmpeg.exe"), NULL);
@@ -201,12 +172,10 @@ ArdourVideoToolPaths::transcoder_exe (std::string &ffmpeg_exe, std::string &ffpr
 	} else {
 		_ffmpeg_exe = X_("");
 	}
-#endif
 
 	if (find_file (Searchpath(Glib::getenv("PATH")), X_("ffprobe_harvid"), ff_file_path)) {
 		_ffprobe_exe = ff_file_path;
 	}
-#ifdef PLATFORM_WINDOWS
 	if (Glib::file_test(_ffprobe_exe, Glib::FILE_TEST_EXISTS)) {
 		;
 	}
@@ -218,7 +187,6 @@ ArdourVideoToolPaths::transcoder_exe (std::string &ffmpeg_exe, std::string &ffpr
 	} else {
 		_ffprobe_exe = X_("");
 	}
-#endif
 
 	if (_ffmpeg_exe.empty() || _ffprobe_exe.empty()) {
 		_cached      = true;

@@ -154,12 +154,15 @@ public:
 
 	void set_session (ARDOUR::Session*);
 	void reveal () { _roll.reveal (); }
+	bool in_piano_roll () const { return _mode != Empty && _page == Roll; }
+	void show_piano_roll ();
 
 private:
 	enum Mode { Empty, Midi, Pattern, Audio };
 	enum Page { Roll, Steps, Notation, Tempo, Wave };
 
 	void poll ();
+	void follow_wave ();
 	void show_mode (Mode, int page = -1);
 	void show_page (Page);
 	void to_pattern ();
@@ -169,6 +172,10 @@ private:
 	void paint_wave (cairo_t*, double, double);
 	void paint_empty (cairo_t*, double, double);
 	bool wave_press (GdkEventButton*);
+	bool wave_move (GdkEventMotion*);
+	bool wave_release (GdkEventButton*);
+	double wave_at (double px) const; ///< 0 to 1 in the region
+	void set_anchor (std::shared_ptr<ARDOUR::Region>, double);
 
 	Editor&                               _editor;
 	Tabs                                  _tabs;
@@ -179,12 +186,13 @@ private:
 	SmartTempo                            _tempo;
 	Mode                                  _mode;
 	Page                                  _page;
+	double                                _anchor = -1; ///< while it is dragged, 0 to 1
 	std::weak_ptr<ARDOUR::Region>         _region;
 	std::weak_ptr<ARDOUR::MidiTrack>      _track;
 	std::vector<std::vector<float> >      _peaks;
 	size_t                                _state;
-	int                                   _head;
-	sigc::connection                      _timer;
+	double                                _head; ///< x of the playhead in the waveform
+	sigc::connection                      _timer, _wave_timer;
 };
 
 /** Knobs for the first plug-in of the selected track */

@@ -1,6 +1,5 @@
 /* STATIC FUNCTIONS -- INCLUDE DIRECTLY BEFORE  main () */
 
-#if (!defined COMPILER_MSVC && defined PLATFORM_WINDOWS)
 #include <windows.h>
 
 static FILE* pStdOut = 0;
@@ -59,16 +58,3 @@ console_madness_end ()
 		FreeConsole();
 	}
 }
-
-#elif (defined(COMPILER_MSVC) && defined(NDEBUG) && !defined(RDC_BUILD))
-
-// these are not used here. for MSVC see gtk2_ardour/msvc/winmain.cc
-static void console_madness_begin () {}
-static void console_madness_end () {}
-
-#else
-
-static void console_madness_begin () {}
-static void console_madness_end () {}
-
-#endif

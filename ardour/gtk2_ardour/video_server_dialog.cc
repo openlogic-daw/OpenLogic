@@ -43,13 +43,7 @@
 #include "utils_videotl.h"
 #include "pbd/i18n.h"
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
-#endif
-
-#ifdef __APPLE__
-extern int query_darwin_version (); // cocoacarbon.mm
-#endif
 
 using namespace Gtk;
 using namespace std;
@@ -89,18 +83,7 @@ VideoServerDialog::VideoServerDialog (Session* s)
 
 	listenaddr_combo.append("127.0.0.1");
 	listenaddr_combo.append("0.0.0.0");
-#ifdef __APPLE__
-	/* Note: on OSX icsd is not able to bind to IPv4 localhost,
-	 * except on bigsur where 0.0.0.0 works
-	 */
-	if (query_darwin_version () >= 20) {
-		listenaddr_combo.set_active(1);
-	} else {
-		listenaddr_combo.set_active(0);
-	}
-#else
 	listenaddr_combo.set_active(0);
-#endif
 
 	std::string harvid_exe;
 	if (ArdourVideoToolPaths::harvid_exe(harvid_exe)) {
@@ -118,11 +101,9 @@ VideoServerDialog::VideoServerDialog (Session* s)
 			<< endmsg;
 	}
 
-#ifdef PLATFORM_WINDOWS
 	if (VideoUtils::harvid_version >= 0x000802) {
 		/* empty docroot -> all drive letters */
 	} else
-#endif
 	if (docroot_entry.get_text().empty()) {
 	  std::string docroot =  Glib::path_get_dirname(_session->session_directory().root_path());
 	  if ((docroot.empty() || docroot.at(docroot.length()-1) != '/')) { docroot += "/"; }

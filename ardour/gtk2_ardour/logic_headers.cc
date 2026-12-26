@@ -1,0 +1,820 @@
+/*
+ * OpenLogic - track headers
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ */
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include <ytkmm/menu_elems.h>
+#include <ytkmm/toggleaction.h>
+
+#include "pbd/convert.h"
+#include "pbd/memento_command.h"
+
+#include "gtkmm2ext/actions.h"
+#include "gtkmm2ext/keyboard.h"
+
+#include "canvas/canvas.h"
+
+#include "ardour/audio_track.h"
+#include "ardour/dB.h"
+#include "ardour/gain_control.h"
+#include "ardour/location.h"
+#include "ardour/meter.h"
+#include "ardour/midi_track.h"
+#include "ardour/monitor_control.h"
+#include "ardour/mute_control.h"
+#include "ardour/pannable.h"
+#include "ardour/record_enable_control.h"
+#include "ardour/route.h"
+#include "ardour/session.h"
+#include "ardour/solo_control.h"
+#include "ardour/tempo.h"
+
+#include "actions.h"
+#include "ardour_ui.h"
+#include "audio_region_view.h"
+#include "automation_time_axis.h"
+#include "editor.h"
+#include "floating_text_entry.h"
+#include "logic_bar.h"
+#include "logic_menus.h"
+#include "logic_editors.h"
+#include "logic_stacks.h"
+#include "logic_takes.h"
+#include "logic_region.h"
+#include "logic_tracks.h"
+#include "route_time_axis.h"
+#include "selection.h"
+#include "tempo_map_change.h"
+#include "timers.h"
+#include "ui_config.h"
+
+#include "pbd/i18n.h"
+
+using namespace ARDOUR;
+using namespace Editing;
+using namespace PBD;
+using namespace Temporal;
+using Gtkmm2ext::Keyboard;
+
+namespace Logic {
+
+Header::Header (RouteTimeAxisView& v)
+	: Area (HeaderWidth, 20)
+	, _view (v)
+	, _hover (Nothing)
+	, _grab (Nothing)
+	, _grab_x (0)
+	, _grab_value (0)
+	, _number (0)
+	, _level (0)
+	, _state (0)
+	, _inside (false)
+	, _has_takes (false)
+	, _restored (false)
+	, _lane (0)
+{
+	set_size_request (px (HeaderWidth), -1);
+	_timer       = Timers::super_rapid_connect (sigc::mem_fun (*this, &Header::update));
+	_meter_timer = Timers::smooth_connect (sigc::mem_fun (*this, &Header::update_meter));
+}
+
+Header::~Header ()
+{
+	_timer.disconnect ();
+	_meter_timer.disconnect ();
+}
+
+static std::string
+state_name (AutoState s)
+{
+	switch (s) {
+		case Write: return _("Write");
+		case Touch: return _("Touch");
+		case Latch: return _("Latch");
+		case Play: return _("Read");
+		default: return _("Off");
+	}
+}
+
+static bool
+curve_has_points (RouteTimeAxisView const& v)
+{
+	std::shared_ptr<AutomationTimeAxisView> c = v.logic_curve ();
+	return c && c->control () && c->control ()->list () && !c->control ()->list ()->empty ();
+}
+
+/** Mode of the curve over the track. Read is what Logic says while there is nothing to read */
+static std::string
+curve_state (RouteTimeAxisView const& v)
+{
+	std::shared_ptr<AutomationTimeAxisView> c = v.logic_curve ();
+	if (!c || !c->control ()) {
+		return _("Read");
+	}
+	const AutoState s = c->control ()->automation_state ();
+	return s == Off && !curve_has_points (v) ? _("Read") : state_name (s);
+}
+
+static std::string
+curve_value (AutomationTimeAxisView& c)
+{
+	if (c.parameter ().type () != GainAutomation) {
+		return c.control ()->get_user_string ();
+	}
+	const double g = c.control ()->get_value ();
+	char         b[24];
+	snprintf (b, sizeof (b), "%.1f dB", g > 0 ? accurate_coefficient_to_dB (g) : -INFINITY);
+	return g > 0 ? b : "\u2212\u221e dB";
+}
+
+static void
+state_menu (Gtk::Menu& m, AutomationTimeAxisView& v)
+{
+	const AutoState now = v.control ()->automation_state ();
+	for (AutoState s : { Off, Play, Touch, Latch, Write }) {
+		check_item (m, state_name (s), s == now, [&v, s] () { v.set_automation_state (s); });
+	}
+}
+
+Header::Layout
+Header::layout (double w, double h) const
+{
+	/* the grid of the mock-up: number, arrow, icon, buttons, rest */
+	Layout     l;
+	const bool min  = h < 32;
+	const bool au   = _auto && !min;
+	const bool tall = h >= 110 && !au;
+	const bool two  = tall || au || h >= 54 || w < 430;
+	const double in = w - 1; /* border */
+	const Box  none = { 0, 0, 0, 0 };
+
+	l.volume = l.pan = l.track = l.mode = l.param = none;
+	l.number         = { 0, 0, 24, h };
+	l.text_size      = min ? 11.5 : 13;
+
+	double by, bh = min ? 15 : 20, bx;
+	if (min) {
+		l.arrow     = { 31, (h - 22) / 2, 18, 22 };
+		l.icon      = { 56, 0, 24, h };
+		l.icon_size = 16;
+		bx          = 87;
+		by          = (h - 1 - bh) / 2;
+	} else if (tall) {
+		l.arrow     = { 31, 7, 18, 22 };
+		l.icon_size = h - 78;
+		l.icon      = { 31, 56, in - 11 - 31, h - 56 };
+		bx          = 56;
+		by          = 32;
+	} else {
+		l.arrow     = { 31, (h - 1 - 22) / 2, 18, 22 };
+		l.icon      = { 56, 0, 48, h - 1 };
+		l.icon_size = 31;
+		bx          = 111;
+		by          = au ? floor ((h - 1 - 24) / 2) + 2 : two ? floor (h * .5) + 2 : 12 + (h - 44) / 2;
+	}
+	l.mute  = { bx, by, 20, bh };
+	l.solo  = { bx + 20, by, 20, bh };
+	l.rec   = { bx + 46, by, 20, bh };
+	l.input = { bx + 66, by, 20, bh };
+
+	const double right = in - 11;
+	if (min) {
+		l.name = { bx + 93, 0, right - bx - 93, h - 1 };
+	} else if (two) {
+		const double ny = tall ? 6 : std::max (0., floor (h * .5) - 19);
+		l.name          = { bx, ny, right - bx, tall ? 22. : 17. };
+		l.pan           = { right - 24, by, 20, 20 };
+		l.volume        = { bx + 93, by + .5, right - 24 - 7 - bx - 93, 19 };
+		if (au) {
+			const double r = (h - 1 - 24) / 2;
+			l.name   = { bx, floor ((r - 17) / 2), right - bx, 17 };
+			l.track  = { bx + 92, by, text_width (_("Track"), 12.5) + 16, 20 };
+			l.volume = { l.track.x + l.track.w + 7, by + .5, right - 24 - 7 - l.track.x - l.track.w - 7, 19 };
+			const double ay = floor (h - 1 - r + (r - 17) / 2);
+			l.mode   = { bx, ay, text_width (curve_state (_view), 12) + 18, 17 };
+			l.param  = { bx + l.mode.w + 9, ay, right - 70 - bx - l.mode.w - 9, 17 };
+		}
+	} else {
+		l.volume = { right - 127, 12.5 + (h - 44) / 2, 127, 19 };
+		l.name   = { bx + 93, 0, right - 127 - 7 - bx - 93, h - 1 };
+	}
+	if (!HeaderConfig::get ().volume) {
+		l.volume = none;
+	}
+	if (!HeaderConfig::get ().record || !_view.is_track ()) {
+		l.rec = l.input = none;
+	}
+	return l;
+}
+
+Header::Part
+Header::part_at (double x, double y) const
+{
+	const Layout l = layout (design_width (), design_height ());
+	if (l.arrow.has (x, y)) { return Arrow; }
+	if (l.mute.has (x, y)) { return Mute; }
+	if (l.solo.has (x, y)) { return Solo; }
+	if (l.rec.has (x, y)) { return Rec; }
+	if (l.input.has (x, y)) { return Input; }
+	if (l.track.has (x, y)) { return AutoTrack; }
+	if (l.mode.has (x, y)) { return AutoMode; }
+	if (l.param.has (x, y)) { return AutoParam; }
+	if (l.volume.has (x, y)) { return Volume; }
+	if (l.pan.has (x, y)) { return Pan; }
+	if (l.name.has (x, y) && fabs (y - l.name.y - l.name.h / 2) < 12) { return Name; }
+	if (l.icon.has (x, y)) { return Icon; }
+	return Nothing;
+}
+
+static double
+gain_position (std::shared_ptr<Route> r)
+{
+	const double g = r->gain_control ()->get_value ();
+	return g > 0 ? db_to_pos (accurate_coefficient_to_dB (g)) : 0;
+}
+
+void
+Header::update_meter ()
+{
+	std::shared_ptr<Route> r = _view.route ();
+	if (!r || !get_mapped ()) {
+		_level = 0; /* it does not fall from an old level when it is seen again */
+		return;
+	}
+	double db = -200;
+	for (uint32_t i = 0; i < r->peak_meter ()->input_streams ().n_total (); ++i) {
+		db = std::max<double> (db, meter_db (r, i));
+	}
+	const double          s      = scale ();
+	const Gtk::Allocation a      = get_allocation ();
+	const double          before = _level;
+	_level = std::max (std::min (1., std::max (0., (db + 60) / 60)), _level - meter_fall / 60 * _clock.lap ());
+	if (_level == before) {
+		return;
+	}
+	const Box v = layout (a.get_width () / s, a.get_height () / s).volume;
+	if (v.w > 0 && (int) (_level * v.w * s) != (int) (before * v.w * s)) {
+		/* only the meter, not the whole header */
+		const bool own = get_visible_window ();
+		queue_draw_area ((own ? 0 : a.get_x ()) + (int) floor (v.x * s) - 2, (own ? 0 : a.get_y ()) + (int) floor (v.y * s) - 2, (int) ceil (v.w * s) + 4, (int) ceil (v.h * s) + 4);
+	}
+}
+
+void
+Header::update ()
+{
+	std::shared_ptr<Route> r = _view.route ();
+	if (!r || !get_mapped ()) {
+		return;
+	}
+
+	const Stacks::Kind stack = Stacks::kind (r);
+	if (stack != Stacks::None && !_lane) {
+		_lane = new StackLane (_view.canvas_display (), _view);
+	} else if (stack == Stacks::None && _lane) {
+		delete _lane;
+		_lane = 0;
+	}
+
+	if (_slow ()) {
+		if (_lane) {
+			_lane->poll ();
+		}
+		_has_takes = _view.is_track () && (_view.logic_takes_shown () || !Takes::of (_view.track ()).empty ());
+		if (!_restored) {
+			_restored = true;
+			_view.logic_restore_takes ();
+		}
+		_view.logic_poll_takes ();
+		int n = 0;
+		for (auto const& t : _view._editor.get_track_views ()) {
+			if (t->hidden () || !dynamic_cast<RouteTimeAxisView*> (t)) {
+				continue;
+			}
+			++n;
+			if (t == &_view) {
+				break;
+			}
+		}
+		_number = n;
+	}
+
+	std::shared_ptr<AutomationTimeAxisView> curve = _view.logic_curve ();
+	_auto = curve != 0;
+	if (curve) {
+		curve->logic_poll ();
+	}
+
+	/* the regions are grey while they are not heard */
+	const bool silent = r->mute_control ()->muted () || r->muted_by_others_soloing () || (r->triggerbox () && r->triggerbox ()->currently_playing ());
+	if (silent != _silent) {
+		_silent = silent;
+		if (_view.view ()) {
+			_view.view ()->foreach_regionview ([this] (RegionView* v) {
+				v->set_color (Gtkmm2ext::gdk_color_to_rgba (_view.color ()));
+				if (v->get_canvas_frame ()) {
+					v->get_canvas_frame ()->redraw ();
+				}
+			});
+		}
+	}
+
+	const bool rolling = r->session ().actively_recording ();
+	size_t     h       = 0;
+	mix (h, _number);
+	mix (h, (int) stack);
+	mix (h, stack != Stacks::None && Stacks::open (r));
+	mix (h, Stacks::parent (r) != 0);
+	mix (h, _has_takes);
+	mix (h, _view.logic_takes_shown ());
+	mix (h, _auto);
+	if (curve && curve->control ()) {
+		mix (h, curve->name ());
+		mix (h, curve_state (_view));
+		mix (h, curve_has_points (_view));
+		mix (h, curve->control ()->get_user_string ());
+	}
+	mix (h, r->name ());
+	mix (h, route_icon (r));
+	mix (h, r->presentation_info ().color ());
+	mix (h, r->is_selected ());
+	mix (h, r->active ());
+	mix (h, r->mute_control ()->muted ());
+	mix (h, r->solo_control ()->soloed ());
+	mix (h, gain_position (r));
+	mix (h, r->mute_control ()->muted_by_self ());
+	mix (h, Stacks::implicitly_muted (r) && blink_on (mute_period));
+	mix (h, PanKnob::state (r));
+	if (_view.is_track ()) {
+		const bool armed = _view.track ()->rec_enable_control ()->get_value () > 0;
+		mix (h, armed);
+		mix (h, armed && rolling);
+		mix (h, (int) _view.track ()->monitoring_control ()->monitoring_choice ());
+	}
+	for (auto const& c : _view.get_child_list ()) {
+		mix (h, c->hidden ());
+	}
+	if (h != _state) {
+		_state = h;
+		queue_draw ();
+	}
+}
+
+void
+Header::paint (cairo_t* cr, double w, double h)
+{
+	std::shared_ptr<Route> r = _view.route ();
+	if (!r) {
+		return;
+	}
+	HeaderConfig const& cfg   = HeaderConfig::get ();
+	const Layout        l     = layout (w, h);
+	const bool          sel   = r->is_selected ();
+	const Color         color = (Color) r->presentation_info ().color () | 0xff;
+	const Tones         t     = tones (color);
+	const Color         bg    = sel ? 0x383838ff : _inside ? 0x272727ff : 0x222222ff;
+	const Color         fg    = r->active () ? 0xecececff : 0x777777ff;
+
+	fill_rect (cr, 0, 0, w, h, bg);
+	if (l.volume.w > 20) {
+		Box const& v = l.volume;
+		if (sel) {
+			fill_rounded (cr, v.x - 1, v.y - 1, v.w + 2, v.h + 2, 10.5, 0x474747ff);
+		}
+		volume_pill (cr, v.x, v.y, v.w, gain_position (r), _level, sel ? 0x242424ff : 0x121212ff, _hover == Volume, _grab == Volume);
+
+		double x0, y0, x1, y1;
+		cairo_clip_extents (cr, &x0, &y0, &x1, &y1);
+		if (x0 >= v.x - 3 && y0 >= v.y - 3 && x1 <= v.x + v.w + 3 && y1 <= v.y + v.h + 3) {
+			return; /* only its level has moved */
+		}
+	}
+	fill_rect (cr, 0, h - 1, w, 1, 0x353535ff);
+	fill_rect (cr, w - 1, 0, 1, h, 0x0c0c0cff);
+
+	fill_rect (cr, 0, 0, 24, h, t.body);
+	fill_rect (cr, 0, h - 1, 24, 1, 0x00000066);
+	if (cfg.numbers) {
+		char buf[16];
+		snprintf (buf, sizeof (buf), "%d", _number);
+		text (cr, buf, 12, h / 2, 12.5, 0xecececff, Center, 400);
+	}
+
+	/* a stack or a take folder has an arrow, and so have the automation
+	 * lanes when they are shown */
+	const Stacks::Kind stack = Stacks::kind (r);
+	bool               lanes = false, open = false;
+	for (auto const& c : _view.get_child_list ()) {
+		lanes = lanes || (!c->hidden () && !c->logic_over_parent ());
+	}
+	if (stack != Stacks::None) {
+		lanes = true;
+		open  = Stacks::open (r);
+	} else if (_has_takes) {
+		lanes = true;
+		open  = _view.logic_takes_shown ();
+	} else {
+		open = lanes;
+	}
+	const bool child = Stacks::parent (r) != 0;
+	if (child) {
+		fill_rect (cr, 24, 0, 11, h, 0x333333ff);
+	}
+	if (lanes) {
+		icon (cr, "derecha", l.arrow.x + 3.5 + (child ? 4 : 0), l.arrow.y + 5.5, 11, _hover == Arrow ? 0xffffffff : 0xecececff, bg, 0, open ? 90 : 0);
+	}
+	if (cfg.icons && stack != Stacks::None && h >= 32 && h < 110) {
+		fill_rounded (cr, l.icon.x + 3, l.icon.y + (l.icon.h - 38) / 2, l.icon.w - 6, 38, 6, 0xffffff12);
+	}
+
+	if (cfg.icons) {
+		icon (cr, route_icon (r).c_str (), l.icon.x + (child ? 4 : 0) + (l.icon.w - l.icon_size) / 2, l.icon.y + (l.icon.h - l.icon_size) / 2, l.icon_size, t.icon, bg, 1.4);
+	}
+
+	/* pairs of buttons */
+	auto pair = [&] (Box const& a, Box const& b, bool second) {
+		fill_rounded (cr, a.x, a.y, second ? a.w + b.w : a.w, a.h, 4.5, sel ? 0x474747ff : 0x333333ff);
+	};
+	auto button = [&] (Box const& b, bool first, bool last, char const* s, Color fill, Color letter, Part p) {
+		Color over = _hover == p ? 0xffffff1f : 0;
+		for (Color c : { fill, over }) {
+			if (!c) {
+				continue;
+			}
+			cairo_save (cr);
+			cairo_rectangle (cr, b.x, b.y, b.w, b.h);
+			cairo_clip (cr);
+			fill_rounded (cr, first ? b.x : b.x - 10, b.y, b.w + (first ? 0 : 10) + (last ? 0 : 10), b.h, 4.5, c);
+			cairo_restore (cr);
+		}
+		if (!first) {
+			fill_rect (cr, b.x, b.y + 4, 1, b.h - 8, 0xffffff20);
+		}
+		text (cr, s, b.x + b.w / 2, b.y + b.h / 2, h < 32 ? 11.5 : 12.5, letter, Center, 400);
+	};
+
+	const bool has_solo = !r->is_master ();
+	const bool muted    = r->mute_control ()->muted_by_self ();
+	pair (l.mute, l.solo, has_solo);
+	button (l.mute, true, !has_solo, "M", muted ? 0x157183ff : 0, (Stacks::implicitly_muted (r) && blink_on (mute_period)) ? 0x35b6cfff : fg, Mute);
+	if (has_solo) {
+		button (l.solo, false, true, "S", r->solo_control ()->soloed () ? 0x947108ff : 0, fg, Solo);
+	}
+	if (l.rec.w > 0) {
+		const bool armed = _view.track ()->rec_enable_control ()->get_value () > 0;
+		const bool live  = armed && r->session ().actively_recording ();
+		const bool input = _view.track ()->monitoring_control ()->monitoring_choice () & MonitorInput;
+		pair (l.rec, l.input, true);
+		button (l.rec, true, false, "R", live ? 0xcc2222ff : 0, live ? 0xffffffff : armed ? 0xff5a5aff : fg, Rec);
+		button (l.input, false, true, "I", 0, input ? 0xffa23aff : fg, Input);
+	}
+
+	text (cr, route_name (r), l.name.x, l.name.y + l.name.h / 2, l.text_size, fg, Left, 300, l.name.w);
+
+	if (l.track.w > 0) {
+		fill_rounded (cr, l.track.x, l.track.y, l.track.w, l.track.h, 4.5, 0x025ca1ff);
+		text (cr, _("Track"), l.track.x + l.track.w / 2, l.track.y + 10, 12.5, fg, Center, 400);
+	}
+	if (l.mode.w > 0) {
+		std::shared_ptr<AutomationTimeAxisView> c = _view.logic_curve ();
+		const bool                              written = curve_has_points (_view);
+		const double                            yc      = l.mode.y + l.mode.h / 2;
+		fill_rounded (cr, l.mode.x, l.mode.y, l.mode.w, l.mode.h, 4, written ? 0x007136ff : 0x333333ff);
+		text (cr, curve_state (_view), l.mode.x + l.mode.w / 2, yc, 12, written ? 0xffffffff : 0x41c96bff, Center);
+		if (c && c->control ()) {
+			text (cr, c->parameter ().type () == GainAutomation ? _("Volume") : c->parameter ().type () == PanAzimuthAutomation ? _("Pan") : c->name (), l.param.x, yc, 12, _hover == AutoParam ? 0xffffffff : fg, Left, 300, l.param.w);
+			text (cr, curve_value (*c), w - 12, yc, 12, 0xe4d86aff, Right, 300, 0, Tabular);
+		}
+	}
+
+	if (l.pan.w > 0 && r->pan_azimuth_control ()) {
+		_pan.paint (cr, r, l.pan.x, l.pan.y, 20, _hover == Pan || _pan.grabbed ());
+	}
+}
+
+void
+Header::set_volume (double v)
+{
+	std::shared_ptr<GainControl> g = _view.route ()->gain_control ();
+	g->set_value (v <= 0 ? 0 : dB_to_coefficient (pos_to_db (std::min (1., v))), Controllable::UseGroup);
+}
+
+void
+Header::rename ()
+{
+	if (!_view.can_edit_name ()) {
+		return;
+	}
+	Gtk::Window*       top = dynamic_cast<Gtk::Window*> (get_toplevel ());
+	FloatingTextEntry* e   = new FloatingTextEntry (top, _view.name ());
+	e->set_name ("TrackNameEditor");
+	e->use_text.connect (sigc::mem_fun (_view, &RouteTimeAxisView::end_name_edit));
+	const Layout l = layout (design_width (), design_height ());
+	int          x, y, wx, wy;
+	translate_coordinates (*top, px (l.name.x) - 4, px (l.name.y + l.name.h / 2) - 11, x, y);
+	top->get_window ()->get_origin (wx, wy);
+	e->move (wx + x, wy + y);
+	e->present ();
+}
+
+bool
+Header::on_button_press_event (GdkEventButton* ev)
+{
+	const double x = ev->x / scale (), y = ev->y / scale ();
+	const Part   p = part_at (x, y);
+	std::shared_ptr<Route> r = _view.route ();
+
+	editor_unfocus ();
+	if (Keyboard::is_context_menu_event (ev) && p != Mute && p != Solo && p != Rec) {
+		return false; /* the menu of the track */
+	}
+
+	const bool twice = ev->type == GDK_2BUTTON_PRESS;
+
+	switch (p) {
+	case Mute:
+		return twice ? true : _view.mute_press (ev), true;
+	case Solo:
+		return twice ? true : _view.solo_press (ev), true;
+	case Rec:
+		return twice ? true : _view.rec_enable_press (ev), true;
+	case Input:
+		if (!twice && ev->button == 1) {
+			const bool in = _view.track ()->monitoring_control ()->monitoring_choice () & MonitorInput;
+			_view.track ()->monitoring_control ()->set_value (in ? MonitorAuto : MonitorInput, Controllable::UseGroup);
+		}
+		return true;
+	case Arrow: {
+		if (Stacks::kind (r) != Stacks::None) {
+			if (!twice) {
+				Stacks::set_open (r, !Stacks::open (r));
+				queue_draw ();
+			}
+			return true;
+		}
+		if (_has_takes) {
+			if (!twice) {
+				_view.logic_show_takes (!_view.logic_takes_shown ());
+			}
+			return true;
+		}
+		bool open = false;
+		for (auto const& c : _view.get_child_list ()) {
+			open = open || (!c->hidden () && !c->logic_over_parent ());
+		}
+		if (open) {
+			if (!twice) {
+				_view.hide_all_automation ();
+			}
+			return true;
+		}
+		break;
+	}
+	case AutoTrack:
+		return true;
+	case AutoMode:
+	case AutoParam: {
+		std::shared_ptr<AutomationTimeAxisView> c = _view.logic_curve ();
+		if (twice || ev->button != 1 || !c || !c->control ()) {
+			return true;
+		}
+		static std::unique_ptr<Gtk::Menu> menu;
+		Gtk::Menu*   m = fresh (menu);
+		const Layout l = layout (design_width (), design_height ());
+		if (p == AutoMode) {
+			state_menu (*m, *c);
+		} else {
+			_view.logic_automation_menu (*m);
+		}
+		const Box& b = p == AutoMode ? l.mode : l.param;
+		popup_below (*m, *this, b.x, b.y + b.h);
+		return true;
+	}
+	case Pan:
+		if (r->pan_azimuth_control ()) {
+			const Box b = layout (design_width (), design_height ()).pan;
+			_pan.press (r, ev, x - b.x - 10, y - b.y - 10, 20);
+			queue_draw ();
+		}
+		return true;
+	case Volume:
+		if (ev->button != 1) {
+			return true;
+		}
+		if (twice) {
+			_grab = Nothing;
+			set_volume (db_to_pos (0));
+			return true;
+		}
+		_grab       = p;
+		_grab_x     = x;
+		_grab_value = gain_position (r);
+		r->gain_control ()->start_touch (timepos_t (r->session ().transport_sample ()));
+		queue_draw ();
+		return true;
+	case Name:
+		if (twice) {
+			_view._editor.end_track_drag ();
+			_view._ebox_release_can_act = false;
+			rename ();
+			return true;
+		}
+		break;
+	case Icon:
+		if (twice) {
+			_view._editor.end_track_drag ();
+			_view._ebox_release_can_act = false;
+			_view._editor.logic_choose_icon (_view.route (), *this);
+			return true;
+		}
+		break;
+	default:
+		break;
+	}
+	return false;
+}
+
+bool
+Header::on_button_release_event (GdkEventButton* ev)
+{
+	std::shared_ptr<Route> r = _view.route ();
+	if (_grab == Volume || _pan.grabbed ()) {
+		if (_grab == Volume) {
+			r->gain_control ()->stop_touch (timepos_t (r->session ().transport_sample ()));
+		}
+		_pan.release ();
+		_grab = Nothing;
+		queue_draw ();
+		return true;
+	}
+	switch (part_at (ev->x / scale (), ev->y / scale ())) {
+		case Mute: _view.mute_release (ev); return true;
+		case Solo: _view.solo_release (ev); return true;
+		case Rec: _view.rec_enable_release (ev); return true;
+		case Input: return true;
+		default: break;
+	}
+	return false;
+}
+
+bool
+Header::on_motion_notify_event (GdkEventMotion* ev)
+{
+	const double x = ev->x / scale (), y = ev->y / scale ();
+	if (_grab == Volume) {
+		const Layout l    = layout (design_width (), design_height ());
+		const double fine = Keyboard::modifier_state_contains (ev->state, Keyboard::TertiaryModifier) ? .15 : 1;
+		set_volume (std::max (0., _grab_value + (x - _grab_x) / (l.volume.w - 19) * fine));
+		gdk_event_request_motions (ev);
+		return true;
+	}
+	if (_pan.grabbed ()) {
+		const Box b = layout (design_width (), design_height ()).pan;
+		_pan.drag (x - b.x - 10, y - b.y - 10, Keyboard::modifier_state_contains (ev->state, Keyboard::TertiaryModifier));
+		gdk_event_request_motions (ev);
+		return true;
+	}
+	const Part p = part_at (x, y);
+	if (p != _hover || !_inside) {
+		_hover  = p;
+		_inside = true;
+		switch (p) {
+			case Mute: set_help (_("Mute\nSilences the track.")); break;
+			case Solo: set_help (_("Solo\nSolos the track. The Mute buttons of all other tracks flash.")); break;
+			case Rec: set_help (_("Record Enable\nArms the track for recording.")); break;
+			case Input: set_help (_("Input Monitoring\nLets you hear incoming audio.")); break;
+			case Volume: set_help (_("Volume\nDrag to change the volume. Double-click to reset it to 0 dB.")); break;
+			case Pan: set_help (_("Pan\nDrag up or down to change the position in the stereo field.")); break;
+			default: set_help (_("Track Header\nClick to select the track, drag to move it, double-click the name to rename it.")); break;
+		}
+		queue_draw ();
+	}
+	return false;
+}
+
+bool
+Header::on_leave_notify_event (GdkEventCrossing*)
+{
+	_inside = false;
+	_hover  = Nothing;
+	queue_draw ();
+	return false;
+}
+
+bool
+Header::on_scroll_event (GdkEventScroll*)
+{
+	return false;
+}
+
+/* ---- automation lanes ---- */
+
+AutomationHeader::AutomationHeader (AutomationTimeAxisView& v)
+	: Area (HeaderWidth, 20)
+	, _view (v)
+	, _hover (0)
+{
+	set_size_request (px (HeaderWidth), -1);
+	_timer = Timers::rapid_connect (sigc::mem_fun (*this, &AutomationHeader::update));
+}
+
+AutomationHeader::~AutomationHeader ()
+{
+	_timer.disconnect ();
+}
+
+void
+AutomationHeader::update ()
+{
+	if (!get_mapped ()) {
+		return;
+	}
+	std::shared_ptr<AutomationControl> c = _view.control ();
+	std::string s = _view.name ();
+	if (c) {
+		s += "|" + state_name (c->automation_state ()) + "|" + c->get_user_string ();
+	}
+	if (s != _shown) {
+		_shown = s;
+		queue_draw ();
+	}
+}
+
+void
+AutomationHeader::paint (cairo_t* cr, double w, double h)
+{
+	fill_rect (cr, 0, 0, w, h, 0x1e1e1eff);
+	fill_rect (cr, 0, h - 1, w, 1, 0x353535ff);
+	fill_rect (cr, w - 1, 0, 1, h, 0x0c0c0cff);
+	fill_rect (cr, 24, 0, 11, h, 0x333333ff);
+
+	std::shared_ptr<AutomationControl> c  = _view.control ();
+	const double                       yc = floor (h / 2);
+	double                             x  = 56;
+	if (c) {
+		const AutoState   st = c->automation_state ();
+		const std::string s  = state_name (st);
+		const double      pw = text_width (s, 12) + 20;
+		fill_rounded (cr, x, yc - 10, pw, 20, 4.5, st == Off ? 0x333333ff : st == Play ? 0x007136ff : 0x947108ff);
+		text (cr, s, x + pw / 2, yc, 12, _hover == 1 ? 0xffffffff : 0xecececff, Center);
+	}
+	x = 124;
+	text (cr, _view.name (), x, yc, 12, 0xecececff, Left, 300, 210);
+	if (c) {
+		text (cr, c->get_user_string (), w - 40, yc, 12, 0xe4d86aff, Right, 300, 0, Tabular);
+	}
+	text (cr, "×", w - 18, yc, 14, _hover == 2 ? 0xffffffff : 0x999999ff, Center);
+}
+
+bool
+AutomationHeader::on_button_press_event (GdkEventButton* ev)
+{
+	const double x = ev->x / scale ();
+	if (ev->button != 1 || ev->type != GDK_BUTTON_PRESS) {
+		return false;
+	}
+	if (x >= 56 && x < 118 && _view.control ()) {
+		static std::unique_ptr<Gtk::Menu> menu;
+		Gtk::Menu*      m   = fresh (menu);
+		state_menu (*m, _view);
+		popup_below (*m, *this, 56);
+		return true;
+	}
+	if (x > design_width () - 28) {
+		_view.hide_clicked ();
+		return true;
+	}
+	return false;
+}
+
+bool
+AutomationHeader::on_motion_notify_event (GdkEventMotion* ev)
+{
+	const double x = ev->x / scale ();
+	const int    p = x >= 56 && x < 118 ? 1 : x > design_width () - 28 ? 2 : 0;
+	if (p != _hover) {
+		_hover = p;
+		queue_draw ();
+	}
+	return false;
+}
+
+bool
+AutomationHeader::on_leave_notify_event (GdkEventCrossing*)
+{
+	_hover = 0;
+	queue_draw ();
+	return false;
+}
+
+} // namespace Logic

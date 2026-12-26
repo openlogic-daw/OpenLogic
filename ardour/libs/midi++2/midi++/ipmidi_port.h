@@ -22,25 +22,7 @@
 
 #include <string>
 #include <iostream>
-#if defined(PLATFORM_WINDOWS)
 #include <winsock2.h>
-#elif defined(__FreeBSD__) || defined(__OpenBSD__)
-#include <netinet/in.h>
-#include <sys/socket.h>
-#if defined(__FreeBSD__)
-#include <sys/_sockaddr_storage.h>
-#endif
-#include <arpa/inet.h>
-#include <netinet/ip_carp.h>
-#include <sys/types.h>
-#include <sys/time.h>
-#include <sys/socket.h>
-#include <net/if.h>
-#include <net/route.h>
-#else
-#include <arpa/inet.h>
-#include <net/if.h>
-#endif
 
 #include "pbd/xml++.h"
 #include "pbd/crossthread.h"

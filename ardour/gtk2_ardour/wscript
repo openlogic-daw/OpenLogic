@@ -55,7 +55,6 @@ gtk2_ardour_sources = [
         'automation_text_entry.cc',
         'automation_time_axis.cc',
         'axis_view.cc',
-        # 'beatbox_gui.cc',
         'bbt_marker_dialog.cc',
         'big_clock_window.cc',
         'big_transport_window.cc',
@@ -74,7 +73,6 @@ gtk2_ardour_sources = [
         'cross_cursor.cc',
         'cuebox_ui.cc',
         'cue_editor.cc',
-        'curvetest.cc',
         'debug.cc',
         'dsp_stats_ui.cc',
         'dsp_stats_window.cc',
@@ -102,22 +100,48 @@ gtk2_ardour_sources = [
         'editor_markers.cc',
         'editor_mixer.cc',
         'editor_mouse.cc',
+        'editor_logic_edit.cc',
+        'logic_capture.cc',
+        'logic_chooser.cc',
+        'logic_sampler.cc',
+        'logic_silence.cc',
+        'logic_project_settings.cc',
         'editor_openlogic.cc',
         'logic_bar.cc',
+        'logic_bounce.cc',
         'logic_browser.cc',
+        'logic_side_panel.cc',
         'logic_create.cc',
         'logic_dialogs.cc',
+        'logic_draw.cc',
         'logic_editors.cc',
+        'logic_eq.cc',
         'logic_glass.cc',
+        'logic_drop.cc',
+        'logic_lens.cc',
         'logic_loops.cc',
         'logic_menu.cc',
+        'logic_mixer.cc',
+        'logic_piano_roll.cc',
+        'logic_piano_roll_edit.cc',
+        'logic_pieces.cc',
+        'logic_players.cc',
         'logic_plugins.cc',
+        'logic_score.cc',
+        'logic_smart_tempo.cc',
         'logic_stacks.cc',
+        'logic_steps.cc',
         'logic_takes.cc',
+        'logic_pan.cc',
         'logic_panels.cc',
+        'logic_smart_controls.cc',
+        'logic_editors_panel.cc',
         'logic_region.cc',
         'logic_strip.cc',
+        'logic_strip_edit.cc',
         'logic_tracks.cc',
+        'logic_headers.cc',
+        'logic_ruler.cc',
         'logic_widgets.cc',
         'logic_window.cc',
         'editor_ops.cc',
@@ -169,7 +193,6 @@ gtk2_ardour_sources = [
         'hit.cc',
         'keyboard.cc',
         'keyeditor.cc',
-        'led.cc',
         'level_meter.cc',
         'library_download_dialog.cc',
         'location_ui.cc',
@@ -569,93 +592,6 @@ def configure(conf):
 def build(bld):
     I18N_PACKAGE = 'gtk2_ardour' + bld.env['MAJOR']
 
-    # Tool to dump lua-bindings (of gtk2ardour + libs)
-    if re.search ("linux", sys.platform) != None and bld.env['LUABINDINGDOC']:
-        obj = bld (features = 'cxx c cxxprogram')
-        obj.install_path = None
-        obj.source    = list(gtk2_ardour_sources)
-        obj.target    = 'luadoc'
-        obj.includes  = ['.', '../libs', '../libs/vst3']
-        obj.use       = [
-                'libpbd',
-                'libardour',
-                'libardour_cp',
-                'libtemporal',
-                'libmidipp',
-                'libgtkmm2ext',
-                'libcanvas',
-                'libwaveview',
-                'libwidgets',
-                'libptformat',
-                ]
-        obj.defines = [
-                'NOMAIN',
-                'PACKAGE="' + I18N_PACKAGE + '"',
-                'DATA_DIR="' + autowaf.normpath(bld.env['DATADIR']) + '"',
-                'CONFIG_DIR="' + autowaf.normpath(bld.env['SYSCONFDIR']) + '"',
-                'LOCALEDIR="' + autowaf.normpath(bld.env['LOCALEDIR']) + '"',
-                ]
-        obj.linkflags = ''
-        obj.uselib       = 'UUID FLAC FONTCONFIG GTHREAD GTK OGG PANGOMM CURL DL CANVAS FFTW3F LO TAGLIB XML LILV RUBBERBAND AUBIO LRDF ARCHIVE VAMPSDK VAMPHOSTSDK'
-        obj.source += [ 'luadoc.cc', 'bundle_env_linux.cc' ]
-        obj.use    += [ 'X11' ]
-        obj.use    += [ 'libytk', 'libytkmm' ]
-        obj.uselib += ' GLIBMM GIOMM PANGOMM PANGOFT2 LIBPNG LIBJPEG'
-
-        if False and bld.is_defined('USE_EXTERNAL_LIBS'):
-            obj.uselib += ' LIBAAF'
-        else:
-            obj.use.extend (['libaaf'])
-
-        if bld.is_defined('HAVE_USB'):
-            obj.uselib += ' USB'
-        if bld.is_defined('HAVE_SUIL'):
-            obj.source += [ 'lv2_plugin_ui.cc' ]
-            obj.use += [ 'libsuil' ]
-        if bld.is_defined('LXVST_SUPPORT'):
-            obj.source += [ 'vst_plugin_ui.cc' ]
-            obj.source += [ 'linux_vst_gui_support.cc', 'lxvst_plugin_ui.cc' ]
-            obj.defines += [ 'LXVST_SUPPORT' ]
-
-        if bld.is_defined('VST3_SUPPORT'):
-            obj.source += [ 'vst3_plugin_ui.cc' ]
-            if sys.platform == 'darwin':
-                obj.source += [ 'vst3_nsview_plugin_ui.mm' ]
-            elif bld.env['build_target'] == 'mingw' or bld.env['build_target'] == 'msvc':
-                obj.source += [ 'vst3_hwnd_plugin_ui.cc' ]
-            else:
-                obj.source += [ 'vst3_x11_plugin_ui.cc' ]
-
-#    # Tool to test libcanvas
-#    if re.search ("linux", sys.platform) != None and bld.env['CANVASTESTUI']:
-#        obj = bld (features = 'cxx c cxxprogram')
-#        obj.install_path = None
-#        obj.source    = list(gtk2_ardour_sources)
-#        obj.source    = [ 'ardour_button.cc', 'ui_config.cc', 'tooltips.cc' ]
-#        obj.target    = 'canvas_test'
-#        obj.includes  = ['.', '../libs']
-#        obj.use       = [
-#                'libpbd',
-#                'libardour',
-#                'libardour_cp',
-#                'libtemporal',
-#                'libmidipp',
-#                'libgtkmm2ext',
-#                'libcanvas',
-#                'libptformat',
-#                ]
-#        obj.defines = [
-#                'NOMAIN',
-#                'PACKAGE="' + I18N_PACKAGE + '"',
-#                'DATA_DIR="' + os.path.normpath(bld.env['DATADIR']) + '"',
-#                'CONFIG_DIR="' + os.path.normpath(bld.env['SYSCONFDIR']) + '"',
-#                'LOCALEDIR="' + os.path.normpath(bld.env['LOCALEDIR']) + '"',
-#                ]
-#        obj.linkflags = ''
-#        obj.uselib    = 'UUID FLAC FONTCONFIG GLIBMM GTHREAD GTK OGG CURL DL GTKMM CANVAS FFTW3F LO TAGLIB XML '
-#        # obj.source += [ 'canvas_test.cc', ]
-#        obj.source += [ 'toolbar_test.cc', 'enums.cc']
-
     # executable version of the GTK GUI
     if bld.env['build_target'] == 'mingw' or bld.env['build_target'] == 'msvc':
         obj = bld (features = 'cxx c cxxprogram winres')
@@ -709,19 +645,7 @@ def build(bld):
 
     if bld.is_defined('HAVE_USB'):
         obj.uselib += ' USB'
-    if sys.platform == 'darwin':
-        obj.uselib += ' AUDIOUNITS OSX '
-        obj.use    += ' libappleutility'
-        obj.source += [ 'cocoacarbon.mm', 'bundle_env_cocoa.cc' ]
-    elif bld.env['build_target'] == 'mingw':
-        obj.source += [ 'bundle_env_mingw.cc' ]
-        obj.source += [ 'windows_icon.rc' ]
-    elif bld.env['build_target'] == 'msvc':
-        obj.source += [ 'bundle_env_msvc2.cc' ]
-        obj.source += [ 'windows_icon.rc' ]
-    else:
-        obj.source += [ 'bundle_env_linux.cc' ]
-        obj.use += [ 'X11' ]
+    obj.source += [ 'bundle_env_mingw.cc', 'windows_icon.rc' ]
 
     obj.includes += ['../libs']
     obj.includes += ['../libs/vst3']
@@ -742,78 +666,18 @@ def build(bld):
         obj.linkflags.append ('-lintl')
 
     if bld.is_defined('WINDOWS_VST_SUPPORT'):
-        obj.source += [ 'windows_vst_plugin_ui.cc' ]
+        obj.source += [ 'windows_vst_plugin_ui.cc', 'vst_plugin_ui.cc' ]
         obj.defines += [ 'WINDOWS_VST_SUPPORT' ]
-
-    if bld.is_defined('LXVST_SUPPORT'):
-        obj.source += [ 'linux_vst_gui_support.cc', 'lxvst_plugin_ui.cc' ]
-        obj.defines += [ 'LXVST_SUPPORT' ]
-
-    if bld.is_defined('MACVST_SUPPORT'):
-        obj.source += [ 'mac_vst_plugin_ui.mm' ]
-        obj.defines += [ 'MACVST_SUPPORT' ]
-
-    if bld.is_defined('WINDOWS_VST_SUPPORT') or bld.is_defined('LXVST_SUPPORT') or bld.is_defined ('MACVST_SUPPORT'):
-        obj.source += [ 'vst_plugin_ui.cc' ]
 
     if bld.is_defined('PHONE_HOME'):
         obj.defines += [ 'PHONE_HOME' ]
 
-    if bld.is_defined('HAVE_COREAUDIO'):
-        TaskGen.task_gen.mappings['.mm'] = TaskGen.task_gen.mappings['.cc']
-        obj.use += ' libappleutility '
-
-    if bld.is_defined('AUDIOUNIT_SUPPORT'):
-        obj.source += [ 'au_pluginui.mm' ]
-
     if bld.is_defined('VST3_SUPPORT'):
-        obj.source += [ 'vst3_plugin_ui.cc' ]
-        if sys.platform == 'darwin':
-            obj.source += [ 'vst3_nsview_plugin_ui.mm' ]
-        elif bld.env['build_target'] == 'mingw' or bld.env['build_target'] == 'msvc':
-            obj.source += [ 'vst3_hwnd_plugin_ui.cc' ]
-        else:
-            obj.source += [ 'vst3_x11_plugin_ui.cc' ]
-
-    # Wrappers
-
-    wrapper_subst_dict = {
-            'INSTALL_PREFIX' : bld.env['PREFIX'],
-            'LIBDIR'         : os.path.normpath(bld.env['DLLDIR']),
-            'DATADIR'        : os.path.normpath(bld.env['DATADIR']),
-            'CONFDIR'        : os.path.normpath(bld.env['CONFDIR']),
-            'LIBS'           : 'build/libs',
-            'VERSION'        : bld.env['VERSION'],
-            'EXECUTABLE'     : 'build/gtk2_ardour/ardour-' + bld.env['VERSION']
-    }
-
-    if bld.env['build_target'] in ('mingw', 'msvc') and sys.platform == "win32":
-        wrapper_subst_dict.update({
-            'LD_LIBRARY_PATH': 'PATH'
-        })
-    else:
-        wrapper_subst_dict.update({
-            'LD_LIBRARY_PATH': 'LD_LIBRARY_PATH'
-        })
+        obj.source += [ 'vst3_plugin_ui.cc', 'vst3_hwnd_plugin_ui.cc' ]
 
     def set_subst_dict(obj, dict):
         for i in dict:
             setattr(obj, i, dict[i])
-
-    obj              = bld(features = 'subst')
-    obj.source       = 'ardev_common.sh.in'
-    obj.target       = 'ardev_common_waf.sh'
-    obj.chmod        = Utils.O755
-    obj.dict         = wrapper_subst_dict
-    set_subst_dict(obj, wrapper_subst_dict)
-
-    obj              = bld(features = 'subst')
-    obj.source       = 'ardour.sh.in'
-    obj.target       = 'ardour' + bld.env['MAJOR']
-    obj.chmod        = Utils.O755
-    obj.dict         = wrapper_subst_dict
-    obj.install_path = bld.env['BINDIR']
-    set_subst_dict(obj, wrapper_subst_dict)
 
     # Font configuration
 
@@ -947,49 +811,6 @@ def build(bld):
     obj.stdout = 'ardour.menus'
     bld.install_files (bld.env['CONFDIR'], 'ardour.menus')
 
-    # Freedesktop
-    freedesktop_subst_dict = {
-                    'ARDOUR_EXEC' : bld.env['lwrcase_dirname'],
-                    'ARDOUR_ICON' : bld.env['lwrcase_dirname'],
-                    'VERSION': bld.env['VERSION'],
-                    'DATE': bld.env['DATE'],
-    }
-
-    if bld.env['FREEDESKTOP']:
-        obj              = bld(features = 'subst')
-        obj.source       = 'ardour.desktop.in'
-        obj.target       = bld.env['lwrcase_dirname'] + '.desktop'
-        obj.chmod        = Utils.O644
-        obj.dict         = freedesktop_subst_dict
-        set_subst_dict(obj, freedesktop_subst_dict)
-        bld.install_files (os.path.join (bld.env['PREFIX'], 'share/applications'), obj.target)
-
-        obj              = bld(features = 'subst')
-        obj.source       = 'ardour-mime-info.xml'
-        obj.target       = 'ardour.xml'
-        obj.chmod        = Utils.O644
-        bld.install_files (os.path.join (bld.env['PREFIX'], 'share/mime/packages'), obj.target)
-
-        # build appdata with translations
-        appdata_i18n_mo(bld)
-        appdata_i18n_xmlin(bld)
-        obj              = bld(features = 'subst')
-        obj.source       = 'ardour.appdata.xml.in'
-        obj.target       = bld.env['lwrcase_dirname'] + '.appdata.xml'
-        obj.chmod        = Utils.O644
-        obj.dict         = freedesktop_subst_dict
-        set_subst_dict(obj, freedesktop_subst_dict)
-        bld.install_files (os.path.join (bld.env['PREFIX'], 'share/appdata'), obj.target)
-
-        # install desktop icon files
-        icon_file_name = bld.env['lwrcase_dirname'] + '.png'
-        bld.install_as('${PREFIX}/share/icons/hicolor/16x16/apps/' + icon_file_name, 'resources/Ardour-icon_16px.png')
-        bld.install_as('${PREFIX}/share/icons/hicolor/22x22/apps/'+ icon_file_name, 'resources/Ardour-icon_22px.png')
-        bld.install_as('${PREFIX}/share/icons/hicolor/32x32/apps/'+ icon_file_name, 'resources/Ardour-icon_32px.png')
-        bld.install_as('${PREFIX}/share/icons/hicolor/48x48/apps/'+ icon_file_name, 'resources/Ardour-icon_48px.png')
-        bld.install_as('${PREFIX}/share/icons/hicolor/256x256/apps/'+ icon_file_name, 'resources/Ardour-icon_256px.png')
-        bld.install_as('${PREFIX}/share/icons/hicolor/512x512/apps/'+ icon_file_name, 'resources/Ardour-icon_512px.png')
-
     # Keybindings
 
     # NATIVE ARDOUR BINDING FILES
@@ -1056,64 +877,18 @@ def i18n_func(bld):
     I18N_PACKAGE = 'gtk2_ardour' + bld.env['MAJOR']
     autowaf.build_i18n(bld, '.', 'gtk2_ardour', I18N_PACKAGE, gtk2_ardour_sources,
                        'Paul Davis')
-    appdata_i18n_pot(bld)
-    appdata_i18n_po(bld)
-    appdata_i18n_mo(bld)
 
 def i18n_pot_func(bld):
     I18N_PACKAGE = 'gtk2_ardour' + bld.env['MAJOR']
     autowaf.build_i18n_pot(bld, '.', 'gtk2_ardour', I18N_PACKAGE, gtk2_ardour_sources,
                            'Paul Davis')
-    appdata_i18n_pot(bld)
 
 def i18n_po_func(bld):
     I18N_PACKAGE = 'gtk2_ardour' + bld.env['MAJOR']
     autowaf.build_i18n_po(bld, '.', 'gtk2_ardour', I18N_PACKAGE, gtk2_ardour_sources,
                           'Paul Davis')
-    appdata_i18n_po(bld)
 
 def i18n_mo_func(bld):
     I18N_PACKAGE = 'gtk2_ardour' + bld.env['MAJOR']
     autowaf.build_i18n_mo(bld, '.', 'gtk2_ardour', I18N_PACKAGE, gtk2_ardour_sources,
                           'Paul Davis')
-
-def appdata_i18n_pot(bld):
-    potfile = os.path.join(bld.top_dir, 'gtk2_ardour', 'appdata',
-            'ardour.appdata.pot')
-    if bld.cmd in ('i18n_pot', 'i18n'):
-        Logs.info('Generating pot file from Ardour appdata')
-        itsfile = os.path.join(bld.top_dir, 'tools', 'as-metainfo.its')
-        adsource = os.path.join(bld.top_dir, 'gtk2_ardour',
-                'ardour.appdata.xml.in.in')
-        Logs.info('Updating ' + potfile)
-        try:
-            subprocess.call(('itstool', '-i', itsfile, '-o', potfile, adsource))
-        except:
-            print ('Error processing appdata pot file - ignored')
-    elif bld.cmd == 'clean' and os.path.exists(potfile):
-        Logs.info('Removing Ardour appdata pot file')
-        os.remove(potfile)
-
-def appdata_i18n_po(bld):
-    autowaf.build_i18n_po(bld, bld.top_dir, os.path.join(
-        'gtk2_ardour', 'appdata'), 'ardour.appdata', 'dummy', 'dummy')
-
-def appdata_i18n_mo(bld):
-    autowaf.build_i18n_mo(bld, bld.top_dir, os.path.join(
-        'gtk2_ardour', 'appdata'), 'ardour.appdata', 'dummy', 'dummy')
-
-def appdata_i18n_xmlin(bld):
-    adxmlinfile = os.path.join(bld.top_dir, 'gtk2_ardour',
-            'ardour.appdata.xml.in')
-    if bld.cmd == 'build':
-        itsfile = os.path.join(bld.top_dir, 'tools', 'as-metainfo.its')
-        adxmlininfile = os.path.join(bld.top_dir, 'gtk2_ardour',
-                'ardour.appdata.xml.in.in')
-        mo_glob = os.path.join(bld.top_dir, 'gtk2_ardour', 'appdata', 'po', '*.mo')
-        mo_files = glob.glob(mo_glob)
-        Logs.info('Generating ' + adxmlinfile)
-        subprocess.call(['itstool', '-i', itsfile, '-o', adxmlinfile,
-            '-j', adxmlininfile] + mo_files)
-    elif bld.cmd == 'clean' and os.path.exists(adxmlinfile):
-        Logs.info('Removing ' + adxmlinfile)
-        os.remove(adxmlinfile)

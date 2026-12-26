@@ -38,17 +38,6 @@ Semaphore::Semaphore (const char* name, int val)
 		throw failed_constructor ();
 	}
 
-#elif __APPLE__
-	if ((_sem = sem_open (name, O_CREAT, 0600, val)) == (sem_t*) SEM_FAILED) {
-		throw failed_constructor ();
-	}
-
-	/* this semaphore does not exist for IPC */
-
-	if (sem_unlink (name)) {
-		throw failed_constructor ();
-	}
-
 #elif defined USE_FUTEX_SEMAPHORE
 	(void)name; /* stop warning */
 	_value = val;
@@ -66,8 +55,6 @@ Semaphore::~Semaphore ()
 {
 #ifdef WINDOWS_SEMAPHORE
 	CloseHandle(_sem);
-#elif __APPLE__
-	sem_close (ptr_to_sem());
 #endif
 }
 

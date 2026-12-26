@@ -162,12 +162,6 @@ VideoTimeLine::set_session (ARDOUR::Session *s)
 	if (node->get_property (X_("Height"), height)) {
 		editor->set_video_timeline_height(height);
 	}
-#if 0 /* TODO THINK: set FPS first time only ?! */
-	XMLProperty const * propasfps = node->property (X_("AutoFPS"));
-	if (propasfps) {
-		auto_set_session_fps = atoi(propasfps->value())?true:false;
-	}
-#endif
 
 	if (node->get_property (X_("VideoOffset"), video_offset)) {
 		video_offset_p = video_offset;
@@ -383,16 +377,12 @@ VideoTimeLine::update_video_timeline()
 
 	outdated_video_frames = video_frames;
 
-#if 1
 	/* when zoomed out, ignore shifts by +-1 sample
 	 * which can occur due to rounding errors when
 	 * scrolling to a new leftmost-audio sample.
 	 */
 	int cut =1;
 	if (vtl_dist/apv < 3.0) cut =0;
-#else
-	int cut =0;
-#endif
 
 	for (unsigned int vfcount=0; vfcount < visible_video_frames; ++vfcount){
 		samplepos_t vfpos = vtl_start + vfcount * vtl_dist; /* unit: audio-samples */
@@ -516,23 +506,16 @@ VideoTimeLine::video_file_info (std::string filename, bool local)
 	if (found_xjadeo() && local_file) {
 		GuiUpdate("set-xjadeo-sensitive-on");
 		if (vmonitor && vmonitor->is_started()) {
-#if 1
 			/* xjadeo <= 0.6.4 has a bug where changing the video-file may segfauls
 			 * if the geometry changes to a different line-size alignment
 			 */
 			reopen_vmonitor = true;
 			vmonitor->quit();
-#else
-			vmonitor->set_fps(video_file_fps);
-			vmonitor->open(video_filename);
-#endif
 		}
 	} else if (!local_file) {
-#if 1 /* temp debug/devel message */
 		// TODO - call xjremote remotely.
 		printf("the given video file can not be accessed on localhost, video monitoring is not currently supported for this case\n");
 		GuiUpdate("set-xjadeo-sensitive-off");
-#endif
 	}
 	VtlUpdate();
 	GuiUpdate("video-available");
@@ -740,11 +723,7 @@ VideoTimeLine::find_xjadeo () {
 			return;
 		}
 
-#ifdef PLATFORM_WINDOWS
 		version_check.wait (); // 40ms timeout
-#else
-		version_check.wait (WNOHANG);
-#endif
 
 		int timeout = 300;
 		while (!terminated && --timeout) {
@@ -817,11 +796,7 @@ VideoTimeLine::find_harvid () {
 		return;
 	}
 
-#ifdef PLATFORM_WINDOWS
 	version_check.wait (); // 40ms timeout
-#else
-	version_check.wait (WNOHANG);
-#endif
 
 	int timeout = 300;
 	while (!terminated && --timeout) {
@@ -857,28 +832,6 @@ VideoTimeLine::open_video_monitor() {
 	} else if (vmonitor->is_started()) {
 		return;
 	}
-
-#if 0
-	/* unused for now.
-	 * the idea is to selective ignore certain monitor window
-	 * states if xjadeo is not running on the same host as ardour.
-	 * However with the removal of the video-monitor-startup-dialogue
-	 * (git rev 5a4d0fff0) these settings are currently not accessible.
-	 */
-	int xj_settings_mask = vmonitor->restore_settings_mask();
-	if (_session) {
-		/* load mask from Session */
-		XMLNode* node = _session->extra_xml (X_("XJRestoreSettings"));
-		if (node) {
-			XMLProperty const * prop = node->property (X_("mask"));
-			if (prop) {
-				xj_settings_mask = atoi(prop->value());
-			}
-		}
-	}
-
-	vmonitor->restore_settings_mask(xj_settings_mask);
-#endif
 
 	if (!vmonitor->start()) {
 		warning << "launching xjadeo failed.." << endmsg;

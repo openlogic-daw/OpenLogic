@@ -83,22 +83,6 @@ Selection::Selection (const EditingContext* e, bool mls)
 	RegionView::RegionViewGoingAway.connect (*this, MISSING_INVALIDATOR, std::bind (rv_remove, this, _1), gui_context());
 }
 
-#if 0
-Selection&
-Selection::operator= (const Selection& other)
-{
-	if (&other != this) {
-		regions = other.regions;
-		tracks = other.tracks;
-		time = other.time;
-		lines = other.lines;
-		midi_regions = other.midi_regions;
-		midi_notes = other.midi_notes;
-	}
-	return *this;
-}
-#endif
-
 bool
 operator== (const Selection& a, const Selection& b)
 {
@@ -1496,7 +1480,6 @@ Selection::set (const TrackViewList& track_list)
 {
 	CoreSelection& selection (editor->session()->selection());
 
-#if 1 // crazy optimization hack
 	/* check is the selection actually changed, ignore NO-OPs
 	 *
 	 * There are excessive calls from EditorRoutes::selection_changed():
@@ -1530,7 +1513,6 @@ Selection::set (const TrackViewList& track_list)
 	if (!changed && sac.size() == 0) {
 		return;
 	}
-#endif
 
 	PresentationInfo::ChangeSuspender cs;
 
@@ -1579,17 +1561,6 @@ Selection::selected (TimeAxisView* tv) const
 
 	return selection.selected (s);
 }
-
-#if 0
-static void dump_tracks (Selection const & s)
-{
-	cerr << "--TRACKS [" << s.tracks.size() << ']' << ":\n";
-	for (TrackViewList::const_iterator x = s.tracks.begin(); x != s.tracks.end(); ++x) {
-		cerr << (*x)->name() << ' ' << (*x)->stripable() << " C = " << (*x)->control() << endl;
-	}
-	cerr << "///\n";
-}
-#endif
 
 void
 Selection::core_selection_changed (PropertyChange const & what_changed)
@@ -1655,9 +1626,6 @@ Selection::selected (TriggerEntry* te) const
 void
 Selection::set (TriggerEntry* te)
 {
-#if 0
-	clear();
-#else
 	clear_tracks ();
 	clear_regions ();
 	clear_points ();
@@ -1667,7 +1635,6 @@ Selection::set (TriggerEntry* te)
 	clear_midi_notes ();
 	clear_markers ();
 	pending_midi_note_selection.clear();
-#endif
 	clear_triggers (te ? false: true); /* Do not emit signal here, add() emits signal */
 	add (te);
 }

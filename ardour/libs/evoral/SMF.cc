@@ -40,10 +40,6 @@
 #include "evoral/SMF.h"
 #include "evoral/midi_util.h"
 
-#if defined COMPILER_MSVC && !defined WAF_BUILD
-extern double round(double x);
-#endif
-
 using namespace std;
 
 namespace Evoral {

@@ -20,7 +20,6 @@
 
 #include "ardour/dB.h"
 
-#if 1
 static inline float
 _log_meter (float power, double lower_db, double upper_db, double non_linearity)
 {
@@ -32,7 +31,6 @@ alt_log_meter (float power)
 {
 	return _log_meter (power, -192.0, 0.0, 8.0);
 }
-#endif
 
 /* prototypes - avoid compiler warning */
 static inline float log_meter (float db);

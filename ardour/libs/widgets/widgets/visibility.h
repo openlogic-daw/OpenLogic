@@ -19,15 +19,9 @@
 
 #pragma once
 
-#if defined(COMPILER_MSVC)
-  #define LIBWIDGETS_DLL_IMPORT __declspec(dllimport)
-  #define LIBWIDGETS_DLL_EXPORT __declspec(dllexport)
-  #define LIBWIDGETS_DLL_LOCAL
-#else
   #define LIBWIDGETS_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBWIDGETS_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBWIDGETS_DLL_LOCAL  __attribute__ ((visibility ("hidden")))
-#endif
 
 #ifdef LIBWIDGETS_STATIC // libwidgets is not a DLL
 #define LIBWIDGETS_API

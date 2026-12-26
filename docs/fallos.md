@@ -1,6 +1,14 @@
 # Fallos conocidos
 
-Encontrados el 25-12-2026 probando la última compilación (18:50). **Ninguno de esta lista está corregido.**
+Encontrados el 25-12-2026 probando la última compilación (18:50). **Todos tienen ya una corrección escrita, sin compilar ni probar.** No darlos por cerrados hasta verlos funcionar.
+
+| Fallo | Qué se ha escrito |
+|---|---|
+| 1, 6, 7, 8, 10, 11, 12 | La causa se ve en el código y está cambiada |
+| 2, 3 | Causa deducida leyendo, sin confirmar |
+| 4 | Se guarda una copia de recuperación en cuanto se forman las tomas. No se ha reproducido el fallo |
+| 5 | El Piano Roll pasa a lo recién grabado y la lista Event omite lo tapado |
+| 9 | Salir y recuperar usan el aviso de macOS. El teclado virtual se llama Musical Typing, sin marco de Windows, y se abre abajo |
 
 ## Graves
 1. **La tecla Y estropea el ratón.** En Logic abre la Library; aquí activa el modo Grid de Ardour (`ardour.keys.in:215`, `set-mouse-mode-grid`). Desde ahí:
@@ -17,7 +25,7 @@ Encontrados el 25-12-2026 probando la última compilación (18:50). **Ninguno de
 5. **Grabar encima:** el Piano Roll se queda en el resto de la región antigua y no pasa a lo recién grabado. La lista Event muestra regiones tapadas por otras.
 
 ## Menores
-6. El nombre OpenLogic de la barra no abre ningún menú: faltan Settings y Key Commands. Alt K y Ctrl , tampoco abren nada.
+6. Faltan Settings y Key Commands en los menús (el nombre OpenLogic ya no está en la barra). Alt K y Ctrl , tampoco abren nada.
 7. Menú contextual de una zona vacía de pista: es el de Ardour (Play, Select, Nudge).
 8. Menú de Audio FX: es el de Ardour (Favorites, By Popularity, By Creator).
 9. Diálogos de Ardour con ventana de Windows: salir, recuperar tras un cierre y teclado virtual, que además tapa las pistas.

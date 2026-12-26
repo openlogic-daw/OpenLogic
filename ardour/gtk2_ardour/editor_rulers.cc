@@ -134,13 +134,8 @@ Editor::initialize_rulers ()
 {
 	ruler_grabbed_widget = 0;
 
-#ifdef __APPLE__
-	Pango::FontDescription font (UIConfiguration::instance().get_VerySmallFont());
-	Pango::FontDescription bold_font (UIConfiguration::instance().get_VerySmallBoldFont());
-#else
 	Pango::FontDescription font (UIConfiguration::instance().get_SmallFont());
 	Pango::FontDescription bold_font (UIConfiguration::instance().get_SmallBoldFont());
-#endif
 
 	_timecode_metric = new TimecodeMetric (this);
 	_bbt_metric = new BBTMetric (this);
@@ -934,12 +929,6 @@ Editor::metric_get_bbt (std::vector<ArdourCanvas::Ruler::Mark>& marks, int64_t l
 	grid.reserve (4096);
 
 	compute_current_bbt_points (grid, lower, upper);
-
-#if 0 // DEBUG GRID
-	for (auto const& g : grid) {
-		std::cout << "Grid " << g.time() <<  " Beats: " << g.beats() << " BBT: " << g.bbt() << " sample: " << g.sample_is_dangerous (_session->nominal_sample_rate ()) << "\n";
-	}
-#endif
 
 	if (distance (grid.begin(), grid.end()) == 0) {
 		return;

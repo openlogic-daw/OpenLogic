@@ -27,14 +27,7 @@
 #include <algorithm>
 #include <regex>
 
-#ifdef COMPILER_MSVC
-#include <io.h> // Microsoft's nearest equivalent to <unistd.h>
-#ifndef WAF_BUILD
-#include <ardourext/misc.h>
-#endif
-#else
 #include <regex.h>
-#endif
 
 #include <glibmm/fileutils.h>
 #include <glibmm/miscutils.h>

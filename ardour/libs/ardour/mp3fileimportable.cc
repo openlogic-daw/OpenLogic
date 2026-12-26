@@ -21,15 +21,7 @@
 
 #include <fcntl.h>
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
-#else
-#include <sys/mman.h>
-#endif
-
-#ifdef COMPILER_MSVC
-#include <io.h>
-#endif
 
 #include <glib.h>
 #include "pbd/gstdio_compat.h"
@@ -65,7 +57,6 @@ Mp3FileImportableSource::Mp3FileImportableSource (const string& path)
 	}
 	_map_length = statbuf.st_size;
 
-#ifdef PLATFORM_WINDOWS
 	HANDLE file_handle = (HANDLE) _get_osfhandle (int(_fd));
 
 	HANDLE map_handle = CreateFileMapping (file_handle, NULL, PAGE_READONLY, 0, 0, NULL);
@@ -82,13 +73,6 @@ Mp3FileImportableSource::Mp3FileImportableSource (const string& path)
 	}
 	_map_addr = (const uint8_t*)view_handle;
 	CloseHandle (map_handle);
-#else
-	_map_addr = (const uint8_t *)mmap (NULL, _map_length, PROT_READ, MAP_PRIVATE, _fd, 0);
-	if (_map_addr == MAP_FAILED) {
-		close (_fd);
-		throw failed_constructor ();
-	}
-#endif
 
 	_buffer = _map_addr;
 	_remain = _map_length;
@@ -101,14 +85,12 @@ Mp3FileImportableSource::Mp3FileImportableSource (const string& path)
 	/* estimate length, fixed bitrate */
 	_length = _n_frames * _map_length / _info.frame_bytes;
 
-#if 1 /* detect accurate length by parsing frame headers */
 	_length = _n_frames;
 	while (decode_mp3 (true)) {
 		_length += _n_frames;
 	}
 	_read_position = _length;
 	seek (0);
-#endif
 }
 
 Mp3FileImportableSource::~Mp3FileImportableSource ()
@@ -119,13 +101,9 @@ Mp3FileImportableSource::~Mp3FileImportableSource ()
 void
 Mp3FileImportableSource::unmap_mem ()
 {
-#ifdef PLATFORM_WINDOWS
 	if (_map_addr) {
 		UnmapViewOfFile (_map_addr);
 	}
-#else
-	munmap (const_cast<unsigned char*>(_map_addr), _map_length);
-#endif
 	close (_fd);
 	_map_addr = 0;
 }

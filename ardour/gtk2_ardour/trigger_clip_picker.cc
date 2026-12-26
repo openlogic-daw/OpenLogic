@@ -75,15 +75,6 @@ TriggerClipPicker::TriggerClipPicker ()
 	, _audition_plugnui (0)
 {
 	/* Setup Dropdown / File Browser */
-#ifdef __APPLE__
-	try {
-		/* add_shortcut_folder throws an exception if the folder being added already has a shortcut */
-		_fcd.add_shortcut_folder_uri ("file:///Library/GarageBand/Apple Loops");
-		_fcd.add_shortcut_folder_uri ("file:///Library/Audio/Apple Loops");
-		_fcd.add_shortcut_folder_uri ("file:///Library/Application Support/GarageBand/Instrument Library/Sampler/Sampler Files");
-	}
-	catch (Glib::Error & e) {}
-#endif
 
 	Gtkmm2ext::add_volume_shortcuts (_fcd);
 
@@ -691,11 +682,9 @@ TriggerClipPicker::open_dir ()
 {
 	Gtk::Window* tlw = dynamic_cast<Gtk::Window*> (get_toplevel ());
 	assert (tlw);
-#ifndef __APPLE__
 	if (tlw) {
 		_fcd.set_transient_for (*tlw);
 	}
-#endif
 
 	int result = _fcd.run ();
 	_fcd.hide ();

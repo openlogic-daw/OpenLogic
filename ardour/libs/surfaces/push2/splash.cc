@@ -23,20 +23,12 @@
 #include "pbd/file_utils.h"
 #include "pbd/search_path.h"
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
 #include "ardour/debug.h"
 #include "ardour/filesystem_paths.h"
 
 #include "splash.h"
 
 #include "pbd/i18n.h"
-
-#ifdef __APPLE__
-#define Rect ArdourCanvas::Rect
-#endif
 
 using namespace ARDOUR;
 using namespace PBD;

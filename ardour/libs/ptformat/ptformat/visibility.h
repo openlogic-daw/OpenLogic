@@ -20,15 +20,9 @@
 #ifndef __libptformat_visibility_h__
 #define __libptformat_visibility_h__
 
-#if defined(COMPILER_MSVC)
-  #define LIBPTFORMAT_DLL_IMPORT __declspec(dllimport)
-  #define LIBPTFORMAT_DLL_EXPORT __declspec(dllexport)
-  #define LIBPTFORMAT_DLL_LOCAL
-#else
   #define LIBPTFORMAT_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBPTFORMAT_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBPTFORMAT_DLL_LOCAL  __attribute__ ((visibility ("hidden")))
-#endif
 
 #ifdef LIBPTFORMAT_STATIC // libptformat is not a DLL
   #define LIBPTFORMAT_API

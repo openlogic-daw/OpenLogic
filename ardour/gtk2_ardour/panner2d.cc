@@ -359,23 +359,6 @@ Panner2d::find_closest_object (gdouble x, gdouble y, bool& is_signal)
 			(c.y - y) * (c.y - y));
 	closest = &position;
 
-#if 0 // TODO signal grab -> change width, not position
-	for (Targets::const_iterator i = signals.begin(); i != signals.end(); ++i) {
-		candidate = *i;
-
-		candidate->position.cartesian (c);
-		cart_to_gtk (c);
-
-		distance = sqrt ((c.x - x) * (c.x - x) +
-				(c.y - y) * (c.y - y));
-
-		if (distance < best_distance) {
-			closest = candidate;
-			best_distance = distance;
-		}
-	}
-#endif
-
 	is_signal = true;
 
 	if (height > large_size_threshold) {

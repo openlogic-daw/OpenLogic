@@ -423,12 +423,6 @@ Drag::start_grab (GdkEvent* event, Gdk::Cursor* cursor)
 		_was_rolling = false;
 	}
 
-#if 0
-	Editor* editor = dynamic_cast<Editor*> (&editing_context);
-	if (editor && (UIConfiguration::instance().get_snap_to_region_start() || UIConfiguration::instance().get_snap_to_region_end() || UIConfiguration::instance().get_snap_to_region_sync())) {
-		_editor->build_region_boundary_cache ();
-	}
-#endif
 }
 
 /** Call to end a drag `successfully'.  Ungrabs item and calls
@@ -1850,13 +1844,16 @@ RegionMoveDrag::motion (GdkEvent* event, bool first_move)
 		track = string_compose ("%1  %2", n, tv->name ());
 	}
 	const timepos_t from = _copy && !_views.empty () ? logic_from : r->position ();
+	int             dir;
+	const timecnt_t anchor = r->sync_offset (dir);
+	const timepos_t shown  = dir > 0 ? _last_position + anchor : _last_position;
 	string          diff;
 	if (from != _last_position) {
 		diff = from < _last_position ? "+" + Logic::position_text (_last_position, true, from) : "\u2212" + Logic::position_text (from, true, _last_position);
 	}
 	VerboseCursor& tag (editing_context.verbose_cursor ());
 	tag.set_rows (_copy ? _("Copy Region:") : _("Move Region:"), {
-		{ _("Position:"), Logic::position_text (_last_position, false), diff, true },
+		{ _("Position:"), Logic::position_text (shown, false), diff, true },
 		{ _("Length:"), Logic::position_text (r->position () + r->length (), true, r->position ()), "", false },
 		{ _("Track:"), track, "", false },
 	});
@@ -2322,14 +2319,13 @@ RegionMoveDrag::finished_no_copy (
 	}
 
 	if (!_editor.should_ripple ()) {
-		std::vector<std::shared_ptr<Region> > moved;
-		for (auto const& v : new_views) {
-			moved.push_back (v->region ());
+		if (changed_tracks) {
+			logic_moved.clear ();
+			for (auto const& v : new_views) {
+				logic_moved.push_back (v->region ());
+			}
 		}
-		if (!changed_tracks) {
-			moved.assign (logic_moved.begin (), logic_moved.end ());
-		}
-		_editor.logic_resolve_overlaps (moved);
+		_editor.logic_resolve_overlaps (logic_moved);
 	}
 
 	if (_editor.should_ripple_all ()) {
@@ -5073,6 +5069,8 @@ ControlPointDrag::light (bool yn)
 		_light->set_outline_color (0xffffffff);
 		_light->set_outline_width (2);
 		_light->set_ignore_events (true);
+		_point->item ().raise_to_top ();
+		dynamic_cast<ArdourCanvas::Rectangle&> (_point->item ()).set_fill_color (0xffffffff);
 	}
 	const uint32_t n = _point->view_index ();
 	ArdourCanvas::Points p;
@@ -5086,8 +5084,6 @@ ControlPointDrag::light (bool yn)
 	if (p.size () > 1) {
 		_light->set (p);
 	}
-	_point->item ().raise_to_top ();
-	dynamic_cast<ArdourCanvas::Rectangle&> (_point->item ()).set_fill_color (0xffffffff);
 }
 
 Temporal::timecnt_t
@@ -5206,7 +5202,6 @@ ControlPointDrag::motion (GdkEvent* event, bool first_motion)
 
 	timepos_t const offset = _point->line ().get_origin ().shift_earlier (_point->line ().offset ());
 	double px = _point->get_x () + editing_context.time_to_pixel_unrounded (offset);
-	editing_context.set_snapped_cursor_position (timepos_t (editing_context.pixel_to_sample (px)));
 	light (true);
 	editing_context.snapped_cursor ()->set_position (editing_context.pixel_to_sample (px));
 	editing_context.snapped_cursor ()->show ();
@@ -6135,6 +6130,13 @@ SelectionDrag::finished (GdkEvent* event, bool movement_occurred)
 				_editor.temporal_zoom_selection (Both);
 				return;
 			}
+		}
+
+		if (_editor._logic_held_tool && _editor.clicked_regionview) {
+			editing_context.get_selection ().toggle (_editor.clicked_regionview);
+			_editor.clicked_selection = 0;
+			editing_context.commit_reversible_selection_op ();
+			return;
 		}
 
 		if (_operation == SelectionExtend) {

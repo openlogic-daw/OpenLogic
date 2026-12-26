@@ -30,6 +30,8 @@
 
 #include "ardour_ui.h"
 #include "logic_bar.h"
+#include "logic_dialogs.h"
+#include "logic_menus.h"
 #include "public_editor.h"
 #include "timers.h"
 #include "ui_config.h"
@@ -52,27 +54,18 @@ activate (char const* group, char const* action)
 
 /* ---- LCD ---- */
 
-Lcd::Mode          Lcd::_mode = Lcd::Custom;
+Lcd::Mode          Lcd::_mode = Lcd::BeatsProject;
 sigc::signal<void> Lcd::ModeChanged;
 
 Lcd::Lcd ()
-	: _smpte ("|00:|00:00:00.00")
-	, _pos ("|000|1 1 1 |00|1")
-	, _left (_pos)
-	, _right (_pos)
-	, _meter ("4/4")
-	, _div ("/16")
-	, _tempo (120)
-	, _shown_tempo (120)
-	, _cpu (0)
-	, _hd (0)
-	, _progress (0)
-	, _state (0x3f7fd8ff)
+	: _shown_tempo (120)
 	, _hx (-1)
+	, _hy (-1)
 	, _grab (0)
 	, _grab_y (0)
 {
-	ModeChanged.connect (sigc::mem_fun (*this, &Lcd::redraw));
+	/* it can also change its width */
+	ModeChanged.connect (sigc::mem_fun (*this, &Lcd::resized));
 }
 
 /** "|" toggles between dim and lit, starting lit */
@@ -122,74 +115,79 @@ Lcd::bbt (timepos_t const& t) const
 	return buf;
 }
 
+/** a note comes in or goes out on some track */
+static bool
+midi_seen (Session& s)
+{
+	for (auto const& r : held (s.get_routes ())) {
+		const uint32_t n = r->peak_meter ()->input_streams ().n_midi ();
+		for (uint32_t i = 0; i < n; ++i) {
+			if (r->peak_meter ()->meter_level (i, MeterPeak) > .001) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 void
 Lcd::update ()
 {
-	std::string smpte = "|00:|00:00:00.00", pos = "|000|1 1 1 |00|1", left = pos, right = pos, meter = "4/4";
-	double      tempo = 120, cpu = 0, hd = 0, progress = 0;
-	Color       state = 0x3f7fd8ff;
-
+	Shown s;
 	if (_session) {
-		const samplepos_t    now = _session->audible_sample ();
-		const timepos_t      t (now);
-		TempoMap::SharedPtr  map (TempoMap::use ());
+		s = _s;
+		const samplepos_t   now = _session->audible_sample ();
+		const timepos_t     t (now);
+		TempoMap::SharedPtr map (TempoMap::use ());
+		const TempoMetric   m (map->metric_at (t));
+		/* a tenth of a second is enough for some of it, and a bar that trembles
+		 * would have everything painted again each time */
+		const bool          tenth = _tenth ();
+		char                buf[64];
 
-		pos = bbt (t);
-
-		const double secs = std::max (0., now / (double) _session->nominal_sample_rate ());
-		const double fps  = _session->timecode_frames_per_second ();
-		const int    is   = (int) secs;
-		const double fr   = (secs - is) * fps;
-		char         buf[64];
-		snprintf (buf, sizeof (buf), "|%02d:|%02d:%02d:%02d.%02d", is / 3600, (is / 60) % 60, is % 60, (int) fr, (int) ((fr - (int) fr) * 80));
-		smpte = buf;
-
-		Location* loop = _session->locations ()->auto_loop_location ();
-		if (loop) {
-			left  = bbt (loop->start ());
-			right = bbt (loop->end ());
-		} else {
-			right = bbt (timepos_t (map->quarters_at (BBT_Argument (5, 1, 0))));
-		}
-
-		const TempoMetric m (map->metric_at (t));
-		tempo = m.tempo ().note_types_per_minute ();
+		s.tempo = m.tempo ().note_types_per_minute ();
 		snprintf (buf, sizeof (buf), "%d/%d", (int) m.meter ().divisions_per_bar (), m.meter ().note_value ());
-		meter = buf;
+		s.meter = buf;
 
-		cpu = _session->engine ().get_dsp_load () / 100.;
-		hd  = 1. - _session->playback_load () / 100.;
+		if (_mode == BeatsProject) {
+			/* a beat at a time, instead of the time to a frame */
+			const BBT_Time b = map->bbt_at (t);
+			s.bar  = b.bars;
+			s.beat = b.beats;
+			s.solo = _session->soloing ();
+			if (tenth) {
+				s.midi = midi_seen (*_session);
+				s.key  = PublicEditor::instance ().logic_key ();
+				s.keep = !PublicEditor::instance ().logic_tempo_adapts ();
+			}
+		} else {
+			const double secs = std::max (0., now / (double) _session->nominal_sample_rate ());
+			const int    is   = (int) secs;
+			const double fr   = (secs - is) * _session->timecode_frames_per_second ();
+			snprintf (buf, sizeof (buf), "|%02d:|%02d:%02d:%02d.%02d", is / 3600, (is / 60) % 60, is % 60, (int) fr, (int) ((fr - (int) fr) * 80));
+			s.smpte = buf;
+			s.pos   = bbt (t);
 
-		const samplepos_t end = std::max<samplepos_t> (_session->current_end_sample (), 1);
-		progress = std::min (1., std::max (0., now / (double) end));
+			Location* loop = _session->locations ()->auto_loop_location ();
+			s.left  = loop ? bbt (loop->start ()) : Shown ().left;
+			s.right = bbt (loop ? loop->end () : timepos_t (map->quarters_at (BBT_Argument (5, 1, 0))));
 
-		if (_session->actively_recording ()) {
-			state = 0xff4545ff;
-		} else if (_session->soloing ()) {
-			state = 0xd3a51aff;
+			if (tenth) {
+				auto part = [] (double v) { return rint (std::min (1., std::max (0., v)) * 44) / 44; };
+				s.cpu = part (s.cpu * .6 + _session->engine ().get_dsp_load () / 100. * .4);
+				s.hd  = part (1. - _session->playback_load () / 100.);
+			}
+			const double end = std::max<samplepos_t> (_session->current_end_sample (), 1);
+			s.progress = rint (std::min (1., std::max (0., now / end)) * 1194) / 1194;
+			s.state    = _session->actively_recording () ? 0xff4545ff : _session->soloing () ? 0xd3a51aff : 0x3f7fd8ff;
 		}
 	}
-	cpu      = std::min (1., std::max (0., cpu));
-	hd       = std::min (1., std::max (0., hd));
-	cpu      = rint ((_cpu * .8 + cpu * .2) * 440) / 440;
-	progress = rint (progress * 1194) / 1194;
-
-	if (smpte != _smpte || pos != _pos || left != _left || right != _right || meter != _meter || fabs (tempo - _tempo) > 1e-6
-	    || cpu != _cpu || fabs (hd - _hd) > .02 || progress != _progress || state != _state) {
-		_smpte    = smpte;
-		_pos      = pos;
-		_left     = left;
-		_right    = right;
-		_meter    = meter;
-		_tempo    = tempo;
-		_cpu      = cpu;
-		_hd       = hd;
-		_progress = progress;
-		_state    = state;
+	if (s.all () != _s.all ()) {
+		_s = s;
 		redraw ();
 	}
 	if (_grab != 1) {
-		_shown_tempo = _tempo;
+		_shown_tempo = _s.tempo;
 	}
 }
 
@@ -199,10 +197,72 @@ separator (cairo_t* cr, double x)
 	fill_rect (cr, x, 6, 1, 34, 0x23282aff);
 }
 
+/** The LCD of Logic as it comes: bar and beat, tempo, signature and key. Its
+ * measures are in docs/video-workflow-seids.md, 1.1 */
+void
+Lcd::paint_small (cairo_t* cr, double w, double h)
+{
+	const Color fg    = _s.solo ? 0xf4f4d8ff : 0xd5e7f3ff;
+	const Color plain = _s.solo ? 0xe4e6d8ff : 0xd3d9deff;
+	const Color dim   = _s.solo ? 0x64614eff : 0x4f5a62ff;
+	const Color none  = 0x232323ff;
+	char        buf[32];
+
+	fill_rounded (cr, 0, 0, w, h, 9, 0x101010ff);
+
+	const std::string bar = std::to_string (_s.bar);
+	/* three figures, and the ones that are not needed are almost not seen */
+	const int zeros = std::max (0, 3 - (int) bar.size ());
+	double    x     = 67;
+	x -= text_width (bar, 29, 300, Display | Tabular);
+	text (cr, bar, x, h * .46, 29, fg, Left, 300, 0, Display | Tabular);
+	if (zeros) {
+		text (cr, std::string (zeros, '0'), x, h * .46, 29, none, Right, 300, 0, Display | Tabular);
+	}
+	text (cr, std::to_string (_s.beat), 91, h * .46, 29, fg, Center, 300, 0, Display | Tabular);
+	text (cr, "BAR", 42, h * .87, 9.5, dim, Center, 500);
+	text (cr, "BEAT", 91, h * .87, 9.5, dim, Center, 500);
+	fill_rect (cr, 118, 9, 1, h - 18, 0x191919ff);
+
+	snprintf (buf, sizeof (buf), "%.2f", _shown_tempo);
+	std::string tempo (buf);
+	while (tempo.back () == '0') {
+		tempo.erase (tempo.size () - 1);
+	}
+	if (tempo.back () == '.') {
+		tempo.erase (tempo.size () - 1);
+	}
+	text (cr, tempo, 150, h * .26, 15, plain, Center, 400, 0, Tabular);
+	text (cr, _s.keep ? "KEEP" : "ADAPT", 150, h * .59, 10, plain, Center, 600);
+	text (cr, "TEMPO", 150, h * .87, 9.5, dim, Center, 500);
+	fill_rect (cr, 182, 9, 1, h - 18, 0x191919ff);
+
+	text (cr, _s.meter, 213, h * .30, 14, plain, Center, 400, 0, Tabular);
+	text (cr, _s.key, 213, h * .73, 14, plain, Center, 400);
+	if (_s.midi) {
+		cairo_arc (cr, 238, h * .17, 2.8, 0, 2 * M_PI);
+		set_color (cr, _s.solo ? 0xf2f4b3ff : 0xcbdce6ff);
+		cairo_fill (cr);
+	}
+	fill_rect (cr, 245, 9, 1, h - 18, 0x191919ff);
+	if (_hx >= 246) {
+		cairo_save (cr);
+		rounded (cr, 0, 0, w, h, 9);
+		cairo_clip (cr);
+		fill_rect (cr, 246, 0, w - 246, h, 0xffffff12);
+		cairo_restore (cr);
+	}
+	icon (cr, "abajo", 248, h * .5 - 5.5, 11, plain, 0, 2.6);
+}
+
 void
 Lcd::paint (cairo_t* cr, double w, double h)
 {
 	fill_rounded (cr, 0, 1, w, h, 9, 0x33383aff);
+	if (_mode == BeatsProject) {
+		paint_small (cr, w, h);
+		return;
+	}
 	cairo_save (cr);
 	rounded (cr, 0, 0, w, h, 9);
 	cairo_clip (cr);
@@ -216,37 +276,33 @@ Lcd::paint (cairo_t* cr, double w, double h)
 	const bool large = _mode == BeatsProjectLarge || _mode == BeatsTimeLarge;
 	const bool time  = _mode == BeatsTime || _mode == BeatsTimeLarge || _mode == Time;
 
-	if (large || _mode == Beats || _mode == Time || _mode == BeatsProject) {
+	if (large || _mode == Beats || _mode == Time) {
 		/* one long line with its captions */
 		const double x = 356;
-		if (_mode == BeatsProject) {
-			line (cr, split (_pos), x, 16, 24);
-		} else {
-			line (cr, split (time ? _smpte : _pos), x, 16, 29);
-		}
+		line (cr, split (time ? _s.smpte : _s.pos), x, 16, 29);
 		text (cr, time ? "hr    min    sec    fr" : "bar  beat  div  tick", x, 38, 10.5, 0x858d90ff, Right, 400);
 		separator (cr, 374.5);
 		if (_mode != Time && _mode != Beats) {
-			snprintf (buf, sizeof (buf), _mode == BeatsProject ? "%.4f" : "%.2f", _shown_tempo);
-			text (cr, buf, 427, 16, _mode == BeatsProject ? 19 : 21, fg, Center, 300, 0, Display | Tabular);
-			text (cr, _mode == BeatsProject ? "Keep Tempo" : "Tempo", 427, 38, 10.5, 0x858d90ff, Center, 400);
+			snprintf (buf, sizeof (buf), "%.2f", _shown_tempo);
+			text (cr, buf, 427, 16, 21, fg, Center, 300, 0, Display | Tabular);
+			text (cr, "Tempo", 427, 38, 10.5, 0x858d90ff, Center, 400);
 			separator (cr, 480);
-			text (cr, _meter, 525, 16, 21, fg, Center, 300, 0, Display | Tabular);
+			text (cr, _s.meter, 525, 16, 21, fg, Center, 300, 0, Display | Tabular);
 			text (cr, "Time", 525, 38, 10.5, 0x858d90ff, Center, 400);
 		}
 	} else {
-		line (cr, split (_smpte), 138.3, y1, 18.5);
-		line (cr, split (_pos), 138.3, y2, 18.5);
+		line (cr, split (_s.smpte), 138.3, y1, 18.5);
+		line (cr, split (_s.pos), 138.3, y2, 18.5);
 		separator (cr, 146.3);
-		line (cr, split (_left), 266.4, y1, 18.5);
-		line (cr, split (_right), 266.4, y2, 18.5);
+		line (cr, split (_s.left), 266.4, y1, 18.5);
+		line (cr, split (_s.right), 266.4, y2, 18.5);
 		separator (cr, 274.4);
 		snprintf (buf, sizeof (buf), "%.4f", _shown_tempo);
 		text (cr, buf, 327.4, 16.2, 19, fg, Center, 300, 0, Display | Tabular);
 		text (cr, "Keep Tempo", 327.4, 34.9, 10.5, 0xc3cacdff, Center, 400);
 		separator (cr, 379.4);
-		text (cr, _meter, 414.7, 13, 18, fg, Right, 300, 0, Display | Tabular);
-		text (cr, _div, 414.7, 33, 14, fg, Right, 300, 0, Display | Tabular);
+		text (cr, _s.meter, 414.7, 13, 18, fg, Right, 300, 0, Display | Tabular);
+		text (cr, "/16", 414.7, 33, 14, fg, Right, 300, 0, Display | Tabular);
 		separator (cr, 422.7);
 		text (cr, "No In", 431.7, 13.2, 13, fg);
 		text (cr, "No Out", 431.7, 32.8, 13, fg);
@@ -258,7 +314,7 @@ Lcd::paint (cairo_t* cr, double w, double h)
 			cairo_save (cr);
 			rounded (cr, 517, rows[i].y - 2, 44, 4, 2);
 			cairo_clip (cr);
-			fill_rect (cr, 517, rows[i].y - 2, 44 * (i ? _hd : _cpu), 4, 0x8fa3adff);
+			fill_rect (cr, 517, rows[i].y - 2, 44 * (i ? _s.hd : _s.cpu), 4, 0x8fa3adff);
 			cairo_restore (cr);
 		}
 	}
@@ -269,17 +325,20 @@ Lcd::paint (cairo_t* cr, double w, double h)
 	icon (cr, "abajo", 577.5, 17, 12, fg);
 
 	fill_rect (cr, 0, h - 2, w, 2, 0x1d2123ff);
-	fill_rect (cr, 0, h - 2, w * _progress, 2, _state);
+	fill_rect (cr, 0, h - 2, w * _s.progress, 2, _s.state);
 	cairo_restore (cr);
 }
 
-static int
-lcd_zone (double x, int mode)
+int
+Lcd::zone (double x, double y) const
 {
-	if (x >= 570) {
+	if (x >= width () - (_mode == BeatsProject ? 16 : 27)) {
 		return 3; /* arrow */
 	}
-	if (mode == Lcd::Custom || mode == Lcd::BeatsTime) {
+	if (_mode == BeatsProject) {
+		return x < 118 ? 2 : x < 182 ? 1 : y < height () / 2 ? 5 : 6;
+	}
+	if (_mode == Custom || _mode == BeatsTime) {
 		return x < 146 ? 2 : x < 274 ? 4 : x < 379 ? 1 : x < 423 ? 5 : 0;
 	}
 	return x < 374 ? 2 : x < 480 ? 1 : 5;
@@ -288,24 +347,27 @@ lcd_zone (double x, int mode)
 std::string
 Lcd::tip () const
 {
-	switch (_hx < 0 ? 0 : lcd_zone (_hx, _mode)) {
+	switch (_hx < 0 ? 0 : zone (_hx, _hy)) {
 		case 1: return _("Tempo\nDrag vertically to speed up or slow down the tempo.");
 		case 2: return _("Position\nDrag vertically to move the playhead. Double-click to type a position.");
 		case 3: return _("Display Mode\nChooses what the LCD shows.");
 		case 4: return _("Locators\nLeft and right edge of the cycle area.");
 		case 5: return _("Time Signature\nClick to choose another one.");
+		case 6: return _("Key Signature\nClick to choose another one.");
 	}
 	return "";
 }
 
 void
-Lcd::hover (double x, double)
+Lcd::hover (double x, double y)
 {
-	if ((x >= 570) != (_hx >= 570)) {
-		_hx = x;
+	const double arrow = width () - (_mode == BeatsProject ? 16 : 27);
+	const bool   other = (x >= arrow) != (_hx >= arrow);
+	_hx                = x;
+	_hy                = y;
+	if (other) {
 		redraw ();
 	}
-	_hx = x;
 }
 
 void
@@ -328,7 +390,22 @@ Lcd::signature_menu ()
 		snprintf (buf, sizeof (buf), "%d/%d", n, d);
 		_meter_menu->items ().push_back (MenuElem (buf, [n, d] () { PublicEditor::instance ().logic_set_meter (n, d); }));
 	}
-	menu_below (*_meter_menu, 380);
+	menu_below (*_meter_menu, _mode == BeatsProject ? 182 : 380);
+}
+
+void
+Lcd::key_menu ()
+{
+	Gtk::Menu*        m   = fresh (_key_menu);
+	const std::string now = PublicEditor::instance ().logic_key ();
+	for (int i = 0; char const* k = key_name (i); ++i) {
+		const std::string s = k;
+		if (s == "Cmin") {
+			separator (*m);
+		}
+		check_item (*m, s, s == now, [s] () { PublicEditor::instance ().logic_set_key (s); });
+	}
+	menu_below (*m, 182);
 }
 
 void
@@ -346,7 +423,7 @@ void
 Lcd::ask_position ()
 {
 	std::string s;
-	for (char c : _pos) {
+	for (char c : _session ? bbt (timepos_t (_session->audible_sample ())) : _s.pos) {
 		if (c != '|') {
 			s += c;
 		}
@@ -361,7 +438,7 @@ bool
 Lcd::press (double x, double y, GdkEventButton* ev)
 {
 	using namespace Gtk::Menu_Helpers;
-	const int z = lcd_zone (x, _mode);
+	const int z = zone (x, y);
 
 	if (z == 3 || ev->button == 3) {
 		if (ev->type != GDK_BUTTON_PRESS) {
@@ -395,7 +472,7 @@ Lcd::press (double x, double y, GdkEventButton* ev)
 		}
 		_menu->items ().push_back (SeparatorElem ());
 		_menu->items ().push_back (MenuElem (_("Customize Control Bar and Display…"), [] () { ARDOUR_UI::instance ()->show_ui_prefs (); }));
-		menu_below (*_menu, z == 3 ? 420 : x);
+		menu_below (*_menu, z != 3 ? x : _mode == BeatsProject ? 60 : 420);
 		return false;
 	}
 	if (ev->button != 1 || !_session) {
@@ -405,7 +482,7 @@ Lcd::press (double x, double y, GdkEventButton* ev)
 		_grab = 0;
 		if (z == 1) {
 			char buf[32];
-			snprintf (buf, sizeof (buf), "%.4f", _tempo);
+			snprintf (buf, sizeof (buf), "%.4f", _s.tempo);
 			ask (*bar (), _("Tempo"), buf, [] (std::string const& s) {
 				const double v = g_ascii_strtod (s.c_str (), 0);
 				if (v >= 5 && v <= 990) {
@@ -424,6 +501,10 @@ Lcd::press (double x, double y, GdkEventButton* ev)
 		signature_menu ();
 		return false;
 	}
+	if (z == 6) {
+		key_menu ();
+		return false;
+	}
 	if (z == 1 || z == 2) {
 		_grab   = z;
 		_grab_y = y;
@@ -437,7 +518,7 @@ Lcd::drag (double, double y, GdkEventMotion* ev)
 {
 	if (_grab == 1) {
 		const double k = (ev->state & GDK_SHIFT_MASK) ? .1 : 1;
-		_shown_tempo   = std::min (990., std::max (5., _tempo - rint ((y - _grab_y) / 3 * k * 10) / 10));
+		_shown_tempo   = std::min (990., std::max (5., _s.tempo - rint ((y - _grab_y) / 3 * k * 10) / 10));
 		redraw ();
 	} else if (_grab == 2 && _session) {
 		const int bars = (int) ((_grab_y - y) / 8);
@@ -455,7 +536,7 @@ void
 Lcd::release (double, double, GdkEventButton*)
 {
 	const int g = _grab;
-	if (g == 1 && fabs (_shown_tempo - _tempo) > .001) {
+	if (g == 1 && fabs (_shown_tempo - _s.tempo) > .001) {
 		PublicEditor::instance ().logic_set_tempo (_shown_tempo);
 	}
 	_grab = 0;
@@ -558,7 +639,6 @@ ControlBar::ControlBar ()
 	: _bar (54, 10, 10, 10)
 	, _tools (0)
 	, _have_actions (false)
-	, _blink (0)
 	, _level (0)
 {
 	const Color bg = 0x202425ff;
@@ -617,9 +697,9 @@ ControlBar::actions_ready ()
 	_panels->add ("ayuda", _("Quick Help\nDescribes the item under the pointer."), [] () { PublicEditor::instance ().logic_toggle_quick_help (); });
 	_panels->add ("herramientas", _("Toolbar\nContains buttons for key functions."), [] () { toggle_toolbar (); });
 
+	_bottom->add ("lapiz", _("Editors\nShows the editor for the selected region."), act ("Common", "logic-toggle-editors"));
 	_bottom->add ("perilla", _("Smart Controls\nShows the main controls for the selected track."), act ("Common", "logic-toggle-smart"));
 	_bottom->add ("faders", _("Mixer\nShows all channel strips."), act ("Common", "logic-toggle-mixer"));
-	_bottom->add ("lapiz", _("Editors\nShows the editor for the selected region."), act ("Common", "logic-toggle-editors"));
 
 	_transport->add ("retroceder", _("Rewind\nMoves the playhead back by one bar."), [this] () { step (-1); }, 0, 43);
 	_transport->add ("avanzar", _("Forward\nMoves the playhead forward by one bar."), [this] () { step (1); }, 0, 43);
@@ -639,7 +719,6 @@ ControlBar::actions_ready ()
 			_session->config.set_record_mode (yn ? RecLayered : RecNonLayered);
 		}
 	});
-	_modes->add ("latencia", _("Low Latency Monitoring Mode\nPlays without plug-in delay compensation."), act ("Main", "ToggleLatencyCompensation"));
 	_modes->add ("afinador", _("Tuner\nShows the spectrum of the selected tracks."), act ("Window", "toggle-rtawindow"));
 	_modes->add ("solo", _("Clear/Recall Solo\nTurns off all Solo buttons."), act ("Main", "cancel-solo"), 0x947108ff);
 
@@ -657,7 +736,7 @@ ControlBar::actions_ready ()
 	_right->add ("notas", _("Note Pad\nNotes about the project and the selected track."), [] () { PublicEditor::instance ().logic_side (1); });
 	_right->add ("archivos", _("Project Files\nShows the information and files of the project."), [] () { PublicEditor::instance ().logic_side (2); });
 
-	_timer = Timers::super_rapid_connect (sigc::mem_fun (*this, &ControlBar::update));
+	_timer = Timers::smooth_connect (sigc::mem_fun (*this, &ControlBar::update));
 	update ();
 }
 
@@ -765,9 +844,9 @@ ControlBar::update ()
 	for (int i = 0; i < 3; ++i) {
 		_right->set_active (i, ed.logic_side_shown (i));
 	}
-	_bottom->set_active (0, ed.logic_smart_shown ());
-	_bottom->set_active (1, ed.logic_mixer_shown ());
-	_bottom->set_active (2, ed.logic_editors_shown ());
+	_bottom->set_active (0, ed.logic_editors_shown ());
+	_bottom->set_active (1, ed.logic_smart_shown ());
+	_bottom->set_active (2, ed.logic_mixer_shown ());
 
 	if (!_session) {
 		return;
@@ -775,24 +854,24 @@ ControlBar::update ()
 
 	const bool rolling   = _session->transport_state_rolling ();
 	const bool recording = _session->record_status () != Disabled;
-	_blink               = (_blink + 1) % 25; /* one second */
+	const double passed  = _clock.lap ();
 
 	_transport->set_icon (2, rolling ? "parar" : "inicio");
 	_transport->set_active (3, rolling);
 	_transport->set_active (4, recording);
-	_transport->set_on_color (4, (_blink < 13 || UIConfiguration::instance ().get_no_strobe ()) ? 0xb01f24ff : 0x5c1517ff);
+	_transport->set_on_color (4, 0xb01f24ff);
 	_transport->set_active (5, _session->get_play_loop ());
 
 	_modes->set_active (0, _session->config.get_record_mode () == RecNonLayered);
-	_modes->set_active (3, _session->soloing () || _session->listening ());
+	_modes->set_active (2, _session->soloing () || _session->listening ());
 	_count->set_active (0, _session->config.get_count_in ());
 
 	/* on each beat the metronome lights up and its needle changes side */
 	double light = 0, needle = 0;
 	if (rolling && _count->get_active (1)) {
-		const timepos_t   now (std::max<samplepos_t> (0, _session->audible_sample ()));
-		const TempoMetric tm (TempoMap::use ()->metric_at (now));
-		const BBT_Time    b    = TempoMap::use ()->bbt_at (now);
+		const timepos_t   here (std::max<samplepos_t> (0, _session->audible_sample ()));
+		const TempoMetric tm (TempoMap::use ()->metric_at (here));
+		const BBT_Time    b    = TempoMap::use ()->bbt_at (here);
 		const double      secs = b.ticks / 1920. * 60 / std::max (1., tm.tempo ().note_types_per_minute () * tm.meter ().note_value () / tm.tempo ().note_type ());
 		const bool        odd  = (b.bars * (int) tm.meter ().divisions_per_bar () + b.beats) % 2;
 		const double      f    = std::min (1., secs / .16), s = f * f * (3 - 2 * f);
@@ -816,7 +895,7 @@ ControlBar::update ()
 			db = std::max<double> (db, m->peak_meter ()->meter_level (i, MeterPeak));
 		}
 		const double l = db <= -60 ? 0 : std::min (1., (db + 60) / 60);
-		_level         = std::max (l, _level - .02);
+		_level         = std::max (l, _level - meter_fall / 60 * passed);
 		_master->set_level (_level);
 	}
 }

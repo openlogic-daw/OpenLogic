@@ -19,6 +19,10 @@
 
 #include <atomic>
 
+#include <windows.h>
+
+#include <ydk/gdk.h>
+
 #include "timers.h"
 
 #include "pbd/atomic.h"
@@ -79,6 +83,68 @@ public:
 };
 
 
+/** OpenLogic: one tick for each frame of the monitor, at whatever rate it has.
+ *
+ * A thread waits for the screen and asks the GUI for a tick, which comes after
+ * the previous one has been painted (its priority is just below redrawing).
+ * The next one is not asked for until the GUI has nothing else left to do: when
+ * painting takes too long there are fewer ticks, but they never pile up nor
+ * keep other work waiting. */
+class FrameTimer
+{
+public:
+	sigc::connection connect (const sigc::slot<void>& slot)
+	{
+		if (!_running) {
+			_running = true;
+			g_thread_unref (g_thread_new ("frames", &FrameTimer::wait, this));
+		}
+		return _signal.connect (slot);
+	}
+
+	void suspend () { _suspended = true; }
+	void resume () { _suspended = false; }
+
+private:
+	static gpointer wait (gpointer p)
+	{
+		FrameTimer* self = static_cast<FrameTimer*> (p);
+		while (true) {
+			const gint64 from = g_get_monotonic_time ();
+			Timers::wait_for_screen ();
+			if (g_get_monotonic_time () - from < 1000) {
+				/* there is no screen to wait for: it is off, or not composed */
+				g_usleep (10000);
+			}
+			if (!self->_busy.exchange (true)) {
+				g_idle_add_full (GDK_PRIORITY_REDRAW + 1, &FrameTimer::tick, self, 0);
+			}
+		}
+		return 0;
+	}
+
+	static gboolean tick (gpointer p)
+	{
+		FrameTimer* self = static_cast<FrameTimer*> (p);
+		g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, &FrameTimer::done, self, 0);
+		if (!self->_suspended) {
+			self->_signal ();
+		}
+		return G_SOURCE_REMOVE;
+	}
+
+	static gboolean done (gpointer p)
+	{
+		static_cast<FrameTimer*> (p)->_busy = false;
+		return G_SOURCE_REMOVE;
+	}
+
+	sigc::signal<void> _signal;
+	std::atomic<bool>  _busy { false }; ///< a tick is on its way, or what it caused
+	bool               _running   = false;
+	bool               _suspended = false;
+};
+
 class UITimers
 {
 
@@ -102,6 +168,7 @@ public:
 	StandardTimer   rapid;
 	StandardTimer   super_rapid;
 	StandardTimer   fps;
+	FrameTimer      smooth;
 
 	std::atomic<int> _suspend_counter;
 
@@ -127,18 +194,6 @@ private:
 
 	void debug_super_rapid_timer () {
 		// we don't use this timer on windows so don't display empty data for it
-#ifndef PLATFORM_WINDOWS
-
-		DEBUG_TRACE(PBD::DEBUG::GUITiming, string_compose ("Super Rapid Connections: %1\n", super_rapid.connection_count ()));
-
-		super_rapid_eps_count.push_back (super_rapid.timing_exec_data.size());
-
-		DEBUG_TRACE(PBD::DEBUG::GUITiming, string_compose ("Super Rapid Exec Totals: %1", PBD::timing_summary (super_rapid_eps_count)));
-		DEBUG_TRACE(PBD::DEBUG::GUITiming, string_compose ("Super Rapid Interval: %1", super_rapid.timing_interval_data.summary()));
-		DEBUG_TRACE(PBD::DEBUG::GUITiming, string_compose ("Super Rapid Exec: %1", super_rapid.timing_exec_data.summary()));
-		DEBUG_TIMING_RESET(PBD::DEBUG::GUITiming, super_rapid.timing_interval_data);
-		DEBUG_TIMING_RESET(PBD::DEBUG::GUITiming, super_rapid.timing_exec_data);
-#endif
 	}
 
 	void debug_fps_timer () {
@@ -165,7 +220,8 @@ private:
 UITimers&
 get_timers ()
 {
-	static UITimers timers;
+	/* never destroyed: the thread of FrameTimer uses it until the end */
+	static UITimers& timers = *new UITimers;
 	return timers;
 }
 
@@ -194,11 +250,7 @@ rapid_connect(const sigc::slot<void>& slot)
 sigc::connection
 super_rapid_connect(const sigc::slot<void>& slot)
 {
-#ifdef PLATFORM_WINDOWS
 	return get_timers().fps.connect (slot);
-#else
-	return get_timers().super_rapid.connect (slot);
-#endif
 }
 
 void
@@ -216,12 +268,30 @@ fps_connect(const sigc::slot<void>& slot)
 	return get_timers().fps.connect (slot);
 }
 
+sigc::connection
+smooth_connect(const sigc::slot<void>& slot)
+{
+	return get_timers().smooth.connect (slot);
+}
+
+void
+wait_for_screen ()
+{
+	typedef HRESULT (WINAPI * Flush) ();
+	static HMODULE const lib   = LoadLibraryA ("dwmapi.dll");
+	static Flush const   flush = lib ? (Flush) (void*) GetProcAddress (lib, "DwmFlush") : 0;
+	if (flush) {
+		flush ();
+	}
+}
+
 TimerSuspender::TimerSuspender ()
 {
 	if (get_timers()._suspend_counter.fetch_add (1) == 0) {
 		get_timers().rapid.suspend();
 		get_timers().super_rapid.suspend();
 		get_timers().fps.suspend();
+		get_timers().smooth.suspend();
 	}
 }
 
@@ -231,6 +301,7 @@ TimerSuspender::~TimerSuspender ()
 		get_timers().rapid.resume();
 		get_timers().super_rapid.resume();
 		get_timers().fps.resume();
+		get_timers().smooth.resume();
 	}
 }
 

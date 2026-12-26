@@ -53,9 +53,6 @@
 #include "ardour/audio_track.h"
 #include "ardour/audio_port.h"
 #include "ardour/audioengine.h"
-#ifdef HAVE_BEATBOX
-#include "ardour/beatbox.h"
-#endif
 #include "ardour/boost_debug.h"
 #include "ardour/buffer.h"
 #include "ardour/buffer_set.h"
@@ -598,11 +595,6 @@ Route::process_output_buffers (BufferSet& bufs,
 			write_out_of_band_data (bufs, nframes);
 		}
 
-#if 0
-		if (proc == _delayline) {
-			latency += _delayline->delay ();
-		}
-#endif
 	}
 }
 
@@ -844,19 +836,6 @@ Route::push_solo_upstream (int delta)
 		}
 	}
 }
-
-#if 0
-static void
-dump_processors(const string& name, const list<std::shared_ptr<Processor> >& procs)
-{
-	cerr << name << " {" << endl;
-	for (list<std::shared_ptr<Processor> >::const_iterator p = procs.begin();
-			p != procs.end(); ++p) {
-		cerr << "\t" << (*p)->name() << " ID = " << (*p)->id() << " @ " << (*p) << endl;
-	}
-	cerr << "}" << endl;
-}
-#endif
 
 /** Supposing that we want to insert a Processor at a given Placement, return
  *  the processor to add the new one before (or 0 to add at the end).
@@ -1837,9 +1816,6 @@ Route::reset_instrument_info ()
 int
 Route::configure_processors (ProcessorStreams* err)
 {
-#ifndef PLATFORM_WINDOWS
-	assert (!AudioEngine::instance()->process_lock().trylock());
-#endif
 
 	if (!_in_configure_processors) {
 		PBD::RWLock::WriterLock lm (_processor_lock);
@@ -1989,9 +1965,6 @@ Route::try_configure_processors_unlocked (ChanCount in, ProcessorStreams* err)
 int
 Route::configure_processors_unlocked (ProcessorStreams* err, PBD::RWLock::WriterLock* lm)
 {
-#ifndef PLATFORM_WINDOWS
-	assert (!AudioEngine::instance()->process_lock().trylock());
-#endif
 
 	if (_in_configure_processors) {
 		return 0;
@@ -3512,11 +3485,6 @@ Route::set_processor_state (const XMLNode& node, int version)
 			assert (is_master ());
 			_volume->set_state (**niter, version);
 			new_order.push_back (_volume);
-#ifdef HAVE_BEATBOX
-		} else if (prop->value() == "beatbox" && _beatbox) {
-			_beatbox->set_state (**niter, Stateful::current_state_version);
-			new_order.push_back (_beatbox);
-#endif
 		} else if (prop->value() == "meter") {
 			_meter->set_state (**niter, version);
 			new_order.push_back (_meter);
@@ -4928,14 +4896,6 @@ Route::apply_latency_compensation ()
 	samplecnt_t play_lat_out = _output->connected_latency (true);
 	samplecnt_t latcomp = play_lat_in - play_lat_out - _signal_latency;
 
-#if 0 // DEBUG
-	samplecnt_t capt_lat_in = _input->connected_latency (false);
-	samplecnt_t capt_lat_out = _output->connected_latency (false);
-	samplecnt_t latcomp_capt = capt_lat_out - capt_lat_in - _signal_latency;
-
-	cout << "ROUTE " << name() << " delay for " << latcomp << " (c: " << latcomp_capt << ")" << endl;
-#endif
-
 	if (_delayline->set_delay (latcomp > 0 ? latcomp : 0)) {
 		DEBUG_TRACE (DEBUG::LatencyRoute, string_compose ("%1: delay changed to %2\n", _name, latcomp));
 		/* public port latency update is needed,
@@ -5722,12 +5682,6 @@ Route::setup_invisible_processors ()
 			continue;
 		}
 
-#ifdef HAVE_BEATBOX
-		/* XXX temporary hack while we decide on visibility */
-		if (std::dynamic_pointer_cast<BeatBox> (proc)) {
-			continue;
-		}
-#endif
 		if (proc->display_to_user ()) {
 			new_processors.push_back (proc);
 		}
@@ -5842,15 +5796,6 @@ Route::setup_invisible_processors ()
 		trim = new_processors.begin();
 	}
 
-#ifdef HAVE_BEATBOX
-	/* BEATBOX (for MIDI) */
-
-	if (_beatbox) {
-		ProcessorList::iterator insert_pos = trim;
-		++insert_pos;
-		new_processors.insert (insert_pos, _beatbox);
-	}
-#endif
 	/* INTERNAL RETURN */
 
 	/* doing this here means that any monitor control will come after
@@ -6180,12 +6125,6 @@ Route::non_realtime_locate (samplepos_t pos)
 	if (_pannable) {
 		_pannable->non_realtime_locate (pos);
 	}
-
-#if 0 // XXX mayhaps clear delayline here (and at stop?)
-	if (_delayline) {
-		_delayline->flush ();
-	}
-#endif
 
 	{
 		//PBD::Mutex::Lock lx (AudioEngine::instance()->process_lock ());

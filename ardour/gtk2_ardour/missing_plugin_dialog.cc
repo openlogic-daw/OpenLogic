@@ -56,11 +56,7 @@ MissingPluginDialog::MissingPluginDialog (Gtk::Window& parent, Session* s, list<
 	} else {
 		t << _("Third party plugins have not yet been indexed.") << "\n";
 		t << string_compose (_("Scan %1 plugins now?"),
-#ifdef __APPLE__
-				_("AudioUnit and VST")
-#else
 				_("VST")
-#endif
 				);
 
 		add_button (_("Yes"), RESPONSE_YES);

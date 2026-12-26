@@ -43,12 +43,6 @@
 
 #include <inttypes.h>
 
-#if defined _MSC_VER
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#endif
-
 #include "temporal/bbt_time.h"
 #include "temporal/range.h"
 #include "temporal/superclock.h"

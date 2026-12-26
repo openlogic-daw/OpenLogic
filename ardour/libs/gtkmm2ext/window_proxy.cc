@@ -426,9 +426,7 @@ WindowProxy::set_transient_for (Gtk::Window& win)
 	 * https://developer.apple.com/documentation/appkit/nswindow/1419152-addchildwindow?language=objc
 	 * https://developer.apple.com/documentation/appkit/nswindowlevel?language=objc
 	 */
-#ifndef __APPLE__
 	if (_window) {
 		_window->set_transient_for (win);
 	}
-#endif
 }

@@ -20,13 +20,15 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 
-#include "pbd/failed_constructor.h"
-#include "pbd/file_utils.h"
+#include <glibmm/fileutils.h>
+
+#include "pbd/compose.h"
 
 #include "ardour/ardour.h"
-#include "ardour/filesystem_paths.h"
 
 #include "gtkmm2ext/utils.h"
 
@@ -34,7 +36,10 @@
 #undef check
 #endif
 
+#include "gtk2ardour-version.h"
 #include "gui_thread.h"
+#include "logic_dialogs.h"
+#include "logic_widgets.h"
 #include "opts.h"
 #include "splash.h"
 #include "ui_config.h"
@@ -71,49 +76,73 @@ Splash::drop ()
 	the_splash = 0;
 }
 
-Splash::Splash ()
+/* docs/pantalla-de-carga.md: the card of Logic in dark mode and the small window
+ * with the bar, in design pixels */
+static const double card_w = 541, card_h = 301;
+static const double load_w = 402, load_h = 101;
+
+/** What is being done, in the words of Logic. The project window writes nothing
+ * but the names of what it loads */
+static std::string
+in_logic_words (std::string const& s)
+{
+	static struct {
+		char const* from;
+		char const* to;
+	} const words[] = {
+		{ "Loading configuration", "Loading Preferences" },
+		{ "Discovering Plugins", "Searching for plug-ins" },
+		{ "Plugin Scan Complete...", "Updating information about plug-ins" },
+		{ "Indexing Plugins...", "Updating information about plug-ins" },
+		{ "Starting Audio/MIDI Engine", "Initializing Audio Engine" },
+		{ "Detecting Audio/MIDI Devices...", "Searching for audio and MIDI devices" },
+		{ "Continuing Startup...", "Initializing Sequencer Engine" },
+		{ "Connect to engine", "Initializing Sequencer Engine" },
+		{ "Set block size and sample rate", "Initializing Sequencer Engine" },
+		{ "Using configuration", "Initializing Sequencer Engine" },
+		{ "Set up LTC", "Initializing Synchronization" },
+		{ "Set up Click", "Initializing Metronome" },
+		{ "Set up standard connections", "Connecting inputs and outputs" },
+		{ "Reset Remote Controls", "Initializing Control Surfaces" },
+		{ "Setup Editor", "Initializing Tracks Area" },
+		{ "Setting up Editor Canvas", "Initializing Tracks Area" },
+		{ "Setup Mixer", "Initializing Mixer" },
+		{ "Setting up GUI", "Initializing Main Window" },
+		{ "Detecting video tools", "Searching for video tools" },
+	};
+	for (auto const& w : words) {
+		if (s == w.from) {
+			return w.to;
+		}
+	}
+	/* "Scanning VST3 Plugins": looks for new ones. "Discovering...": reads what is known */
+	const std::string end = " Plugins";
+	if (s.size () > end.size () && s.compare (s.size () - end.size (), end.size (), end) == 0) {
+		const std::string scan = "Scanning ", know = "Discovering ";
+		if (s.compare (0, scan.size (), scan) == 0) {
+			return "Searching for " + s.substr (scan.size (), s.size () - scan.size () - end.size ()) + " plug-ins";
+		}
+		if (s.compare (0, know.size (), know) == 0) {
+			return "Updating information about " + s.substr (know.size (), s.size () - know.size () - end.size ()) + " plug-ins";
+		}
+	}
+	return s;
+}
+
+Splash::Splash (bool loading)
+	: _loading (loading)
+	, _done (0)
+	, _total (0)
 {
 	assert (the_splash == 0);
 
-	std::string splash_file;
-
-	Searchpath rc (ARDOUR::ardour_data_search_path());
-	rc.add_subdirectory_to_paths ("resources");
-
-	if (!find_file (rc, PROGRAM_NAME "-splash.png", splash_file)) {
-		cerr << "Cannot find splash screen image file\n";
-		throw failed_constructor();
-	}
-
-	try {
-		pixbuf = Gdk::Pixbuf::create_from_file (splash_file);
-	}
-
-	catch (...) {
-		cerr << "Cannot construct splash screen image\n";
-		throw failed_constructor();
-	}
-
-	darea.set_size_request (pixbuf->get_width(), pixbuf->get_height());
-	pop_front ();
-	set_position (WIN_POS_CENTER);
+	Logic::plain_window (*this);
 	darea.add_events (Gdk::BUTTON_PRESS_MASK|Gdk::BUTTON_RELEASE_MASK);
-	darea.set_double_buffered (false);
-
-	layout = create_pango_layout ("");
-	string str = "<b>";
-	string i18n = string_compose (_("%1 loading ..."), PROGRAM_NAME);
-	str += i18n;
-	str += "</b>";
-
-	layout->set_markup (str);
-
 	darea.show ();
 	darea.signal_expose_event().connect (sigc::mem_fun (*this, &Splash::expose));
-
 	add (darea);
 
-	set_default_size (pixbuf->get_width(), pixbuf->get_height());
+	set_title (PROGRAM_NAME);
 	set_resizable (false);
 	set_type_hint(Gdk::WINDOW_TYPE_HINT_SPLASHSCREEN);
 	the_splash = this;
@@ -121,10 +150,62 @@ Splash::Splash ()
 	expose_done = false;
 	expose_is_the_one = false;
 
+	place ();
+	pop_front ();
+
 	if (!ARDOUR_COMMAND_LINE::no_splash) {
 		ARDOUR::BootMessage.connect (msg_connection, invalidator (*this), std::bind (&Splash::boot_message, this, _1), gui_context());
 		present ();
 	}
+}
+
+/** Centred, but high: a quarter of what is free stays above */
+void
+Splash::place ()
+{
+	const int w = Logic::px (_loading ? load_w : card_w), h = Logic::px (_loading ? load_h : card_h);
+	Gdk::Rectangle m;
+	Glib::RefPtr<Gdk::Screen> screen = get_screen ();
+	screen->get_monitor_geometry (screen->get_primary_monitor (), m);
+	darea.set_size_request (w, h);
+	move (m.get_x () + (m.get_width () - w) / 2, m.get_y () + (int) rint ((m.get_height () - h) * .25));
+}
+
+void
+Splash::set_loading (bool yn)
+{
+	_done = 0;
+	_status.clear ();
+	if (yn != _loading) {
+		_loading = yn;
+		place ();
+	}
+	darea.queue_draw ();
+}
+
+void
+Splash::project (std::string const& file)
+{
+	if (ARDOUR_COMMAND_LINE::no_splash) {
+		return;
+	}
+	/* how many tracks there are, for the bar */
+	int         total = 0;
+	std::string xml;
+	try {
+		xml = Glib::file_get_contents (file);
+	} catch (...) {
+	}
+	const std::string tag = "<Route ";
+	for (size_t i = xml.find (tag); i != std::string::npos; i = xml.find (tag, i + tag.size ())) {
+		++total;
+	}
+	if (!the_splash) {
+		new Splash (true);
+	} else {
+		the_splash->set_loading (true);
+	}
+	the_splash->_total = total;
 }
 
 Splash::~Splash ()
@@ -139,7 +220,6 @@ void
 Splash::pop_back_for (Gtk::Window& win)
 {
 	set_keep_above (false);
-#if defined  __APPLE__ || defined PLATFORM_WINDOWS
 	/* April 2013: window layering on OS X is a bit different to X Window. at present,
 	 * the "restack()" functionality in GDK will only operate on windows in the same
 	 * "level" (e.g. two normal top level windows, or two utility windows) and will not
@@ -154,16 +234,6 @@ Splash::pop_back_for (Gtk::Window& win)
 	 */
 	(void) win;
 	hide();
-#else
-	if (UIConfiguration::instance().get_hide_splash_screen ()) {
-		hide ();
-	} else if (get_mapped ()) {
-		get_window()->restack (win.get_window(), false);
-		if (0 == win.get_transient_for ()) {
-			win.set_transient_for (*this);
-		}
-	}
-#endif
 	_window_stack.insert (&win);
 }
 
@@ -192,16 +262,7 @@ Splash::pop_front ()
 	}
 
 	if (get_window()) {
-#if defined  __APPLE__ || defined PLATFORM_WINDOWS
 		show ();
-#else
-		if (UIConfiguration::instance().get_hide_splash_screen ()) {
-			show ();
-		} else {
-			unset_transient_for ();
-			gdk_window_restack (get_window()->gobj(), NULL, true);
-		}
-#endif
 		set_keep_above (true);
 	}
 }
@@ -217,7 +278,6 @@ Splash::on_realize ()
 {
 	Window::on_realize ();
 	get_window()->set_decorations (Gdk::WMDecoration(0));
-	layout->set_font_description (get_style()->get_font());
 }
 
 bool
@@ -233,30 +293,54 @@ Splash::on_button_release_event (GdkEventButton* ev)
 	return true;
 }
 
+void
+Splash::paint_card (cairo_t* cr)
+{
+	using namespace Logic;
+	fill_rect (cr, 0, 0, card_w, card_h, 0x262422ff);
+	app_icon (cr, 55, 54, 137);
+	text (cr, PROGRAM_NAME, 249, 114, 27, 0xfefcfbff, Left, 700, 0, Display);
+	text (cr, string_compose ("Version %1", VERSIONSTRING), 250, 150, 11.5, 0xbdbbb9ff);
+	text (cr, _status, 250, 207, 11.5, 0xcbc9c7ff, Left, 300, card_w - 250 - 20);
+	text (cr, "Based on Ardour, \u00a9 Paul Davis and others.", 249, 233, 11.5, 0xd1cecfff);
+	text (cr, "Free software under the GNU General Public", 249, 248, 11.5, 0xd1cecfff);
+	text (cr, "License, version 2 or later. No warranty.", 249, 263, 11.5, 0xd1cecfff);
+}
+
+void
+Splash::paint_progress (cairo_t* cr)
+{
+	using namespace Logic;
+	const double w = load_w - 40;
+	const double f = _total > 0 ? std::min (1., _done / (double) _total) : 0;
+	fill_rect (cr, 0, 0, load_w, load_h, 0x262422ff);
+	text (cr, PROGRAM_NAME, load_w / 2, 13.5, 12, 0xd8d6d4ff, Center, 600);
+	fill_rect (cr, 0, 26, load_w, 1, 0x141312ff);
+	fill_rounded (cr, 20, 59, w, 4, 2, 0x45423fff);
+	if (f > 0) {
+		fill_rounded (cr, 20, 59, std::max (4., w * f), 4, 2, 0x0a84ffff);
+	}
+	text (cr, _status, 20, 79, 11.5, 0xcbc9c7ff, Left, 300, w);
+}
+
 bool
 Splash::expose (GdkEventExpose* ev)
 {
-	RefPtr<Gdk::Window> window = darea.get_window();
+	const double s = Logic::scale ();
+	cairo_t*    cr = gdk_cairo_create (darea.get_window ()->gobj ());
+	gdk_cairo_region (cr, ev->region);
+	cairo_clip (cr);
+	cairo_save (cr);
+	cairo_scale (cr, s, s);
+	_loading ? paint_progress (cr) : paint_card (cr);
+	cairo_restore (cr);
 
-	/* clear background (for transparent splash images */
-	Glib::RefPtr<Gdk::GC> bg = get_style()->get_bg_gc (STATE_ACTIVE);
-	window->draw_rectangle(bg, true, ev->area.x, ev->area.y, ev->area.width, ev->area.height);
-
-	/* note: height & width need to be constrained to the pixbuf size
-	   in case a WM provides us with a screwy allocation
-	*/
-
-	window->draw_pixbuf (get_style()->get_bg_gc (STATE_NORMAL), pixbuf,
-			     ev->area.x, ev->area.y,
-			     ev->area.x, ev->area.y,
-			     min ((pixbuf->get_width() - ev->area.x), ev->area.width),
-			     min ((pixbuf->get_height() - ev->area.y), ev->area.height),
-			     Gdk::RGB_DITHER_NONE, 0, 0);
-
-	Glib::RefPtr<Gtk::Style> style = darea.get_style();
-	Glib::RefPtr<Gdk::GC> white = style->get_white_gc();
-
-	window->draw_layout (white, 10, pixbuf->get_height() - 30, layout);
+	/* a light line inside; Windows cuts the corners with a radius of 8 */
+	Logic::rounded (cr, .5, .5, darea.get_width () - 1, darea.get_height () - 1, 7.5);
+	Logic::set_color (cr, 0x575350ff);
+	cairo_set_line_width (cr, 1);
+	cairo_stroke (cr);
+	cairo_destroy (cr);
 
 	/* this must execute AFTER the GDK idle update mechanism
 	 */
@@ -316,16 +400,23 @@ Splash::display ()
 void
 Splash::message (const string& msg)
 {
-	string str ("<b>");
-	str += Gtkmm2ext::markup_escape_text (msg);
-	str += "</b>";
+	std::string const loaded = "Loaded track/bus ";
+	std::string       status;
+	if (msg.compare (0, loaded.size (), loaded) == 0) {
+		++_done;
+		status = "\"" + msg.substr (loaded.size ()) + "\"";
+	} else if (!_loading) {
+		status = in_logic_words (msg);
+	}
+	_status = status;
 
-	layout->set_markup (str);
 	Glib::RefPtr<Gdk::Window> win = darea.get_window();
 
 	if (win) {
 		if (win->is_visible ()) {
-			win->invalidate_rect (Gdk::Rectangle (0, darea.get_height() - 30, darea.get_width(), 30), true);
+			/* the line of the state, and the bar */
+			const int top = Logic::px (_loading ? 50 : 196);
+			win->invalidate_rect (Gdk::Rectangle (0, top, darea.get_width (), Logic::px (_loading ? load_h : 220) - top), true);
 		} else {
 			darea.queue_draw ();
 		}

@@ -69,10 +69,6 @@ static const gchar * _onset_function_strings[] = {
 
 static const gchar * _operation_strings[] = {
 	N_("Split region"),
-#if 0 // these don't do what a user expects
-	N_("Snap regions"),
-	N_("Conform regions"),
-#endif
 	0
 };
 

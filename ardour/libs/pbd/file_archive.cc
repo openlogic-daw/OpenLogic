@@ -38,10 +38,6 @@
 #include "pbd/pthread_utils.h"
 #include "pbd/progress.h"
 
-#ifdef COMPILER_MSVC
-#include <io.h> // For read, close
-#endif
-
 using namespace PBD;
 
 static size_t
@@ -432,11 +428,6 @@ FileArchive::do_extract (struct archive* a)
 			break;
 		}
 
-#if 0 // hacky alternative to chdir
-		const std::string full_path = Glib::build_filename (destdir, archive_entry_pathname (entry));
-		archive_entry_set_pathname (entry, full_path.c_str());
-#endif
-
 		r = archive_write_header(ext, entry);
 		if (r != ARCHIVE_OK) {
 			fprintf (stderr, "Extracting archive: %s\n", archive_error_string(ext));
@@ -565,14 +556,10 @@ FileArchive::create (const std::map<std::string, std::string>& filemap, Compress
 
 		archive_entry_clear (entry);
 
-#ifdef PLATFORM_WINDOWS
 		archive_entry_set_size (entry, statbuf.st_size);
 		archive_entry_set_atime (entry, statbuf.st_atime, 0);
 		archive_entry_set_ctime (entry, statbuf.st_ctime, 0);
 		archive_entry_set_mtime (entry, statbuf.st_mtime, 0);
-#else
-		archive_entry_copy_stat (entry, &statbuf);
-#endif
 
 		archive_entry_set_pathname (entry, filename);
 		archive_entry_set_filetype (entry, AE_IFREG);

@@ -61,10 +61,6 @@
 #include "step_entry.h"
 #include "opts.h"
 
-#ifdef GDK_WINDOWING_X11
-#include <ydk/gdkx.h>
-#endif
-
 #include "pbd/i18n.h"
 
 using namespace Gtk;
@@ -148,15 +144,9 @@ ARDOUR_UI::connect_dependents_to_session (ARDOUR::Session *s)
 gint
 ARDOUR_UI::exit_on_main_window_close (GdkEventAny * /*ev*/)
 {
-#ifdef __APPLE__
-	/* just hide the window, and return - the top menu stays up */
-	editor->hide ();
-	return TRUE;
-#else
 	/* time to get out of here */
 	finish();
 	return TRUE;
-#endif
 }
 
 GtkNotebook*
@@ -336,11 +326,6 @@ ARDOUR_UI::setup_windows ()
 	 * deprecating the old set_window_creation_hook() method, but oh well...
 	 */
 	g_signal_connect (_tabs.gobj(), "create-window", (GCallback) ::tab_window_root_drop, this);
-
-#ifdef GDK_WINDOWING_X11
-	/* allow externalUIs to be transient, on top of the main window */
-	LV2Plugin::set_main_window_id (GDK_DRAWABLE_XID(_main_window.get_window()->gobj()));
-#endif
 
 	return 0;
 }

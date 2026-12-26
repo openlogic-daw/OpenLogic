@@ -286,12 +286,6 @@ TriggerStrip::set_route (std::shared_ptr<Route> rt)
 	_panners.setup_pan ();
 	connect_to_pan ();
 
-#if 0
-	if (_route->panner()) {
-		((Gtk::Label*)_panners.pan_automation_state_button.get_child())->set_text (GainMeterBase::short_astate_string (_route->pannable()->automation_state()));
-	}
-
-#endif
 }
 
 void
@@ -515,15 +509,6 @@ TriggerStrip::update_sensitivity ()
 
 	map_frozen ();
 
-#if 0
-	if (!en) {
-		end_rename (true);
-	}
-
-	if (!is_track() || track()->mode() != ARDOUR::Normal) {
-		_playlist_button.set_sensitive (false);
-	}
-#endif
 }
 
 PluginSelector*

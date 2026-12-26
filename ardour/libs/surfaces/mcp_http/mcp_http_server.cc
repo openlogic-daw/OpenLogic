@@ -5386,35 +5386,7 @@ handle_plugin_tool_call (ARDOUR::Session& session, PBD::EventLoop* event_loop, c
 			add_ok = true;
 		};
 
-#ifdef __APPLE__
-		/* Some macOS plugins (Qt/Cocoa) require construction on the main/UI event loop.
-		 * Keep behavior unchanged on other platforms for now.
-		 */
-		if (_event_loop) {
-			std::mutex              add_mutex;
-			std::condition_variable add_cv;
-			bool                    add_done = false;
-
-			const bool queued = _event_loop->call_slot (MISSING_INVALIDATOR, [&] () {
-				perform_add ();
-				{
-					std::lock_guard<std::mutex> lk (add_mutex);
-					add_done = true;
-				}
-				add_cv.notify_one (); });
-
-			if (queued) {
-				std::unique_lock<std::mutex> lk (add_mutex);
-				add_cv.wait (lk, [&] { return add_done; });
-			} else {
-				perform_add ();
-			}
-		} else {
-			perform_add ();
-		}
-#else
 		perform_add ();
-#endif
 
 		if (!add_ok || !processor) {
 			return jsonrpc_error (id, -32000, add_error.empty () ? "Failed to add plugin to route" : add_error);

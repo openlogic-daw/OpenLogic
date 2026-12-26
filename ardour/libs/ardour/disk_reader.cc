@@ -1341,11 +1341,6 @@ DiskReader::refill_audio (Sample* sum_buffer, Sample* mixdown_buffer, float* gai
 
 	samplepos_t file_sample_tmp = fsa;
 
-#if 0
-	int64_t before = g_get_monotonic_time ();
-	int64_t elapsed;
-#endif
-
 	for (chan_n = 0, i = c->begin (); i != c->end (); ++i, ++chan_n) {
 		ChannelInfo* chan (*i);
 
@@ -1395,11 +1390,6 @@ DiskReader::refill_audio (Sample* sum_buffer, Sample* mixdown_buffer, float* gai
 			//chan->rbuf->write_zero (zero_fill);
 		}
 	}
-
-#if 0
-	elapsed = g_get_monotonic_time () - before;
-	cerr << '\t' << name() << ": bandwidth = " << (byte_size_for_read / 1048576.0) / (elapsed/1000000.0) << "MB/sec\n";
-#endif
 
 	file_sample[DataType::AUDIO] = file_sample_tmp;
 	assert (file_sample[DataType::AUDIO] >= 0);
@@ -1630,20 +1620,6 @@ DiskReader::get_midi_playback (MidiBuffer& dst, samplepos_t start_sample, sample
 		dst.merge_from (*target, nframes);
 	}
 
-#if 0
-	if (!target->empty ()) {
-		cerr << "======== MIDI OUT ========\n";
-		for (MidiBuffer::iterator i = target->begin(); i != target->end(); ++i) {
-			const Evoral::Event<MidiBuffer::TimeType> ev (*i, false);
-			cerr << "MIDI EVENT (from disk) @ " << ev.time();
-			for (size_t xx = 0; xx < ev.size(); ++xx) {
-				cerr << ' ' << hex << (int) ev.buffer()[xx];
-			}
-			cerr << dec << endl;
-		}
-		cerr << "----------------\n";
-	}
-#endif
 }
 void
 DiskReader::inc_no_disk_output ()
@@ -1709,15 +1685,7 @@ DiskReader::DeclickAmp::apply_gain (AudioBuffer& buf, samplecnt_t n_samples, con
 		for (uint32_t i = 0; i < n_proc; ++i) {
 			buffer[offset + i] *= g;
 		}
-#if 1
 		g += a * (target - g);
-#else /* accurate exponential fade */
-		if (n_proc == max_nproc) {
-			g += a * (target - g);
-		} else {
-			g = target - (target - g) * expf (_l * n_proc / max_nproc);
-		}
-#endif
 		remain -= n_proc;
 		offset += n_proc;
 	}

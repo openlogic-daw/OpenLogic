@@ -35,7 +35,6 @@ def build(bld):
     #bld.install_files('${INCLUDEDIR}/audiographer/sndfile', bld.path.ant_glob('audiographer/sndfile/*.h'))
     #bld.install_files('${INCLUDEDIR}/audiographer/utils', bld.path.ant_glob('audiographer/utils/*.h'))
 
-    #bld.env['BUILD_TESTS'] = True
     bld.env['HAVE_ALL_GTHREAD'] = (bld.is_defined('HAVE_GLIB')
                                    and bld.is_defined('HAVE_GLIBMM')
                                    and bld.is_defined('HAVE_GTHREAD'))
@@ -78,41 +77,3 @@ def build(bld):
     audiographer.use            = 'libpbd'
     audiographer.vnum           = AUDIOGRAPHER_LIB_VERSION
     audiographer.install_path   = bld.env['LIBDIR']
-
-    if bld.env['BUILD_TESTS'] and bld.is_defined('HAVE_CPPUNIT'):
-        # Unit tests
-        obj              = bld(features = 'cxx cxxprogram')
-        obj.source       = '''
-                tests/test_runner.cc
-                tests/type_utils_test.cc
-                tests/utils/identity_vertex_test.cc
-                tests/general/interleaver_test.cc
-                tests/general/deinterleaver_test.cc
-                tests/general/interleaver_deinterleaver_test.cc
-                tests/general/chunker_test.cc
-                tests/general/sample_format_converter_test.cc
-                tests/general/peak_reader_test.cc
-                tests/general/normalizer_test.cc
-                tests/general/silence_trimmer_test.cc
-        '''
-
-        if bld.is_defined('HAVE_ALL_GTHREAD'):
-            obj.source += '''
-                    tests/general/threader_test.cc
-            '''
-
-        if bld.is_defined('HAVE_SNDFILE'):
-            obj.source += '''
-                    tests/sndfile/tmp_file_test.cc
-            '''
-
-        if bld.is_defined('HAVE_SAMPLERATE'):
-            obj.source += '''
-                    tests/general/sr_converter_test.cc
-            '''
-
-        obj.use          = 'libaudiographer'
-        obj.uselib       = 'CPPUNIT GLIBMM SAMPLERATE SNDFILE FFTW3F VAMPSDK VAMPHOSTSDK'
-        obj.target       = 'run-tests'
-        obj.name         = 'audiographer-unit-tests'
-        obj.install_path = ''

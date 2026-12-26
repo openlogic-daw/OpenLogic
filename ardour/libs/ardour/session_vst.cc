@@ -22,9 +22,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#ifndef COMPILER_MSVC
 #include <stdbool.h>
-#endif
 #include <cstdio>
 
 #include "evoral/midi_util.h"
@@ -152,14 +150,6 @@ intptr_t Session::vst_callback (
 				}
 				break;
 			case 1:
-#if 0 // investigate, the outputs *are* connected to scratch buffers
-				if (plug->plugin_insert ()) {
-					bool valid;
-					const ChanMapping& map (plug->plugin_insert ()->output_map (plug->plugin_number ()));
-					map.get (DataType::AUDIO, index, &valid);
-					return valid ? 0 : 1;
-				}
-#endif
 				if (index < plug->plugin()->numOutputs) {
 					return 0;
 				}

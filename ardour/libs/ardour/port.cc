@@ -188,11 +188,7 @@ Port::port_connected_or_disconnected (std::weak_ptr<Port> w0, std::string n1, st
 void
 Port::insert_connection (std::string const& pn)
 {
-#if 1 // include external JACK clients
 	if (!AudioEngine::instance()->port_is_mine (pn))
-#else
-	if (port_manager->port_is_physical (pn))
-#endif
 	{
 		std::string const bid (AudioEngine::instance()->backend_id (receives_input ()));
 		PBD::RWLock::WriterLock lm (_connections_lock);
@@ -214,11 +210,7 @@ Port::initial_v2_connection (std::string const & pn)
 void
 Port::erase_connection (std::string const& pn)
 {
-#if 1 // include external JACK clients
 	if (!AudioEngine::instance()->port_is_mine (pn))
-#else
-	if (port_manager->port_is_physical (pn))
-#endif
 	{
 		std::string const bid (AudioEngine::instance()->backend_id (receives_input ()));
 		PBD::RWLock::WriterLock lm (_connections_lock);

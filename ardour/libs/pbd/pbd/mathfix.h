@@ -21,10 +21,3 @@
 /* this is necessary to support older releases of OSX where
    they moved around some of the standard math functions
 */
-
-#ifdef __APPLE__
-#define powf pow
-#define sqrtf sqrt
-#endif
-
-

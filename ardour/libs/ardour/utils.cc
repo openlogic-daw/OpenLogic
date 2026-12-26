@@ -413,25 +413,6 @@ ARDOUR::path_is_paired (string path, string& pair_base)
 	return false;
 }
 
-#if __APPLE__
-string
-ARDOUR::CFStringRefToStdString(CFStringRef stringRef)
-{
-	CFIndex size =
-		CFStringGetMaximumSizeForEncoding(CFStringGetLength(stringRef) ,
-		kCFStringEncodingUTF8);
-	    char *buf = new char[size];
-
-	std::string result;
-
-	if(CFStringGetCString(stringRef, buf, size, kCFStringEncodingUTF8)) {
-	    result = buf;
-	}
-	delete [] buf;
-	return result;
-}
-#endif // __APPLE__
-
 void
 ARDOUR::compute_equal_power_fades (samplecnt_t nframes, float* in, float* out)
 {
@@ -776,11 +757,7 @@ ARDOUR::compute_sha1_of_file (std::string path)
 	Sha1Digest s;
 	sha1_init (&s);
 
-#ifdef COMPILER_MSVC
-	while ((n_read = ::_read(fd, buf, sizeof(buf))) > 0)
-#else
 	while ((n_read = ::read(fd, buf, sizeof(buf))) > 0)
-#endif
 	{
 		sha1_write (&s, (const uint8_t*) buf, n_read);
 	}
@@ -906,13 +883,6 @@ ARDOUR::estimate_audio_tempo_source (TimelineRange const & range, std::shared_pt
 		DEBUG_TRACE (DEBUG::TempoEstimation, string_compose ("given original estimated tempo %1, rounded beatcnt is %2 : resulting in working bpm = %3\n", est, beatcount, qpm));
 
 	}
-
-#if 0
-	cerr << "estimated tempo: " << qpm << endl;
-	const samplecnt_t one_beat = tm->bbt_duration_at (timepos_t (AudioTime), BBT_Offset (0, 1, 0)).samples();
-	cerr << "one beat in samples: " << one_beat << endl;
-	cerr << "rounded beatcount = " << round (beatcount) << endl;
-#endif
 
 	return true;
 }

@@ -503,27 +503,6 @@ AudioEngine::process_callback (pframes_t nframes)
 		Port::set_varispeed_ratio (catch_speed);
 		DEBUG_TRACE (DEBUG::Slave, string_compose ("transport master (current=%1) gives speed %2 (ports using %3)\n", tmm.current() ? tmm.current()->name() : string("[]"), catch_speed, Port::speed_ratio()));
 
-#if 0 // USE FOR DEBUG ONLY
-		/* use with Dummy backend, engine pulse and
-		 * scripts/_find_nonzero_sample.lua
-		 * to correlate with recorded region alignment.
-		 */
-		static bool was_rolling = false;
-		bool is_rolling = _session->transport_rolling();
-		if (!was_rolling && is_rolling) {
-			samplepos_t stacs = sample_time_at_cycle_start ();
-			samplecnt_t sr = sample_rate ();
-			samplepos_t tp = _session->transport_sample ();
-			/* Note: this does not take Port latency into account:
-			 * - always add 12 samples (Port::_resampler_quality)
-			 * - ExistingMaterial: subtract playback latency from engine-pulse
-			 *   We assume the player listens and plays along. Recorded region is moved
-			 *   back by playback_latency
-			 */
-			printf (" ******** Starting play at %ld, next pulse: %ld\n", stacs, ((sr - (stacs % sr)) %sr) + tp);
-		}
-		was_rolling = is_rolling;
-#endif
 	}
 
 	/* tell all relevant objects that we're starting a new cycle */
@@ -912,15 +891,11 @@ AudioEngine::discover_backends ()
 AudioBackendInfo*
 AudioEngine::backend_discover (const string& path)
 {
-#ifdef PLATFORM_WINDOWS
 	// do not show popup dialog (e.g. missing libjack.dll)
 	// win7+ should use SetThreadErrorMode()
 	SetErrorMode(SEM_FAILCRITICALERRORS);
-#endif
 	Glib::Module module (path);
-#ifdef PLATFORM_WINDOWS
 	SetErrorMode(0); // reset to system default
-#endif
 	AudioBackendInfo* info;
 	AudioBackendInfo* (*dfunc)(void);
 	void* func = 0;

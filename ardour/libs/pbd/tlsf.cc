@@ -385,10 +385,6 @@ static __inline__ bhdr_t *process_area(void *area, size_t size)
 
 /* ****************************************************************************/
 
-#ifndef PLATFORM_WINDOWS
-#include <sys/mman.h>
-#endif
-
 PBD::TLSF::TLSF (std::string name, size_t mem_pool_size)
     : _name (name)
 {
@@ -400,11 +396,6 @@ PBD::TLSF::TLSF (std::string name, size_t mem_pool_size)
 
 #ifndef __MINGW64__ // cast fails
 	assert (0 == (((unsigned long)mem_pool) & PTR_MASK));
-#endif
-
-#ifndef PLATFORM_WINDOWS
-	memset (mem_pool, 0, mem_pool_size); // make resident
-	mlock (mem_pool, mem_pool_size);
 #endif
 
 	bhdr_t *b, *ib;

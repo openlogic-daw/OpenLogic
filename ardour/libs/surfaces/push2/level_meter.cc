@@ -116,20 +116,6 @@ static float meter_lineup(float offset) {
 
 static float vu_standard() {
 	return 0;
-#if 0
-	// note - default meter config is +2dB (france)
-	switch (UIConfiguration::instance().get_meter_vu_standard()) {
-		default:
-		case MeteringVUfrench:   // 0VU = -2dBu
-			return 0;
-		case MeteringVUamerican: // 0VU =  0dBu
-			return -2;
-		case MeteringVUstandard: // 0VU = +4dBu
-			return -6;
-		case MeteringVUeight:    // 0VU = +8dBu
-			return -10;
-	}
-#endif
 }
 
 float
@@ -290,173 +276,12 @@ LevelMeter::setup_meters (int len, int initial_width, int thin_width)
 	double total_width = 0.;
 	double total_height = 0.;
 
-#if 0
-	printf("Meter redraw: %s %s %s %s %s %s\n",
-			(meters.size() > 0) ? "yes" : "no",
-			(meters.size() > 0 &&  meters[0].width == width) ? "yes" : "no",
-			(meters.size() > 0 &&  meters[0].length == len) ? "yes" : "no",
-			(nmeters == meter_count) ? "yes" : "no",
-			(meter_type == visible_meter_type) ? "yes" : "no",
-			!color_changed ? "yes" : "no"
-			);
-#endif
-
 	hide_all_meters ();
 	while (_meters.size() < nmeters) {
 		_meters.push_back (MeterInfo());
 	}
 
 	for (int32_t n = nmeters-1; nmeters && n >= 0 ; --n) {
-#if 0
-		uint32_t c[10];
-		uint32_t b[4];
-		float stp[4];
-		int styleflags = UIConfiguration::instance().get_meter_style_led() ? 3 : 1;
-		b[0] = UIConfiguration::instance().color ("meter background bottom");
-		b[1] = UIConfiguration::instance().color ("meter background top");
-		b[2] = 0x991122ff; // red highlight gradient Bot
-		b[3] = 0x551111ff; // red highlight gradient Top
-		if ((uint32_t) n < nmidi) {
-			c[0] = UIConfiguration::instance().color ("midi meter color0");
-			c[1] = UIConfiguration::instance().color ("midi meter color1");
-			c[2] = UIConfiguration::instance().color ("midi meter color2");
-			c[3] = UIConfiguration::instance().color ("midi meter color3");
-			c[4] = UIConfiguration::instance().color ("midi meter color4");
-			c[5] = UIConfiguration::instance().color ("midi meter color5");
-			c[6] = UIConfiguration::instance().color ("midi meter color6");
-			c[7] = UIConfiguration::instance().color ("midi meter color7");
-			c[8] = UIConfiguration::instance().color ("midi meter color8");
-			c[9] = UIConfiguration::instance().color ("midi meter color9");
-			stp[0] = 115.0 *  32.0 / 128.0;
-			stp[1] = 115.0 *  64.0 / 128.0;
-			stp[2] = 115.0 * 100.0 / 128.0;
-			stp[3] = 115.0 * 112.0 / 128.0;
-		} else {
-			c[0] = UIConfiguration::instance().color ("meter color0");
-			c[1] = UIConfiguration::instance().color ("meter color1");
-			c[2] = UIConfiguration::instance().color ("meter color2");
-			c[3] = UIConfiguration::instance().color ("meter color3");
-			c[4] = UIConfiguration::instance().color ("meter color4");
-			c[5] = UIConfiguration::instance().color ("meter color5");
-			c[6] = UIConfiguration::instance().color ("meter color6");
-			c[7] = UIConfiguration::instance().color ("meter color7");
-			c[8] = UIConfiguration::instance().color ("meter color8");
-			c[9] = UIConfiguration::instance().color ("meter color9");
-
-			switch (meter_type) {
-				case MeterK20:
-					stp[0] = 115.0 * meter_deflect_k(-40, 20);  //-20
-					stp[1] = 115.0 * meter_deflect_k(-20, 20);  //  0
-					stp[2] = 115.0 * meter_deflect_k(-18, 20);  // +2
-					stp[3] = 115.0 * meter_deflect_k(-16, 20);  // +4
-					c[0] = c[1] = 0x008800ff;
-					c[2] = c[3] = 0x00ff00ff;
-					c[4] = c[5] = 0xffff00ff;
-					c[6] = c[7] = 0xffff00ff;
-					c[8] = c[9] = 0xff0000ff;
-					break;
-				case MeterK14:
-					stp[0] = 115.0 * meter_deflect_k(-34, 14);  //-20
-					stp[1] = 115.0 * meter_deflect_k(-14, 14);  //  0
-					stp[2] = 115.0 * meter_deflect_k(-12, 14);  // +2
-					stp[3] = 115.0 * meter_deflect_k(-10, 14);  // +4
-					c[0] = c[1] = 0x008800ff;
-					c[2] = c[3] = 0x00ff00ff;
-					c[4] = c[5] = 0xffff00ff;
-					c[6] = c[7] = 0xffff00ff;
-					c[8] = c[9] = 0xff0000ff;
-					break;
-				case MeterK12:
-					stp[0] = 115.0 * meter_deflect_k(-32, 12);  //-20
-					stp[1] = 115.0 * meter_deflect_k(-12, 12);  //  0
-					stp[2] = 115.0 * meter_deflect_k(-10, 12);  // +2
-					stp[3] = 115.0 * meter_deflect_k( -8, 12);  // +4
-					c[0] = c[1] = 0x008800ff;
-					c[2] = c[3] = 0x00ff00ff;
-					c[4] = c[5] = 0xffff00ff;
-					c[6] = c[7] = 0xffff00ff;
-					c[8] = c[9] = 0xff0000ff;
-					break;
-				case MeterIEC2BBC:
-					c[0] = c[1] = c[2] = c[3] = c[4] = c[5] = c[6] = c[7] = c[8] = c[9] =
-						UIConfiguration::instance().color ("meter color BBC");
-					stp[0] = stp[1] = stp[2] = stp[3] = 115.0;
-					break;
-				case MeterIEC2EBU:
-					stp[0] = 115.0 * meter_deflect_ppm(-24); // ignored
-					stp[1] = 115.0 * meter_deflect_ppm(-18);
-					stp[2] = 115.0 * meter_deflect_ppm( -9);
-					stp[3] = 115.0 * meter_deflect_ppm(  0); // ignored
-					c[3] = c[2] = c[1];
-					c[6] = c[7] = c[8] = c[9];
-					break;
-				case MeterIEC1NOR:
-					stp[0] = 115.0 * meter_deflect_nordic(-30); // ignored
-					stp[1] = 115.0 * meter_deflect_nordic(-18);
-					stp[2] = 115.0 * meter_deflect_nordic(-12);
-					stp[3] = 115.0 * meter_deflect_nordic( -9); // ignored
-					c[0] = c[1] = c[2]; // bright-green
-					c[6] = c[7] = c[8] = c[9];
-					break;
-				case MeterIEC1DIN:
-					stp[0] = 115.0 * meter_deflect_din(-29); // ignored
-					stp[1] = 115.0 * meter_deflect_din(-18);
-					stp[2] = 115.0 * meter_deflect_din(-15); // ignored
-					stp[3] = 115.0 * meter_deflect_din( -9);
-					c[0] = c[2] = c[3] = c[1];
-					c[4] = c[6];
-					c[5] = c[7];
-					break;
-				case MeterVU:
-					stp[0] = 115.0 * meter_deflect_vu(-26); // -6
-					stp[1] = 115.0 * meter_deflect_vu(-23); // -3
-					stp[2] = 115.0 * meter_deflect_vu(-20); // 0
-					stp[3] = 115.0 * meter_deflect_vu(-18); // +2
-					c[0] = c[2] = c[3] = c[4] = c[5] = c[1];
-					c[7] = c[8] = c[9] = c[6];
-					break;
-				case MeterPeak0dB:
-					 stp[1] =  89.125; // 115.0 * log_meter0dB(-9);
-					 stp[2] = 106.375; // 115.0 * log_meter0dB(-3);
-					 stp[3] = 115.0;   // 115.0 * log_meter0dB(0);
-					switch (UIConfiguration::instance().get_meter_line_up_level()) {
-					case MeteringLineUp24:
-						stp[0] = 115.0 * log_meter0dB(-24);
-						break;
-					case MeteringLineUp20:
-						stp[0] = 115.0 * log_meter0dB(-20);
-						break;
-					default:
-					case MeteringLineUp18:
-						stp[0] = 115.0 * log_meter0dB(-18);
-						break;
-					case MeteringLineUp15:
-						stp[0] = 115.0 * log_meter0dB(-15);
-					}
-					break;
-				default: // PEAK, RMS
-					stp[1] = 77.5;  // 115 * log_meter(-9)
-					stp[2] = 92.5;  // 115 * log_meter(-3)
-					stp[3] = 100.0; // 115 * log_meter(0)
-					switch (UIConfiguration::instance().get_meter_line_up_level()) {
-					case MeteringLineUp24:
-						stp[0] = 42.0;
-						break;
-					case MeteringLineUp20:
-						stp[0] = 50.0;
-						break;
-					default:
-					case MeteringLineUp18:
-						stp[0] = 55.0;
-						break;
-					case MeteringLineUp15:
-						stp[0] = 62.5;
-						break;
-				}
-			}
-		}
-
-#endif
 		if (_meters[n].width != width || _meters[n].length != len || meter_type != _visible_meter_type || nmidi != _midi_count) {
 			bool hl = _meters[n].meter ? _meters[n].meter->get_highlight() : false;
 			_meters[n].packed = false;

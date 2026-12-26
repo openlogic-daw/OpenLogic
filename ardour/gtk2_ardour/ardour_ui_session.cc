@@ -73,6 +73,7 @@
 #include "logic_dialogs.h"
 #include "session_dialog.h"
 #include "session_archive_dialog.h"
+#include "splash.h"
 #include "timers.h"
 #include "ui_config.h"
 #include "utils.h"
@@ -236,12 +237,7 @@ ARDOUR_UI::session_dialog_response_handler (int response, SessionDialog* session
 	}
 
 	if (session_name[0] == G_DIR_SEPARATOR ||
-#ifdef PLATFORM_WINDOWS
 	    (session_name.length() > 3 && session_name[1] == ':' && session_name[2] == G_DIR_SEPARATOR)
-#else
-	    (session_name.length() > 2 && session_name[0] == '.' && session_name[1] == G_DIR_SEPARATOR) ||
-	    (session_name.length() > 3 && session_name[0] == '.' && session_name[1] == '.' && session_name[2] == G_DIR_SEPARATOR)
-#endif
 		)
 	{
 
@@ -411,6 +407,9 @@ ARDOUR_UI::load_session_stage_two (const std::string& path, const std::string& s
 
 	Session *new_session;
 	int retval = -1;
+
+	/* OpenLogic: the card goes and the window with the progress bar comes */
+	Splash::project (Glib::build_filename (path, snap_name + statefile_suffix));
 
 	BootMessage (string_compose (_("Please wait while %1 loads your session"), PROGRAM_NAME));
 

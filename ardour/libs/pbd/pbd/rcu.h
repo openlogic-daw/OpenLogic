@@ -219,15 +219,6 @@ public:
 				boost::detail::yield (i);
 			}
 
-#if 0 // TODO find a good solition here...
-			/* if we are not the only user, put the old value into dead_wood.
-			 * if we are the only user, then it is safe to drop it here.
-			 */
-
-			if (1 != _current_write_old->use_count ()) {
-				_dead_wood.push_back (*_current_write_old);
-			}
-#else
 			/* above use_count() condition is subject to a race condition.
 			 *
 			 * Particulalry with JACK2 graph-order callbacks arriving
@@ -239,7 +230,6 @@ public:
 			 * > (typical implementations use a memory_order_relaxed load).
 			 */
 			_dead_wood.push_back (*_current_write_old);
-#endif
 
 			/* now delete it - if we are the only user, this deletes the
 			 * underlying object. If other users existed, then there will

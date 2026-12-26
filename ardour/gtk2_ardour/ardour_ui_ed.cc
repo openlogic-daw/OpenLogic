@@ -839,10 +839,29 @@ ARDOUR_UI::install_dependent_actions ()
 	act = ActionManager::register_action (common_actions, X_("logic-toggle-plugin-windows"), _("Show/Hide All Plug-in Windows"), sigc::mem_fun (WM::Manager::instance (), &WM::Manager::toggle_plugin_windows));
 	ActionManager::session_sensitive_actions.push_back (act);
 
+	/* also without a project */
+	ActionManager::register_action (common_actions, X_("logic-toggle-menus"), _("Show/Hide Menu Bar"), sigc::mem_fun (*this, &ARDOUR_UI::logic_toggle_menus));
+
 	/* windows visibility actions */
 
 	ActionManager::register_toggle_action (common_actions, X_("ToggleMaximalEditor"), _("Maximise Editor Space"), sigc::mem_fun (*this, &ARDOUR_UI::toggle_editing_space));
 	ActionManager::register_toggle_action (common_actions, X_("ToggleMaximalMixer"), _("Maximise Mixer Space"), sigc::mem_fun (*this, &ARDOUR_UI::toggle_mixer_space));
+}
+
+void
+ARDOUR_UI::logic_toggle_menus ()
+{
+	if (_logic_menus) {
+		_logic_menus->get_visible () ? _logic_menus->hide () : _logic_menus->show ();
+	}
+}
+
+void
+ARDOUR_UI::logic_hide_menus ()
+{
+	if (_logic_menus) {
+		_logic_menus->hide ();
+	}
 }
 
 void
@@ -922,18 +941,24 @@ ARDOUR_UI::build_menu_bar ()
 	ev_latency->show ();
 	ev_timecode->show ();
 
-#ifdef __APPLE__
-	use_menubar_as_top_menubar ();
-#else
 	/* OpenLogic: the window has no caption, its buttons and title are here */
-	Logic::Caption* buttons = manage (new Logic::Caption (Logic::Caption::Buttons));
-	buttons->show ();
+	_logic_buttons = manage (new Logic::Caption (Logic::Caption::Buttons));
+	_logic_buttons->show ();
 	_logic_title = manage (new Logic::Caption (Logic::Caption::Title));
 	_logic_title->show ();
-	menu_hbox.pack_start (*buttons, false, false);
-	menu_hbox.pack_start (*Logic::Menus::bar (*menu_bar), false, false);
-	menu_hbox.pack_start (*_logic_title, true, true);
-#endif
+	Logic::Caption* space = manage (new Logic::Caption (Logic::Caption::Space));
+	space->show ();
+	_logic_menus = Logic::Menus::bar (*menu_bar);
+	_logic_menus->hide ();
+	_logic_menus->set_no_show_all ();
+	/* chosen or not, they go when the last menu closes */
+	_logic_menus->signal_selection_done ().connect ([this] () {
+		Glib::signal_idle ().connect_once (sigc::mem_fun (*this, &ARDOUR_UI::logic_hide_menus));
+	});
+	menu_hbox.pack_start (*_logic_buttons, false, false);
+	menu_hbox.pack_start (*_logic_title, false, false);
+	menu_hbox.pack_start (*_logic_menus, false, false);
+	menu_hbox.pack_start (*space, true, true);
 
 	hbox->pack_end (error_alert_button, false, false, 2);
 	hbox->pack_end (wall_clock_label, false, false, 10);
@@ -962,10 +987,8 @@ ARDOUR_UI::build_menu_bar ()
 	_status_bar_visibility.add (&sample_rate_label,     X_("Audio"),     _("Audio"), true);
 	_status_bar_visibility.add (&disk_space_label,      X_("Disk"),      _("Disk Space"), !Profile->get_small_screen());
 	_status_bar_visibility.add (&dsp_load_label,        X_("DSP"),       _("DSP"), true);
-#ifndef __APPLE__
 	// OSX provides its own wallclock, thank you very much
 	_status_bar_visibility.add (&wall_clock_label,      X_("WallClock"), _("Wall Clock"), false);
-#endif
 
 	ev->signal_button_press_event().connect (sigc::mem_fun (_status_bar_visibility, &VisibilityGroup::button_press_event));
 

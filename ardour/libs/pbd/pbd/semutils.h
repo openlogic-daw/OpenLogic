@@ -42,9 +42,6 @@ class LIBPBD_API Semaphore {
 #ifdef WINDOWS_SEMAPHORE
 	HANDLE _sem;
 
-#elif __APPLE__
-	sem_t* _sem;
-	sem_t* ptr_to_sem() const { return _sem; }
 #elif defined USE_FUTEX_SEMAPHORE
 	int              _futex;
 	std::atomic<int> _value;

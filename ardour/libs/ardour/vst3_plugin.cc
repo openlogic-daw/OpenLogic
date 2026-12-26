@@ -34,10 +34,8 @@
 #include "pbd/tokenizer.h"
 #include "pbd/unwind.h"
 
-#ifdef PLATFORM_WINDOWS
 #include "pbd/windows_special_dirs.h"
 #include <shlobj.h> // CSIDL_*
-#endif
 
 #include "ardour/audio_buffer.h"
 #include "ardour/audioengine.h"
@@ -633,11 +631,9 @@ VST3Plugin::set_state (const XMLNode& node, int version)
 		 * this here also prevents an additional pass to synchronize the controller
 		 * via VST3PI::load_state -> VST3PI::update_shadow_data -> addParameterData
 		 */
-#if 1
 		if (!_plug->try_set_parameter_by_id (param_id, value)) {
 			warning << string_compose (_("VST3<%1>: Invalid Vst::ParamID in VST3Plugin::set_state"), name ()) << endmsg;
 		}
-#endif
 	}
 
 	XMLNode* chunk;
@@ -776,10 +772,6 @@ VST3Plugin::connect_and_run (BufferSet&  bufs,
 	if (_session.actively_recording ()) {
 		context.state |= Vst::ProcessContext::kRecording;
 	}
-#if 0 // TODO
-	context.state |= Vst::ProcessContext::kClockValid;
-	context.samplesToNextClock = 0 // MIDI Clock Resolution (24 Per Quarter Note), can be negative (nearest);
-#endif
 
 	ChanCount bufs_count;
 	bufs_count.set (DataType::AUDIO, 1);
@@ -1143,10 +1135,6 @@ VST3PluginInfo::preset_search_path () const
 
 	/* first listed is used to save custom user-presets */
 	PBD::Searchpath preset_path;
-#ifdef __APPLE__
-	preset_path += Glib::build_filename (Glib::get_home_dir (), "Library/Audio/Presets", vendor, pname);
-	preset_path += Glib::build_filename ("/Library/Audio/Presets", vendor, pname);
-#elif defined PLATFORM_WINDOWS
 	std::string documents = PBD::get_win_special_folder_path (CSIDL_PERSONAL);
 	if (!documents.empty ()) {
 		preset_path += Glib::build_filename (documents, "VST3 Presets", vendor, pname);
@@ -1160,11 +1148,6 @@ VST3PluginInfo::preset_search_path () const
 		preset_path += Glib::build_filename (appdata, "VST3 Presets", vendor, pname);
 		preset_path += Glib::build_filename (appdata, "vst3 presets", vendor, pname);
 	}
-#else
-	preset_path += Glib::build_filename (Glib::get_home_dir (), ".vst3", "presets", vendor, pname);
-	preset_path += Glib::build_filename ("/usr/share/vst3/presets", vendor, pname);
-	preset_path += Glib::build_filename ("/usr/local/share/vst3/presets", vendor, pname);
-#endif
 
 	return preset_path;
 }
@@ -1200,10 +1183,6 @@ VST3PI::VST3PI (std::shared_ptr<ARDOUR::VST3PluginModule> m, std::string unique_
 	if (!_fuid.fromString (unique_id.c_str ())) {
 		throw failed_constructor ();
 	}
-
-#if !(defined PLATFORM_WINDOWS || defined __APPLE__) /* Linux only */
-	_restart_component_is_synced = m->has_symbol ("yabridge_version");
-#endif
 
 	PFactoryInfo fi;
 	if (factory->getFactoryInfo (&fi) == kResultTrue) {
@@ -1404,7 +1383,6 @@ VST3PI::VST3PI (std::shared_ptr<ARDOUR::VST3PluginModule> m, std::string unique_
 			p.automatable = 0;
 		}
 
-#if 1 // if (host_editing == 0) // FUnknownPtr<Vst::IEditControllerHostEditing> host_editing (_controller);
 		if (0 == (pi.flags & (Vst::ParameterInfo::kCanAutomate | Vst::ParameterInfo::kIsReadOnly))) {
 			/* Hide writable parameters that cannot be automated in the generic UI.
 			 * Those are usually internal params or MIDI ctrl hacks.
@@ -1412,7 +1390,6 @@ VST3PI::VST3PI (std::shared_ptr<ARDOUR::VST3PluginModule> m, std::string unique_
 			 */
 			p.label = X_("hidden");
 		}
-#endif
 
 		uint32_t idx = _ctrl_params.size ();
 		_ctrl_params.push_back (p);
@@ -1456,18 +1433,6 @@ VST3PI::unit_info ()
 	}
 	return FUnknownPtr<Vst::IUnitInfo> (_controller);
 }
-
-#if 0
-IPtr<Vst::IUnitData>
-VST3PI::unit_data ()
-{
-	Vst::IUnitData* iud = FUnknownPtr<Vst::IUnitData> (_component);
-	if (iud) {
-		return iud;
-	}
-	return FUnknownPtr<Vst::IUnitData> (_controller);
-}
-#endif
 
 void
 VST3PI::terminate ()
@@ -1673,20 +1638,7 @@ VST3PI::restartComponent (int32 flags)
 		update_shadow_data ();
 	}
 	if (flags & Vst::kLatencyChanged) {
-#if 0
-		/* Note: If this is initiated by the AudioProcessor, we should also notify
-		 * and restart the EditController.
-		 */
-		g_idle_add_full (G_PRIORITY_HIGH_IDLE, [](gpointer arg) -> gboolean {
-				VST3PI* self = (VST3PI*)arg;
-				self->deactivate ();
-				self->activate ();
-				return false;
-				},
-			this, NULL);
-#else
 		_plugin_latency.reset ();
-#endif
 	}
 	if (flags & Vst::kIoTitlesChanged) {
 		/* Input and/or Output bus titles have changed
@@ -1745,10 +1697,6 @@ VST3PI::restartComponent (int32 flags)
 	}
 	if (flags & Vst::kIoChanged) {
 		warning << "VST3: Vst::kIoChanged (not implemented)" << endmsg;
-#if 0
-		update_processor ();
-		// TODO getBusArrangement(); enable_io()
-#endif
 		return kNotImplemented;
 	}
 	return kResultOk;
@@ -1975,17 +1923,9 @@ VST3PI::count_channels (Vst::MediaType media, Vst::BusDirection dir, Vst::BusTyp
 			bool        is_sidechain = (type == Vst::kAux) && (dir == Vst::kInput);
 
 			if (media == Vst::kEvent) {
-#if 0
-				/* Supported MIDI Channel count (for a single MIDI input) */
-				if (bus.channelCount > 0) {
-					_io_name[media][dir].push_back (Plugin::IOPortDescription (bus_name, is_sidechain));
-				}
-				return std::min<int32> (1, bus.channelCount);
-#else
 				/* Some plugin leave it at zero, even though they accept events */
 				_io_name[media][dir].push_back (Plugin::IOPortDescription (bus_name, is_sidechain, "", 0, i));
 				return 1;
-#endif
 			} else {
 				for (int32_t j = 0; j < bus.channelCount; ++j) {
 					std::string channel_name;
@@ -2164,17 +2104,10 @@ VST3PI::set_program (int pgm, int32 sample_off)
 	}
 
 	Vst::ParamID id = _program_change_port.id;
-#if 0
-	/* This fails with some plugins (e.g. waves.vst3),
-	 * that do not use integer indexed presets.
-	 */
-	float value = _controller->plainParamToNormalized (id, pgm);
-#else
 	float value = pgm;
 	if (_n_factory_presets > 1) {
 		value /= (_n_factory_presets - 1.f);
 	}
-#endif
 	DEBUG_TRACE (DEBUG::VST3Config, string_compose ("VST3PI::set_program pgm: %1 val: %2 (norm: %3)\n", pgm, value, _controller->plainParamToNormalized (id, pgm)));
 
 	/* must not be called concurrently with processing */
@@ -2182,10 +2115,6 @@ VST3PI::set_program (int pgm, int32 sample_off)
 	_input_param_changes.addParameterData (id, index)->addPoint (sample_off, value, index);
 	_controller->setParamNormalized (id, value);
 
-#if 0
-	update_shadow_data ();
-	synchronize_states ();
-#endif
 	return true;
 }
 
@@ -2214,14 +2143,8 @@ VST3PI::update_shadow_data ()
 	for (i = _ctrl_index_id.begin (); i != _ctrl_index_id.end (); ++i) {
 		Vst::ParamValue v = _controller->getParamNormalized (i->second);
 		if (_shadow_data[i->first] != v) {
-#if 0 // DEBUG
-			printf ("VST3PI::update_shadow_data %d: %f -> %f\n", i->first,
-					_shadow_data[i->first], _controller->getParamNormalized (i->second));
-#endif
-#if 1 // needed for set_program() changes to take effect, after kParamValuesChanged
 			int32 index;
 			_input_param_changes.addParameterData (i->second, index)->addPoint (0, v, index);
-#endif
 			_shadow_data[i->first] = v;
 			_update_ctrl[i->first] = true;
 			OnParameterChange (ParamValueChanged, i->first, v); /* EMIT SIGNAL */
@@ -2803,18 +2726,6 @@ VST3PI::load_state (RAMStream& stream)
 				rv = false;
 			}
 		}
-#if 0
-		else if (is_equal_ID (i->_id, Vst::getChunkID (Vst::kProgramData))) {
-			Vst::IUnitInfo* unitInfo = unit_info ();
-			stream.seek (i->_offset, IBStream::kIBSeekSet, &seek_result);
-			int32 id = -1;
-			if (stream.read_int32 (id)) {
-				ROMStream s (stream, i->_offset + sizeof (int32), i->_size - sizeof (int32));
-				unit_info->setUnitProgramData (id, programIndex, s);
-				//unit_data->setUnitData (id, programIndex, s)
-			}
-		}
-#endif
 		else {
 			DEBUG_TRACE (DEBUG::VST3Config, "VST3PI::load_state: ignored unsupported state chunk.\n");
 		}
@@ -3470,13 +3381,7 @@ VST3PI::has_editor () const
 
 	bool rv = false;
 	if (view) {
-#ifdef PLATFORM_WINDOWS
 		rv = kResultOk == view->isPlatformTypeSupported (kPlatformTypeHWND);
-#elif defined(__APPLE__)
-		rv = kResultOk == view->isPlatformTypeSupported (kPlatformTypeNSView);
-#else
-		rv = kResultOk == view->isPlatformTypeSupported (kPlatformTypeX11EmbedWindowID);
-#endif
 		if (!_view) {
 			view->release ();
 		}

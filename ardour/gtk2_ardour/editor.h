@@ -35,6 +35,7 @@
 
 #include <memory>
 #include <cmath>
+#include <functional>
 #include <list>
 #include <map>
 #include <set>
@@ -56,6 +57,7 @@
 #include "ardour/import_status.h"
 #include "ardour/tempo.h"
 #include "ardour/location.h"
+#include "ardour/plugin.h"
 #include "ardour/types.h"
 
 #include "canvas/fwd.h"
@@ -109,6 +111,9 @@ namespace ARDOUR {
 }
 
 namespace Logic {
+	namespace Capture {
+		struct Pass;
+	}
 	class Browser;
 	class EditorsPanel;
 	class Inspector;
@@ -132,6 +137,7 @@ class AudioClock;
 class AudioRegionView;
 class AudioStreamView;
 class AudioTimeAxisView;
+class MidiTimeAxisView;
 class EditorAutomationLine;
 class AutomationSelection;
 class AutomationTimeAxisView;
@@ -574,6 +580,22 @@ private:
 	Logic::SmartControls*        _logic_smart = 0;
 	Logic::Inspector*            _logic_inspector = 0;
 	Editing::MouseMode           _logic_second_tool = Editing::MouseRange;
+	bool                         _logic_held_tool = false; ///< Ctrl is down: the pointer is the second tool
+	bool logic_hold_tool (guint state);
+	bool logic_marquee_points (double y);
+	void logic_select (std::function<bool (std::shared_ptr<ARDOUR::Region>)> const&, std::string const& name);
+	void logic_section (ARDOUR::SectionOperation);
+	void logic_join (bool across);
+	void logic_select_same_position ();
+	void logic_invert ();
+	void logic_flex ();
+	void logic_piano_roll ();
+	void logic_remove_silence ();
+	void logic_capture ();
+	void logic_audio_to_midi ();
+	void logic_to_sampler ();
+	std::shared_ptr<ARDOUR::AudioRegion> logic_audio_region ();
+	MidiTimeAxisView* logic_track_from (ARDOUR::AudioRegion const&, Logic::Capture::Pass const&, ARDOUR::PluginInfoPtr const* instrument, std::string const& command, std::function<void ()> also = std::function<void ()> ());
 	enum { LogicEditors, LogicMixer, LogicSmart };
 	int                          _logic_bottom = LogicEditors;
 
@@ -1158,6 +1180,7 @@ private:
 	void super_rapid_screen_update ();
 
 	int64_t _last_update_time;
+	Logic::Every _slow_update { .028 }; ///< for what does not need every frame
 	double _err_screen_engine;
 
 	void session_going_away ();
@@ -1501,7 +1524,6 @@ private:
 	void logic_choose_icon (std::shared_ptr<ARDOUR::Route>, Gtk::Widget&);
 	std::string logic_key () const;
 	void logic_set_key (std::string const&);
-	void logic_select_all_none ();
 	bool logic_globals_shown () const;
 	void logic_toggle_globals ();
 	void logic_playhead_color (uint32_t);
@@ -1532,7 +1554,8 @@ public:
 	void logic_remove_from_stack ();
 	void logic_toggle_takes ();
 	void logic_quick_swipe ();
-	void logic_recorded (std::shared_ptr<ARDOUR::Region>);
+	/** @p made: the new regions, @p last: the last of them */
+	void logic_recorded (std::shared_ptr<ARDOUR::Region> last, std::set<PBD::ID> const& made);
 	bool logic_tempo_adapts () const;
 	void logic_set_tempo_adapts (bool);
 	void logic_fit_tempo (std::shared_ptr<ARDOUR::Region>, double bpm);
@@ -2012,7 +2035,17 @@ private:
 
 	/* autoscrolling */
 
-	bool autoscroll_canvas ();
+	void autoscroll_canvas ();
+	Logic::Stopwatch _autoscroll_clock;
+	double           _autoscroll_time = 0; ///< seconds since it began
+	double           _autoscroll_rest = 0; ///< less than a pixel that is still to be scrolled
+
+	/* the wheel: the view goes to its place in some frames, not in one */
+	void logic_wheel (double dx, double dy);
+	void logic_wheel_step ();
+	ArdourCanvas::Duple _wheel_at, _wheel_to;
+	Logic::Stopwatch    _wheel_clock;
+	sigc::connection    _wheel_timer;
 	void start_canvas_autoscroll (bool allow_horiz, bool allow_vert, const ArdourCanvas::Rect& boundary);
 	void stop_canvas_autoscroll ();
 
@@ -2129,9 +2162,6 @@ private:
 	void cms_new (std::shared_ptr<ARDOUR::Route>);
 	void current_mixer_strip_hidden ();
 
-#ifdef __APPLE__
-	void ensure_all_elements_drawn ();
-#endif
 	/* nudging tracks */
 
 	void nudge_track (bool use_edit_point, bool forwards);

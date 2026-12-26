@@ -30,10 +30,6 @@
 
 #include "midi++/parser.h"
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
 #include "temporal/time.h"
 #include "temporal/bbt_time.h"
 
@@ -70,10 +66,6 @@
 #include "utils.h"
 
 #include "pbd/i18n.h"
-
-#ifdef __APPLE__
-#define Rect ArdourCanvas::Rect
-#endif
 
 using namespace ARDOUR;
 using namespace PBD;

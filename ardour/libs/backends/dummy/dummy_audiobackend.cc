@@ -24,14 +24,8 @@
 
 #include <glibmm.h>
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
 #include <pbd/windows_timer_utils.h>
-#endif
 
 #include "dummy_audiobackend.h"
 #include "dummy_midi_seq.h"
@@ -55,9 +49,7 @@ std::vector<AudioBackend::DeviceStatus> DummyAudioBackend::_device_status;
 std::vector<DummyAudioBackend::DriverSpeed> DummyAudioBackend::_driver_speed;
 
 static int64_t _x_get_monotonic_usec() {
-#ifdef PLATFORM_WINDOWS
 	return PBD::get_microseconds();
-#endif
 	return g_get_monotonic_time();
 }
 
@@ -789,13 +781,6 @@ DummyAudioBackend::midi_event_put (
 		fprintf (stderr, "DummyMidiBuffer: it's too late for this event %d > %d.\n", (pframes_t)dst.back ()->timestamp (), timestamp);
 	}
 	dst.push_back (std::shared_ptr<DummyMidiEvent>(new DummyMidiEvent (timestamp, buffer, size)));
-#if 0 // DEBUG MIDI EVENTS
-	printf("DummyAudioBackend::midi_event_put %d, %zu: ", timestamp, size);
-	for (size_t xx = 0; xx < size; ++xx) {
-		printf(" %02x", buffer[xx]);
-	}
-	printf("\n");
-#endif
 	return 0;
 }
 
@@ -908,9 +893,7 @@ DummyAudioBackend::main_process_thread ()
 	manager.registration_callback();
 	manager.graph_order_callback();
 
-#ifdef PLATFORM_WINDOWS
 	PBD::MMTIMERS::set_min_resolution();
-#endif
 
 	int64_t clock1;
 	clock1 = -1;
@@ -1011,9 +994,7 @@ DummyAudioBackend::main_process_thread ()
 		}
 
 	}
-#ifdef PLATFORM_WINDOWS
 	PBD::MMTIMERS::reset_resolution();
-#endif
 	_running = false;
 	return 0;
 }
@@ -1098,12 +1079,10 @@ DummyPort::~DummyPort ()
 
 void DummyPort::setup_random_number_generator ()
 {
-#ifdef PLATFORM_WINDOWS
 	LARGE_INTEGER Count;
 	if (QueryPerformanceCounter (&Count)) {
 		_rseed = Count.QuadPart;
 	} else
-#endif
 	{
 	_rseed = g_get_monotonic_time();
 	}
@@ -1122,11 +1101,7 @@ DummyPort::randi ()
 
 	lo += (hi & 0x7fff) << 16;
 	lo += hi >> 15;
-#if 1
 	lo = (lo & 0x7fffffff) + (lo >> 31);
-#else
-	if (lo > 0x7fffffff) { lo -= 0x7fffffff; }
-#endif
 	return (_rseed = lo);
 }
 

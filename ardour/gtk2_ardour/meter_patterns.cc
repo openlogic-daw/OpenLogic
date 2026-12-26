@@ -166,18 +166,7 @@ static inline float mtr_col_and_fract(
 			break;
 		case MeterIEC1NOR:
 			fraction = meter_deflect_nordic(val);
-#if 0
-			if (val == -18.0) {
-				cairo_set_source_rgb (cr,
-						UINT_RGBA_R_FLT(peakcolor),
-						UINT_RGBA_G_FLT(peakcolor),
-						UINT_RGBA_B_FLT(peakcolor));
-			} else {
-				cairo_set_source_rgb (cr, c->get_red_p(), c->get_green_p(), c->get_blue_p());
-			}
-#else
 			cairo_set_source_rgb (cr, c->get_red_p(), c->get_green_p(), c->get_blue_p());
-#endif
 			break;
 		case MeterIEC1DIN:
 			fraction = meter_deflect_din(val);
@@ -640,12 +629,8 @@ meter_render_metrics (Gtk::Widget& w, MeterType type, vector<DataType> types)
 	Pango::FontDescription font;
 
 	font = Pango::FontDescription (UIConfiguration::instance().get_SmallMonospaceFont());
-#ifdef __APPLE__
-	const double fixfontsize = 1.0;
-#else
 	// counter-act global font-scaling.
 	const double fixfontsize = std::min(1.0, 0.9 / sqrtf(UIConfiguration::instance().get_ui_scale()));
-#endif
 
 	font.set_weight (Pango::WEIGHT_NORMAL);
 	font.set_size (8.0 * fixfontsize * PANGO_SCALE);

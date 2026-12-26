@@ -74,9 +74,7 @@ class VideoMonitor : public sigc::trackable , public ARDOUR::SessionHandlePtr, p
 	PBD::Signal<void(std::string)> UiState;
 	void send_cmd (int what, int param);
 
-#if 1
 	void set_debug (bool onoff) { debug_enable = onoff; }
-#endif
 
 	protected:
 	PublicEditor *editor;
@@ -106,8 +104,6 @@ class VideoMonitor : public sigc::trackable , public ARDOUR::SessionHandlePtr, p
 	int osdmode;
 
 	PBD::Signal<void(unsigned int)> XJKeyEvent;
-#if 1
 	bool debug_enable;
-#endif
 };
 

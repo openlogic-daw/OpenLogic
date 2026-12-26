@@ -209,19 +209,7 @@ TimeAxisViewItem::init (ArdourCanvas::Item* parent, double fpp, uint32_t base_co
 	_logic_body = new ArdourCanvas::Container (group);
 	CANVAS_DEBUG_NAME (_logic_body, string_compose ("body for %1", get_item_name()));
 
-	if (false) {
-		name_text = new ArdourCanvas::Text (group);
-		CANVAS_DEBUG_NAME (name_text, string_compose ("name text for %1", get_item_name()));
-		if (UIConfiguration::instance().get_show_name_highlight()) {
-			name_text->set_position (ArdourCanvas::Duple (NAME_X_OFFSET, trackview.current_height() - NAME_Y_OFFSET));
-		} else {
-			name_text->set_position (ArdourCanvas::Duple (NAME_X_OFFSET, NAME_Y_OFFSET));
-		}
-		name_text->set_font_description (NAME_FONT);
-		name_text->set_ignore_events (true);
-	} else {
-		name_text = 0;
-	}
+	name_text = 0;
 
 	/* create our grab handles used for trimming/duration etc */
 	if (!_recregion && !_automation) {
@@ -768,23 +756,11 @@ TimeAxisViewItem::set_frame_gradient ()
 void
 TimeAxisViewItem::set_trim_handle_colors()
 {
-#if 1
 	/* Leave them transparent for now */
 	if (frame_handle_start) {
 		frame_handle_start->set_fill_color (0x00000000);
 		frame_handle_end->set_fill_color (0x00000000);
 	}
-#else
-	if (frame_handle_start) {
-		if (position_locked) {
-			frame_handle_start->set_fill_color (UIConfiguration::instance().get_TrimHandleLocked());
-			frame_handle_end->set_fill_color (UIConfiguration::instance().get_TrimHandleLocked());
-		} else {
-			frame_handle_start->set_fill_color (UIConfiguration::instance().get_TrimHandle());
-			frame_handle_end->set_fill_color (UIConfiguration::instance().get_TrimHandle());
-		}
-	}
-#endif
 }
 
 bool

@@ -246,23 +246,6 @@ ArdourKnob::render (Cairo::RefPtr<Cairo::Context> const& ctx, cairo_rectangle_t*
 			cairo_pattern_destroy (shade_pattern);
 		}
 
-#if 0 //black border
-		const float start_angle_x = cos (start_angle);
-		const float start_angle_y = sin (start_angle);
-		const float end_angle_x = cos (end_angle);
-		const float end_angle_y = sin (end_angle);
-
-		cairo_set_source_rgb (cr, 0, 0, 0 );
-		cairo_set_line_width (cr, border_width);
-		cairo_move_to (cr, (outer_progress_radius * start_angle_x), (outer_progress_radius * start_angle_y));
-		cairo_line_to (cr, (inner_progress_radius * start_angle_x), (inner_progress_radius * start_angle_y));
-		cairo_stroke (cr);
-		cairo_move_to (cr, (outer_progress_radius * end_angle_x), (outer_progress_radius * end_angle_y));
-		cairo_line_to (cr, (inner_progress_radius * end_angle_x), (inner_progress_radius * end_angle_y));
-		cairo_stroke (cr);
-		cairo_arc (cr, 0, 0, outer_progress_radius, start_angle, end_angle);
-		cairo_stroke (cr);
-#endif
 	}
 
 	if (!flat) {

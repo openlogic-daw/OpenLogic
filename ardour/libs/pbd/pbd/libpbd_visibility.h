@@ -18,15 +18,6 @@
 
 #pragma once
 
-#if defined(COMPILER_MSVC)
-  #define LIBPBD_DLL_IMPORT __declspec(dllimport)
-  #define LIBPBD_DLL_EXPORT __declspec(dllexport)
-  #define LIBPBD_DLL_LOCAL
-  #define LIBPBD_TEMPLATE_DLL_IMPORT
-  #define LIBPBD_TEMPLATE_DLL_EXPORT
-  #define LIBPBD_TEMPLATE_MEMBER_DLL_IMPORT __declspec(dllimport)
-  #define LIBPBD_TEMPLATE_MEMBER_DLL_EXPORT __declspec(dllexport)
-#else
   #define LIBPBD_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBPBD_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBPBD_DLL_LOCAL  __attribute__ ((visibility ("hidden")))
@@ -34,7 +25,6 @@
   #define LIBPBD_TEMPLATE_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBPBD_TEMPLATE_MEMBER_DLL_IMPORT
   #define LIBPBD_TEMPLATE_MEMBER_DLL_EXPORT
-#endif
 
 #ifdef LIBPBD_STATIC // libpbd is not a DLL
   #define LIBPBD_API

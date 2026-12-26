@@ -340,11 +340,6 @@ RecorderUI::use_own_window (bool and_fill_it)
 		win->signal_event ().connect (sigc::bind (sigc::ptr_fun (&Keyboard::catch_user_event_for_pre_dialog_focus), win));
 		set_widget_bindings (*win, *bindings, ARDOUR_BINDING_KEY);
 		update_title ();
-#if 0 // TODO
-		if (!win->get_focus()) {
-			win->set_focus (scroller);
-		}
-#endif
 	}
 
 	contents ().show ();
@@ -918,11 +913,6 @@ void
 RecorderUI::meter_area_size_allocate (Allocation& allocation)
 {
 	int mac = calc_columns (_meter_box_width, _meter_area.get_width ());
-#if 0
-	printf ("RecorderUI::meter_area_size_allocate: %dx%d | mbw: %d cols:%d new-cols: %d\n",
-			allocation.get_width (), allocation.get_height (),
-			_meter_box_width, _meter_area_cols, mac);
-#endif
 
 	if (_meter_area_cols == mac || _input_ports.size () == 0) {
 		return;
@@ -953,9 +943,6 @@ RecorderUI::meter_area_size_request (GtkRequisition* requisition)
 	Requisition r  = _meter_table.size_request ();
 	requisition->width  = _meter_box_width * 2; // at least 2 columns wide
 	requisition->height = std::max (r.height, height);
-#if 0
-	printf ("RecorderUI::meter_area_size_request: %dx%d\n", requisition->width, requisition->height);
-#endif
 }
 
 void
@@ -1457,9 +1444,6 @@ RecorderUI::InputPort::InputPort (string const& name, DataType dt, RecorderUI* p
 	}
 
 	box_n->pack_start (_name_button, true, true);
-#if 0 // MIXBUS ?
-	box_n->pack_start (_name_label, true, true);
-#endif
 
 	int nh;
 	if (vertical) {

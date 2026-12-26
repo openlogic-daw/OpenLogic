@@ -3066,6 +3066,23 @@ gdk_event_translate (MSG  *msg,
 	  assign_object (&window, new_window);
 	}
 
+      /* OpenLogic: touchpads and fine wheels send parts of a notch */
+      {
+	static int turned[2] = { 0, 0 };
+	int *t = &turned[msg->message == WM_MOUSEHWHEEL];
+	const int delta = (short) HIWORD (msg->wParam);
+
+	if ((*t > 0) != (delta > 0))
+	  *t = 0;
+	*t += delta;
+	if (ABS (*t) < WHEEL_DELTA)
+	  {
+	    return_val = TRUE;
+	    break;
+	  }
+	*t %= WHEEL_DELTA;
+      }
+
       ScreenToClient (msg->hwnd, &point);
 
       event = gdk_event_new (GDK_SCROLL);
@@ -3937,11 +3954,26 @@ _gdk_events_queue (GdkDisplay *display)
     }
 }
 
+/* OpenLogic: a mouse that reports 1000 times per second always has another
+ * event waiting, and as events come before drawing nothing would be painted
+ * while something is dragged. After each motion the rest of the program has
+ * one turn. */
+static gboolean after_motion = FALSE;
+static gboolean yielding = FALSE;
+
 static gboolean
 gdk_event_prepare (GSource *source,
 		   gint    *timeout)
 {
   gboolean retval;
+
+  yielding = after_motion;
+  after_motion = FALSE;
+  if (yielding)
+    {
+      *timeout = 0;
+      return FALSE;
+    }
 
   GDK_THREADS_ENTER ();
 
@@ -3961,6 +3993,9 @@ gdk_event_check (GSource *source)
 {
   gboolean retval;
   
+  if (yielding)
+    return FALSE;
+
   GDK_THREADS_ENTER ();
 
   if (event_poll_fd.revents & G_IO_IN)
@@ -3993,6 +4028,8 @@ gdk_event_dispatch (GSource     *source,
 
   if (event)
     {
+      after_motion = event->type == GDK_MOTION_NOTIFY;
+
       if (_gdk_event_func)
 	(*_gdk_event_func) (event, _gdk_event_data);
       

@@ -18,26 +18,14 @@
 
 #include <cstdlib>
 #include <cstdio>
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#include "msvc/getopt.h"
-#else
 #include <getopt.h>
-#endif
 #include <iostream>
 #include <string>
 
-#ifdef PLATFORM_WINDOWS
 #include <objidl.h>
 #include <windows.h>
-#else
-#include <signal.h>
-#endif
 
-#ifdef COMPILER_MSVC
-#include <sys/utime.h>
-#else
 #include <utime.h>
-#endif
 
 #include "pbd/error.h"
 #include "pbd/transmitter.h"
@@ -123,7 +111,6 @@ scan_vst3 (std::string const& bundle_path, bool force, bool verbose)
 	return true;
 }
 
-#ifdef PLATFORM_WINDOWS
 static LONG WINAPI
 crash_handler (EXCEPTION_POINTERS* exceptioninfo)
 {
@@ -133,18 +120,6 @@ crash_handler (EXCEPTION_POINTERS* exceptioninfo)
 	printf (" --->8---\n");
 	return EXCEPTION_CONTINUE_SEARCH;
 }
-#else
-static void
-sig_handler (int sig)
-{
-	printf ("Error: signal %d\n ---8<---\n", sig);
-	PBD::stacktrace (std::cout, 15, 2);
-	printf (" --->8---\n");
-	fflush(stdout);
-	fflush(stderr);
-	_exit (EXIT_FAILURE);
-}
-#endif
 
 static void
 usage ()
@@ -245,14 +220,7 @@ main (int argc, char **argv)
 		verbose = false;
 	}
 
-#ifdef PLATFORM_WINDOWS
 	::SetUnhandledExceptionFilter (crash_handler);
-#else
-	signal (SIGSEGV, sig_handler);
-	signal (SIGBUS, sig_handler);
-	signal (SIGILL, sig_handler);
-	signal (SIGABRT, sig_handler);
-#endif
 
 	bool err = false;
 

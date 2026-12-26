@@ -148,7 +148,7 @@ Slip y Rotate también están en el menú, sin tecla asignada (captura 17).
 | Logic [A] | Equivalente en Ardour |
 |---|---|
 | Overlap | Capas de regiones |
-| No Overlap | Falta: recortar la región anterior |
+| No Overlap | Escrito (`ardour-cambios.md`); el código cubre los cuatro casos, falta probarlo (`videos-logic11.md`, apartado 4) |
 | X-Fade | Falta: fundido automático al solapar |
 | Shuffle L/R | Ripple, parcial: falta el intercambio de posiciones |
 

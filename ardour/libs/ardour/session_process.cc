@@ -1048,7 +1048,7 @@ Session::process_event (SessionEvent* ev)
 		break;
 
 	case SessionEvent::SetPlayAudioRange:
-		set_play_range (ev->audio_range, (ev->speed == _transport_fsm->default_speed()));  //an explicit PLAY state would be nicer here
+		set_play_range (ev->audio_range, (ev->speed == _transport_fsm->default_speed()), ev->yes_or_no);  //an explicit PLAY state would be nicer here
 		break;
 
 	case SessionEvent::CancelPlayAudioRange:

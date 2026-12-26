@@ -21,16 +21,19 @@ namespace Logic {
 
 bool is_maximized (Gtk::Window&);
 
-/** Part of the top bar that is not a menu: moves the window when dragged,
- * and has the buttons of the window or the name of the project */
+/** Part of the top bar that is not a menu: moves the window when dragged, and
+ * has the buttons of the window, the name of the project after them, or nothing */
 class Caption : public Area
 {
 public:
-	enum What { Buttons, Title };
+	enum What { Buttons, Title, Space };
 	Caption (What);
 	void set_title (std::string const&);
+	/** a dot in the red button, as macOS does */
+	void set_unsaved (bool);
 
 protected:
+	void on_realize ();
 	void paint (cairo_t*, double, double);
 	bool on_button_press_event (GdkEventButton*);
 	bool on_button_release_event (GdkEventButton*);
@@ -44,6 +47,7 @@ private:
 	What        _what;
 	std::string _title;
 	bool        _over;
+	bool        _unsaved;
 	int         _pressed;
 };
 

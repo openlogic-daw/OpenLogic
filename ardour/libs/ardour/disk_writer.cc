@@ -285,14 +285,10 @@ DiskWriter::calculate_record_range (Temporal::OverlapType ot, samplepos_t transp
 std::list<std::shared_ptr<Source>>&
 DiskWriter::last_capture_sources ()
 {
-#if 0 // C++20
-	_reset_last_capture_sources.wait (0);
-#else
 	if (_reset_last_capture_sources != 0) {
 		static std::list<std::shared_ptr<Source>> empty;
 		return empty;
 	}
-#endif
 	return _last_capture_sources;
 }
 
@@ -399,15 +395,6 @@ DiskWriter::capture_source_paths ()
 	for (auto const& cs: capturing_sources) {
 		rv.push_back (cs->path ());
 	}
-#if 0
-	/* current not possible to recover MIDI.
-	 * We record into a MIDI Model, and SMF is only
-	 * written at the end.
-	 */
-	if (_midi_write_source) {
-		rv.push_back (_midi_write_source->path ());
-	}
-#endif
 	return rv;
 }
 

@@ -382,25 +382,6 @@ static const struct {
 
 	{ "Unmodified", 0 },
 
-#ifdef __APPLE__
-
-	/* Command = Meta
-	   Option/Alt = Mod1
-	*/
-	{ "Key|Shift", GDK_SHIFT_MASK },
-	{ "Command", GDK_MOD2_MASK },
-	{ "Control", GDK_CONTROL_MASK },
-	{ "Option", GDK_MOD1_MASK },
-	{ "Command-Shift", GDK_MOD2_MASK|GDK_SHIFT_MASK },
-	{ "Command-Option", GDK_MOD2_MASK|GDK_MOD1_MASK },
-	{ "Command-Control", GDK_MOD2_MASK|GDK_CONTROL_MASK },
-	{ "Command-Option-Control", GDK_MOD2_MASK|GDK_MOD1_MASK|GDK_CONTROL_MASK },
-	{ "Option-Control", GDK_MOD1_MASK|GDK_CONTROL_MASK },
-	{ "Option-Shift", GDK_MOD1_MASK|GDK_SHIFT_MASK },
-	{ "Control-Shift", GDK_CONTROL_MASK|GDK_SHIFT_MASK },
-	{ "Shift-Command-Option", GDK_MOD5_MASK|GDK_SHIFT_MASK|GDK_MOD2_MASK },
-
-#else
 	{ "Key|Shift", GDK_SHIFT_MASK },
 	{ "Control", GDK_CONTROL_MASK },
 	{ "Alt", GDK_MOD1_MASK },
@@ -415,7 +396,6 @@ static const struct {
 	{ "Mod3", GDK_MOD3_MASK },
 	{ "Windows", GDK_MOD4_MASK },
 	{ "Mod5", GDK_MOD5_MASK },
-#endif
 	{ 0, 0 }
 };
 
@@ -554,11 +534,7 @@ public:
 		_copy_modifier_combo.signal_changed().connect (sigc::mem_fun(*this, &KeyboardOptions::copy_modifier_chosen));
 		Gtkmm2ext::UI::instance()->set_tip (_copy_modifier_combo,
 						    (string_compose (_("<b>Recommended Setting: %1</b>%2"),
-#ifdef __APPLE__
-								     Keyboard::secondary_modifier_name (),
-#else
 								     Keyboard::primary_modifier_name (),
-#endif
 								     restart_msg)));
 
 		l = manage (left_aligned_label (_("Copy items using:")));
@@ -590,11 +566,7 @@ public:
 		_constraint_modifier_combo.signal_changed().connect (sigc::mem_fun(*this, &KeyboardOptions::constraint_modifier_chosen));
 		Gtkmm2ext::UI::instance()->set_tip (_constraint_modifier_combo,
 						    (string_compose (_("<b>Recommended Setting: %1</b>%2"),
-#ifdef __APPLE__
-								     Keyboard::primary_modifier_name (),
-#else
 								     Keyboard::tertiary_modifier_name (),
-#endif
 								     restart_msg)));
 
 		l = manage (left_aligned_label (_("Constrain drag using:")));
@@ -689,11 +661,7 @@ public:
 		/* ignore snap */
 		set_popdown_strings (_snap_modifier_combo, dumb);
 		_snap_modifier_combo.signal_changed().connect (sigc::mem_fun(*this, &KeyboardOptions::snap_modifier_chosen));
-#ifdef __APPLE__
-		mod_str = string_compose (X_("%1-%2"), Keyboard::level4_modifier_name (), Keyboard::tertiary_modifier_name ());
-#else
 		mod_str = Keyboard::secondary_modifier_name();
-#endif
 		Gtkmm2ext::UI::instance()->set_tip (_snap_modifier_combo,
 				(string_compose (_("<b>Recommended Setting: %1</b>%2"), mod_str, restart_msg)));
 
@@ -709,11 +677,7 @@ public:
 		/* snap delta */
 		set_popdown_strings (_snap_delta_combo, dumb);
 		_snap_delta_combo.signal_changed().connect (sigc::mem_fun(*this, &KeyboardOptions::snap_delta_modifier_chosen));
-#ifdef __APPLE__
-		mod_str = Keyboard::level4_modifier_name ();
-#else
 		mod_str = string_compose (X_("%1-%2"), Keyboard::secondary_modifier_name (), Keyboard::level4_modifier_name ());
-#endif
 		Gtkmm2ext::UI::instance()->set_tip (_snap_delta_combo,
 				(string_compose (_("<b>Recommended Setting: %1</b>%2"), mod_str, restart_msg)));
 
@@ -819,11 +783,6 @@ public:
 			if (modifiers[x].modifier == (guint) ArdourKeyboard::trim_anchored_modifier ()) {
 				_trim_anchored_combo.set_active_text (S_(modifiers[x].name));
 			}
-#if 0
-			if (modifiers[x].modifier == (guint) Keyboard::trim_jump_modifier ()) {
-				_trim_jump_combo.set_active_text (S_(modifiers[x].name));
-			}
-#endif
 			if (modifiers[x].modifier == (guint) ArdourKeyboard::note_size_relative_modifier ()) {
 				_note_size_relative_combo.set_active_text (S_(modifiers[x].name));
 			}
@@ -1045,17 +1004,9 @@ private:
 		Keyboard::set_insert_note_button (1);
 
 		/* when beginning a drag */
-#ifdef __APPLE__
-		Keyboard::set_copy_modifier (Keyboard::SecondaryModifier);
-#else
 		Keyboard::set_copy_modifier (Keyboard::PrimaryModifier);
-#endif
 
-#ifdef __APPLE__
-		ArdourKeyboard::set_constraint_modifier (Keyboard::PrimaryModifier);
-#else
 		ArdourKeyboard::set_constraint_modifier (Keyboard::TertiaryModifier);
-#endif
 		ArdourKeyboard::set_push_points_modifier (Keyboard::PrimaryModifier | Keyboard::Level4Modifier);
 
 		/* when beginning a trim */
@@ -1064,16 +1015,8 @@ private:
 		ArdourKeyboard::set_note_size_relative_modifier (Keyboard::TertiaryModifier); // XXX better: 2ndary
 
 		/* while dragging */
-#ifdef __APPLE__
-		Keyboard::set_snap_modifier (Keyboard::TertiaryModifier);
-#else
 		Keyboard::set_snap_modifier (Keyboard::SecondaryModifier);
-#endif
-#ifdef __APPLE__
-		Keyboard::set_snap_delta_modifier (Keyboard::Level4Modifier);
-#else
 		Keyboard::set_snap_delta_modifier (Keyboard::SecondaryModifier | Keyboard::Level4Modifier);
-#endif
 
 		/* while trimming */
 		ArdourKeyboard::set_trim_overlap_modifier (Keyboard::TertiaryModifier);
@@ -1936,13 +1879,7 @@ class VideoTimelineOptions : public OptionEditorMiniPage
 			++n;
 
 			l = manage (new Label (string_compose (_("Custom Path to Video Monitor (%1) - leave empty for default:"),
-#ifdef __APPLE__
-							"Jadeo.app"
-#elif defined PLATFORM_WINDOWS
 							"xjadeo.exe"
-#else
-							"xjadeo"
-#endif
 							)));
 			l->set_alignment (0, 0.5);
 			t->attach (*l, 1, 4, n, n + 1, FILL);
@@ -1996,9 +1933,6 @@ class VideoTimelineOptions : public OptionEditorMiniPage
 			if (dialog.run () == Gtk::RESPONSE_OK) {
 				const std::string& filename = dialog.get_filename();
 				if (!filename.empty() && (
-#ifdef __APPLE__
-							Glib::file_test (filename + "/Contents/MacOS/xjadeo", Glib::FILE_TEST_EXISTS|Glib::FILE_TEST_IS_EXECUTABLE) ||
-#endif
 							Glib::file_test (filename, Glib::FILE_TEST_EXISTS|Glib::FILE_TEST_IS_EXECUTABLE)
 							)) {
 					_rc_config->set_xjadeo_binary (filename);
@@ -2524,12 +2458,6 @@ RCOptionEditor::RCOptionEditor ()
 	Gtkmm2ext::UI::instance()->set_tip (bo->tip_widget(),
 					    _("When opening an existing session, if the most recent audio engine is available and can open the session's sample rate, the audio engine dialog may be skipped."));
 	add_option (_("General"), bo );
-
-#if 0
-	/* "preferred-time-domain"
-	   unlike other preferences, this variable would not actually 'change' anything; the session's domain is stored in session-config
-	   so we don't show the rc-config value here.  instead, it is invisibly stored in the rc-config, with the user's most recent selection */
-#endif
 
 	add_option (_("General"), new OptionEditorHeading (S_("Options|Editor Undo")));
 
@@ -3141,10 +3069,8 @@ RCOptionEditor::RCOptionEditor ()
 
 	add_option (_("Appearance/Size and Scale"), new OptionEditorHeading (_("User Interface Size and Scale")));
 
-#ifndef __APPLE__
 	/* font scaling does nothing with GDK/Quartz */
 	add_option (_("Appearance/Size and Scale"), new FontScalingOptions ());
-#endif
 
 	HSliderOption* ds = new HSliderOption ("drag-sensitivity", _("Drag Deadzone"),
 	                                       sigc::mem_fun (UIConfiguration::instance(), &UIConfiguration::get_drag_sensitivity),
@@ -3224,18 +3150,6 @@ These settings will only take effect after %1 is restarted.\n\
 				_("If you have trouble toggling between hidden Editor and Mixer windows, try changing this setting."));
 	add_option (_("Appearance/Quirks"), bo);
 
-#ifndef __APPLE__
-
-#ifndef PLATFORM_WINDOWS
-	bo = new BoolOption (
-			"hide-splash-screen",
-			_("Show/Hide splash screen instead of setting z-axis stack order"),
-			sigc::mem_fun (UIConfiguration::instance(), &UIConfiguration::get_hide_splash_screen),
-			sigc::mem_fun (UIConfiguration::instance(), &UIConfiguration::set_hide_splash_screen)
-			);
-	add_option (_("Appearance/Quirks"), bo);
-#endif
-
 	bo = new BoolOption (
 			"all-floating-windows-are-dialogs",
 			_("All floating windows are dialogs"),
@@ -3255,7 +3169,6 @@ These settings will only take effect after %1 is restarted.\n\
 	Gtkmm2ext::UI::instance()->set_tip (bo->tip_widget (),
 				_("Make transient windows follow the front window when toggling between the editor and mixer."));
 	add_option (_("Appearance/Quirks"), bo);
-#endif
 
 	if (!Profile->get_mixbus()) {
 		bo = new BoolOption (
@@ -3269,32 +3182,8 @@ These settings will only take effect after %1 is restarted.\n\
 		add_option (_("Appearance/Quirks"), bo);
 	}
 
-#if !(defined PLATFORM_WINDOWS || defined __APPLE__)
-	bo = new BoolOption (
-			"allow-to-resize-init-dialog",
-			_("Allow resizing of the engine dialogs"),
-			sigc::mem_fun (UIConfiguration::instance(), &UIConfiguration::get_allow_to_resize_init_dialog),
-			sigc::mem_fun (UIConfiguration::instance(), &UIConfiguration::set_allow_to_resize_init_dialog)
-			);
-	Gtkmm2ext::UI::instance()->set_tip (bo->tip_widget (),
-				_("On some XWayland systems the engine-dialog is blank when shown a second time (from the main menu). Allowing to resize the window works around this oddity."));
-	add_option (_("Appearance/Quirks"), bo);
-#endif
-
 #if (!defined USE_CAIRO_IMAGE_SURFACE || defined CAIRO_SUPPORTS_FORCE_BUGGY_GRADIENTS_ENVIRONMENT_VARIABLE || defined __APPLE__)
 	add_option (_("Appearance/Quirks"), new OptionEditorHeading (_("Graphics Acceleration")));
-#endif
-
-#ifdef __APPLE__
-	BoolOption* bco = new BoolOption (
-		"use-cocoa-invalidation",
-		_("Use macOS to determine GUI redraw areas"),
-		sigc::mem_fun (UIConfiguration::instance(), &UIConfiguration::get_use_cocoa_invalidation),
-		sigc::mem_fun (UIConfiguration::instance(), &UIConfiguration::set_use_cocoa_invalidation)
-		);
-
-	Gtkmm2ext::UI::instance()->set_tip (bco->tip_widget(), string_compose (_("When enabled, macOS is in charge of what areas of the GUI are redrawn.\nWhen disabled, %1 manages this by itself"), PROGRAM_NAME));
-	add_option (_("Appearance/Quirks"), bco);
 #endif
 
 	add_option (_("Appearance/Quirks"), new OptionEditorBlank ());
@@ -3508,7 +3397,6 @@ These settings will only take effect after %1 is restarted.\n\
 
 	add_option (_("Editor"), fadeshape);
 
-#if 1 // XXX wide ComboBox
 	ComboOption<RegionEquivalence> *eqv = new ComboOption<RegionEquivalence> (
 		     "region-equivalency",
 		     _("Regions in edit groups are edited together"),
@@ -3522,7 +3410,6 @@ These settings will only take effect after %1 is restarted.\n\
 	eqv->add (LayerTime, _("if they have identical length, position and layer"));
 
 	add_option (_("Editor"), eqv);
-#endif
 
 	ComboOption<LayerModel>* lm = new ComboOption<LayerModel> (
 		"layer-model",
@@ -3548,7 +3435,6 @@ These settings will only take effect after %1 is restarted.\n\
 	rras->add(ForceSel,    _("Select the regions under the range."));
 	add_option (_("Editor"), rras);
 
-#if 1 // XXX very wide ComboBox
 	ComboOption<RegionSelectionAfterSplit> *rsas = new ComboOption<RegionSelectionAfterSplit> (
 		    "region-selection-after-split",
 		    _("After a Split operation, in Object mode"),
@@ -3560,15 +3446,9 @@ These settings will only take effect after %1 is restarted.\n\
 	rsas->add (NewlyCreatedLeft,         _("Select the newly-created regions BEFORE the split point"));
 	rsas->add (NewlyCreatedRight,        _("Select only the newly-created regions AFTER the split point"));
 	rsas->add (NewlyCreatedBoth,         _("Select the newly-created regions"));
-#if 0
-	rsas->add(Existing,                  _("unmodified regions in the existing selection"));
-	rsas->add(ExistingNewlyCreatedLeft,  _("existing selection and newly-created regions before the split"));
-	rsas->add(ExistingNewlyCreatedRight, _("existing selection and newly-created regions after the split"));
-#endif
 	rsas->add(ExistingNewlyCreatedBoth,  _("Preserve existing selection, and select newly-created regions"));
 
 	add_option (_("Editor"), rsas);
-#endif
 
 	add_option (_("Editor/Snap"), new OptionEditorHeading (_("General Snap options:")));
 
@@ -4220,7 +4100,7 @@ These settings will only take effect after %1 is restarted.\n\
 
 	/* PLUGINS ******************************************************************/
 
-#if (defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT || defined AUDIOUNIT_SUPPORT || defined VST3_SUPPORT)
+#if defined WINDOWS_VST_SUPPORT || defined VST3_SUPPORT
 	add_option (_("Plugins"), new OptionEditorHeading (_("Scan/Discover")));
 	add_option (_("Plugins"),
 			new RcActionButton (_("Scan for Plugins"),
@@ -4231,7 +4111,7 @@ These settings will only take effect after %1 is restarted.\n\
 
 	add_option (_("Plugins"), new OptionEditorHeading (_("General")));
 
-#if (defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT || defined AUDIOUNIT_SUPPORT || defined VST3_SUPPORT)
+#if defined WINDOWS_VST_SUPPORT || defined VST3_SUPPORT
 
 	bo = new BoolOption (
 			"discover-plugins-on-start",
@@ -4383,23 +4263,8 @@ These settings will only take effect after %1 is restarted.\n\
 #endif
 
 
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT || defined VST3_SUPPORT)
+#if defined WINDOWS_VST_SUPPORT || defined VST3_SUPPORT
 	add_option (_("Plugins/VST"), new OptionEditorHeading (_("VST")));
-#if 0
-	add_option (_("Plugins/VST"),
-			new RcActionButton (_("Scan for Plugins"),
-				sigc::mem_fun (*this, &RCOptionEditor::plugin_scan_refresh)));
-#endif
-
-#if (defined AUDIOUNIT_SUPPORT && defined MACVST_SUPPORT)
-	bo = new BoolOption (
-			"use-macvst",
-			_("Enable Mac VST2 support (requires restart or re-scan)"),
-			sigc::mem_fun (*_rc_config, &RCConfiguration::get_use_macvst),
-			sigc::mem_fun (*_rc_config, &RCConfiguration::set_use_macvst)
-			);
-	add_option (_("Plugins/VST"), bo);
-#endif
 
 #ifndef MIXBUS
 
@@ -4409,16 +4274,6 @@ These settings will only take effect after %1 is restarted.\n\
 			_("Enable Windows VST2 support (requires restart or re-scan)"),
 			sigc::mem_fun (*_rc_config, &RCConfiguration::get_use_windows_vst),
 			sigc::mem_fun (*_rc_config, &RCConfiguration::set_use_windows_vst)
-			);
-	add_option (_("Plugins/VST"), bo);
-#endif
-
-#ifdef LXVST_SUPPORT
-	bo = new BoolOption (
-			"use-lxvst",
-			_("Enable Linux VST2 support (requires restart or re-scan)"),
-			sigc::mem_fun (*_rc_config, &RCConfiguration::get_use_lxvst),
-			sigc::mem_fun (*_rc_config, &RCConfiguration::set_use_lxvst)
 			);
 	add_option (_("Plugins/VST"), bo);
 #endif
@@ -4435,7 +4290,7 @@ These settings will only take effect after %1 is restarted.\n\
 
 #endif // !Mixbus
 
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 	add_option (_("Plugins/VST"), new OptionEditorHeading (_("VST 2.x")));
 
 	add_option (_("Plugins/VST"),
@@ -4447,25 +4302,6 @@ These settings will only take effect after %1 is restarted.\n\
 			new RcActionButton (_("Clear"),
 				sigc::mem_fun (*this, &RCOptionEditor::clear_vst2_blacklist),
 				_("VST 2 Ignorelist:")));
-#endif
-
-#ifdef LXVST_SUPPORT
-	add_option (_("Plugins/VST"),
-			new RcActionButton (_("Edit"),
-				sigc::bind (sigc::mem_fun (*this, &RCOptionEditor::edit_vst_path),
-					_("Set Linux VST2 Search Path"),
-					PluginManager::instance().get_default_lxvst_path (),
-					sigc::mem_fun (*_rc_config, &RCConfiguration::get_plugin_path_lxvst),
-					sigc::mem_fun (*_rc_config, &RCConfiguration::set_plugin_path_lxvst)
-					),
-				_("Linux VST2 Path:")));
-
-	add_option (_("Plugins/VST"),
-			new RcConfigDisplay (
-				"plugin-path-lxvst",
-				_("Path:"),
-				sigc::mem_fun (*_rc_config, &RCConfiguration::get_plugin_path_lxvst),
-				0));
 #endif
 
 #ifdef WINDOWS_VST_SUPPORT
@@ -4514,7 +4350,7 @@ These settings will only take effect after %1 is restarted.\n\
 	                       "are always searched, and need not be explicitly set."));
 	add_option (_("Plugins/VST"), vst3_path);
 
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 	add_option (_("Plugins/VST"), new OptionEditorHeading (_("VST2/VST3")));
 	add_option (_("Plugins/VST"),
 	     new BoolOption (
@@ -4526,34 +4362,6 @@ These settings will only take effect after %1 is restarted.\n\
 #endif
 #endif // VST3
 #endif // Any VST (2 or 3)
-
-#ifdef AUDIOUNIT_SUPPORT
-
-	add_option (_("Plugins/Audio Unit"), new OptionEditorHeading (_("Audio Unit")));
-#if 0
-	add_option (_("Plugins/Audio Unit"),
-			new RcActionButton (_("Scan for Plugins"),
-				sigc::mem_fun (*this, &RCOptionEditor::plugin_scan_refresh)));
-#endif
-
-	bo = new BoolOption (
-			"use-audio-units",
-			_("Enable Audio Unit support (requires restart or re-scan)"),
-			sigc::mem_fun (*_rc_config, &RCConfiguration::get_use_audio_units),
-			sigc::mem_fun (*_rc_config, &RCConfiguration::set_use_audio_units)
-			);
-	add_option (_("Plugins/Audio Unit"), bo);
-
-	add_option (_("Plugins/Audio Unit"),
-			new RcActionButton (_("Clear"),
-				sigc::mem_fun (*this, &RCOptionEditor::clear_au_cache),
-				_("AU Cache:")));
-
-	add_option (_("Plugins/Audio Unit"),
-			new RcActionButton (_("Clear"),
-				sigc::mem_fun (*this, &RCOptionEditor::clear_au_blacklist),
-				_("AU Ignorelist:")));
-#endif
 
 	add_option (_("Plugins"), new OptionEditorHeading (_("LV1/LV2")));
 	add_option (_("Plugins"),
@@ -5134,60 +4942,6 @@ These settings will only take effect after %1 is restarted.\n\
 		add_option (_("Performance"), procs);
 	}
 
-#if !(defined PLATFORM_WINDOWS || defined __APPLE__)
-	if (Glib::file_test ("/dev/cpu_dma_latency", Glib::FILE_TEST_EXISTS)) {
-
-		ComboOption<int32_t>* cpudma = new ComboOption<int32_t> (
-				"cpu-dma-latency",
-				_("Power Management, CPU DMA latency"),
-				sigc::mem_fun (*_rc_config, &RCConfiguration::get_cpu_dma_latency),
-				sigc::mem_fun (*_rc_config, &RCConfiguration::set_cpu_dma_latency)
-				);
-
-		set<int> lvalues;
-		vector<string> latency_files;
-		Searchpath sp ("/sys/devices/system/cpu/cpu0/cpuidle/");
-		find_files_matching_regex (latency_files, sp, "latency$", true);
-		for (vector<string>::const_iterator i = latency_files.begin(); i != latency_files.end (); ++i) {
-			try {
-				std::string l = Glib::file_get_contents (*i);
-				int lv = atoi (l.c_str());
-				if (lv > 0) {
-					lvalues.insert (lv);
-				}
-			} catch (...) { }
-		}
-
-		if (lvalues.empty ()) {
-			lvalues.insert (5);
-			lvalues.insert (55);
-			lvalues.insert (100);
-		}
-
-		int32_t cpudma_val = _rc_config->get_cpu_dma_latency ();
-		if (cpudma_val > 0) {
-			lvalues.insert (cpudma_val);
-		}
-
-		cpudma->add (-1, _("Unset"));
-		cpudma->add (0, _("Lowest (prevent CPU sleep states)"));
-
-		for (set<int>::const_iterator i = lvalues.begin(); i != lvalues.end (); ++i) {
-			cpudma->add (*i, string_compose (_("%1 usec"), *i));
-		}
-
-		set_tooltip (cpudma->tip_widget(), _("This setting sets the maximum tolerable CPU DMA latency. This prevents the CPU from entering power-save states which can be beneficial for reliable low latency."));
-
-		if (access ("/dev/cpu_dma_latency", W_OK)) {
-			cpudma->set_note (_("This setting requires write access to `/dev/cpu_dma_latency'."));
-		}
-
-		add_option (_("Performance"), cpudma);
-	}
-
-#endif
-
-
 	add_option (_("Performance"), new OptionEditorHeading (_("CPU/FPU Denormals")));
 
 	add_option (_("Performance"),
@@ -5264,18 +5018,6 @@ These settings will only take effect after %1 is restarted.\n\
 
 		add_option (_("Performance"), procs);
 
-#ifndef PLATFORM_WINDOWS
-		ComboOption<int32_t>* iotp = new ComboOption<int32_t> (
-		     "io-thread-policy",
-		     _("Disk I/O thread scheduling policy"),
-		     sigc::mem_fun (*_rc_config, &RCConfiguration::get_io_thread_policy),
-		     sigc::mem_fun (*_rc_config, &RCConfiguration::set_io_thread_policy)
-		     );
-		iotp->add (0, _("No priority"));
-		iotp->add (1, _("Realtime (FIFO)"));
-		iotp->add (2, _("Realtime (Round Robin)"));
-		add_option (_("Performance"), iotp);
-#endif
 	}
 
 	/* Image cache size */

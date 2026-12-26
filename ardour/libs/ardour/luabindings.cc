@@ -20,14 +20,6 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#if defined(COMPILER_MSVC) && defined(WAF_BUILD)
-/* Both defines are needed to avoid errors, regardless of WIN32_LEAN_AND_MEAN. */
-#define NOMINMAX
-#define LIBARDOUR_DLL_EXPORTS
-
-#include <winsock2.h>
-#endif
-
 #include <glibmm.h>
 
 #include "pbd/cpus.h"
@@ -169,7 +161,6 @@
 #define CPPOPERATOR(TYPE, OP) CPPOPERATOR2 (TYPE, TYPE, TYPE, OP)
 #define CPPOPERATORALT(T, TB, OP) CPPOPERATOR4 (T, T, T, TB, OP)
 
-#ifdef PLATFORM_WINDOWS
 /* luabridge uses addresses of static functions/variables to identify classes.
  *
  * Static symbols on windows (even identical symbols) are not
@@ -427,8 +418,6 @@ CLASSKEYS(LuaCairo::PangoLayout);
 CLASSKEYS(LuaDialog::Message);
 CLASSKEYS(LuaDialog::Dialog);
 CLASSKEYS(LuaDialog::ProgressWindow);
-
-#endif // end windows special case
 
 /* Some notes on Lua bindings for libardour and friends
  *
@@ -813,10 +802,6 @@ LuaBindings::common (lua_State* L)
 		.addOperator ("__eq", CPPCOMPERATOR(Temporal::BBT_Offset, ==))
 		.addOperator ("__add", CPPOPERATOR(Temporal::BBT_Offset, +))
 		.addOperator ("__sub", CPPOPERATOR(Temporal::BBT_Offset, -))
-#if 0
-		.addOperator ("__mul", CPPOPERATOR2(Temporal::BBT_Offset, Temporal::BBT_Offset, int, *))
-		.addOperator ("__div", CPPOPERATOR2(Temporal::BBT_Offset, Temporal::BBT_Offset, int, /))
-#endif
 		.addFunction ("str", &Temporal::BBT_Time::str)
 		.addMetamethod ("__tostring", &Temporal::BBT_Offset::str) // XXX
 		.endClass ()
@@ -1176,9 +1161,6 @@ LuaBindings::common (lua_State* L)
 		.beginClass <InterThreadInfo> ("InterThreadInfo")
 		.addVoidConstructor ()
 		.addData ("done", const_cast<bool InterThreadInfo::*>(&InterThreadInfo::done))
-#if 0 // currently unused, lua is single-threaded, no custom UIs.
-		.addData ("cancel", (bool InterThreadInfo::*)&InterThreadInfo::cancel)
-#endif
 		.addData ("progress", const_cast<float InterThreadInfo::*>(&InterThreadInfo::progress))
 		.endClass ()
 
@@ -1592,10 +1574,6 @@ LuaBindings::common (lua_State* L)
 		.addFunction ("get_orig_track_id", &Playlist::get_orig_track_id)
 		//.addFunction ("split", &Playlist::split) // XXX needs MusicSample
 		.addFunction ("cut", (std::shared_ptr<Playlist> (Playlist::*)(std::list<TimelineRange>&))&Playlist::cut)
-#if 0
-		.addFunction ("copy", &Playlist::copy)
-		.addFunction ("paste", &Playlist::paste)
-#endif
 		.endClass ()
 
 		.beginWSPtrClass <Bundle> ("Bundle")
@@ -1940,9 +1918,6 @@ LuaBindings::common (lua_State* L)
 		.addCast<InternalSend> ("to_internalsend")
 		.addCast<PolarityProcessor> ("to_polarityprocessor")
 		.addCast<DelayLine> ("to_delayline")
-#if 0 // those objects are not yet bound
-		.addCast<CapturingProcessor> ("to_capturingprocessor")
-#endif
 		.addCast<PeakMeter> ("to_meter")
 		.addFunction ("display_name", &Processor::display_name)
 		.addFunction ("display_to_user", &Processor::display_to_user)
@@ -2448,13 +2423,6 @@ LuaBindings::common (lua_State* L)
 
 		.beginConstStdCPtrList <Evoral::ControlEvent> ("EventList")
 		.endClass ()
-
-#if 0  // depends on Evoal:: Note, Beats see note_fixer.h
-	// typedef Evoral::Note<Temporal::Beats> Note
-	// std::set< std::weak_ptr<Note> >
-		.beginStdSet <std::weak_ptr<Note> > ("WeakNoteSet")
-		.endClass ()
-#endif
 
 	// std::list<std::weak_ptr<Source> >
 		.beginConstStdList <std::weak_ptr<Source> > ("WeakSourceList")

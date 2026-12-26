@@ -12,7 +12,7 @@ Las causas marcadas «por el código» se dedujeron leyéndolo; falta confirmarl
 
 ## Estado (25-12-2026)
 Las tablas de abajo describen el problema de partida; el trabajo está hecho salvo:
-- **3.4 y 3.5, descartados:** en `31-grabando.png` Logic 13 deja el LCD normal al grabar.
+- **3.4 y 3.5, descartados:** en `31-grabando.png` Logic 13 deja el LCD normal al grabar. En Logic 11 el fondo sí se tiñe algo de rojo (`videos-logic11.md`).
 - **5.5:** ya lo cubre la etiqueta de ayuda.
 - **7.5:** probado, va fluido y se queda.
 
@@ -128,3 +128,16 @@ Hoy los menús siguen a Logic 13 de Mac: abren de golpe y cierran con un fundido
 
 ## Falta ver en Logic
 La lista está al final de `logic-ipad.md`. Ninguna bloquea las fases 1 a 3.
+
+## Siguiente etapa: workflow del video de SEIDS (barra superior escrita, sin compilar)
+
+Pedida el 25-12-2026. La barra superior reducida, los menús ocultos (`Alt+M`) y el título del proyecto están en el código, **sin compilar ni probar**. Los 19 trucos siguen pendientes, con su estado y orden propuesto: `video-workflow-seids.md`.
+El punto 3.5 (LCD amarillo con Solo) deja de estar descartado: ese video lo muestra en Logic de Mac.
+
+## Pantalla de carga (escrita, sin compilar)
+
+Documentada el 25-12-2026 a partir de Logic 11.0.1: tarjeta de inicio, ventanita de progreso, medidas y qué cambiar en `splash.cc`. Está en `pantalla-de-carga.md`.
+
+## Videos de Logic 11 (26-12-2026)
+
+Analizados en `videos-logic11.md`. Ideas para el código en su apartado 14; lo que falta por ver, en el 15.

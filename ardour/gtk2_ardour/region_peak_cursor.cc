@@ -17,7 +17,6 @@
  */
 
 #include "canvas/arrow.h"
-#include "canvas/tracking_text.h"
 
 #include "ardour/audioregion.h"
 #include "ardour/dB.h"
@@ -49,12 +48,6 @@ RegionPeakCursor::RegionPeakCursor (ArdourCanvas::Item* parent)
 
 RegionPeakCursor::~RegionPeakCursor ()
 {
-#if 0
-	_canvas_text->unparent ();
-	delete _canvas_text;
-	_canvas_line->unparent ();
-	delete _canvas_line;
-#endif
 }
 
 void

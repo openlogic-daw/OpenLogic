@@ -70,7 +70,6 @@
 #include "gtkmm2ext/keyboard.h"
 #include "gtkmm2ext/utils.h"
 #include "gtkmm2ext/window_title.h"
-#include "gtkmm2ext/cell_renderer_pixbuf_toggle.h"
 
 #include "ardour/analysis_graph.h"
 #include "ardour/audio_track.h"
@@ -216,9 +215,6 @@ static const gchar *_timefx_opt_strings[] = {
 	N_("Unpitched solo percussion"),
 	N_("Resample without preserving pitch"),
 	N_("Any"), // StaffPad
-#ifdef HAVE_SOUNDTOUCH
-	N_("Vocal"),
-#endif
 	0
 };
 
@@ -1385,7 +1381,8 @@ Editor::set_session (Session *t)
 		(static_cast<TimeAxisView*>(*i))->set_samples_per_pixel (samples_per_pixel);
 	}
 
-	super_rapid_screen_update_connection = Timers::super_rapid_connect (
+	/* OpenLogic: once per frame of the monitor, the playhead moves without steps */
+	super_rapid_screen_update_connection = Timers::smooth_connect (
 		sigc::mem_fun (*this, &Editor::super_rapid_screen_update)
 		);
 
@@ -1542,11 +1539,6 @@ Editor::add_section_context_items (Gtk::Menu_Helpers::MenuList& items)
 	}
 	items.push_back (MenuElem (_("Delete Range Section"), sigc::bind (sigc::mem_fun (*this, &Editor::cut_copy_section), DeleteSection)));
 
-#if 0
-	items.push_back (SeparatorElem());
-	items.push_back (MenuElem (_("Delete all markers in Section"), sigc::bind (sigc::mem_fun (*this, &Editor::cut_copy_section), DeleteSection)));
-#endif
-
 	timepos_t start, end;
 	Location* l;
 	if (get_selection_extents (start, end) && NULL != (l = _session->locations ()->mark_at (start))) {
@@ -1660,6 +1652,10 @@ Editor::popup_track_context_menu (int button, int32_t time, ItemType item_type, 
 	in_track_context_menu = true;
 	if (menu == &track_region_context_menu) {
 		Logic::Menus::region (*this, menu);
+		return;
+	}
+	if (menu == &track_context_menu) {
+		Logic::Menus::empty (*this, menu);
 		return;
 	}
 	menu->popup (button, time);
@@ -2107,15 +2103,6 @@ Editor::add_bus_context_items (Menu_Helpers::MenuList& edit_items)
 	edit_items.push_back (MenuElem (_("Select"), *select_menu));
 
 	/* Cut-n-Paste */
-#if 0 // unused, why?
-	Menu *cutnpaste_menu = manage (new Menu);
-	MenuList& cutnpaste_items = cutnpaste_menu->items();
-	cutnpaste_menu->set_name ("ArdourContextMenu");
-
-	cutnpaste_items.push_back (MenuElem (_("Cut"), sigc::mem_fun(*this, &Editor::cut)));
-	cutnpaste_items.push_back (MenuElem (_("Copy"), sigc::mem_fun(*this, &Editor::copy)));
-	cutnpaste_items.push_back (MenuElem (_("Paste"), sigc::bind (sigc::mem_fun(*this, &Editor::paste), 1.0f, true)));
-#endif
 
 	Menu *nudge_menu = manage (new Menu());
 	MenuList& nudge_items = nudge_menu->items();
@@ -3976,8 +3963,8 @@ Editor::visual_changer (const VisualChange& vc)
 	}
 
 	if (vc.pending & VisualChange::TimeOrigin) {
-		double new_time_origin = sample_to_pixel_unrounded (vc.time_origin);
-		set_horizontal_position (new_time_origin);
+		/* whole pixels: everything on the canvas moves by the same */
+		set_horizontal_position (rint (sample_to_pixel_unrounded (vc.time_origin)));
 	}
 
 	if (vc.pending & VisualChange::YOrigin) {
@@ -3991,14 +3978,7 @@ Editor::visual_changer (const VisualChange& vc)
 	 */
 	if (vc.pending & VisualChange::ZoomLevel) {
 		on_samples_per_pixel_changed ();
-
-		compute_fixed_ruler_scale ();
-
-		compute_bbt_ruler_scale (vc.time_origin, pending_visual_change.time_origin + current_page_samples());
-		update_tempo_based_rulers ();
-	}
-
-	if (!(vc.pending & VisualChange::ZoomLevel)) {
+	} else {
 		/* If the canvas is not being zoomed then the canvas items will not change
 		 * and cause Item::prepare_for_render to be called so do it here manually.
 		 * Not ideal, but I can't think of a better solution atm.
@@ -5027,16 +5007,6 @@ Editor::show_track_in_display (TimeAxisView* tv, bool move_into_view)
 	StripableTimeAxisView* stv = dynamic_cast<StripableTimeAxisView*> (tv);
 	if (stv) {
 		stv->stripable()->presentation_info().set_hidden (false);
-#if 0 // TODO see above
-		RouteTimeAxisView* rtv = dynamic_cast<RouteTimeAxisView*> (tv);
-		RouteGroup* rg = rtv->route ()->route_group ();
-		if (rg && rg->is_active () && rg->is_hidden () && !rg->is_select ()) {
-			std::shared_ptr<RouteList> rl (rg->route_list ());
-			for (RouteList::const_iterator i = rl->begin(); i != rl->end(); ++i) {
-				(*i)->presentation_info().set_hidden (false);
-			}
-	}
-#endif
 	}
 	if (move_into_view) {
 		ensure_time_axis_view_is_visible (*tv, false);
@@ -5330,10 +5300,13 @@ Editor::super_rapid_screen_update ()
 		return;
 	}
 
+	const int64_t now = g_get_monotonic_time ();
+	const bool    slow = _slow_update ();
+
 	/* METERING / MIXER STRIPS */
 
 	/* update track meters, if required */
-	if (!UIConfiguration::instance().get_no_strobe() && contents().get_mapped() && meters_running) {
+	if (slow && !UIConfiguration::instance().get_no_strobe() && contents().get_mapped() && meters_running) {
 		RouteTimeAxisView* rtv;
 		for (TrackViewList::iterator i = track_views.begin(); i != track_views.end(); ++i) {
 			if ((rtv = dynamic_cast<RouteTimeAxisView*>(*i)) != 0) {
@@ -5343,13 +5316,12 @@ Editor::super_rapid_screen_update ()
 	}
 
 	/* and any current mixer strip */
-	if (!UIConfiguration::instance().get_no_strobe() && current_mixer_strip) {
+	if (slow && !UIConfiguration::instance().get_no_strobe() && current_mixer_strip) {
 		current_mixer_strip->fast_update ();
 	}
 
 	bool latent_locate = false;
 	samplepos_t sample = _session->audible_sample (&latent_locate);
-	const int64_t now = g_get_monotonic_time ();
 	double err = 0;
 
 	if (_session->exporting ()) {
@@ -5370,58 +5342,26 @@ Editor::super_rapid_screen_update ()
 		samplepos_t guess = _playhead_cursor->current_sample () + rint (ds);
 		err = sample - guess;
 
-		guess += err * .12 + _err_screen_engine; // time-constant based on 25fps (super_rapid_screen_update)
-		_err_screen_engine += .0144 * (err - _err_screen_engine); // tc^2
-
-#if 0 // DEBUG
-		printf ("eng: %ld  gui:%ld (%+6.1f)  diff: %6.1f (err: %7.2f)\n",
-				sample, guess, ds,
-				err, _err_screen_engine);
-#endif
+		/* the time-constants are those of 25fps */
+		const double steps = (now - _last_update_time) / 40000.;
+		guess += err * (1 - pow (.88, steps)) + _err_screen_engine * steps;
+		_err_screen_engine += (1 - pow (1 - .0144, steps)) * (err - _err_screen_engine); // tc^2
 
 		sample = guess;
 	} else {
 		_err_screen_engine = 0;
 	}
 
-	if (err > 8192 || latent_locate) {
-		// in case of xruns or freewheeling
+	if (fabs (err) > 8192 || latent_locate) {
+		// in case of xruns, freewheeling, or a jump back
 		_last_update_time = 0;
 		sample = _session->audible_sample ();
 	} else {
 		_last_update_time = now;
 	}
 
-	/* snapped cursor stuff (the snapped_cursor shows where an operation is going to occur) */
-	bool ignored;
-	MusicSample where (sample, 0);
-	if (true /* OpenLogic: a line only while something is dragged that needs it */) {
-		if (!_drags->active () && !_logic_drop_guide) {
-			_snapped_cursor->hide ();
-		}
-	} else if (_edit_point == EditAtPlayhead && !_dragging_playhead) {
-		/* EditAtPlayhead does not snap */
-	} else if (_edit_point == EditAtSelectedMarker) {
-		/* NOTE: I don't think EditAtSelectedMarker should snap. They are what they are.
-		 * however, the current editing code -does- snap so I'll draw it that way for now.
-		 */
-		if (!selection->markers.empty()) {
-			timepos_t ms (selection->markers.front()->position());
-			snap_to (ms); // should use snap_to_with_modifier?
-			_snapped_cursor->set_position (ms.samples());
-			if (UIConfiguration::instance().get_show_snapped_cursor()) {
-				_snapped_cursor->show ();
-			}
-		}
-	} else if (_edit_point == EditAtMouse && mouse_sample (where.sample, ignored)) {
-		/* cursor is in the editing canvas. show it. */
-		if (!_drags->active()) {
-			if (UIConfiguration::instance().get_show_snapped_cursor()) {
-				_snapped_cursor->show ();
-			}
-		}
-	} else {
-		/* mouse is out of the editing canvas, or edit-point isn't mouse. Hide the snapped_cursor */
+	/* OpenLogic: this line is only for what is dragged */
+	if (!_drags->active () && !_logic_drop_guide) {
 		_snapped_cursor->hide ();
 	}
 
@@ -5452,7 +5392,9 @@ Editor::super_rapid_screen_update ()
 		_playhead_cursor->set_position (sample);
 	}
 
-	update_section_box ();
+	if (slow) {
+		update_section_box ();
+	}
 
 	if (_session->requested_return_sample() >= 0) {
 		_last_update_time = 0;
@@ -5473,17 +5415,11 @@ Editor::super_rapid_screen_update ()
 	if (!stationary_playhead()) {
 		reset_x_origin_to_follow_playhead ();
 	} else {
-		samplepos_t const sample = _playhead_cursor->current_sample ();
-		/* OpenLogic: the playhead stays at a third of the page */
-		double target = ((double)sample - (double)current_page_samples() / 3.0);
-		if (target <= 0.0) {
-			target = 0.0;
-		}
-		/* compare to EditorCursor::set_position() */
-		double const old_pos = sample_to_pixel_unrounded (_leftmost_sample);
-		double const new_pos = sample_to_pixel_unrounded (target);
-		if (rint (new_pos) != rint (old_pos)) {
-			reset_x_origin (pixel_to_sample (new_pos));
+		/* OpenLogic: the playhead stays at a third of the page. In whole
+		 * pixels, as EditorCursor::set_position(), or it would tremble */
+		double const x = std::max (0., sample_to_pixel (_playhead_cursor->current_sample ()) - floor (_visible_canvas_width / 3));
+		if (x != rint (horizontal_position ())) {
+			reset_x_origin (pixel_to_sample (x));
 		}
 	}
 }
@@ -5938,21 +5874,5 @@ Editor::toggle_main ()
 	/* this code requires removing the alignment that holds
 	 * content_att_bottom in order to function
 	 */
-#if 0
-	Gtk::Box* parent = dynamic_cast<Gtk::Box*> (content_att_bottom.get_parent());
-
-	if (content_main.is_visible()) {
-		content_main_vbox.remove (content_main);
-		if (parent) {
-			parent->set_child_packing (content_att_bottom, true, true, 0);
-		}
-	} else {
-		content_main_vbox.pack_start (content_main, true, true);
-		content_main_vbox.reorder_child (content_main, 1);
-		if (parent) {
-			parent->set_child_packing (content_att_bottom, false, false, 0);
-		}
-	}
-#endif
 }
 

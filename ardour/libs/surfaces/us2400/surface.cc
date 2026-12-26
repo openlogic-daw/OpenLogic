@@ -58,9 +58,7 @@
 
 #include "pbd/i18n.h"
 
-#ifdef PLATFORM_WINDOWS
 #define random() rand()
-#endif
 
 using namespace std;
 using namespace PBD;
@@ -611,10 +609,6 @@ Surface::handle_midi_controller_message (MIDI::Parser &, MIDI::EventTwoBytes* ev
 	/* Unfortunately the device does not appear to respond to the NULL button's LED,
 	 * to indicate that the joystick is active.
 	 */
-#if 0 // this approach doesn't seem to work
-		MidiByteArray joy_active (3, 0xB0, 0x01, 0x01);
-		_port->write (joy_active);
-#endif
 	}
 
 #ifdef MIXBUS  //we can use the joystick for the last 2 mixbus send level & pans

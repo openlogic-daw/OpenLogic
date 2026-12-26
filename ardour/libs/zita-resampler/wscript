@@ -15,10 +15,7 @@ ZRESAMPLER_LIB_VERSION = '1.6.0'
 I18N_PACKAGE = 'libzita-resampler'
 
 zresampler_sources = [
-        'resampler.cc',
         'resampler-table.cc',
-        'cresampler.cc',
-        'vresampler.cc',
         'vmresampler.cc'
 ]
 

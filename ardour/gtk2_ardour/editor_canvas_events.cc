@@ -62,6 +62,7 @@
 #include "midi_time_axis.h"
 #include "editor_regions.h"
 #include "editor_sources.h"
+#include "timers.h"
 #include "ui_config.h"
 #include "verbose_cursor.h"
 
@@ -75,84 +76,74 @@ using namespace ArdourCanvas;
 
 using Gtkmm2ext::Keyboard;
 
+/** The wheel turns by notches, but the view slides to its place: a criterion of
+ * ours, a Mac does it for every program */
+void
+Editor::logic_wheel (double dx, double dy)
+{
+	if (!_wheel_timer.connected ()) {
+		_wheel_at = _wheel_to = Duple (horizontal_position (), vertical_adjustment.get_value ());
+		_wheel_clock.lap ();
+		_wheel_timer = Timers::smooth_connect (sigc::mem_fun (*this, &Editor::logic_wheel_step));
+	}
+	_wheel_to.x = std::max (0., rint (_wheel_to.x + dx));
+	_wheel_to.y = std::max (0., std::min (floor (vertical_adjustment.get_upper () - _visible_canvas_height), rint (_wheel_to.y + dy)));
+}
+
+void
+Editor::logic_wheel_step ()
+{
+	auto where = [this] () { return Duple (horizontal_position (), vertical_adjustment.get_value ()); };
+	const Duple  now  = where ();
+	const double part = 1 - exp (-_wheel_clock.lap () / .04);
+	/* at least a pixel, and only whole ones */
+	auto next = [part] (double a, double b) { return fabs (b - a) <= 1 ? b : a + (b > a ? 1 : -1) * std::max (1., rint (fabs (b - a) * part)); };
+
+	if (!(now == _wheel_at)) {
+		/* something else has moved the view */
+		_wheel_timer.disconnect ();
+		return;
+	}
+	if (now.x != _wheel_to.x) {
+		VisualChange vc;
+		vc.add (VisualChange::TimeOrigin);
+		vc.time_origin = pixel_to_sample (next (now.x, _wheel_to.x));
+		visual_changer (vc);
+	}
+	vertical_adjustment.set_value (next (now.y, _wheel_to.y));
+	_wheel_at = where ();
+	if (_wheel_at == now || _wheel_at == _wheel_to) {
+		_wheel_timer.disconnect ();
+	}
+}
+
 bool
 Editor::track_canvas_scroll (GdkEventScroll* ev)
 {
-	int direction = ev->direction;
+	const bool   sideways = ev->direction == GDK_SCROLL_LEFT || ev->direction == GDK_SCROLL_RIGHT;
+	const bool   forward  = ev->direction == GDK_SCROLL_DOWN || ev->direction == GDK_SCROLL_RIGHT;
+	const double way      = forward ? 1 : -1;
+	auto         held     = [ev] (Keyboard::ModifierMask m) { return Keyboard::modifier_state_equals (ev->state, m); };
 
-	/* this event arrives without transformation by the canvas, so we have
-	 * to transform the coordinates to be able to look things up.
-	 */
-
-	Duple event_coords = _track_canvas->window_to_canvas (Duple (ev->x, ev->y));
-
-	switch (direction) {
-	case GDK_SCROLL_UP:
-		if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollZoomHorizontalModifier) || Keyboard::modifier_state_equals (ev->state, Keyboard::SecondaryModifier|Keyboard::TertiaryModifier)) {
-			temporal_zoom_step_mouse_focus (false);
-			return true;
-		} else if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollHorizontalModifier)) {
-			scroll_left_step ();
-			return true;
-		} else if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollZoomVerticalModifier)) {
+	if (!sideways && (held (Keyboard::ScrollZoomHorizontalModifier) || held (Keyboard::SecondaryModifier|Keyboard::TertiaryModifier))) {
+		temporal_zoom_step_mouse_focus (forward);
+	} else if (!sideways && held (Keyboard::ScrollZoomVerticalModifier)) {
+		if (!current_stepping_trackview) {
+			/* this event arrives without transformation by the canvas */
+			current_stepping_trackview = trackview_by_y_position (_track_canvas->window_to_canvas (Duple (ev->x, ev->y)).y, false).first;
 			if (!current_stepping_trackview) {
-				step_timeout = Glib::signal_timeout().connect (sigc::mem_fun(*this, &Editor::track_height_step_timeout), 500);
-				std::pair<TimeAxisView*, int> const p = trackview_by_y_position (event_coords.y, false);
-				current_stepping_trackview = p.first;
-				if (!current_stepping_trackview) {
-					return false;
-				}
+				return false;
 			}
-			last_track_height_step_timestamp = get_microseconds();
-			current_stepping_trackview->step_height (false);
-			return true;
-		} else {
-			scroll_up_one_track ();
-			return true;
+			step_timeout = Glib::signal_timeout().connect (sigc::mem_fun(*this, &Editor::track_height_step_timeout), 500);
 		}
-		break;
-
-	case GDK_SCROLL_DOWN:
-		if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollZoomHorizontalModifier) || Keyboard::modifier_state_equals (ev->state, Keyboard::SecondaryModifier|Keyboard::TertiaryModifier)) {
-			temporal_zoom_step_mouse_focus (true);
-			return true;
-		} else if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollHorizontalModifier)) {
-			scroll_right_step ();
-			return true;
-		} else if (Keyboard::modifier_state_equals (ev->state, Keyboard::ScrollZoomVerticalModifier)) {
-			if (!current_stepping_trackview) {
-				step_timeout = Glib::signal_timeout().connect (sigc::mem_fun(*this, &Editor::track_height_step_timeout), 500);
-				std::pair<TimeAxisView*, int> const p = trackview_by_y_position (event_coords.y, false);
-				current_stepping_trackview = p.first;
-				if (!current_stepping_trackview) {
-					return false;
-				}
-			}
-			last_track_height_step_timestamp = get_microseconds();
-			current_stepping_trackview->step_height (true);
-			return true;
-		} else {
-			scroll_down_one_track ();
-			return true;
-		}
-		break;
-
-	case GDK_SCROLL_LEFT:
-		scroll_left_step ();
-		return true;
-		break;
-
-	case GDK_SCROLL_RIGHT:
-		scroll_right_step ();
-		return true;
-		break;
-
-	default:
-		/* what? */
-		break;
+		last_track_height_step_timestamp = get_microseconds();
+		current_stepping_trackview->step_height (forward);
+	} else if (sideways || held (Keyboard::ScrollHorizontalModifier)) {
+		logic_wheel (way * _visible_canvas_width / 8, 0);
+	} else {
+		logic_wheel (0, way * Logic::px (60));
 	}
-
-	return false;
+	return true;
 }
 
 bool
@@ -1152,10 +1143,6 @@ Editor::section_rect_event (GdkEvent* ev, Location* loc, ArdourCanvas::Rectangle
 
 				items.push_back (MenuElem (_("New Arrangement Marker"), sigc::bind (sigc::mem_fun(*this, &Editor::add_location_mark_with_flag), where, Location::Flags(Location::IsMark | Location::IsSection), 0)));
 				items.push_back (MenuElem (_("Select Arrangement Section"), sigc::bind (sigc::mem_fun(*_sections, &EditorSections::select), l)));
-#if 0
-				items.push_back (SeparatorElem());
-				add_section_context_items (items);   //TODO: section_context_items needs to be modified to operate on the marker you clicked on, not the range selection (which might not exist)
-#endif
 
 				section_box_menu.popup (ev->button.button, ev->button.time);
 				return true;

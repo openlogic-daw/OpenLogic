@@ -71,10 +71,6 @@ using namespace PBD;
 using namespace ARDOUR;
 using namespace ARDOUR_UI_UTILS;
 
-#ifdef __APPLE__
-extern void set_default_cocoa_invalidation (); // cocoacarbon.mm
-#endif
-
 NewUserWizard::NewUserWizard ()
 	: _splash_pushed (false)
 	, config_modified (false)
@@ -123,12 +119,6 @@ NewUserWizard::required ()
 	if (Glib::file_test (ARDOUR::been_here_before_path (), Glib::FILE_TEST_EXISTS)) {
 		return false;
 	}
-#ifdef __APPLE__
-	/* since we cannot use std::optional<bool> as UI_CONFIG_VARIABLE
-	 * this is likely the best place for a special case..
-	 */
-	set_default_cocoa_invalidation ();
-#endif
 
 	return true;
 }
@@ -154,7 +144,6 @@ using the program.</span> \
 	vbox->set_border_width (24);
 	vbox->pack_start (*foomatic, true, true, 12);
 
-#ifndef __APPLE__
 	Label* barmatic = manage (new Label);
 	barmatic->set_markup (_("<span size=\"larger\">GUI and Font scaling:</span>"));
 
@@ -196,7 +185,6 @@ using the program.</span> \
 	rescale_ui ();
 
 	ui_font_scale.signal_changed ().connect (sigc::mem_fun (*this, &NewUserWizard::rescale_ui));
-#endif
 
 	foomatic->show ();
 	vbox->show ();

@@ -868,11 +868,6 @@ bool
 LoudnessDialog::graph_expose_event (GdkEventExpose* ev)
 {
 	Cairo::RefPtr<Cairo::Context> cr = _loudness_graph.get_window ()->create_cairo_context ();
-#if 0
-	Gtk::Allocation a = _loudness_graph.get_allocation ();
-	double const width = a.get_width ();
-	double const height = a.get_height ();
-#endif
 
 	cr->rectangle (ev->area.x, ev->area.y, ev->area.width, ev->area.height);
 	cr->clip ();

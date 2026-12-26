@@ -1913,44 +1913,12 @@ FaderPort8::select_strip (std::weak_ptr<Stripable> ws)
 	if (!s) {
 		return;
 	}
-#if 1 /* single exclusive selection by default, toggle via shift */
-
-# if 0 /* selecting a selected strip -> move fader to unity */
-	if (s == first_selected_stripable () && !shift_mod ()) {
-		if (_ctrls.fader_mode () == ModeTrack) {
-			std::shared_ptr<AutomationControl> ac = s->gain_control ();
-			ac->start_touch (timepos_t (ac->session().transport_sample()));
-			ac->set_value (ac->normal (), PBD::Controllable::UseGroup);
-		}
-		return;
-	}
-# endif
 
 	if (shift_mod ()) {
 		toggle_stripable_selection (s);
 	} else {
 		set_stripable_selection (s);
 	}
-#else
-	/* tri-state selection: This allows to set the "first selected"
-	 * with a single click without clearing the selection.
-	 * Single de/select via shift.
-	 */
-	if (shift_mod ()) {
-		if (s->is_selected ()) {
-			remove_stripable_from_selection (s);
-		} else {
-			set_stripable_selection (s);
-		}
-		return;
-	}
-	if (s->is_selected () && s != first_selected_stripable ()) {
-		set_first_selected_stripable (s);
-		stripable_selection_changed ();
-	} else {
-		toggle_stripable_selection (s);
-	}
-#endif
 }
 
 /* ****************************************************************************

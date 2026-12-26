@@ -26,17 +26,6 @@
 /* backport from libwebsockets 3.0,
  * allow to compile on GNU/Linux with libwebsockets 2.x
  */
-#ifndef PLATFORM_WINDOWS
-#ifndef LWS_POLLHUP
-#define LWS_POLLHUP (POLLHUP | POLLERR)
-#endif
-#ifndef LWS_POLLIN
-#define LWS_POLLIN (POLLIN)
-#endif
-#ifndef LWS_POLLOUT
-#define LWS_POLLOUT (POLLOUT)
-#endif
-#endif
 
 /* libwebsockets version of LWS_LIBRARY_VERSION_NUMBER also appends
    LWS_LIBRARY_VERSION_PATCH which can contain non-numeric characters
@@ -503,11 +492,7 @@ WebsocketsServer::add_poll_fd (struct lws_pollargs* pa)
 	/* fd can be SOCKET or int depending platform */
 	lws_sockfd_type fd = pa->fd;
 
-#ifdef PLATFORM_WINDOWS
 	RefPtr<IOChannel> g_channel = IOChannel::create_from_win32_socket (fd);
-#else
-	RefPtr<IOChannel> g_channel = IOChannel::create_from_fd (fd);
-#endif
 	RefPtr<IOSource> rg_iosrc (IOSource::create (g_channel, events_to_ioc (pa->events)));
 	rg_iosrc->connect (sigc::bind (sigc::mem_fun (*this, &WebsocketsServer::io_handler), fd));
 	rg_iosrc->attach (main_loop ()->get_context ());

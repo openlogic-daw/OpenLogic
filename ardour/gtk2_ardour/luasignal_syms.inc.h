@@ -18,10 +18,6 @@
  */
 
 // editor
-#if 0
-STATIC(SessionLoad, &)
-STATIC(SessionClose, &)
-#endif
 STATIC(ConfigChanged, &ARDOUR::Config->ParameterChanged)
 
 // engine instance

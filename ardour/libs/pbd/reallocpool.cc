@@ -20,10 +20,6 @@
 #include <string.h>
 #include <cstdio>
 
-#ifndef PLATFORM_WINDOWS
-#include <sys/mman.h>
-#endif
-
 #include "pbd/reallocpool.h"
 
 #ifdef RAP_WITH_SEGMENT_STATS
@@ -82,9 +78,6 @@ ReallocPool::ReallocPool (std::string name, size_t bytes)
 	_pool = (char*) ::malloc (bytes);
 
 	memset (_pool, 0, bytes); // make resident
-#ifndef PLATFORM_WINDOWS
-	mlock (_pool, bytes);
-#endif
 
 	poolsize_t *in = (poolsize_t*) _pool;
 	*in = - (bytes - sizeof (poolsize_t));
@@ -163,19 +156,9 @@ ReallocPool::_realloc (void *ptr, size_t oldsize, size_t newsize) {
 
 	if (newsize < oldsize) {
 		ASSERT (_asize (ptr) >= newsize);
-#if 0 // re-allocate
-		if ((rv = _malloc (newsize))) {
-			memccpy (rv, ptr, newsize);
-		}
-		STATS_if(!rv, _n_oom);
-		_free (ptr);
-#elif 1 // shrink current segment
 		const size_t ns = (newsize + RAP_BLOCKSIZE) & (~RAP_BLOCKSIZE);
 		_shrink (ptr, ns);
 		rv = ptr;
-#else // do nothing
-		rv = ptr;
-#endif
 		STATS_inc(_n_shrink);
 		STATS_hist (_hist_shrink, newsize);
 		STATS_segment;

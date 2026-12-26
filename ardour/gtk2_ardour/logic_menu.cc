@@ -11,8 +11,11 @@
 
 #include <glibmm/miscutils.h>
 
+#include "temporal/tempo.h"
+
 #include "ardour/automation_list.h"
 #include "ardour/location.h"
+#include "ardour/midi_region.h"
 #include "ardour/midi_track.h"
 #include "ardour/playlist.h"
 #include "ardour/quantize.h"
@@ -28,10 +31,12 @@
 #include "logic_bar.h"
 #include "logic_browser.h"
 #include "logic_dialogs.h"
+#include "logic_editors.h"
 #include "logic_menu.h"
 #include "logic_menus.h"
 #include "logic_strip.h"
 #include "logic_tracks.h"
+#include "midi_time_axis.h"
 #include "region_view.h"
 #include "route_time_axis.h"
 #include "selection.h"
@@ -182,13 +187,23 @@ Menus::file (Gtk::Menu& m)
 	action_item (g, "Editor", "bring-into-session", _("Consolidate…"));
 	action_item (g, "Main", "Rename", _("Rename…"));
 	Gtk::Menu& p = submenu (m, _("Project Settings"), s != 0);
-	for (char const* const& l : { N_("General…"), N_("Synchronization…") }) {
-		item (p, _(l), [] () { activate ("Window", "toggle-session-options-editor"); });
+	static struct {
+		char const* name;
+		ProjectPage page;
+	} const pages[] = {
+		{ N_("General…"), GeneralPage }, { N_("Smart Tempo…"), SmartTempoPage }, { N_("Recording…"), RecordingPage }, { N_("Audio…"), AudioPage }, { N_("MIDI…"), MidiPage },
+	};
+	for (auto const& i : pages) {
+		const ProjectPage page = i.page;
+		item (p, _(i.name), [page] () { project_settings (ed (), page); });
 	}
 	item (p, _("Metronome…"), [] () { ed ().logic_metronome_settings (); });
-	for (char const* const& l : { N_("Recording…"), N_("Audio…"), N_("MIDI…"), N_("Assets…") }) {
+	for (char const* const& l : { N_("Synchronization…"), N_("Assets…") }) {
 		item (p, _(l), [] () { activate ("Window", "toggle-session-options-editor"); });
 	}
+	Gtk::Menu& o = submenu (m, _("Settings"));
+	action_item (o, "Common", "menu-show-preferences", _("Settings…"));
+	action_item (o, "Window", "toggle-key-editor", _("Key Commands…"));
 	separator (m);
 	missing (m, _("Page Setup…"));
 	missing (m, _("Print…"));
@@ -209,6 +224,14 @@ Menus::file (Gtk::Menu& m)
 	action_item (b, "Main", "ExportAudio", _("Project or Section…"));
 }
 
+static void
+join_items (Gtk::Menu& m, bool several)
+{
+	Gtk::Menu& j = submenu (m, _("Join"), several);
+	action_item (j, "Editor", "logic-join", _("Regions Per Track"));
+	action_item (j, "Editor", "logic-join-tracks", _("Regions Across Tracks"));
+}
+
 void
 Menus::edit (Gtk::Menu& m)
 {
@@ -227,6 +250,11 @@ Menus::edit (Gtk::Menu& m)
 	only (!sel.empty ());
 	separator (m);
 	action_item (m, "Editor", "select-all-objects", _("Select All"));
+	Gtk::Menu& t = submenu (m, _("Select"));
+	action_item (t, "Editor", "logic-invert", _("Invert Selection"));
+	action_item (t, "Editor", "logic-select-muted", _("Muted Regions"));
+	action_item (t, "Editor", "logic-same-position", _("Equal Subpositions"));
+	t.items ().back ().set_sensitive (region);
 	separator (m);
 	action_item (m, "Editor", "duplicate", _("Repeat Once"));
 	only (region);
@@ -235,8 +263,11 @@ Menus::edit (Gtk::Menu& m)
 	Gtk::Menu& s = submenu (m, _("Split"));
 	action_item (s, "Editor", "split-region", _("Regions at Playhead"));
 	action_item (s, "Editor", "separate-from-loop", _("Regions at Locators"));
-	action_item (m, "Editor", "editor-consolidate", _("Join Regions"));
-	only (sel.regions.size () > 1);
+	join_items (m, sel.regions.size () > 1);
+	Gtk::Menu& c = submenu (m, _("Cut/Insert Time"), ed ().transport_loop_location () != 0);
+	action_item (c, "Editor", "logic-repeat-section", _("Repeat Section Between Locators"));
+	action_item (c, "Editor", "logic-cut-section", _("Cut Section Between Locators"));
+	action_item (c, "Editor", "logic-insert-silence", _("Insert Silence Between Locators"));
 	Gtk::Menu& v = submenu (m, _("Move"));
 	action_item (v, "Region", "align-regions-start", _("To Playhead"));
 	action_item (v, "Region", "naturalize-region", _("To Recorded Position"));
@@ -314,6 +345,7 @@ Menus::record (Gtk::Menu& m)
 {
 	Session* s = ed ().session ();
 	action_item (m, "Transport", "record-roll", _("Record"));
+	action_item (m, "Editor", "logic-capture", _("Capture as Recording"));
 	separator (m);
 	check_item (m, _("Replace"), s && s->config.get_record_mode () == RecNonLayered, [] () {
 		if (Session* s = ed ().session ()) {
@@ -331,7 +363,7 @@ Menus::record (Gtk::Menu& m)
 	check_item (m, _("Metronome Click"), Config->get_clicking (), [] () { activate ("Transport", "ToggleClick"); });
 	separator (m);
 	item (m, _("Metronome Settings…"), [] () { ed ().logic_metronome_settings (); });
-	item (m, _("Recording Settings…"), [] () { activate ("Window", "toggle-session-options-editor"); }, s != 0);
+	item (m, _("Recording Settings…"), [] () { project_settings (ed (), RecordingPage); }, s != 0);
 }
 
 /** all the automation of these tracks is removed */
@@ -356,6 +388,7 @@ clear_automation (std::vector<std::shared_ptr<Route>> const& l)
 		all (*r);
 		clear (r->gain_control ());
 		clear (r->pan_azimuth_control ());
+		clear (r->pan_width_control ());
 		clear (r->mute_control ());
 		r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
 			if (std::shared_ptr<Processor> p = w.lock ()) {
@@ -618,6 +651,18 @@ context (Gtk::Menu* more)
 	return fresh (_context);
 }
 
+/** the original menu goes below "More" */
+static void
+show (Gtk::Menu& m, Gtk::Menu* more)
+{
+	if (more) {
+		separator (m);
+		m.items ().push_back (MenuElem (_("More"), *more));
+		g_object_set_data (G_OBJECT (m.items ().back ().gobj ()), "logic-more", more);
+	}
+	m.popup (3, gtk_get_current_event_time ());
+}
+
 void
 Menus::track (Editor& e, RouteTimeAxisView& v, Gtk::Menu* more)
 {
@@ -695,12 +740,7 @@ Menus::track (Editor& e, RouteTimeAxisView& v, Gtk::Menu* more)
 	part (_("Show Track Icons"), &HeaderConfig::icons);
 	part (_("Show Track Numbers"), &HeaderConfig::numbers);
 	action_item (*m, "Editor", "logic-configure-header", _("Configure Track Header…"));
-	if (more) {
-		separator (*m);
-		m->items ().push_back (MenuElem (_("More"), *more));
-		g_object_set_data (G_OBJECT (m->items ().back ().gobj ()), "logic-more", more);
-	}
-	m->popup (3, gtk_get_current_event_time ());
+	show (*m, more);
 }
 
 /** move the notes of the selected regions to the grid */
@@ -717,10 +757,11 @@ Menus::region (Editor& e, Gtk::Menu* more)
 {
 	Gtk::Menu*       m  = context (more);
 	RegionSelection& rs = e.get_selection ().regions;
-	bool             muted = !rs.empty (), midi = false;
+	bool             muted = !rs.empty (), midi = false, audio = false;
 	for (auto const& v : rs) {
 		muted = muted && v->region ()->muted ();
 		midi  = midi || v->region ()->data_type () == DataType::MIDI;
+		audio = audio || v->region ()->data_type () == DataType::AUDIO;
 	}
 	action_item (*m, "Editing", "editor-cut", _("Cut"));
 	action_item (*m, "Editing", "editor-copy", _("Copy"));
@@ -733,8 +774,12 @@ Menus::region (Editor& e, Gtk::Menu* more)
 	Gtk::Menu& s = submenu (*m, _("Split"));
 	action_item (s, "Editor", "split-region", _("Regions at Playhead"));
 	action_item (s, "Editor", "separate-from-loop", _("Regions at Locators"));
-	action_item (*m, "Editor", "editor-consolidate", _("Join Regions"));
-	m->items ().back ().set_sensitive (rs.size () > 1);
+	join_items (*m, rs.size () > 1);
+	if (audio) {
+		action_item (*m, "Editor", "logic-remove-silence", _("Remove Silence from Audio Region…"));
+		action_item (*m, "Editor", "logic-audio-to-midi", _("Create MIDI Track from Audio Region"));
+		action_item (*m, "Editor", "logic-to-sampler", _("Convert to New Sampler Track"));
+	}
 	Gtk::Menu& q = submenu (*m, _("Quantize"), midi);
 	static struct {
 		char const* name;
@@ -753,12 +798,37 @@ Menus::region (Editor& e, Gtk::Menu* more)
 	action_item (*m, "Common", "logic-toggle-editors", _("Open Editor"));
 	separator (*m);
 	action_item (*m, "Region", "bounce-regions-processed", _("Bounce in Place…"));
-	if (more) {
-		separator (*m);
-		m->items ().push_back (MenuElem (_("More"), *more));
-		g_object_set_data (G_OBJECT (m->items ().back ().gobj ()), "logic-more", more);
+	show (*m, more);
+}
+
+void
+Menus::empty (Editor& e, Gtk::Menu* more)
+{
+	Gtk::Menu*        m = context (more);
+	MidiTimeAxisView* v = dynamic_cast<MidiTimeAxisView*> (e.clicked_routeview);
+	samplepos_t       at;
+	bool              inside;
+	if (v && e.mouse_sample (at, inside)) {
+		auto create = [&e, v, at] (bool pattern) {
+			/* one bar, the one that was clicked */
+			const Temporal::TempoMap::SharedPtr map (Temporal::TempoMap::use ());
+			const Temporal::BBT_Time            b = map->bbt_at (Temporal::timepos_t (at)).round_down_to_bar ();
+			const Temporal::timepos_t           from (map->quarters_at (Temporal::BBT_Argument (b))), to (map->quarters_at (Temporal::BBT_Argument (b.bars + 1, 1, 0)));
+			if (std::shared_ptr<MidiRegion> r = v->add_region (from, from.distance (to), true)) {
+				StepGrid::set_pattern (r, pattern);
+				std::static_pointer_cast<Region> (r)->set_name (v->route ()->name ());
+				e.logic_select ([r] (std::shared_ptr<Region> x) { return x == r; }, _("select region"));
+			}
+		};
+		item (*m, _("Create Empty MIDI Region"), [create] () { create (false); });
+		item (*m, _("Create Pattern Region"), [create] () { create (true); });
+	} else {
+		action_item (*m, "Common", "addExistingAudioFiles", _("Add Audio File…"));
 	}
-	m->popup (3, gtk_get_current_event_time ());
+	separator (*m);
+	action_item (*m, "Editing", "editor-paste", _("Paste"));
+	action_item (*m, "Editor", "select-all-objects", _("Select All"));
+	show (*m, more);
 }
 
 } // namespace Logic

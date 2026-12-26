@@ -37,10 +37,6 @@
 #include "ardour/plugin.h"
 #include "ardour/plugin_scan_result.h"
 
-#ifdef AUDIOUNIT_SUPPORT
-class CAComponentDescription;
-#endif
-
 namespace PBD {
 	class Searchpath;
 }
@@ -53,15 +49,9 @@ class Plugin;
 struct VST3Info;
 #endif
 
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 struct VST2Info;
 #endif
-
-#ifdef AUDIOUNIT_SUPPORT
-struct AUv2Info;
-struct AUv2DescStr;
-#endif
-
 
 class LIBARDOUR_API PluginManager {
 public:
@@ -332,20 +322,13 @@ private:
 	void add_lrdf_data (PBD::Searchpath const&);
 	void add_lrdf_presets (std::string domain);
 
-#ifdef AUDIOUNIT_SUPPORT
-	void au_refresh (bool cache_only = false);
-	void auv2_plugin (CAComponentDescription const&, AUv2Info const&);
-	int  auv2_discover (AUv2DescStr const&, bool);
-	bool run_auv2_scanner_app (CAComponentDescription const&, AUv2DescStr const&, PSLEPtr) const;
-#endif
-
 	void lv2_plugin (std::string const&, PluginScanLogEntry::PluginScanResult, std::string const&, bool);
 	void lv2_refresh ();
 
 	int windows_vst_discover_from_path (std::string path, bool cache_only = false);
 	int mac_vst_discover_from_path (std::string path, std::set<std::string>&, bool cache_only = false);
 	int lxvst_discover_from_path (std::string path, bool cache_only = false);
-#if (defined WINDOWS_VST_SUPPORT || defined MACVST_SUPPORT || defined LXVST_SUPPORT)
+#ifdef WINDOWS_VST_SUPPORT
 	bool vst2_plugin (std::string const& module_path, ARDOUR::PluginType, VST2Info const&);
 	bool run_vst2_scanner_app (std::string bundle_path, PSLEPtr) const;
 	int vst2_discover (std::string path, ARDOUR::PluginType, bool cache_only = false);

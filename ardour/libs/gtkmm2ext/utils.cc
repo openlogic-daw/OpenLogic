@@ -854,19 +854,6 @@ Gtkmm2ext::pixel_width (const string& str, const Pango::FontDescription& font)
 	int width, height;
 	Gtkmm2ext::get_ink_pixel_size (layout, width, height);
 
-#ifdef __APPLE__
-	// Pango returns incorrect text width on some OS X
-	// So we have to make a correction
-	// To determine the correct indent take the largest symbol for which the width is correct
-	// and make the calculation
-	//
-	// see also libs/canvas/text.cc
-	int cor_width;
-	layout->set_text ("H");
-	layout->get_pixel_size (cor_width, height);
-	width += cor_width * 1.5;
-#endif
-
 	return width;
 }
 
@@ -881,39 +868,6 @@ Gtkmm2ext::pixel_size (const string& str, const Pango::FontDescription& font, in
 
 	Gtkmm2ext::get_ink_pixel_size (layout, width, height);
 }
-
-#if 0
-string
-Gtkmm2ext::fit_to_pixels (const string& str, int pixel_width, Pango::FontDescription& font, int& actual_width, bool with_ellipses)
-{
-	/* DECEMBER 2011: THIS PROTOTYPE OF fit_to_pixels() IS NOT USED
-	   ANYWHERE AND HAS NOT BEEN TESTED.
-	*/
-	Gtk::Label foo;
-	Glib::RefPtr<Pango::Layout> layout = foo.create_pango_layout (str);
-	Glib::RefPtr<const Pango::LayoutLine> line;
-
-	layout->set_font_description (font);
-	layout->set_width (pixel_width * PANGO_SCALE);
-
-	if (with_ellipses) {
-		layout->set_ellipsize (Pango::ELLIPSIZE_END);
-	} else {
-		layout->set_wrap (Pango::WRAP_CHAR);
-	}
-
-	line = layout->get_line (0);
-
-	/* XXX: might need special care to get the ellipsis character, not sure
-	 * how that works
-	 */
-	string s = string (layout->get_text ().substr(line->get_start_index(), line->get_length()));
-
-	cerr << "fit to pixels of " << str << " returns " << s << endl;
-
-	return s;
-}
-#endif
 
 /** Try to fit a string into a given horizontal space by ellipsizing it.
  *  @param cr Cairo context in which the text will be plotted.
@@ -1117,29 +1071,6 @@ Gtkmm2ext::markup_escape_text (std::string const& s)
 void
 Gtkmm2ext::add_volume_shortcuts (Gtk::FileChooser& c)
 {
-#ifdef __APPLE__
-	try {
-		/* This is a first order approach, listing all mounted volumes (incl network).
-		 * One could use `diskutil` or `mount` to query local disks only, or
-		 * something even fancier if deemed appropriate.
-		 */
-		Glib::Dir dir("/Volumes");
-		for (Glib::DirIterator di = dir.begin(); di != dir.end(); di++) {
-			string fullpath = Glib::build_filename ("/Volumes", *di);
-			if (!Glib::file_test (fullpath, Glib::FILE_TEST_IS_DIR)) continue;
-
-			try { /* add_shortcut_folder throws an exception if the folder being added already has a shortcut */
-				c.add_shortcut_folder (fullpath);
-			}
-			catch (Glib::Error& e) {
-				std::cerr << "add_shortcut_folder() threw Glib::Error: " << e.what() << std::endl;
-			}
-		}
-	}
-	catch (Glib::FileError const& e) {
-		std::cerr << "listing /Volumnes failed: " << e.what() << std::endl;
-	}
-#endif
 }
 
 float

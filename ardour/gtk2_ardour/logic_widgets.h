@@ -55,12 +55,17 @@ void fill_rounded (cairo_t*, double x, double y, double w, double h, double r, C
  * @p stroke overrides the width of the lines (in 24ths of the size). */
 void icon (cairo_t*, char const* name, double x, double y, double size, Color fg, Color hole = 0x222222ff, double stroke = 0, double degrees = 0);
 bool have_icon (char const* name);
+/** the icon of the program, in a square of @p size */
+void app_icon (cairo_t*, double x, double y, double size);
 /** The metronome of the control bar. @p fill 0..1 is the light of the beat,
  * @p side goes from 0 (needle at the left) to 1 (right) */
 void metronome (cairo_t*, double x, double y, double size, Color fg, double fill, double side);
 
 /** For ArdourButton::set_icon(); @p name is a static string */
 void button_icon (cairo_t*, int w, int h, uint32_t color, void* name);
+
+/** 16 of side */
+void check_box (cairo_t*, double x, double y, bool on);
 
 enum Align { Left, Center, Right };
 
@@ -77,6 +82,11 @@ double text_width (std::string const&, double size, int weight = 300, unsigned f
 
 /** Rotary knob; @p v is 0..1, @p bi draws the arc from the centre */
 void knob (cairo_t*, double x, double y, double size, double v, bool bi, bool hover, std::string const& label = "");
+/** the same with the arc between two values */
+void dial (cairo_t*, double x, double y, double size, double v, double from, double to, Color, bool hover, std::string const& label = "");
+
+/** The red light that closes a window, centred at x, y */
+void close_light (cairo_t*, double x, double y, bool hover);
 
 /** Position of a fader (0..1) with the law of the mock-up */
 double db_to_pos (double);
@@ -92,6 +102,34 @@ Tones tones (Color track);
 /** Name of the icon that suits a track, by its name and type */
 char const* track_icon (std::string const& name, bool midi, bool bus, bool master);
 
+/** Seconds since it was last asked, at most a tenth. What moves by itself has to
+ * go as fast at 60 frames per second as at 144 */
+class Stopwatch
+{
+public:
+	double lap ();
+private:
+	gint64 _last = 0;
+};
+
+/** true once per period, for what does not need every frame */
+class Every
+{
+public:
+	Every (double seconds) : _period (seconds * 1e6) {}
+	bool operator() ();
+private:
+	gint64 _period, _next = 0;
+};
+
+/** what blinks does it at once everywhere */
+bool blink_on (double period);
+
+/* measured in Logic, docs/videos-logic11.md */
+static constexpr double meter_fall  = 11.8; ///< dB per second
+static constexpr double meter_hold  = .8;   ///< seconds that the mark of the peak stays
+static constexpr double mute_period = 1.49; ///< the M of what is silenced by something else
+
 /** Text of the element below the pointer, for the Quick Help panel */
 extern sigc::signal<void, std::string> HelpChanged;
 void set_help (std::string const&);
@@ -106,6 +144,8 @@ public:
 	void set_background (Color c) { _bg = c; queue_draw (); }
 	double design_width () const;
 	double design_height () const;
+	/** repaints from x to the right edge, or only w */
+	void draw_part (double x, double w = 1e4);
 
 protected:
 	virtual void paint (cairo_t*, double w, double h) = 0;
@@ -134,11 +174,12 @@ private:
 class Bar;
 
 /** What a list gives way when it is pulled beyond its end: less and less, and
- * it comes back by itself, as on the iPad (docs/logic-ipad.md) */
+ * it comes back by itself. @p max is how far it goes; 0, as in the editors of
+ * Logic for the Mac, is not at all */
 class Elastic
 {
 public:
-	Elastic (std::function<void ()> redraw);
+	Elastic (std::function<void ()> redraw, double max = 28);
 	~Elastic ();
 	void   push (double); ///< design pixels, positive: beyond the end
 	double value () const { return _v; }
@@ -147,9 +188,9 @@ public:
 	void   scroll (double& pos, double d, double lo, double hi);
 
 private:
-	bool step ();
+	void step ();
 	std::function<void ()> _redraw;
-	double                 _v, _from;
+	double                 _max, _v, _from;
 	gint64                 _t0;
 	sigc::connection       _timer;
 };

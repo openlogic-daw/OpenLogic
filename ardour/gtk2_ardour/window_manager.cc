@@ -240,7 +240,6 @@ Manager::set_transient_for (Gtk::Window* parent)
 	 * than explicit 1:1 transient-for relationships.
 	 */
 
-#ifndef __APPLE__
 	if (parent) {
 		for (Windows::const_iterator i = _windows.begin(); i != _windows.end(); ++i) {
 			Gtk::Window* win = (*i)->get();
@@ -258,7 +257,6 @@ Manager::set_transient_for (Gtk::Window* parent)
 	}
 
 	current_transient_parent = parent;
-#endif
 }
 
 /*-------------------------*/

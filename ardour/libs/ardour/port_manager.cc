@@ -21,13 +21,6 @@
 #include <algorithm>
 #include <vector>
 
-#ifdef COMPILER_MSVC
-#ifndef WAF_BUILD
-#include <ardourext/misc.h>
-#endif
-#include <io.h> // Microsoft's nearest equivalent to <unistd.h>
-#endif
-
 #include <glibmm/fileutils.h>
 #include <glibmm/miscutils.h>
 
@@ -1104,11 +1097,6 @@ PortManager::update_input_ports (bool clear)
 			if (port_is_mine (*p) || !_backend->get_port_by_name (*p)) {
 				continue;
 			}
-#ifdef HAVE_ALSA
-			if ((*p).find (X_("Midi Through")) != string::npos || (*p).find (X_("Midi-Through")) != string::npos) {
-				continue;
-			}
-#endif
 			if (mip->find (*p) == mip->end ()) {
 				new_midi.push_back (*p);
 			}
@@ -1157,11 +1145,6 @@ PortManager::update_input_ports (bool clear)
 			if (port_is_mine (*p) || !_backend->get_port_by_name (*p)) {
 				continue;
 			}
-#ifdef HAVE_ALSA
-			if ((*p).find (X_("Midi Through")) != string::npos || (*p).find (X_("Midi-Through")) != string::npos) {
-				continue;
-			}
-#endif
 			mpw->insert (make_pair (*p, MIDIInputPort (32)));
 
 			if (Config->get_work_around_jack_no_copy_optimization () && AudioEngine::instance ()->is_jack ()) {
@@ -1520,13 +1503,11 @@ PortManager::port_is_control_only (std::string const& name)
 		X_("PreSonus FP16 Port 1"),
 		X_("PreSonus FP8 Port 1"),
 		X_("PreSonus FP2"),
-#if 1 // FIXME - These are unverified to be hardware ports
 		X_("FaderPort"),
 		X_("US-2400 "),
 		X_("Mackie "),
 		X_("MIDI Control "),
 		X_("Console1 "),
-#endif
 	};
 
 	for (size_t n = 0; n < sizeof (control_only_ports) / sizeof (control_only_ports[0]); ++n) {
@@ -1888,12 +1869,6 @@ PortManager::fill_midi_port_info_locked ()
 			flags = MidiPortFlags (MidiPortSelection | MidiPortMusic);
 		}
 
-#ifdef HAVE_ALSA
-		if ((*p).find (X_("Midi Through")) != string::npos || (*p).find (X_("Midi-Through")) != string::npos) {
-			flags = MidiPortFlags (flags | MidiPortVirtual);
-		}
-#endif
-
 		if (flags != MidiPortFlags (0)) {
 			_port_info[pid].properties = flags;
 		}
@@ -1917,12 +1892,6 @@ PortManager::fill_midi_port_info_locked ()
 		if (port_is_control_only (pn.empty () ? *p : pn)) {
 			flags = MidiPortControl;
 		}
-
-#ifdef HAVE_ALSA
-		if ((*p).find (X_("Midi Through")) != string::npos || (*p).find (X_("Midi-Through")) != string::npos) {
-			flags = MidiPortFlags (flags | MidiPortVirtual);
-		}
-#endif
 
 		if (flags != MidiPortFlags (0)) {
 			_port_info[pid].properties = flags;

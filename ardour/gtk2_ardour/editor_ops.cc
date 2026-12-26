@@ -2461,7 +2461,6 @@ Editor::cut_copy_section (ARDOUR::SectionOperation const op)
 	if (!get_selection_extents (start, end) || !_session) {
 		return;
 	}
-#if 1
 	TempoMap::SharedPtr tmap (TempoMap::use());
 	if ((tmap->tempos ().size () > 1 || tmap->meters ().size () > 1 || tmap->bartimes ().size () > 1) && UIConfiguration::instance().get_ask_cut_copy_section_tempo_map ()) {
 		ArdourMessageDialog msg (_("Cut/Copy Section does not yet correctly include tempo/meter changes\nDo you still want to proceed?"), false, MESSAGE_QUESTION, BUTTONS_YES_NO, true)  ;
@@ -2476,7 +2475,6 @@ Editor::cut_copy_section (ARDOUR::SectionOperation const op)
 			UIConfiguration::instance().set_ask_cut_copy_section_tempo_map (false);
 		}
 	}
-#endif
 	timepos_t to = Profile->get_mixbus () ? timepos_t (_session->audible_sample ()) : get_preferred_edit_position ();
 
 	_session->cut_copy_section (start, end, to, op);
@@ -2595,7 +2593,7 @@ Editor::play_selection ()
 	list<TimelineRange> lar;
 	lar.push_back (ar);
 
-	_session->request_play_range (&lar, true);
+	_session->request_play_range (&lar, true, !selection->time.empty ());
 }
 
 
@@ -9374,27 +9372,6 @@ Editor::do_ripple (std::shared_ptr<Playlist> target_playlist, timepos_t const & 
 timepos_t
 Editor::effective_ripple_mark_start (std::shared_ptr<Playlist> target_playlist, timepos_t pos)
 {
-#if 0  /* I do not agree with this behavior - at the very least it ignores regions on *other* tracks and the markers that might be associated with them -Ben */
-	/* in the target playlist, find the region before the target
-	 * (implicitly given by @p pos. Allow all markers that occur between
-	 * the end of the region and @p pos to move too. This is
-	 * desired/expected by many (most?) ripple-edit using folk.
-	 */
-
-	std::shared_ptr<RegionList> rl = target_playlist->region_list();
-	timepos_t last_region_end_before_at (pos.time_domain());
-
-	for (RegionList::const_iterator r = rl->begin(); r != rl->end(); ++r) {
-		timepos_t region_end = (*r)->end();
-		if (region_end > last_region_end_before_at && region_end < pos) {
-			last_region_end_before_at = region_end;
-		}
-	}
-
-	if (last_region_end_before_at < pos) {
-		pos = last_region_end_before_at.increment();
-	}
-#endif
 
 	return pos;
 }

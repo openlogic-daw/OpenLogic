@@ -18,19 +18,11 @@
 
 #pragma once
 
-#if defined(COMPILER_MSVC)
-  #define LIBEVORAL_DLL_IMPORT __declspec(dllimport)
-  #define LIBEVORAL_DLL_EXPORT __declspec(dllexport)
-  #define LIBEVORAL_DLL_LOCAL
-  #define LIBEVORAL_TEMPLATE_DLL_IMPORT __declspec(dllimport)
-  #define LIBEVORAL_TEMPLATE_DLL_EXPORT __declspec(dllexport)
-#else
   #define LIBEVORAL_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBEVORAL_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBEVORAL_DLL_LOCAL  __attribute__ ((visibility ("hidden")))
   #define LIBEVORAL_TEMPLATE_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBEVORAL_TEMPLATE_DLL_EXPORT __attribute__ ((visibility ("default")))
-#endif
 
 #ifdef LIBEVORAL_STATIC // libevoral is not a DLL
   #define LIBEVORAL_API

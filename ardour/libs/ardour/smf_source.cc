@@ -497,12 +497,6 @@ SMFSource::_append_event_beats (const WriterLock& lock, const Evoral::Event<Temp
 		return;
 	}
 
-#if 0
-	std::cerr << "SMFSource " << name() << " - append_event_beats ID = " << ev.id() << " time = " << ev.time() << " size " << ev.size() << " data: ";
-	for (size_t i = 0; i < ev.size(); ++i) std::cerr << "0x" << std::hex << (int) ev.buffer()[i];
-	std::cerr << std::dec << std::endl;
-#endif
-
 	Temporal::Beats time = ev.time();
 	if (time < _last_ev_time_beats) {
 		const Temporal::Beats difference = _last_ev_time_beats - time;
@@ -872,11 +866,6 @@ SMFSource::load_model_unlocked (bool force_reload)
 
 	_model->end_write (Evoral::Sequence<Temporal::Beats>::ResolveStuckNotes, _length.beats());
 	_model->set_edited (false);
-
-#if 0
-	cerr << "----SMF-SRC----- " << name() << " - " << _length << " --\n";
-	_model->dump (cerr, _model->begin());
-#endif
 
 	free (buf);
 }

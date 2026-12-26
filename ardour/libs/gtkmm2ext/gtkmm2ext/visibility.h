@@ -19,15 +19,9 @@
 #ifndef __libgtkmm2ext_visibility_h__
 #define __libgtkmm2ext_visibility_h__
 
-#if defined(COMPILER_MSVC)
-  #define LIBGTKMM2EXT_DLL_IMPORT __declspec(dllimport)
-  #define LIBGTKMM2EXT_DLL_EXPORT __declspec(dllexport)
-  #define LIBGTKMM2EXT_DLL_LOCAL
-#else
   #define LIBGTKMM2EXT_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBGTKMM2EXT_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBGTKMM2EXT_DLL_LOCAL  __attribute__ ((visibility ("hidden")))
-#endif
 
 #ifdef LIBGTKMM2EXT_STATIC // libgtkmm2ext is a DLL
   #define LIBGTKMM2EXT_API

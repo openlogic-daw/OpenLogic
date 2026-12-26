@@ -22,10 +22,6 @@
 #include "pbd/control_math.h"
 #include <glibmm.h>
 
-#if defined COMPILER_MSVC && defined WAF_BUILD
-#define NOMINMAX
-#endif
-
 #include "ardour/session.h"
 #include "ardour/track.h"
 #include "ardour/monitor_control.h"

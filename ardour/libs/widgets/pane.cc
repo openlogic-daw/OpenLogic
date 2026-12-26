@@ -566,45 +566,6 @@ Pane::constrain_fract (Dividers::size_type div, float fract)
 		return fract;
 	}
 
-#ifdef __APPLE__
-
-	/* On Quartz, if the pane handle (divider) gets to
-	   be adjacent to the window edge, you can no longer grab it:
-	   any attempt to do so is interpreted by the Quartz window
-	   manager ("Finder") as a resize drag on the window edge.
-	*/
-
-
-	if (horizontal) {
-		if (div == dividers.size() - 1) {
-			if (get_allocation().get_width() * (1.0 - fract) < (divider_width*2)) {
-				/* too close to right edge */
-				return 1.f - (divider_width * 2.f) / (float) get_allocation().get_width();
-			}
-		}
-
-		if (div == 0) {
-			if (get_allocation().get_width() * fract < (divider_width*2)) {
-				/* too close to left edge */
-				return (divider_width * 2.f) / (float)get_allocation().get_width();
-			}
-		}
-	} else {
-		if (div == dividers.size() - 1) {
-			if (get_allocation().get_height() * (1.0 - fract) < (divider_width*2)) {
-				/* too close to bottom */
-				return 1.f - (divider_width * 2.f) / (float) get_allocation().get_height();
-			}
-		}
-
-		if (div == 0) {
-			if (get_allocation().get_height() * fract < (divider_width*2)) {
-				/* too close to top */
-				return (divider_width * 2.f) / (float) get_allocation().get_height();
-			}
-		}
-	}
-#endif
 	return fract;
 }
 

@@ -2,14 +2,18 @@
 
 Manda lo **medido** en los vídeos del 24-12-2026 (`video-logic13.md`). Lo que no se ve en ellos sigue a criterio propio y va marcado.
 
-## Cambio decidido el 25-12-2026 (hecho)
+## Decisión vigente (25-12-2026)
 
-El usuario quiere **menús y rebotes como en el iPad**. Para ellos mandan los tiempos de `logic-ipad.md`, «Animaciones medidas», y no las reglas 1 y 2 ni las filas de menús de la tabla. Todo lo demás sigue igual. Hecho así: el menú abre con un rebote de unos 290 ms y cierra en 110 ms; el panel inferior se desliza en 250 ms.
+El usuario probó los rebotes del iPad y los vio excesivos. **Manda Logic de Mac**, con lo medido en `video-workflow-seids.md`, apartado 4. Los tiempos de `logic-ipad.md` quedan solo como consulta.
+
+Escrito en el código y **sin compilar ni probar**: todo lo de la tabla marcado con (D).
+
+**Corregido el 26-12-2026** con `videos-logic11.md`: `M`, `R`, medidores, avisos y plug-ins. Escrito en el código el mismo día, **sin compilar ni probar**. En la cabecera de pista el medidor baja a la misma velocidad, pero no lleva marca de pico.
 
 ## Reglas
 
 1. **Logic casi no anima.** Lo que cambia la distribución de la ventana lo hace en un fotograma, sin deslizarse.
-2. Solo se funde lo que flota: los menús al cerrar, los diálogos y su velo. Nada crece, rebota ni se desliza.
+2. Solo se funde lo que flota: los menús al cerrar. Lo único que crece es un aviso. Nada se desliza.
 3. Lo que sigue al cursor responde al instante.
 
 ## Tiempos en la aplicación
@@ -18,33 +22,34 @@ El usuario quiere **menús y rebotes como en el iPad**. Para ellos mandan los ti
 |---|---|---|---|
 | Browser, editor, Mixer, pestañas, automatización, pistas nuevas | De golpe | 0 | medido |
 | Menú, abrir | Entero y opaco, sin escala | 0 | medido |
-| Menú, cerrar o elegir | Se funde con el elemento aún iluminado, sin parpadeo | 150 | medido (130–170) |
-| Diálogo y velo, abrir / cerrar | Fundido a la vez, sin escala | 170 / 230 | medido |
+| Menú, cerrar sin elegir | Se funde | 150 | medido |
+| Menú, elegir (D) | La fila se apaga, vuelve y todo se funde a la vez | 70 + 100 + 150 | medido |
+| Marca de la fila (D) | Salta de una a otra, sin deslizarse ni brillo | 0 | medido |
+| Aviso, abrir / cerrar (D) | Crece desde muy pequeño, se pasa un 13–16 % y se asienta / de golpe | 270–330 / 0 | medido |
+| Final de una lista (D) | Editores y Live Loops: tope seco. Listas del Browser: cede 28 px como mucho | ~150 | criterio |
+| Cabezal, LCD y metrónomo (D) | Se actualizan una vez por fotograma de la pantalla (144 en un monitor de 144 Hz); antes, 25 | – | criterio |
 | `F` y zoom | Salto directo | 0 | medido |
 | Arrastrar una región | La copia sigue a la rejilla; líneas y etiqueta, al instante | 0 | captura fija; movimiento a criterio |
-| `M` por solo ajeno | Alterna letra turquesa y vacío, sin fundido | 1100 por ciclo | criterio |
-| `R` grabando | Alterna dos rojos, sin fundido | 1000 por ciclo | criterio |
-| Medidores | Suben al instante; caen un 10 % por fotograma | – | criterio |
-| Ventanas de plug-in | Sin animación | 0 | criterio, por la regla general |
+| `M` por solo ajeno | Alterna letra turquesa y vacío, sin fundido. También si está callada por su pila | 745 + 745 | medido |
+| `R` grabando | **Rojo fijo**, no parpadea | – | medido |
+| Medidores | Suben al instante; caen 11,8 dB por segundo; la marca de pico aguanta 800 ms | – | medido |
+| Ventanas de plug-in | Sin animación | 0 | medido |
 
 La maqueta (`maqueta/`) conserva sus animaciones anteriores, inventadas antes de tener los vídeos. **No sirve como referencia de movimiento.**
 
 ## Vidrio y tipografía
 
-**Vidrio** (menús y avisos; código en `maqueta/menus.js`). Implementación propia de las fórmulas de `assios/liquid-glass.md`, con valores ajustados a capturas de Logic 13:
+**Vidrio** de los menús (`logic_glass.cc`), ajustado a los fotogramas del video D:
 
-| Valor | Menú oscuro | Menú claro (barra superior) |
+| Valor | Menú oscuro | Menú claro |
 |---|---|---|
-| Fondo que deja pasar | 40 % | 36 % |
-| Tinte | gris 83, opacidad 0,60 | gris 206, opacidad 0,64 |
-| Resultado sobre fondo casi negro (22–26) | gris 59–60 | gris 140 |
-| Saturación | 1 (sin avivar) | 1 |
-| Desenfoque | 10 px | 10 px |
+| Fondo que deja pasar | 30 % | 52 % |
+| Se le suma | 22 | 129 |
+| Saturación | 1,4 | 1,5 |
 
-- **Refracción:** ley de Snell con índice 1,5, zona curva de `H × 0,25` (4 a 20 px), desvío máximo de `min(H × 0,8, 60 px) × (0,4 + 0,07)`. El rojo se desvía un 10 % más y el azul un 10 % menos.
-- **Encima:** ruido del 2,5 % y un hilo blanco tenue en el canto, algo más vivo arriba. Línea negra de 1 px por fuera.
-- El tinte se dedujo del color final en las capturas (comprimidas), así que es aproximado. El desenfoque y la refracción están a ojo.
-- «Nítido, como WacOS» conserva la versión intensa: saturación 1,8 y refracción 0,6.
+- Línea interior clara de 1 px. **Sin línea negra por fuera:** era el borde que Windows dibuja y que nosotros pedíamos en negro.
+- El desenfoque se calcula a un cuarto de tamaño, para que el menú abra antes.
+- La maqueta conserva sus valores anteriores; no sirve como referencia.
 
 **Tipografía.** Se usa la SF Pro instalada en Windows; los archivos no se copian al proyecto (la licencia de Apple no cubre programas para Windows).
 

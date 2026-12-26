@@ -133,35 +133,20 @@ ARDOUR_UI::start_video_server (Gtk::Window* float_window, bool popup_msg)
 
 		std::string icsd_exec = video_server_dialog->get_exec_path();
 		std::string icsd_docroot = video_server_dialog->get_docroot();
-#ifndef PLATFORM_WINDOWS
-		if (icsd_docroot.empty()) {
-			icsd_docroot = VideoUtils::video_get_docroot (Config);
-		}
-#endif
 
 		GStatBuf sb;
-#ifdef PLATFORM_WINDOWS
 		if (VideoUtils::harvid_version >= 0x000802 && icsd_docroot.empty()) {
 			/* OK, allow all drive letters */
 		} else
-#endif
 		if (g_lstat (icsd_docroot.c_str(), &sb) != 0 || !S_ISDIR(sb.st_mode)) {
 			warning << _("Specified docroot is not an existing directory.") << endmsg;
 			continue;
 		}
-#ifndef PLATFORM_WINDOWS
-		if ( (g_lstat (icsd_exec.c_str(), &sb) != 0)
-		     || (sb.st_mode & (S_IXUSR|S_IXGRP|S_IXOTH)) == 0 ) {
-			warning << _("Given Video Server is not an executable file.") << endmsg;
-			continue;
-		}
-#else
 		if ( (g_lstat (icsd_exec.c_str(), &sb) != 0)
 		     || (sb.st_mode & (S_IXUSR)) == 0 ) {
 			warning << _("Given Video Server is not an executable file.") << endmsg;
 			continue;
 		}
-#endif
 
 		char **argp;
 		argp=(char**) calloc(9,sizeof(char*));
@@ -176,11 +161,9 @@ ARDOUR_UI::start_video_server (Gtk::Window* float_window, bool popup_msg)
 		argp[8] = 0;
 		stop_video_server();
 
-#ifdef PLATFORM_WINDOWS
 		if (VideoUtils::harvid_version >= 0x000802 && icsd_docroot.empty()) {
 			/* OK, allow all drive letters */
 		} else
-#endif
 		if (icsd_docroot == X_("/") || icsd_docroot == X_("C:\\")) {
 			Config->set_video_advanced_setup(false);
 		} else {

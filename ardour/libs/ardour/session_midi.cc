@@ -223,15 +223,6 @@ Session::mmc_step (MIDI::MachineControl &/*mmc*/, int steps)
 
 	step_speed *= 0.25;
 
-#if 0
-	cerr << "delta = " << diff_secs
-	     << " ct = " << _transport_fsm->transport_speed()
-	     << " steps = " << steps
-	     << " new speed = " << cur_speed
-	     << " speed = " << step_speed
-	     << endl;
-#endif
-
 	request_transport_speed_nonzero (step_speed);
 	_last_mmc_step = now;
 

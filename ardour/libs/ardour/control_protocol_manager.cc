@@ -435,25 +435,7 @@ ControlProtocolManager::discover_control_protocols ()
 {
 	vector<std::string> cp_modules;
 
-#if defined COMPILER_MSVC && !defined WAF_BUILD
-	/**
-	 * Different build targets (Debug / Release etc) use different versions
-	 * of the 'C' runtime (which can't be 'mixed & matched'). Therefore, in
-	 * case the supplied search path contains multiple version(s) of a given
-	 * module, only select the one(s) which match the current build target
-	 */
-#if defined(_DEBUG)
-	Glib::PatternSpec dll_extension_pattern ("*D.dll");
-#elif defined(RDC_BUILD)
-	Glib::PatternSpec dll_extension_pattern ("*RDC.dll");
-#elif defined(_WIN64)
-	Glib::PatternSpec dll_extension_pattern ("*64.dll");
-#else
-	Glib::PatternSpec dll_extension_pattern ("*32.dll");
-#endif
-#else
 	Glib::PatternSpec dll_extension_pattern ("*.dll");
-#endif
 
 	Glib::PatternSpec so_extension_pattern ("*.so");
 	Glib::PatternSpec dylib_extension_pattern ("*.dylib");
@@ -482,15 +464,6 @@ int
 ControlProtocolManager::control_protocol_discover (string path)
 {
 	ControlProtocolDescriptor* descriptor;
-
-#ifdef __APPLE__
-	/* don't load OS X shared objects that are just symlinks to the real thing.
-	 */
-
-	if (path.find (".dylib") && Glib::file_test (path, Glib::FILE_TEST_IS_SYMLINK)) {
-		return 0;
-	}
-#endif
 
 	if ((descriptor = get_descriptor (path)) != 0) {
 		if (descriptor->available && !descriptor->available ()) {

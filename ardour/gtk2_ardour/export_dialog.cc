@@ -371,13 +371,6 @@ ExportDialog::do_export (bool analysis_only)
 				*this,
 				std::bind(&ExportDialog::soundcloud_upload_progress, this, _1, _2, _3)
 				);
-#if 0
-		handler->SoundcloudProgress.connect(
-				*this, invalidator (*this),
-				std::bind(&ExportDialog::soundcloud_upload_progress, this, _1, _2, _3),
-				gui_context()
-				);
-#endif
 
 		_files_to_reimport.clear ();
 		Session::Exported.connect_same_thread (*this, sigc::bind (

@@ -1353,13 +1353,7 @@ Mixer_UI::set_session (Session* sess)
 	surround_action->set_active (nullptr != _session->surround_master());
 	surround_export->set_sensitive (_session->vapor_export_barrier () && nullptr != _session->surround_master ());
 
-#if 0
-	/* skip mapping all session-config vars, we only need one */
-	std::function<void (string)> pc (std::bind (&Mixer_UI::parameter_changed, this, _1));
-	_session->config.map_parameters (pc);
-#else
 	parameter_changed ("show-group-tabs");
-#endif
 
 	initial_track_display ();
 
@@ -1919,27 +1913,6 @@ Mixer_UI::strip_width_changed ()
 {
 	_group_tabs->set_dirty ();
 
-#ifdef __APPLE__
-	TreeModel::Children rows = track_model->children();
-	TreeModel::Children::iterator i;
-	long order;
-
-	for (order = 0, i = rows.begin(); i != rows.end(); ++i, ++order) {
-		AxisView* av = (*i)[stripable_columns.strip];
-		MixerStrip* strip = dynamic_cast<MixerStrip*> (av);
-
-		if (strip == 0) {
-			continue;
-		}
-
-		bool visible = (*i)[stripable_columns.visible];
-
-		if (visible) {
-			strip->queue_draw();
-		}
-	}
-#endif
-
 }
 
 struct PresentationInfoMixerSorter
@@ -2191,9 +2164,6 @@ Mixer_UI::group_display_button_press (GdkEventButton* ev)
 		if (Keyboard::is_edit_event (ev)) {
 			if (group) {
 				// edit_route_group (group);
-#ifdef __APPLE__
-				group_display.queue_draw();
-#endif
 				return true;
 			}
 		}
@@ -2203,9 +2173,6 @@ Mixer_UI::group_display_button_press (GdkEventButton* ev)
 	{
 		bool visible = (*iter)[group_columns.visible];
 		(*iter)[group_columns.visible] = !visible;
-#ifdef __APPLE__
-		group_display.queue_draw();
-#endif
 		return true;
 	}
 
@@ -2239,23 +2206,6 @@ Mixer_UI::route_groups_changed ()
 
 	group_model->clear ();
 	_group_tabs->clear ();
-
-#if 0
-	/* this is currently not used,
-	 * Mixer_UI::group_display_button_press() has a case for it,
-	 * and a commented edit_route_group() but that's n/a since 2011.
-	 *
-	 * This code is left as reminder that
-	 * row[group_columns.group] = 0 has special meaning.
-	 */
-	{
-		TreeModel::Row row;
-		row = *(group_model->append());
-		row[group_columns.visible] = true;
-		row[group_columns.text] = (_("-all-"));
-		row[group_columns.group] = nullptr;
-	}
-#endif
 
 	_session->foreach_route_group (sigc::mem_fun (*this, &Mixer_UI::add_route_group));
 	_group_tabs->set_dirty ();
@@ -3340,17 +3290,8 @@ Mixer_UI::refill_favorite_plugins ()
 #ifdef WINDOWS_VST_SUPPORT
 	refiller (plugs, mgr.windows_vst_plugin_info ());
 #endif
-#ifdef LXVST_SUPPORT
-	refiller (plugs, mgr.lxvst_plugin_info ());
-#endif
-#ifdef MACVST_SUPPORT
-	refiller (plugs, mgr.mac_vst_plugin_info ());
-#endif
 #ifdef VST3_SUPPORT
 	refiller (plugs, mgr.vst3_plugin_info ());
-#endif
-#ifdef AUDIOUNIT_SUPPORT
-	refiller (plugs, mgr.au_plugin_info ());
 #endif
 	refiller (plugs, mgr.ladspa_plugin_info ());
 	refiller (plugs, mgr.lv2_plugin_info ());

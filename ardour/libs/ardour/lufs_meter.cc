@@ -20,12 +20,7 @@
 #include <cmath>
 #include <cstring>
 
-#ifdef COMPILER_MSVC
-#include <float.h>
-#define isfinite_local(val) (bool)_finite ((double)val)
-#else
 #define isfinite_local std::isfinite
-#endif
 
 #include "pbd/failed_constructor.h"
 

@@ -35,13 +35,7 @@
 
 #include "pbd/i18n.h"
 
-#ifdef COMPILER_MSVC
-#include <float.h>
-// C99 'isfinite()' is not available in MSVC.
-#define isfinite_local(val) (bool)_finite((double)val)
-#else
 #define isfinite_local isfinite
-#endif
 
 using namespace std;
 using namespace ARDOUR;
@@ -220,11 +214,6 @@ AutomationControl::actually_set_value (double value, PBD::Controllable::GroupCon
 	Control::set_double (value, timepos_t (pos), to_list);
 
 	if (old_value != (float)value) {
-#if 0
-		AutomationType at = (AutomationType) _parameter.type();
-		std::cerr << "++++ Changed (" << enum_2_string (at) << ", " << enum_2_string (gcd) << ") = " << value
-		<< " (was " << old_value << ") @ " << this << std::endl;
-#endif
 
 		Changed (true, gcd);
 		if (!al || !al->automation_playback ()) {

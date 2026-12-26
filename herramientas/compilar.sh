@@ -6,7 +6,7 @@ paso=$1; tareas=${2:-$(nproc)}
 aqui=$(cd "$(dirname "$0")/.." && pwd)
 fuente=$aqui/ardour; salida=$aqui/OpenLogic
 PRE=mingw-w64-ucrt-x86_64
-PAQ="gcc ccache pkgconf python boost glibmm libsndfile curl libarchive liblo taglib vamp-plugin-sdk rubberband libusb fftw flac libogg pangomm cairomm fontconfig aubio libxml2 lrdf libsamplerate libsigc++ lv2 serd sord sratom lilv portaudio readline libwebsockets gettext-tools hidapi jack2 libwinpthread"
+PAQ="gcc ccache pkgconf python boost glibmm libsndfile curl libarchive liblo taglib vamp-plugin-sdk rubberband libusb fftw flac libogg pangomm cairomm fontconfig aubio libxml2 lrdf libsamplerate libsigc++ lv2 serd sord sratom lilv portaudio libwebsockets gettext-tools hidapi jack2 libwinpthread"
 export USERPROFILE=${USERPROFILE:-$(cygpath -w "$HOME")}
 u=$(cygpath -m /ucrt64/bin)
 export CC="$u/ccache.exe $u/x86_64-w64-mingw32-gcc.exe" CXX="$u/ccache.exe $u/x86_64-w64-mingw32-g++.exe" CCACHE_DIR=$aqui/.ccache

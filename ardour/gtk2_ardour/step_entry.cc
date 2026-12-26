@@ -333,24 +333,6 @@ StepEntry::StepEntry ()
 	v->pack_start (octave_spinner, false, false);
 	upper_box.pack_start (*v, false, false);
 
-#if 0 // not implemented in StepEditor
-	v = manage (new VBox);
-	l = manage (new Label (_("Bank")));
-	v->set_spacing (6);
-	v->pack_start (*l, false, false);
-	v->pack_start (bank_spinner, false, false);
-	v->pack_start (bank_button, false, false);
-	upper_box.pack_start (*v, false, false);
-
-	v = manage (new VBox);
-	l = manage (new Label (_("Program")));
-	v->set_spacing (6);
-	v->pack_start (*l, false, false);
-	v->pack_start (program_spinner, false, false);
-	v->pack_start (program_button, false, false);
-	upper_box.pack_start (*v, false, false);
-#endif
-
 	velocity_adjustment.signal_value_changed().connect (sigc::mem_fun (*this, &StepEntry::velocity_value_change));
 	length_divisor_adjustment.signal_value_changed().connect (sigc::mem_fun (*this, &StepEntry::length_value_change));
 	dot_adjustment.signal_value_changed().connect (sigc::mem_fun (*this, &StepEntry::dot_value_change));
@@ -394,22 +376,6 @@ StepEntry::set_step_editor (StepEditor* seditor)
 
 	if (se) {
 		set_title (string_compose (_("Step Entry: %1"), se->name()));
-#if 0
-		/* set channel selector to first selected channel. if none
-		   are selected, it will remain at the value set in its
-		   constructor, above (1)
-		*/
-
-		uint16_t chn_mask = se->channel_selector().get_selected_channels();
-
-		for (uint32_t i = 0; i < 16; ++i) {
-			if (chn_mask & (1<<i)) {
-				channel_adjustment.set_value (i+1);
-				break;
-			}
-		}
-
-#endif
 	} else {
 		hide ();
 	}

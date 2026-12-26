@@ -384,9 +384,6 @@ IO::disconnect ()
 int
 IO::ensure_ports_locked (ChanCount count, bool clear, bool& changed)
 {
-#ifndef PLATFORM_WINDOWS
-	assert (!AudioEngine::instance()->process_lock().trylock());
-#endif
 
 	std::shared_ptr<Port> port;
 
@@ -485,9 +482,6 @@ IO::ensure_ports_locked (ChanCount count, bool clear, bool& changed)
 int
 IO::ensure_ports (ChanCount count, bool clear)
 {
-#ifndef PLATFORM_WINDOWS
-	assert (!AudioEngine::instance()->process_lock().trylock());
-#endif
 
 	if (count == n_ports() && !clear) {
 		return 0;
@@ -527,9 +521,6 @@ IO::reestablish_port_subscriptions ()
 int
 IO::ensure_io (ChanCount count, bool clear)
 {
-#ifndef PLATFORM_WINDOWS
-	assert (!AudioEngine::instance()->process_lock().trylock());
-#endif
 
 	return ensure_ports (count, clear);
 }
@@ -1258,32 +1249,6 @@ IO::latency () const
 	                                               ((_direction == Output) ? "PLAYBACK" : "CAPTURE")));
 	return max_latency;
 }
-
-#if 0 // not used, but may some day be handy for debugging
-samplecnt_t
-IO::public_latency () const
-{
-	samplecnt_t max_latency = 0;
-
-	/* io lock not taken - must be protected by other means */
-
-	for (PortSet::const_iterator i = _ports.begin(); i != _ports.end(); ++i) {
-		samplecnt_t latency;
-		if ((latency = i->public_latency_range (_direction == Output).max) > max_latency) {
-			DEBUG_TRACE (DEBUG::LatencyIO, string_compose ("port %1 has %2 latency of %3 - use\n",
-			                                               name(),
-			                                               ((_direction == Output) ? "PLAYBACK" : "CAPTURE"),
-			                                               latency));
-			max_latency = latency;
-		}
-	}
-
-	DEBUG_TRACE (DEBUG::LatencyIO, string_compose ("%1: max %4 public latency from %2 ports = %3\n",
-	                                               name(), _ports.num_ports(), max_latency,
-	                                               ((_direction == Output) ? "PLAYBACK" : "CAPTURE")));
-	return max_latency;
-}
-#endif
 
 samplecnt_t
 IO::connected_latency (bool for_playback) const

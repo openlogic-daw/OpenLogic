@@ -615,27 +615,13 @@ FaderPort::set_state (const XMLNode& node, int version)
 std::string
 FaderPort::input_port_name () const
 {
-#ifdef __APPLE__
-	/* the origin of the numeric magic identifiers is known only to Ableton
-	   and may change in time. This is part of how CoreMIDI works.
-	*/
-	return X_("system:midi_capture_1319078870");
-#else
 	return X_("FaderPort MIDI 1 (in)");
-#endif
 }
 
 std::string
 FaderPort::output_port_name () const
 {
-#ifdef __APPLE__
-	/* the origin of the numeric magic identifiers is known only to Ableton
-	   and may change in time. This is part of how CoreMIDI works.
-	*/
-	return X_("system:midi_playback_3409210341");
-#else
 	return X_("FaderPort MIDI 1 (out)");
-#endif
 }
 
 void

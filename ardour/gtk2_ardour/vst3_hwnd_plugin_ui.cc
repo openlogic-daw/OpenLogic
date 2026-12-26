@@ -99,13 +99,6 @@ VST3HWNDPluginUI::view_size_allocate (Gtk::Allocation& allocation)
 	{
 		rect.right = rect.left + allocation.get_width ();
 		rect.bottom = rect.top + allocation.get_height ();
-#if 0
-		if (view->checkSizeConstraint (&rect) != kResultTrue) {
-			view->getSize (&rect);
-		}
-		allocation.set_width (rect.right - rect.left);
-		allocation.set_height (rect.bottom - rect.top);
-#endif
 		if (view->canResize() == kResultTrue) {
 			view->onSize (&rect);
 		}
@@ -159,10 +152,4 @@ VST3HWNDPluginUI::on_window_hide ()
 void
 VST3HWNDPluginUI::grab_focus ()
 {
-#if 0
-	IPlugView* view = _vst3->view ();
-	if (view) {
-		view->onFocus (true);
-	}
-#endif
 }

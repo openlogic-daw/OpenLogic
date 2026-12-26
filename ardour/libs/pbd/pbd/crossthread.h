@@ -27,15 +27,8 @@
 
 #include "pbd/libpbd_visibility.h"
 
-#ifdef PLATFORM_WINDOWS
-
-#if defined(COMPILER_MSVC) && defined (WAF_BUILD)
-#include <winsock2.h>
-#else
 #include <windows.h>
 #include <winsock2.h>
-#endif
-#endif // PLATFORM_WINDOWS
 
 
 /** A simple abstraction of a mechanism of signalling one thread from another.
@@ -99,14 +92,9 @@ private:
 
 	bool poll_for_request();
 
-#ifndef PLATFORM_WINDOWS
-	int fds[2]; // current implementation uses a pipe/fifo
-#else
-
 	SOCKET send_socket;
 	SOCKET receive_socket;
 	struct sockaddr_in recv_address;
-#endif
 
 };
 

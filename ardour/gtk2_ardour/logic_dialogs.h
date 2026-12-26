@@ -49,6 +49,8 @@ public:
 	int run ();
 
 protected:
+	static constexpr double title_h = 40;
+
 	/** what is below the title bar; buttons come from add_button_at */
 	virtual void body (cairo_t*, double w, double h) = 0;
 	virtual void body_press (double, double) {}
@@ -77,12 +79,15 @@ protected:
 
 	std::vector<Button> _buttons;
 	bool                _veiled;
+	bool                _grows; ///< an alert: it grows instead of fading
 
 private:
 	class Face : public Area
 	{
 	public:
 		Face (Sheet&, double w, double h);
+		/** what it looks like, at its size on the screen */
+		cairo_surface_t* picture (int w, int h);
 
 	protected:
 		void paint (cairo_t*, double, double);
@@ -138,6 +143,9 @@ enum TrackKind { InstrumentTracks, PatternTracks, AudioTracks, Busses, MidiTrack
 /** @p n new tracks below the selected one. Without @p instrument it is the default one. */
 std::vector<std::shared_ptr<ARDOUR::Route>> create_tracks (Editor&, TrackKind, uint32_t n, ARDOUR::PluginInfoPtr const* instrument = 0, char const* name = 0, Color color = 0, int inputs = 1);
 
+/** Eight bars of a session player at the bar of the playhead */
+void add_player_region (Editor&, std::shared_ptr<ARDOUR::Route>, int player, int style, bool usual);
+
 /** Create New Track */
 void new_track_dialog (Editor&);
 
@@ -159,6 +167,9 @@ char const* key_name (int); /* "Cmaj" to "Bmin", 0 when there are no more */
 
 /** Question of the system. @return the number of the button; the first is the usual one */
 int ask_buttons (std::string const& title, std::string const& text, std::vector<std::string> const& buttons, int cancel);
+
+enum ProjectPage { GeneralPage, AudioPage, RecordingPage, SmartTempoPage, MidiPage };
+void project_settings (Editor&, ProjectPage = GeneralPage);
 
 /** Bounce the project or the cycle area */
 void bounce_dialog (Editor&);

@@ -22,24 +22,10 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef   COMPILER_MSVC
-#undef   O_NONBLOCK
-#define  O_NONBLOCK 0
-#endif
-#if defined(PLATFORM_WINDOWS)
 #include <winsock2.h>
 #include <ws2tcpip.h>
-#else
-#include <netdb.h>
-#endif
 
-#if defined(PLATFORM_WINDOWS)
 typedef int socklen_t;
-#else
-#include <unistd.h>
-#include <sys/ioctl.h>
-inline void closesocket(int s) { ::close(s); }
-#endif
 
 #include "pbd/xml++.h"
 #include "pbd/error.h"
@@ -109,38 +95,6 @@ IPMIDIPort::close_sockets ()
 	}
 }
 
-#ifndef PLATFORM_WINDOWS
-static bool
-get_address (int sock, struct in_addr *inaddr, const string& ifname )
-{
-	// Get interface address from supplied name.
-
-	struct ifreq ifr;
-	::strncpy(ifr.ifr_name, ifname.c_str(), sizeof(ifr.ifr_name) - 1);
-
-	if (::ioctl(sock, SIOCGIFFLAGS, (char *) &ifr)) {
-		::perror("ioctl(SIOCGIFFLAGS)");
-		return false;
-	}
-
-	if ((ifr.ifr_flags & IFF_UP) == 0) {
-		error << string_compose ("interface %1 is down", ifname) << endmsg;
-		return false;
-	}
-
-	if (::ioctl(sock, SIOCGIFADDR, (char *) &ifr)) {
-		::perror("ioctl(SIOCGIFADDR)");
-		return false;
-	}
-
-	struct sockaddr_in sa;
-	::memcpy(&sa, &ifr.ifr_addr, sizeof(struct sockaddr_in));
-	inaddr->s_addr = sa.sin_addr.s_addr;
-
-	return true;
-}
-#endif
-
 bool
 IPMIDIPort::open_sockets (int base_port, const string& ifname)
 {
@@ -172,23 +126,7 @@ IPMIDIPort::open_sockets (int base_port, const string& ifname)
 	// INADDR_ANY will bind to default interface,
 	// specify alternate interface nameon which to bind...
 	struct in_addr if_addr_in;
-#ifndef PLATFORM_WINDOWS
-	if (!ifname.empty()) {
-		if (!get_address(sockin, &if_addr_in, ifname)) {
-			error << string_compose ("socket(in): could not find interface address for %1", ifname) << endmsg;
-			return false;
-		}
-		if (::setsockopt(sockin, IPPROTO_IP, IP_MULTICAST_IF,
-				 (char *) &if_addr_in, sizeof(if_addr_in))) {
-			::perror("setsockopt(IP_MULTICAST_IF)");
-			return false;
-		}
-	} else {
-		if_addr_in.s_addr = htonl (INADDR_ANY);
-	}
-#else
 	if_addr_in.s_addr = htonl (INADDR_ANY);
-#endif
 
 	struct ip_mreq mreq;
 	mreq.imr_multiaddr.s_addr = ::inet_addr("225.0.0.37"); /* ipMIDI group multicast address */
@@ -209,19 +147,6 @@ IPMIDIPort::open_sockets (int base_port, const string& ifname)
 	}
 
 	// Will Hall, Oct 2007
-#ifndef PLATFORM_WINDOWS
-	if (!ifname.empty()) {
-		struct in_addr if_addr_out;
-		if (!get_address(sockout, &if_addr_out, ifname)) {
-			error << string_compose ("socket(out): could not find interface address for %1", ifname) << endmsg;
-			return false;
-		}
-		if (::setsockopt(sockout, IPPROTO_IP, IP_MULTICAST_IF, (char *) &if_addr_out, sizeof(if_addr_out))) {
-			::perror("setsockopt(IP_MULTICAST_IF)");
-			return false;
-		}
-	}
-#endif
 
 	::memset(&addrout, 0, sizeof(struct sockaddr_in));
 	addrout.sin_family = AF_INET;
@@ -230,8 +155,6 @@ IPMIDIPort::open_sockets (int base_port, const string& ifname)
 
 	// Turn off loopback...
 	int loop = 0;
-
-#ifdef PLATFORM_WINDOWS
 
 	/* https://msdn.microsoft.com/en-us/library/windows/desktop/ms739161%28v=vs.85%29.aspx
 	 *
@@ -256,28 +179,12 @@ IPMIDIPort::open_sockets (int base_port, const string& ifname)
 	 */
 
 	const int target_sock = sockin;
-#else
-	const int target_sock = sockout;
-#endif
 
 	if (::setsockopt (target_sock, IPPROTO_IP, IP_MULTICAST_LOOP, (char *) &loop, sizeof (loop)) < 0) {
 		::perror("setsockopt(IP_MULTICAST_LOOP)");
 		return false;
 	}
 
-#ifndef PLATFORM_WINDOWS
-
-	if (fcntl (sockin, F_SETFL, O_NONBLOCK)) {
-		error << "cannot set non-blocking mode for IP MIDI input socket (" << ::strerror (errno) << ')' << endmsg;
-		return false;
-	}
-
-	if (fcntl (sockout, F_SETFL, O_NONBLOCK)) {
-		error << "cannot set non-blocking mode for IP MIDI output socket (" << ::strerror (errno) << ')' << endmsg;
-		return false;
-	}
-
-#else
 	// If imode !=0, non-blocking mode is enabled.
 	u_long mode=1;
 	if (ioctlsocket(sockin,FIONBIO,&mode)) {
@@ -289,7 +196,6 @@ IPMIDIPort::open_sockets (int base_port, const string& ifname)
 		error << "cannot set non-blocking mode for IP MIDI output socket (" << ::strerror (errno) << ')' << endmsg;
 		return false;
 	}
-#endif
 
 	return true;
 }

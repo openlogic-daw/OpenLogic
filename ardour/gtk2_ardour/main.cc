@@ -69,18 +69,12 @@
 
 #include "pbd/i18n.h"
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>  // CreateMutex
 #include <fcntl.h> // Needed for '_fmode'
 #include <shellapi.h> // console
-#endif
 
 #ifdef WAF_BUILD
 #include "gtk2ardour-version.h"
-#endif
-
-#ifdef LXVST_SUPPORT
-#include <ydk/gdkx.h>
 #endif
 
 using namespace std;
@@ -90,8 +84,6 @@ using namespace ARDOUR;
 using namespace PBD;
 
 TextReceiver text_receiver (PROGRAM_NAME);
-
-extern int curvetest (string);
 
 static ARDOUR_UI  *ui = 0;
 static string localedir (LOCALEDIR);
@@ -173,76 +165,15 @@ Click OK to exit %1."), PROGRAM_NAME, AudioEngine::instance()->current_backend_n
 	return false; /* do not call again */
 }
 
-#if !(defined NDEBUG || defined PLATFORM_WINDOWS)
-static void
-sigusr1_handler (int /* signal */)
-{
-	cerr << "SIGUSR1 received in thread " << pthread_name() << endl;
-	char const * adf = g_getenv ("ARDOUR_DEBUG_FLAGS");
-	if (!adf) {
-		return;
-	}
-	PBD::parse_debug_options (adf);
-}
-#endif
-
-#ifndef PLATFORM_WINDOWS
-static void
-sigpipe_handler (int /*signal*/)
-{
-	/* XXX fix this so that we do this again after a reconnect to the backend */
-
-	static bool done_the_backend_thing = false;
-
-	if (!done_the_backend_thing) {
-		AudioEngine::instance()->died ();
-		g_idle_add (tell_about_backend_death, 0);
-		done_the_backend_thing =  true;
-	}
-}
-#endif
-
 #if defined WAF_BUILD && defined PLATFORM_WINDOWS
 
 static void command_line_parse_error (int *argc, char** argv[]) {}
-
-#elif (defined(COMPILER_MSVC) && defined(NDEBUG) && !defined(RDC_BUILD))
-
-static void command_line_parse_error (int *argc, char** argv[]) {
-	// Since we don't ordinarily have access to stdout and stderr with
-	// an MSVC app, let the user know we encountered a parsing error.
-	Gtk::Main app(argc, argv); // Calls 'gtk_init()'
-
-	ArdourMessageDialog dlgReportParseError (string_compose (_("\n   %1 could not understand your command line      "), PROGRAM_NAME),
-			false, MESSAGE_ERROR, BUTTONS_CLOSE, true);
-	dlgReportParseError.set_title (string_compose (_("An error was encountered while launching %1"), PROGRAM_NAME));
-	dlgReportParseError.run ();
-}
 
 #else
 static void command_line_parse_error (int *argc, char** argv[]) {}
 #endif
 
-#if defined(COMPILER_MSVC) && defined(NDEBUG) && !defined(RDC_BUILD) && !defined(WAF_BUILD)
-/*
- *  Release build with MSVC uses ardour_main()
- */
-int ardour_main (int argc, char *argv[])
-
-#elif (defined WINDOWS_VST_SUPPORT && !defined PLATFORM_WINDOWS)
-
-// prototype for function in windows_vst_plugin_ui.cc
-extern int windows_vst_gui_init (int* argc, char** argv[]);
-
-/* this is called from the entry point of a wine-compiled
-   executable that is linked against gtk2_ardour built
-   as a shared library.
-*/
-extern "C" {
-
-int ardour_main (int argc, char *argv[])
-
-#elif defined NOMAIN
+#if defined NOMAIN
 int nomain (int argc, char *argv[])
 #else
 int main (int argc, char *argv[])
@@ -260,10 +191,6 @@ int main (int argc, char *argv[])
 	fixup_bundle_environment (argc, argv, localedir);
 
 	load_custom_fonts(); /* needs to happen before any gtk and pango init calls */
-
-#ifdef LXVST_SUPPORT
-	XInitThreads ();
-#endif
 
 #if ENABLE_NLS
 	/* initialize C locale to user preference */
@@ -317,13 +244,6 @@ int main (int argc, char *argv[])
 	}
 #endif
 
-#if (defined WINDOWS_VST_SUPPORT && !defined PLATFORM_WINDOWS)
-	/* this does some magic that is needed to make GTK and X11 client interact properly.
-	 * the platform dependent code is in windows_vst_plugin_ui.cc
-	 */
-	windows_vst_gui_init (&argc, &argv);
-#endif
-
 #if ENABLE_NLS
 
 #ifndef NDEBUG
@@ -372,17 +292,6 @@ int main (int argc, char *argv[])
 		exit (EXIT_FAILURE);
 	}
 
-#if !(defined NDEBUG || defined PLATFORM_WINDOWS)
-	{
-		const char * adf;
-		if ((adf = g_getenv ("ARDOUR_DEBUG_FLAGS"))) {
-			if (!g_getenv ("ARDOUR_DEBUG_ON_SIGUSR1")) {
-				PBD::parse_debug_options (adf);
-			}
-		}
-	}
-#endif
-
 	cout << PROGRAM_NAME
 	     << VERSIONSTRING
 	     << _(" (built using ")
@@ -408,7 +317,6 @@ int main (int argc, char *argv[])
 		     << endl;
 	}
 
-#ifdef PLATFORM_WINDOWS
 	CreateMutexA (0, 1, string_compose ("%1%2", PROGRAM_NAME, PROGRAM_VERSION).c_str ());
 	if (GetLastError() == ERROR_ALREADY_EXISTS) {
 		Gtk::Main main (argc, argv);
@@ -417,7 +325,6 @@ int main (int argc, char *argv[])
 		msg.run ();
 		exit (EXIT_FAILURE);
 	}
-#endif
 
 #ifdef HAVE_DRMINGW
 	/* prevent missing libs popups */
@@ -462,22 +369,6 @@ int main (int argc, char *argv[])
 		msg.run ();
 		exit (EXIT_FAILURE);
 	}
-
-#ifndef PLATFORM_WINDOWS
-	if (::signal (SIGPIPE, sigpipe_handler)) {
-		cerr << _("Cannot install SIGPIPE error handler") << endl;
-	}
-#endif
-
-#if !(defined NDEBUG || defined PLATFORM_WINDOWS)
-	if (g_getenv ("ARDOUR_DEBUG_ON_SIGUSR1")) {
-		if (::signal (SIGUSR1, sigusr1_handler)) {
-			cerr << _("Cannot install SIGUSR1 error handler") << endl;
-		} else {
-			cerr << _("Installed SIGUSR1 debug handler") << endl;
-		}
-	}
-#endif
 
 	DEBUG_TRACE (DEBUG::Locale, string_compose ("main() locale '%1'\n", setlocale (LC_NUMERIC, NULL)));
 
@@ -525,6 +416,3 @@ int main (int argc, char *argv[])
 
 	return 0;
 }
-#if (defined WINDOWS_VST_SUPPORT && !defined PLATFORM_WINDOWS)
-} // end of extern "C" block
-#endif

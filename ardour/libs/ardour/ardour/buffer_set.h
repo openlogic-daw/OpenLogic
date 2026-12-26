@@ -32,7 +32,7 @@
 #include "ardour/libardour_visibility.h"
 #include "ardour/types.h"
 
-#if defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT
+#ifdef WINDOWS_VST_SUPPORT
 #include "evoral/Event.h"
 struct _VstEvents;
 typedef struct _VstEvents VstEvents;
@@ -131,7 +131,7 @@ public:
 	/** Forward plugin MIDI output to to Ardour buffers */
 	void forward_lv2_midi(LV2_Evbuf*, size_t, pframes_t, samplecnt_t);
 
-#if defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT
+#ifdef WINDOWS_VST_SUPPORT
 	VstEvents* get_vst_midi (size_t);
 #endif
 
@@ -190,7 +190,7 @@ private:
 	typedef std::vector< std::pair<bool, LV2_Evbuf*> > LV2Buffers;
 	LV2Buffers _lv2_buffers;
 
-#if defined WINDOWS_VST_SUPPORT || defined LXVST_SUPPORT || defined MACVST_SUPPORT
+#ifdef WINDOWS_VST_SUPPORT
 	class VSTBuffer {
 	public:
 		VSTBuffer (size_t);

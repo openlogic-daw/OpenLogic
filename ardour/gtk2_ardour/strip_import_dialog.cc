@@ -476,10 +476,6 @@ StripImportDialog::refill_import_table ()
 		++r;
 		_strip_table.attach (*l, 0, 1, r, r + 1, EXPAND | FILL, SHRINK);
 
-#if 0
-		l = manage (new Label (_extern_map[eid], 1.0, 0.5));
-		_strip_table.attach (*l, 2, 3, r, r + 1, EXPAND | FILL, SHRINK);
-#else
 		using namespace Menu_Helpers;
 		ArdourDropdown* dd = manage (new ArdourDropdown ());
 		if (show_all_local_tracks) {
@@ -495,7 +491,6 @@ StripImportDialog::refill_import_table ()
 			dd->set_text ("---");
 		}
 		_strip_table.attach (*dd, 2, 3, r, r + 1, EXPAND | FILL, SHRINK);
-#endif
 
 		if (show_all_local_tracks && !is_new) {
 			continue;

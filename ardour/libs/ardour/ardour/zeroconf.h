@@ -19,12 +19,6 @@
 #include <cstdint>
 #include <string>
 
-#ifdef __APPLE__
-#include <dns_sd.h>
-#include <glibmm/iochannel.h>
-#include <glibmm/main.h>
-#endif
-
 #include "ardour/libardour_visibility.h"
 #include "ardour/system_exec.h"
 
@@ -44,15 +38,7 @@ private:
 	uint16_t    _port;
 	std::string _host;
 
-#ifdef __APPLE__
-	static gboolean event (GIOChannel*, GIOCondition, gpointer);
-
-	DNSServiceRef _ref;
-	guint         _source_id;
-	GIOChannel*   _gio_channel;
-#else
 	SystemExec* _avahi;
-#endif
 };
 
 }; // namespace ARDOUR

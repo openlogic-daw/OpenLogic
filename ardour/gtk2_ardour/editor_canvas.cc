@@ -63,10 +63,12 @@
 #include "video_timeline.h"
 #include "keyboard.h"
 #include "logic_glass.h"
+#include "logic_widgets.h"
 #include "editor_cursors.h"
 #include "mouse_cursors.h"
 #include "note_base.h"
 #include "region_peak_cursor.h"
+#include "timers.h"
 #include "ui_config.h"
 #include "verbose_cursor.h"
 
@@ -88,11 +90,6 @@ Editor::initialize_canvas ()
 	_track_canvas = _track_canvas_viewport->canvas ();
 
 	_track_canvas->set_background_color (UIConfiguration::instance().color ("arrange base"));
-#ifdef __APPLE__
-	// as of april 12 2024 on X Window and Windows, setting this to false
-	// causes redraw errors, but not on macOS as far as we can tell
-	_track_canvas->set_single_exposure (false);
-#endif
 
 	/* scroll group for items that should not automatically scroll
 	 *  (e.g verbose cursor). It shares the canvas coordinate space.
@@ -243,7 +240,7 @@ Editor::initialize_canvas ()
 	/* Logic::Ruler draws the handle */
 	_playhead_cursor->canvas_item ().set_show_head (0, false);
 	_playhead_cursor->canvas_item ().set_y0 (Logic::px (36));
-	_playhead_cursor->PositionChanged.connect_same_thread (*this, [this] (samplepos_t) { _logic_ruler->redraw (); });
+	_playhead_cursor->PositionChanged.connect_same_thread (*this, [this] (samplepos_t s) { _logic_ruler->playhead_moves (s); });
 
 	_snapped_cursor = new EditorCursor (*this, X_("snapped"));
 
@@ -589,15 +586,7 @@ Editor::drop_paths (const RefPtr<Gdk::DragContext>& context,
 		snap_to (when);
 
 		bool copy = ((context->get_actions() & (Gdk::ACTION_COPY | Gdk::ACTION_LINK | Gdk::ACTION_MOVE)) == Gdk::ACTION_COPY);
-#ifdef __APPLE__
-		/* We are not allowed to call recursive main event loops from within
-		   the main event loop with GTK/Quartz. Since import/embed wants
-		   to push up a progress dialog, defer all this till we go idle.
-		*/
-		Glib::signal_idle().connect (sigc::bind (sigc::mem_fun (*this, &Editor::idle_drop_paths), paths, when, cy, copy));
-#else
 		drop_paths_part_two (paths, when, cy, copy, false);
-#endif
 	}
 
 	context->drag_finish (true, false, time);
@@ -765,7 +754,7 @@ Editor::session_gui_extents (bool use_extra) const
 	return std::make_pair (session_extent_start, session_extent_end);
 }
 
-bool
+void
 Editor::autoscroll_canvas ()
 {
 	int x, y;
@@ -775,10 +764,17 @@ Editor::autoscroll_canvas ()
 	Gtk::Window* toplevel = dynamic_cast<Gtk::Window*>(contents().get_toplevel());
 
 	if (!toplevel) {
-		return false;
+		stop_canvas_autoscroll ();
+		return;
 	}
 
 	toplevel->get_window()->get_pointer (x, y, mask);
+
+	/* what follows was thought for a step of 30 ms */
+	const double passed = _autoscroll_clock.lap ();
+	const double steps  = passed / .03;
+	_autoscroll_time += passed;
+	const double faster = 10 + _autoscroll_time / .03;
 
 	VisualChange vc;
 	bool vertical_motion = false;
@@ -792,12 +788,7 @@ Editor::autoscroll_canvas ()
 		if (x > autoscroll_boundary.x1) {
 
 			/* bring it back into view */
-			dx = x - autoscroll_boundary.x1;
-			dx += 10 + (2 * (autoscroll_cnt/2));
-
-			dx = pixel_to_sample (dx);
-
-			dx *= UIConfiguration::instance().get_draggable_playhead_speed();
+			dx = pixel_to_sample ((x - autoscroll_boundary.x1 + faster) * steps * UIConfiguration::instance().get_draggable_playhead_speed());
 
 			if (_leftmost_sample < max_samplepos - dx) {
 				new_sample = _leftmost_sample + dx;
@@ -809,12 +800,7 @@ Editor::autoscroll_canvas ()
 
 		} else if (x < autoscroll_boundary.x0) {
 
-			dx = autoscroll_boundary.x0 - x;
-			dx += 10 + (2 * (autoscroll_cnt/2));
-
-			dx = pixel_to_sample (dx);
-
-			dx *= UIConfiguration::instance().get_draggable_playhead_speed();
+			dx = pixel_to_sample ((autoscroll_boundary.x0 - x + faster) * steps * UIConfiguration::instance().get_draggable_playhead_speed());
 
 			if (_leftmost_sample >= dx) {
 				new_sample = _leftmost_sample - dx;
@@ -833,30 +819,17 @@ Editor::autoscroll_canvas ()
 
 	if (autoscroll_vertical_active) {
 
-		// const double vertical_pos = vertical_adjustment.get_value();
-		const int speed_factor = 10;
+		const int way = y < autoscroll_boundary.y0 ? -1 : y > autoscroll_boundary.y1 ? 1 : 0;
 
-		/* vertical */
-
-		if (y < autoscroll_boundary.y0) {
-
-			/* scroll to make higher tracks visible */
-
-			if (autoscroll_cnt && (autoscroll_cnt % speed_factor == 0)) {
-				scroll_up_one_track ();
-				vertical_motion = true;
-			}
-			no_stop = true;
-
-		} else if (y > autoscroll_boundary.y1) {
-
-			if (autoscroll_cnt && (autoscroll_cnt % speed_factor == 0)) {
-				scroll_down_one_track ();
-				vertical_motion = true;
-			}
+		if (way) {
+			const double was = vertical_adjustment.get_value ();
+			_autoscroll_rest += way * Logic::px (200) * passed;
+			const double whole = trunc (_autoscroll_rest);
+			_autoscroll_rest -= whole;
+			vertical_adjustment.set_value (std::max (0., std::min (vertical_adjustment.get_upper () - _visible_canvas_height, was + whole)));
+			vertical_motion = vertical_adjustment.get_value () != was;
 			no_stop = true;
 		}
-
 	}
 
 	if (vc.pending || vertical_motion) {
@@ -949,12 +922,7 @@ Editor::autoscroll_canvas ()
 
 	} else {
 		stop_canvas_autoscroll ();
-		return false;
 	}
-
-	autoscroll_cnt++;
-
-	return true; /* call me again */
 }
 
 void
@@ -970,21 +938,15 @@ Editor::start_canvas_autoscroll (bool allow_horiz, bool allow_vert, const Ardour
 	autoscroll_vertical_active = allow_vert;
 	autoscroll_boundary = boundary;
 
-	/* do the first scroll right now
-	*/
-
-	autoscroll_canvas ();
-
-	/* scroll again at very very roughly 30FPS */
-
-	autoscroll_connection = Glib::signal_timeout().connect (sigc::mem_fun (*this, &Editor::autoscroll_canvas), 30);
+	_autoscroll_time = _autoscroll_rest = 0;
+	_autoscroll_clock.lap ();
+	autoscroll_connection = Timers::smooth_connect (sigc::mem_fun (*this, &Editor::autoscroll_canvas));
 }
 
 void
 Editor::stop_canvas_autoscroll ()
 {
 	autoscroll_connection.disconnect ();
-	autoscroll_cnt = 0;
 }
 
 bool
@@ -1234,7 +1196,7 @@ Editor::which_mode_cursor () const
 {
 	Gdk::Cursor* mode_cursor = MouseCursors::invalid_cursor ();
 
-	switch (current_mouse_mode()) {
+	switch (_logic_held_tool ? _logic_second_tool : current_mouse_mode()) {
 	case MouseRange:
 		mode_cursor = _cursors->selector;
 		break;

@@ -36,15 +36,6 @@
 #include "gtk2ardour-version.h"
 #endif
 
-#ifndef PLATFORM_WINDOWS
-#include <sys/resource.h>
-#endif
-
-#ifdef __FreeBSD__
-#include <sys/types.h>
-#include <sys/sysctl.h>
-#endif
-
 #include <glib.h>
 #include "pbd/gstdio_compat.h"
 
@@ -104,8 +95,8 @@ ARDOUR_UI::first_idle ()
 		editor->first_idle();
 	}
 
-	/* in 1 second, hide the splash screen */
-	Glib::signal_timeout().connect (sigc::bind (sigc::ptr_fun (_hide_splash), this), 1000);
+	/* OpenLogic: the splash screen goes as soon as the window is painted */
+	Glib::signal_timeout().connect (sigc::bind (sigc::ptr_fun (_hide_splash), this), 60);
 
 	Keyboard::set_can_save_keybindings (true);
 	return false;
@@ -400,13 +391,7 @@ ARDOUR_UI::check_announcements ()
 #ifdef PHONE_HOME
 	string _annc_filename;
 
-#ifdef __APPLE__
-	_annc_filename = PROGRAM_NAME "_announcements_osx_";
-#elif defined PLATFORM_WINDOWS
 	_annc_filename = PROGRAM_NAME "_announcements_windows_";
-#else
-	_annc_filename = PROGRAM_NAME "_announcements_linux_";
-#endif
 	_annc_filename.append (VERSIONSTRING);
 
 	_announce_string = "";
@@ -710,75 +695,8 @@ ARDOUR_UI::use_config ()
 void
 ARDOUR_UI::check_memory_locking ()
 {
-#if defined(__APPLE__) || defined(PLATFORM_WINDOWS)
 	/* OS X doesn't support mlockall(2), and so testing for memory locking capability there is pointless */
 	return;
-#else // !__APPLE__
-
-	XMLNode* memory_warning_node = Config->instant_xml (X_("no-memory-warning"));
-
-	if (memory_warning_node == 0) {
-
-		struct rlimit limits;
-		int64_t ram;
-		long pages, page_size;
-#ifdef __FreeBSD__
-		size_t pages_len=sizeof(pages);
-		if ((page_size = getpagesize()) < 0 ||
-				sysctlbyname("hw.availpages", &pages, &pages_len, NULL, 0))
-#else
-		if ((page_size = sysconf (_SC_PAGESIZE)) < 0 ||(pages = sysconf (_SC_PHYS_PAGES)) < 0)
-#endif
-		{
-			ram = 0;
-		} else {
-			ram = (int64_t) pages * (int64_t) page_size;
-		}
-
-		if (getrlimit (RLIMIT_MEMLOCK, &limits)) {
-			return;
-		}
-
-		if (limits.rlim_cur != RLIM_INFINITY) {
-
-			if (ram == 0 || ((double) limits.rlim_cur / ram) < 0.75) {
-
-				ArdourMessageDialog msg (
-					string_compose (
-						_("WARNING: Your system has a limit for maximum amount of locked memory. "
-						  "This might cause %1 to run out of memory before your system "
-						  "runs out of memory. \n\n"
-						  "You can view the memory limit with 'ulimit -l', "
-						  "and it is normally controlled by %2"),
-						PROGRAM_NAME,
-#if defined(__FreeBSD__) || defined(__NetBSD__)
-						X_("/etc/login.conf")
-#else
-						X_(" /etc/security/limits.conf")
-#endif
-					).c_str());
-
-				msg.set_default_response (RESPONSE_OK);
-
-				VBox* vbox = msg.get_vbox();
-				HBox hbox;
-				CheckButton cb (_("Do not show this window again"));
-				hbox.pack_start (cb, true, false);
-				vbox->pack_start (hbox);
-				cb.show();
-				vbox->show();
-				hbox.show ();
-
-				msg.run ();
-
-				if (cb.get_active()) {
-					XMLNode node (X_("no-memory-warning"));
-					Config->add_instant_xml (node);
-				}
-			}
-		}
-	}
-#endif // !__APPLE__
 }
 
 void
@@ -821,11 +739,7 @@ ARDOUR_UI::load_from_application_api (const std::string& path)
 		unload_session(false, true);
 
 		if (!AudioEngine::instance()->set_backend(
-#if ! (defined(__APPLE__) || defined(PLATFORM_WINDOWS))
-					"JACK/Pipewire",
-#else
 					"JACK",
-#endif
 					ARDOUR_COMMAND_LINE::backend_client_name, "")) {
 			error << _("NSM: The JACK backend is mandatory and can not be loaded.") << endmsg;
 			return;

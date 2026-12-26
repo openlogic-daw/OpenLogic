@@ -11,10 +11,8 @@
 
 #include <ytkmm/window.h>
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
 #include <ydk/gdkwin32.h>
-#endif
 
 #include "logic_window.h"
 
@@ -22,7 +20,8 @@
 
 namespace Logic {
 
-static const Color bar = 0x202425ff;
+static const Color  bar       = 0x202425ff;
+static const double max_title = 420;
 
 bool
 is_maximized (Gtk::Window& w)
@@ -31,11 +30,12 @@ is_maximized (Gtk::Window& w)
 	return g && (g->get_state () & Gdk::WINDOW_STATE_MAXIMIZED);
 }
 
-/* 10 + three lights of 13 with gaps of 11 + 16 + logo 16 + 7 + name + 8 */
+/* 10 + three lights of 13 with gaps of 11 + 12 */
 Caption::Caption (What w)
-	: Area (w == Buttons ? 10 + 61 + 16 + 16 + 7 + text_width ("OpenLogic", 13, 500) + 8 : -1, 32)
+	: Area (w == Buttons ? 10 + 61 + 12 : w == Title ? 0 : -1, 32)
 	, _what (w)
 	, _over (false)
+	, _unsaved (false)
 	, _pressed (-1)
 {
 	set_background (bar);
@@ -52,7 +52,28 @@ Caption::set_title (std::string const& s)
 {
 	if (s != _title) {
 		_title = s;
+		/* only what it needs: the menus come after it */
+		set_design_size (s.empty () ? 0 : 18 + std::min (max_title, text_width (s, 13, 500)) + 16, 32);
 		queue_draw ();
+	}
+}
+
+void
+Caption::set_unsaved (bool yn)
+{
+	if (yn != _unsaved) {
+		_unsaved = yn;
+		queue_draw ();
+	}
+}
+
+void
+Caption::on_realize ()
+{
+	Area::on_realize ();
+	if (Gtk::Window* w = window ()) {
+		/* grey while another window has the focus */
+		w->property_is_active ().signal_changed ().connect (sigc::mem_fun (*this, &Caption::queue_draw));
 	}
 }
 
@@ -70,13 +91,18 @@ Caption::light_at (double x, double y) const
 }
 
 void
-Caption::paint (cairo_t* cr, double w, double)
+Caption::paint (cairo_t* cr, double, double)
 {
+	Gtk::Window* win    = window ();
+	const bool   active = !win || win->property_is_active ();
+
+	if (_what == Space) {
+		return;
+	}
 	if (_what == Title) {
 		if (!_title.empty ()) {
-			const double tw = std::min (text_width (_title, 13, 400), w - 60);
-			text (cr, _title, w - 14, 16, 13, 0xb9bcbdff, Right, 400, w - 60);
-			icon (cr, "documento", w - 14 - tw - 7 - 13, 16 - 6.5, 13, 0xb9bcbdff, bar);
+			icon (cr, "documento", 0, 16 - 6.5, 13, active ? 0x868686ff : 0x5c5c5cff, bar);
+			text (cr, _title, 18, 16, 13, active ? 0x9d9d9dff : 0x686868ff, Left, 500, max_title);
 		}
 		return;
 	}
@@ -85,12 +111,17 @@ Caption::paint (cairo_t* cr, double w, double)
 	for (int i = 0; i < 3; ++i) {
 		const double cx = 16.5 + i * 24, cy = 16;
 		cairo_arc (cr, cx, cy, 6.5, 0, 2 * M_PI);
-		set_color (cr, lights[i]);
+		set_color (cr, active || _over ? lights[i] : 0x4b4e4fff);
 		cairo_fill (cr);
 		cairo_arc (cr, cx, cy, 6.25, 0, 2 * M_PI);
 		set_color (cr, 0x00000055);
 		cairo_set_line_width (cr, .5);
 		cairo_stroke (cr);
+		if (i == 0 && _unsaved && !_over) {
+			cairo_arc (cr, cx, cy, 2.1, 0, 2 * M_PI);
+			set_color (cr, active ? 0x7d1f1aff : 0x202425ff);
+			cairo_fill (cr);
+		}
 		if (_over) {
 			set_color (cr, 0x000000a0);
 			cairo_set_line_width (cr, 1.3);
@@ -111,8 +142,6 @@ Caption::paint (cairo_t* cr, double w, double)
 			cairo_stroke (cr);
 		}
 	}
-	icon (cr, "logo", 87, 8, 16, 0xecececff, bar);
-	text (cr, "OpenLogic", 110, 16, 13, 0xecececff, Left, 500);
 }
 
 bool
@@ -129,15 +158,11 @@ Caption::on_button_press_event (GdkEventButton* ev)
 	if (ev->type == GDK_2BUTTON_PRESS) {
 		is_maximized (*w) ? w->unmaximize () : w->maximize ();
 	} else if (ev->type == GDK_BUTTON_PRESS) {
-#ifdef PLATFORM_WINDOWS
 		/* the system moves the window, with its snapping */
 		HWND h = (HWND) GDK_WINDOW_HWND (gtk_widget_get_window (GTK_WIDGET (w->gobj ())));
 		gdk_pointer_ungrab (ev->time);
 		ReleaseCapture ();
 		PostMessage (h, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
-#else
-		w->begin_move_drag (ev->button, ev->x_root, ev->y_root, ev->time);
-#endif
 	}
 	return true;
 }
@@ -185,8 +210,6 @@ Caption::on_leave_notify_event (GdkEventCrossing*)
 	return false;
 }
 
-#ifdef PLATFORM_WINDOWS
-
 static WNDPROC old_proc = 0;
 
 static LRESULT CALLBACK
@@ -216,14 +239,5 @@ remove_caption (Gtk::Window& w)
 	old_proc = (WNDPROC) SetWindowLongPtrW (h, GWLP_WNDPROC, (LONG_PTR) caption_proc);
 	SetWindowPos (h, 0, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
-
-#else
-
-void
-remove_caption (Gtk::Window&)
-{
-}
-
-#endif
 
 } // namespace Logic

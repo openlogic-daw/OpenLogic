@@ -85,14 +85,6 @@ Point::Point (TempoMap const & map, XMLNode const & node)
 	}
 }
 
-#if 0
-samplepos_t
-Point::sample() const
-{
-	return superclock_to_samples (_sclock, _map->sample_rate());
-}
-#endif
-
 Tempo::Tempo (XMLNode const & node)
 {
 	TEMPO_MAP_ASSERT (node.name() == xml_node_name);
@@ -4412,7 +4404,6 @@ TempoMap::set_continuing (TempoPoint& tp, bool yn)
 	return true;
 }
 
-#if 1
 void
 TempoMap::stretch_tempo (TempoPoint& focus, double tempo_value)
 {
@@ -4492,111 +4483,6 @@ TempoMap::stretch_tempo (TempoPoint& focus, double tempo_value)
 
 	reset_starting_at (prev->sclock());
 }
-
-#else
-
-/* Adjusts the outgoing tempo at @p ts so that the next Tempo point is at @p
- * end_sample, while keeping the beat time positions of both the same.
- *
- * i.e. literally "stretches" out a tempo section (between two markers) by
- * speeding or slowing the initial outbound tempo and ramping to the end
- * tempo.
- */
-
-void
-TempoMap::stretch_tempo (TempoPoint* ts, samplepos_t sample, samplepos_t end_sample, Beats const & start_qnote, Beats const & end_qnote)
-{
-	/*
-	  Ts (future prev_t)   Tnext
-	  |                    |
-	  |     [drag^]        |
-	  |----------|----------
-	        e_f  qn_beats(sample)
-	*/
-
-	if (!ts) {
-		return;
-	}
-
-	TempoPoint* next_t = const_cast<TempoPoint*> (next_tempo (*ts));
-
-	/* no stretching of the final tempo, where final includes "terminated
-	 * by a BBT marker"
-	 */
-	if (!next_t || dynamic_cast<MusicTimePoint*> (next_t)) {
-		return;
-	}
-
-	superclock_t start_sclock = samples_to_superclock (sample, TEMPORAL_SAMPLE_RATE);
-	superclock_t end_sclock = samples_to_superclock (end_sample, TEMPORAL_SAMPLE_RATE);
-
-	/* minimum allowed measurement distance in samples */
-	const superclock_t min_delta_sclock = samples_to_superclock (2, TEMPORAL_SAMPLE_RATE);
-	double new_bpm;
-
-	if (ts->continuing()) {
-
-		/* this tempo point is required to start using the same bpm
-		 * that the previous tempo ended with.
-		 */
-
-		TempoPoint* prev_to_ts = const_cast<TempoPoint*> (previous_tempo (*ts));
-		TEMPO_MAP_ASSERT (prev_to_ts);
-		/* the change in samples is the result of changing the slope of at most 2 previous tempo sections.
-		 * constant to constant is straightforward, as the tempo prev to ts has constant slope.
-		 */
-		double contribution = 0.0;
-		if (next_t && prev_to_ts->ramped()) {
-			const DoubleableBeats delta_tp = ts->beats() - prev_to_ts->beats();
-			const DoubleableBeats delta_np = next_t->beats() - prev_to_ts->beats();
-			contribution = delta_tp.to_double() / delta_np.to_double();
-		}
-		samplepos_t const fr_off = end_sclock - start_sclock;
-		sampleoffset_t const ts_sample_contribution = fr_off - (contribution * (double) fr_off);
-
-		if (start_sclock > prev_to_ts->sclock() + min_delta_sclock && (start_sclock + ts_sample_contribution) > prev_to_ts->sclock() + min_delta_sclock) {
-			DoubleableBeats delta_sp = start_qnote - prev_to_ts->beats();
-			DoubleableBeats delta_ep = end_qnote - prev_to_ts->beats();
-			new_bpm = ts->note_types_per_minute() * (delta_sp.to_double() / delta_ep.to_double());
-		} else {
-			new_bpm = ts->note_types_per_minute();
-		}
-
-	} else {
-
-		/* ts is free to have it's bpm changed to any value (within limits) */
-
-		if (start_sclock > ts->sclock() + min_delta_sclock && end_sclock > ts->sclock() + min_delta_sclock) {
-			new_bpm = ts->note_types_per_minute() * ((start_sclock - ts->sclock()) / (double) (end_sclock - ts->sclock()));
-		} else {
-			new_bpm = ts->note_types_per_minute();
-		}
-
-		new_bpm = std::min (new_bpm, 1000.0);
-	}
-
-	/* don't clamp and proceed here.
-	   testing has revealed that this can go negative,
-	   which is an entirely different thing to just being too low.
-	*/
-
-	if (new_bpm < 0.5) {
-		return;
-	}
-
-	ts->set_note_types_per_minute (new_bpm);
-
-	if (ts->continuing()) {
-		TempoPoint* prev = 0;
-		if ((prev = const_cast<TempoPoint*> (previous_tempo (*ts))) != 0) {
-			prev->set_end_npm (ts->end_note_types_per_minute());
-		}
-	}
-
-	reset_starting_at (ts->sclock() + 1);
-}
-
-#endif
 
 void
 TempoMap::stretch_tempo_end (TempoPoint* ts, samplepos_t sample, samplepos_t end_sample)
@@ -4921,23 +4807,6 @@ TempoMap::midi_clock_beat_at_or_after (samplepos_t const pos, samplepos_t& clk_p
 
 /******** OLD STATE LOADING CODE SECTION *************/
 
-#if 0
-static bool
-bbt_time_to_string (const BBT_Time& bbt, std::string& str)
-{
-	char buf[256];
-	int retval = snprintf (buf, sizeof(buf), "%" PRIu32 "|%" PRIu32 "|%" PRIu32, bbt.bars, bbt.beats,
-	                       bbt.ticks);
-
-	if (retval <= 0 || retval >= (int)sizeof(buf)) {
-		return false;
-	}
-
-	str = buf;
-	return true;
-}
-#endif
-
 static bool
 string_to_bbt_time (const std::string& str, BBT_Time& bbt)
 {
@@ -5231,58 +5100,6 @@ TempoMap::set_state_3x (const XMLNode& node)
 		}
 	}
 
-#if 0
-	/* check for legacy sessions where bbt was the base musical unit for tempo */
-	for (Metrics::const_iterator i = _metrics.begin(); i != _metrics.end(); ++i) {
-		TempoSection* t;
-		if ((t = dynamic_cast<TempoSection*> (*i)) != 0) {
-			if (t->legacy_bbt().bars != 0) {
-				fix_legacy_session();
-				break;
-			}
-
-			if (t->end_note_types_per_minute() < 0.0) {
-				fix_legacy_end_session();
-				break;
-			}
-		}
-	}
-
-	if (niter == nlist.end()) {
-		MetricSectionSorter cmp;
-		_metrics.sort (cmp);
-	}
-#endif
-#if 0
-
-	/* check for multiple tempo/meters at the same location, which
-	   ardour2 somehow allowed.
-	*/
-
-	{
-		Tempos::iterator prev = _tempos.end();
-		for (Tempos::iterator i = _tempos.begin(); i != _tempos.end(); ++i) {
-			if (prev != _tempos.end()) {
-				MeterSection* ms;
-				MeterSection* prev_m;
-				TempoSection* ts;
-				TempoSection* prev_t;
-				if ((prev_m = dynamic_cast<MeterSection*>(*prev)) != 0 && (ms = dynamic_cast<MeterSection*>(*i)) != 0) {
-					if (prev_m->beat() == ms->beat()) {
-						error << string_compose (_("Multiple meter definitions found at %1"), prev_m->beat()) << endmsg;
-						return -1;
-					}
-				} else if ((prev_t = dynamic_cast<TempoSection*>(*prev)) != 0 && (ts = dynamic_cast<TempoSection*>(*i)) != 0) {
-					if (prev_t->pulse() == ts->pulse()) {
-						error << string_compose (_("Multiple tempo definitions found at %1"), prev_t->pulse()) << endmsg;
-						return -1;
-					}
-				}
-			}
-			prev = i;
-		}
-	}
-#endif
 	reset_starting_at (0);
 	return 0;
 }
@@ -5344,113 +5161,6 @@ TempoMap::duration(TimeDomain td) const
 
 	return timepos_t::from_superclock (_points.back().sclock() + 1);
 }
-
-#if 0
-void
-TempoMap::fix_legacy_session ()
-{
-	MeterSection* prev_m = 0;
-	TempoSection* prev_t = 0;
-	bool have_initial_t = false;
-
-	for (Metrics::iterator i = _metrics.begin(); i != _metrics.end(); ++i) {
-		MeterSection* m;
-		TempoSection* t;
-
-		if ((m = dynamic_cast<MeterSection*>(*i)) != 0) {
-			if (m->initial()) {
-				pair<double, BBT_Time> bbt = make_pair (0.0, BBT_Time (1, 1, 0));
-				m->set_beat (bbt);
-				m->set_pulse (0.0);
-				m->set_minute (0.0);
-				m->set_position_lock_style (AudioTime);
-				prev_m = m;
-				continue;
-			}
-			if (prev_m) {
-				pair<double, BBT_Time> start = make_pair (((m->bbt().bars - 1) * prev_m->note_divisor())
-									  + (m->bbt().beats - 1)
-									  + (m->bbt().ticks / BBT_Time::ticks_per_beat)
-									  , m->bbt());
-				m->set_beat (start);
-				const double start_beat = ((m->bbt().bars - 1) * prev_m->note_divisor())
-					+ (m->bbt().beats - 1)
-					+ (m->bbt().ticks / BBT_Time::ticks_per_beat);
-				m->set_pulse (start_beat / prev_m->note_divisor());
-			}
-			prev_m = m;
-		} else if ((t = dynamic_cast<TempoSection*>(*i)) != 0) {
-
-			if (!t->active()) {
-				continue;
-			}
-			/* Ramp type never existed in the era of this tempo section */
-			t->set_end_npm (t->note_types_per_minute());
-
-			if (t->initial()) {
-				t->set_pulse (0.0);
-				t->set_minute (0.0);
-				t->set_position_lock_style (AudioTime);
-				prev_t = t;
-				have_initial_t = true;
-				continue;
-			}
-
-			if (prev_t) {
-				/* some 4.x sessions have no initial (non-movable) tempo. */
-				if (!have_initial_t) {
-					prev_t->set_pulse (0.0);
-					prev_t->set_minute (0.0);
-					prev_t->set_position_lock_style (AudioTime);
-					prev_t->set_initial (true);
-					prev_t->set_locked_to_meter (true);
-					have_initial_t = true;
-				}
-
-				const double beat = ((t->legacy_bbt().bars - 1) * ((prev_m) ? prev_m->note_divisor() : 4.0))
-					+ (t->legacy_bbt().beats - 1)
-					+ (t->legacy_bbt().ticks / BBT_Time::ticks_per_beat);
-				if (prev_m) {
-					t->set_pulse (beat / prev_m->note_divisor());
-				} else {
-					/* really shouldn't happen but.. */
-					t->set_pulse (beat / 4.0);
-				}
-			}
-			prev_t = t;
-		}
-	}
-}
-void
-TempoMap::fix_legacy_end_session ()
-{
-	TempoSection* prev_t = 0;
-
-	for (Metrics::iterator i = _metrics.begin(); i != _metrics.end(); ++i) {
-		TempoSection* t;
-
-		if ((t = dynamic_cast<TempoSection*>(*i)) != 0) {
-
-			if (!t->active()) {
-				continue;
-			}
-
-			if (prev_t) {
-				if (prev_t->end_note_types_per_minute() < 0.0) {
-					prev_t->set_end_npm (t->note_types_per_minute());
-				}
-			}
-
-			prev_t = t;
-		}
-	}
-
-	if (prev_t) {
-		prev_t->set_end_npm (prev_t->note_types_per_minute());
-	}
-}
-
-#endif
 
 TempoCommand::TempoCommand (XMLNode const & node)
 	: _before (0)

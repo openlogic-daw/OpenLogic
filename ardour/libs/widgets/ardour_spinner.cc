@@ -58,12 +58,6 @@ ArdourSpinner::ArdourSpinner (std::shared_ptr<PBD::Controllable> c, Gtk::Adjustm
 	adj->signal_value_changed().connect (sigc::mem_fun(*this, &ArdourSpinner::ctrl_adjusted));
 	c->Changed.connect (watch_connection, invalidator(*this), std::bind (&ArdourSpinner::controllable_changed, this), gui_context());
 
-#if 0
-	// this assume the "upper" value needs most space.
-	std::string txt = ARDOUR::value_as_string (c->desc(), c->upper ());
-	Gtkmm2ext::set_size_request_to_display_given_text (*this, txt, 2, 2);
-#endif
-
 	add (_btn);
 	show_all ();
 

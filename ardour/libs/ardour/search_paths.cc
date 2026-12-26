@@ -29,11 +29,9 @@
 #include "ardour/directory_names.h"
 #include "ardour/filesystem_paths.h"
 
-#ifdef PLATFORM_WINDOWS
 #include <windows.h>
 #include <shlobj.h> // CSIDL_*
 #include "pbd/windows_special_dirs.h"
-#endif
 
 namespace {
 	const char * const backend_env_variable_name = "ARDOUR_BACKEND_PATH";
@@ -106,18 +104,6 @@ ladspa_search_path ()
 
 	spath += ardour_dll_directory ();
 	spath.add_subdirectory_to_paths (ladspa_dir_name);
-
-#ifndef PLATFORM_WINDOWS
-	spath.push_back ("/usr/local/lib64/ladspa");
-	spath.push_back ("/usr/local/lib/ladspa");
-	spath.push_back ("/usr/lib64/ladspa");
-	spath.push_back ("/usr/lib/ladspa");
-#endif
-
-#ifdef __APPLE__
-	spath.push_back (path_expand ("~/Library/Audio/Plug-Ins/LADSPA"));
-	spath.push_back ("/Library/Audio/Plug-Ins/LADSPA");
-#endif
 
 	return spath_env + spath;
 }
@@ -215,8 +201,6 @@ user_midi_map_directory ()
 	return Glib::build_filename (user_config_directory(), midi_map_dir_name);
 }
 
-#ifdef PLATFORM_WINDOWS
-
 const char*
 vst_search_path ()
 {
@@ -306,19 +290,5 @@ vst_search_path ()
 
 	return p;
 }
-
-#else
-
-/* Unix-like. Probably require some OS X specific breakdown if we ever add VST
- * support on that platform.
- */
-
-const char *
-vst_search_path ()
-{
-	return "/usr/local/lib/vst:/usr/lib/vst";
-}
-
-#endif // PLATFORM_WINDOWS
 
 } // namespace ARDOUR

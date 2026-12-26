@@ -49,9 +49,7 @@ ArdourWindow::ArdourWindow (Gtk::Window& parent, string title)
 {
 	init ();
 	set_title (title);
-#ifndef __APPLE__
 	set_transient_for (parent);
-#endif
 	set_position (Gtk::WIN_POS_CENTER_ON_PARENT);
 }
 
@@ -140,15 +138,11 @@ ArdourWindow::init ()
 	   will return to the main window(s) when this window is hidden.
 	*/
 
-#ifdef __APPLE__
-	set_type_hint (Gdk::WINDOW_TYPE_HINT_DIALOG);
-#else
 	if (UIConfiguration::instance().get_all_floating_windows_are_dialogs()) {
 		set_type_hint (Gdk::WINDOW_TYPE_HINT_DIALOG);
 	} else {
 		set_type_hint (Gdk::WINDOW_TYPE_HINT_UTILITY);
 	}
-#endif
 
 	Gtk::Window* parent = WM::Manager::instance().transient_parent();
 

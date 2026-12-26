@@ -28,63 +28,16 @@
 #include "pbd/epa.h"
 #include "pbd/openuri.h"
 
-#ifdef __APPLE__
-	extern bool cocoa_open_url (const char*);
-	extern bool cocoa_open_folder (const char*);
-#endif
-
-#ifdef PLATFORM_WINDOWS
 # include <windows.h>
 # include <shellapi.h>
-#else
-# include <sys/types.h>
-# include <sys/wait.h>
-# include <unistd.h>
-#endif
 
 bool
 PBD::open_uri (const char* uri)
 {
-#ifdef PLATFORM_WINDOWS
 	gunichar2* wuri = g_utf8_to_utf16 (uri, -1, NULL, NULL, NULL);
 	ShellExecuteW(NULL, L"open", (LPCWSTR)wuri, NULL, NULL, SW_SHOWNORMAL);
 	g_free (wuri);
 	return true;
-#elif __APPLE__
-	return cocoa_open_url (uri);
-#else
-	EnvironmentalProtectionAgency* global_epa = EnvironmentalProtectionAgency::get_global_epa ();
-	std::unique_ptr<EnvironmentalProtectionAgency> current_epa;
-
-	/* revert all environment settings back to whatever they were when ardour started
-	 */
-
-	if (global_epa) {
-		current_epa.reset (new EnvironmentalProtectionAgency(true)); /* will restore settings when we leave scope */
-		global_epa->restore ();
-	}
-
-	std::string s(uri);
-	while (s.find("\\") != std::string::npos)
-		s.replace(s.find("\\"), 1, "\\\\");
-	while (s.find("\"") != std::string::npos)
-		s.replace(s.find("\\"), 1, "\\\"");
-
-	char const* arg = s.c_str();
-
-	pid_t pid = ::vfork ();
-
-	if (pid == 0) {
-		::execlp ("xdg-open", "xdg-open", arg, (char*)NULL);
-		_exit (EXIT_SUCCESS);
-	} else if (pid > 0) {
-		/* wait until started, keep std::string s in scope */
-		::waitpid (pid, 0, 0);
-	} else {
-		return false;
-	}
-
-#endif /* not PLATFORM_WINDOWS and not __APPLE__ */
 	return true;
 }
 
@@ -97,9 +50,5 @@ PBD::open_uri (const std::string& uri)
 bool
 PBD::open_folder (const std::string& d)
 {
-#ifdef __APPLE__
-	return cocoa_open_folder (d.c_str());
-#else
 	return PBD::open_uri (d);
-#endif
 }

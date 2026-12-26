@@ -22,15 +22,7 @@
 #include <glibmm/fileutils.h>
 #include <glibmm/miscutils.h>
 
-#ifdef COMPILER_MSVC
-#include <sys/utime.h>
-#else
 #include <utime.h>
-#endif
-
-#ifndef PLATFORM_WINDOWS
-#include <sys/utsname.h>
-#endif
 
 #include "vst3/vst3.h"
 
@@ -90,13 +82,8 @@ count_channels (Vst::IComponent* c, Vst::MediaType media, Vst::BusDirection dir,
 				PBD::info << "VST3: - bus: " << i << " count: " << bus.channelCount << endmsg;
 			}
 			if (media == Vst::kEvent) {
-#if 0
-				/* Supported MIDI Channel count (for a single MIDI input) */
-				return std::min<int32> (1, bus.channelCount);
-#else
 				/* Some plugin leave it at zero, even though they accept events */
 				return 1;
-#endif
 			} else {
 				n_channels += bus.channelCount;
 			}
@@ -286,59 +273,16 @@ discover_vst3 (std::shared_ptr<ARDOUR::VST3PluginModule> m, std::vector<ARDOUR::
 }
 
 static std::string vst3_bindir () {
-#ifdef __APPLE__
-	return "MacOS";
-#elif defined PLATFORM_WINDOWS
 # if defined __x86_64__ || defined _M_X64
 	return "x86_64-win";
 # else
 	return "x86-win";
 # endif
-#elif defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
-# warning VST3 bundle on *BSD is not defined in the spec
-	/* https://steinbergmedia.github.io/vst3_doc/vstinterfaces/vst3loc.html
-	 * does not mention BSD. The following follows the Linux convention:
-	 */
-	static std::string _vst3_bindir;
-	if (_vst3_bindir.empty ()) {
-		struct utsname utb;
-		if (uname (&utb) >= 0) {
-			_vst3_bindir = std::string (utb.machine) + "-bsd";
-		}
-	}
-	return _vst3_bindir;
-#else // Linux
-# if defined __x86_64__ || defined _M_X64
-	return "x86_64-linux";
-# elif defined __i386__  || defined _M_IX86
-	return "i386-linux";
-# elif defined __aarch64__
-	return "aarch64-linux";
-# else
-	/* generic fallback, mainly used for __arm__ to expand
-	 * to armv6l-linux, armv7l-linux, armv8l-linux.
-	 */
-	static std::string _vst3_bindir;
-	if (_vst3_bindir.empty ()) {
-		struct utsname utb;
-		if (uname (&utb) >= 0) {
-			_vst3_bindir = std::string (utb.machine) + "-linux";
-		}
-	}
-	return _vst3_bindir;
-# endif
-#endif
 	return "";
 }
 
 static std::string vst3_suffix () {
-#ifdef __APPLE__
-	return "";
-#elif defined PLATFORM_WINDOWS
 	return ".vst3";
-#else // Linux
-	return ".so";
-#endif
 }
 
 std::string
@@ -347,7 +291,6 @@ ARDOUR::module_path_vst3 (string const& path)
 	string module_path;
 
 	if (!Glib::file_test (path, Glib::FILE_TEST_IS_DIR)) {
-#ifdef PLATFORM_WINDOWS
 		/* Until VST 3.6.10, the SDK allowed VST3 as a single dll file with the
 		 * vst3 extension. Since the folder is scanned recursively this leads to
 		 * an ambiguity (bundle and file):
@@ -369,40 +312,11 @@ ARDOUR::module_path_vst3 (string const& path)
 #endif
 			return "-1";
 		}
-#else
-		/* A single .vst3 file was only ever a valid module on Windows. Here it
-		 * is the Windows dll of a multi-platform bundle (Contents/x86_64-win/),
-		 * found because the folder is scanned recursively; the bundle itself is
-		 * used instead.
-		 */
-#ifndef NDEBUG
-		cerr << "Ignore .vst3 file (not a bundle) '" << path << "'\n";
-#endif
-		return "-1";
-#endif
 		module_path = path;
 	} else {
 		module_path = Glib::build_filename (path, "Contents",
 				vst3_bindir (), PBD::basename_nosuffix (path) + vst3_suffix ());
 	}
-
-#ifdef __APPLE__
-	/* Check for "Contents/MacOS/" and "Context/Info.plist".
-	 * VST3MacModule calls CFBundleCreate() which handles Info.plist files.
-	 * (on macOS/X the binary name may differ from the bundle name)
-	 */
-	string plist = Glib::build_filename (path, "Contents", "Info.plist");
-	string macos = Glib::build_filename (path, "Contents", "MacOS");
-	if (Glib::file_test (Glib::path_get_dirname (module_path), Glib::FILE_TEST_IS_DIR) &&
-	    Glib::file_test (Glib::build_filename (path, "Contents", "Info.plist"), Glib::FILE_TEST_IS_REGULAR)) {
-		return path;
-	} else if (Glib::file_test (macos, Glib::FILE_TEST_IS_DIR)){
-		return path;
-	} else {
-		cerr << "VST3 not a valid bundle: '" << path << "'\n";
-		return "";
-	}
-#endif
 
 	if (!Glib::file_test (module_path, Glib::FILE_TEST_IS_REGULAR)) {
 		cerr << "VST3 not a valid bundle: '" << module_path << "'\n";
@@ -414,11 +328,7 @@ ARDOUR::module_path_vst3 (string const& path)
 static string
 vst3_info_cache_dir ()
 {
-#if defined __APPLE__ && defined __aarch64__
-	string dir = Glib::build_filename (ARDOUR::user_cache_directory (), "vst-arm64");
-#else
 	string dir = Glib::build_filename (ARDOUR::user_cache_directory (), "vst");
-#endif
 	/* if the directory doesn't exist, try to create it */
 	if (!Glib::file_test (dir, Glib::FILE_TEST_IS_DIR)) {
 		if (g_mkdir (dir.c_str (), 0700)) {

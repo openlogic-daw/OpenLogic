@@ -147,12 +147,6 @@ PBD::parse_path(std::string path, bool check_if_exists)
 	for(vector<std::string>::const_iterator i = tmp.begin(); i != tmp.end(); ++i) {
 		if ((*i).empty()) continue;
 		std::string dir;
-#ifndef PLATFORM_WINDOWS
-		if ((*i).substr(0,1) == "~") {
-			dir = Glib::build_filename(Glib::get_home_dir(), (*i).substr(1));
-		}
-		else
-#endif
 		{
 			dir = *i;
 		}

@@ -19,15 +19,9 @@
 
 #pragma once
 
-#if defined(COMPILER_MSVC)
-  #define LIBWAVEVIEW_DLL_IMPORT __declspec(dllimport)
-  #define LIBWAVEVIEW_DLL_EXPORT __declspec(dllexport)
-  #define LIBWAVEVIEW_DLL_LOCAL
-#else
   #define LIBWAVEVIEW_DLL_IMPORT __attribute__ ((visibility ("default")))
   #define LIBWAVEVIEW_DLL_EXPORT __attribute__ ((visibility ("default")))
   #define LIBWAVEVIEW_DLL_LOCAL  __attribute__ ((visibility ("hidden")))
-#endif
 
 #ifdef LIBWAVEVIEW_STATIC // libcanvas is not a DLL
 #define LIBWAVEVIEW_API

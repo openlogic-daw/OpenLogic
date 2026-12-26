@@ -287,12 +287,8 @@ OSC::thread_init ()
 	}
 
 	if (_osc_server) {
-#ifdef PLATFORM_WINDOWS
 		Glib::RefPtr<IOChannel> chan = Glib::IOChannel::create_from_win32_socket (lo_server_get_socket_fd (_osc_server));
 		Glib::RefPtr<IOSource> src  = IOSource::create (chan, IO_IN|IO_HUP|IO_ERR);
-#else
-		Glib::RefPtr<IOSource> src  = IOSource::create (lo_server_get_socket_fd (_osc_server), IO_IN|IO_HUP|IO_ERR);
-#endif
 		src->connect (sigc::bind (sigc::mem_fun (*this, &OSC::osc_input_handler), _osc_server));
 		src->attach (_main_loop->get_context());
 		remote_server = src->gobj();
@@ -986,61 +982,6 @@ OSC::session_exported (std::string path, std::string name)
 int
 OSC::current_value (const char */*path*/, const char */*types*/, lo_arg **/*argv*/, int /*argc*/, lo_message /*msg*/, void* /*user_data*/)
 {
-#if 0
-	const char* returl;
-
-	if (argc < 3 || types == 0 || strlen (types) < 3 || types[0] != 's' || types[1] != 's' || types[2] != s) {
-		return 1;
-	}
-
-	const char *returl = argv[1]->s;
-	lo_address addr = find_or_cache_addr (returl);
-
-	const char *retpath = argv[2]->s;
-	/** this call back looks wrong. It appears to send the same information for all queries */
-
-
-	if (strcmp (argv[0]->s, X_("transport_frame")) == 0) {
-
-		if (session) {
-			lo_send (addr, retpath, "i", session->transport_sample());
-		}
-
-	} else if (strcmp (argv[0]->s, X_("transport_speed")) == 0) {
-
-		if (session) {
-			lo_send (addr, retpath, "i", session->transport_sample());
-		}
-
-	} else if (strcmp (argv[0]->s, X_("transport_locked")) == 0) {
-
-		if (session) {
-			lo_send (addr, retpath, "i", session->transport_sample());
-		}
-
-	} else if (strcmp (argv[0]->s, X_("punch_in")) == 0) {
-
-		if (session) {
-			lo_send (addr, retpath, "i", session->transport_sample());
-		}
-
-	} else if (strcmp (argv[0]->s, X_("punch_out")) == 0) {
-
-		if (session) {
-			lo_send (addr, retpath, "i", session->transport_sample());
-		}
-
-	} else if (strcmp (argv[0]->s, X_("rec_enable")) == 0) {
-
-		if (session) {
-			lo_send (addr, retpath, "i", session->transport_sample());
-		}
-
-	} else {
-
-		/* error */
-	}
-#endif
 	return 0;
 }
 

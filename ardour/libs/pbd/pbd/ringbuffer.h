@@ -34,9 +34,6 @@ class /*LIBPBD_API*/ RingBuffer
 {
 public:
 	RingBuffer (size_t sz) {
-#if 0
-		size = ffs(sz); /* find first [bit] set is a single inlined assembly instruction. But it looks like the API rounds up so... */
-#endif
 		size_t power_of_two;
 		for (power_of_two = 1; 1U<<power_of_two < sz; power_of_two++) {}
 		size = 1<<power_of_two;

@@ -734,15 +734,6 @@ ShuttleControl::render (Cairo::RefPtr<Cairo::Context> const& ctx, cairo_rectangl
 
 	_info_button.set_text (buf);
 
-#if 0
-	if (UIConfiguration::instance().get_widget_prelight()) {
-		if (_hovering) {
-			rounded_rectangle (cr, 0, 0, get_width(), get_height(), 3.5);
-			cairo_set_source_rgba (cr, 1, 1, 1, 0.15);
-			cairo_fill (cr);
-		}
-	}
-#endif
 }
 
 ShuttleControl::ShuttleControllable::ShuttleControllable (ShuttleControl& s)

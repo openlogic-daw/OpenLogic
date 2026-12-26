@@ -47,8 +47,6 @@ private:
 	Resampler_table (double fr, unsigned int hl, unsigned int np);
 	~Resampler_table (void);
 
-	friend class Resampler;
-	friend class VResampler;
 	friend class VMResampler;
 
 	Resampler_table     *_next;
