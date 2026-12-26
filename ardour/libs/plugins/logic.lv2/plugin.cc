@@ -301,7 +301,8 @@ place (Plugin* self, const LV2_Atom_Event* event)
 		return;
 	}
 	const double b = (number (self, bar, 0) * number (self, per, 4) + number (self, beat, 0)) * 4 / hi (1, number (self, unit, 4));
-	if (std::isfinite (b)) {
+	/* it is said all the time, rounded to a tick: our own count is the exact one */
+	if (std::isfinite (b) && fabs (b - self->beat) > .01) {
 		self->beat = b;
 	}
 }
