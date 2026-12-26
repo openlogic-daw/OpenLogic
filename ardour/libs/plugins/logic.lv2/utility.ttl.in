@@ -1,0 +1,128 @@
+@prefix doap:  <http://usefulinc.com/ns/doap#> .
+@prefix foaf:  <http://xmlns.com/foaf/0.1/> .
+@prefix lv2:   <http://lv2plug.in/ns/lv2core#> .
+@prefix pprop: <http://lv2plug.in/ns/ext/port-props#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix time:  <http://lv2plug.in/ns/ext/time#> .
+@prefix unit:  <http://lv2plug.in/ns/extensions/units#> .
+
+<https://github.com/zuih01/OpenLogic>
+	a foaf:Project ;
+	foaf:name "OpenLogic" .
+
+<urn:openlogic:gain>
+	a lv2:Plugin, doap:Project, lv2:UtilityPlugin ;
+	doap:name "Gain" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "gain" ; lv2:name "Gain" ; lv2:default 0.0 ; lv2:minimum -96.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "phase_invert_l" ; lv2:name "Phase Invert L" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "phase_invert_r" ; lv2:name "Phase Invert R" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "balance" ; lv2:name "Balance" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "swap_l_r" ; lv2:name "Swap L/R" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "mono" ; lv2:name "Mono" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:gain#mono>
+	a lv2:Plugin, doap:Project, lv2:UtilityPlugin ;
+	doap:name "Gain (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "gain" ; lv2:name "Gain" ; lv2:default 0.0 ; lv2:minimum -96.0 ; lv2:maximum 24.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "phase_invert_l" ; lv2:name "Phase Invert L" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "phase_invert_r" ; lv2:name "Phase Invert R" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "balance" ; lv2:name "Balance" ; lv2:default 0.0 ; lv2:minimum -100.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "swap_l_r" ; lv2:name "Swap L/R" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "mono" ; lv2:name "Mono" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
+
+<urn:openlogic:test-oscillator>
+	a lv2:Plugin, doap:Project, lv2:UtilityPlugin ;
+	doap:name "Test Oscillator" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "waveform" ; lv2:name "Waveform" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 5 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Sine" ; rdf:value 0 ] , [ rdfs:label "White Noise" ; rdf:value 1 ] , [ rdfs:label "Pink Noise" ; rdf:value 2 ] , [ rdfs:label "Square" ; rdf:value 3 ] , [ rdfs:label "Needle Pulse" ; rdf:value 4 ] , [ rdfs:label "Sine Sweep" ; rdf:value 5 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "frequency" ; lv2:name "Frequency" ; lv2:default 1000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "decorrelated" ; lv2:name "Decorrelated" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "anti_aliased" ; lv2:name "Anti Aliased" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "sweep_end" ; lv2:name "Sweep End" ; lv2:default 20000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "sweep_time" ; lv2:name "Sweep Time" ; lv2:default 10.0 ; lv2:minimum 0.5 ; lv2:maximum 30.0 ; unit:unit unit:s
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "level" ; lv2:name "Level" ; lv2:default -12.0 ; lv2:minimum -96.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "dim" ; lv2:name "Dim" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 11 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:test-oscillator#mono>
+	a lv2:Plugin, doap:Project, lv2:UtilityPlugin ;
+	doap:name "Test Oscillator (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "waveform" ; lv2:name "Waveform" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 5 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Sine" ; rdf:value 0 ] , [ rdfs:label "White Noise" ; rdf:value 1 ] , [ rdfs:label "Pink Noise" ; rdf:value 2 ] , [ rdfs:label "Square" ; rdf:value 3 ] , [ rdfs:label "Needle Pulse" ; rdf:value 4 ] , [ rdfs:label "Sine Sweep" ; rdf:value 5 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "frequency" ; lv2:name "Frequency" ; lv2:default 1000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "decorrelated" ; lv2:name "Decorrelated" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "anti_aliased" ; lv2:name "Anti Aliased" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "sweep_end" ; lv2:name "Sweep End" ; lv2:default 20000.0 ; lv2:minimum 20.0 ; lv2:maximum 20000.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "sweep_time" ; lv2:name "Sweep Time" ; lv2:default 10.0 ; lv2:minimum 0.5 ; lv2:maximum 30.0 ; unit:unit unit:s
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "level" ; lv2:name "Level" ; lv2:default -12.0 ; lv2:minimum -96.0 ; lv2:maximum 6.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "dim" ; lv2:name "Dim" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 8 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 9 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .

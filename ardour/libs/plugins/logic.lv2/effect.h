@@ -32,6 +32,8 @@ struct Frame {
 	Frame (double a = 0, double b = 0) : l (a), r (b) {}
 };
 
+inline double loudest (Frame const& s) { return hi (fabs (s.l), fabs (s.r)); }
+
 /** Second order filter for both channels, from the Audio EQ Cookbook of
  * R. Bristow-Johnson. Frequencies are divided by the sample rate */
 struct Biquad {
@@ -104,11 +106,16 @@ struct Pole {
 	double _k = 1;
 	double _y[2] = { 0, 0 };
 
-	void set (double f) { _k = 1 - exp (-2 * pi * clamp (f, 0, .49)); }
+	void set (double f)
+	{
+		const double g = tan (pi * clamp (f, 0, .49));
+		_k = g / (1 + g);
+	}
 	double low (double x, int c)
 	{
-		_y[c] += _k * (x - _y[c]);
-		return _y[c];
+		const double v = _k * (x - _y[c]), y = _y[c] + v;
+		_y[c] = y + v;
+		return y;
 	}
 	double high (double x, int c) { return x - low (x, c); }
 };
@@ -178,7 +185,7 @@ struct Line {
 };
 
 /** the same numbers each time (Park and Miller) */
-struct Random {
+struct Dice {
 	double _n = 4711;
 
 	/** 0 to 1 */
@@ -191,7 +198,7 @@ struct Random {
 };
 
 /** from 0 to 1, again and again */
-struct Phase {
+struct Cycle {
 	double _p = 0;
 
 	double step (double by)
@@ -243,7 +250,7 @@ inline double compression (double level, double threshold, double ratio, double 
 
 /** Gain for a limiter that sees what comes. The audio has to be @p n - 1
  * samples late: then no peak goes over */
-struct Lookahead {
+struct Ahead {
 	std::vector<double> _value;
 	std::vector<double> _when;
 	std::vector<double> _past;
@@ -333,26 +340,64 @@ struct Oversample {
 	}
 };
 
-/** Changes the pitch with two readers of a delay that take turns, for one channel */
+/** Changes the pitch with a reader of a delay that goes faster or slower than
+ * the sound comes. When it gets to an end it jumps to where the wave looks the
+ * most like the one that it leaves, with a crossfade. For one channel */
 struct Shifter {
 	Line   _line;
-	Phase  _phase;
-	double _window = 1;
+	double _d = 3;
+	double _old = 3;
+	double _fade = 1;
+	double _left = 0;
 
-	void size (int longest) { _line.size (longest + 8); }
-	/** @param window samples of each turn
-	 * @param cross part of the turn where both sound, up to 1 */
+	void size (int longest) { _line.size (2 * longest + 600); }
+	/** a place from  from on that goes on as the one at _d does */
+	double splice (double from, double range) const
+	{
+		double best = -1e9, at = from;
+		for (int i = 0; i < int (range); i += 2) {
+			double same = 0, power = 1e-9;
+			for (int j = 0; j < 64; ++j) {
+				const double y = _line.tap (int (from) + i + 8 * j);
+				same += y * _line.tap (int (_d) + 8 * j);
+				power += y * y;
+			}
+			same /= sqrt (power);
+			if (same > best) {
+				best = same;
+				at   = from + i;
+			}
+		}
+		return at + _d - floor (_d);
+	}
+	/**  window samples between two jumps
+	 *  cross part of the window for the crossfade, up to 1 */
 	double run (double x, double ratio, double window, double cross)
 	{
+		const double drift = 1 - ratio;
 		_line.put (x);
-		const double p = _phase.step ((1 - ratio) / window), q = p < .5 ? p + .5 : p - .5;
-		return _line.at (2 + p * window) * weight (p, cross) + _line.at (2 + q * window) * weight (q, cross);
-	}
-	/** those of p and p + 1/2 add up to 1 */
-	double weight (double p, double cross) const
-	{
-		const double d = 2 * lo (p, 1 - p), c = clamp ((d - .5) / hi (cross, .02) + .5, 0, 1);
-		return c * c * (3 - 2 * c);
+		if (_left <= 0) {
+			const double fade = hi (32, lo (cross * window, .5 * window / hi (fabs (drift), .01)));
+			const bool   end = drift < 0 && _d < 3 - drift * fade, far = drift > 0 && _d > window;
+			if (end || far) {
+				const double to = end ? window * .7 : 3;
+				const double at = splice (floor (to), window * .3);
+				_old  = _d;
+				_d    = at;
+				_fade = fade;
+				_left = fade;
+			}
+		}
+		/* the ratio may change in the middle of a crossfade */
+		_d = hi (1, _d + drift);
+		double y = _line.at (_d);
+		if (_left > 0) {
+			const double c = _left / _fade;
+			_old += drift;
+			_left -= 1;
+			y = blend (y, _line.at (_old), c * c * (3 - 2 * c));
+		}
+		return y;
 	}
 };
 
@@ -373,12 +418,14 @@ struct Effect {
 	double              _bpm = 120;
 	/** in samples: may change in start () and set () */
 	int                 _latency = 0;
+	/** both channels hear the same one */
+	bool                _mono = false;
 	/** the side chain */
 	Frame               _key;
 
 	virtual ~Effect () {}
 
-	/** takes memory. The controls have their values, set () comes after */
+	/** takes memory. The controls have no value yet: set () comes after */
 	virtual void start () {}
 	/** a control has changed */
 	virtual void set () {}
@@ -388,8 +435,62 @@ struct Effect {
 	int    choice (int i) const { return int (floor (_raw[i] + .5)); }
 	bool   on (int i) const { return _raw[i] > .5; }
 	double ms (double x) const { return x * _rate / 1000; }
+	/** samples of a note value, and what an oscillator goes on in each one */
+	double time (int note) const { return beats (note) * 60 / _bpm * _rate; }
+	double speed (bool sync, int note, double hz) const { return sync ? 1 / time (note) : hz / _rate; }
 	/** a level for a meter, that falls 20 dB in half a second */
 	double fall (double was, double now) const { return hi (to_db (now), was - 40 / _rate); }
 };
+
+/** the length of a delay, that glides like a tape when it changes */
+struct Glide {
+	double _y = -1;
+
+	double run (double to, double k)
+	{
+		_y = _y < 0 ? to : _y + (to - _y) * k;
+		return _y;
+	}
+};
+
+/** what the plug-in has to know of an effect: see ports.h */
+struct Kind {
+	char const* name;
+	int         controls;
+	int         meters;
+	bool        side;
+	bool        latency;
+	bool        tempo;
+	/** from one channel it makes two */
+	bool        wide;
+	Effect* (*make) ();
+};
+
+template <class T> Effect*
+make_effect ()
+{
+	return new T;
+}
+
+template <class T> Kind
+kind ()
+{
+	const Kind k = { T::name (), T::Controls, T::Meters, T::HasSide != 0, T::HasLatency != 0, T::HasTempo != 0, T::IsWide != 0, &make_effect<T> };
+	return k;
+}
+
+void add_amps (std::vector<Kind>&);
+void add_delay (std::vector<Kind>&);
+void add_distortion (std::vector<Kind>&);
+void add_dynamics (std::vector<Kind>&);
+void add_eq (std::vector<Kind>&);
+void add_filter (std::vector<Kind>&);
+void add_imaging (std::vector<Kind>&);
+void add_metering (std::vector<Kind>&);
+void add_modulation (std::vector<Kind>&);
+void add_pitch (std::vector<Kind>&);
+void add_reverb (std::vector<Kind>&);
+void add_spectral (std::vector<Kind>&);
+void add_utility (std::vector<Kind>&);
 
 } // namespace OpenLogic

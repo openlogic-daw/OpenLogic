@@ -7,11 +7,130 @@
  * (at your option) any later version.
  */
 
-#include "effects.h"
+#include "effect.h"
+#include "ports.h"
 
 namespace OpenLogic {
 
-inline double loudest (Frame const& s) { return hi (fabs (s.l), fabs (s.r)); }
+struct Compressor : Effect, CompressorPorts {
+	double _ratio = 1, _knee = 0, _rms = 1, _attack = 1, _release = 50, _slow = 0, _colour = 0, _makeup = 1, _input = 1, _ceiling = 1;
+	double _square = 0, _gain = 0, _long = 0, _average = 0, _peak = 0, _fall = 0;
+	bool   _back = false;
+	Frame  _last;
+	Biquad _filter;
+
+	void start ()
+	{
+		_average = pole (ms (1000));
+		_fall    = 1 - pole (ms (50));
+		_meter[MeterInput]  = -60;
+		_meter[MeterOutput] = -60;
+	}
+	void set ();
+	void run (Frame&);
+	/** harmonics of the circuit, the even ones too */
+	double colour (double x) const { return _colour > 0 ? x + _colour * (tanh (x * 1.5 + .2) - .19738 - x) : x; }
+};
+
+struct Expander : Effect, ExpanderPorts {
+	Follower _env;
+	double   _makeup = 0, _square = 0, _rms = 1;
+
+	void   start () { _rms = pole (ms (10)); }
+	void   set ();
+	void   run (Frame&);
+	double boost (double) const;
+};
+
+struct TruePeak {
+	double _x[2][3] = { { 0, 0, 0 }, { 0, 0, 0 } };
+	double run (double, int);
+};
+
+struct Limiter : Effect, LimiterPorts {
+	Line     _line[2];
+	Ahead    _ahead;
+	TruePeak _peak;
+	int      _n = 0;
+	double   _in = 1, _out = 1, _back = 1, _was = 0;
+
+	void start ();
+	void set ();
+	void run (Frame&);
+};
+
+struct AdaptiveLimiter : Effect, AdaptiveLimiterPorts {
+	Line     _line[2];
+	Ahead    _ahead;
+	TruePeak _peak;
+	int      _n = 0;
+	double   _in = 1, _out = 1, _slow = 1, _dc_k = 0, _work = 0, _was = 0;
+	double   _dc[2] = { 0, 0 };
+
+	void start ();
+	void set ();
+	void run (Frame&);
+};
+
+struct NoiseGate : Effect, NoiseGatePorts {
+	Line     _line[2];
+	Biquad   _low, _high;
+	Follower _env;
+	double   _up = 1, _down = 1, _gain = -100, _held = 0;
+	int      _late = 0;
+	bool     _open = false;
+
+	void start ();
+	void set ();
+	void run (Frame&);
+};
+
+struct Enveloper : Effect, EnveloperPorts {
+	Line     _line[2];
+	Follower _fast, _start, _end;
+	double   _out = 0, _smooth = 1, _gain = 0;
+	int      _late = 0;
+
+	void start ();
+	void set ();
+	void run (Frame&);
+};
+
+struct DeEsser2 : Effect, Deesser2Ports {
+	Svf      _f[2];
+	Follower _env, _all, _move;
+	double   _g = 0;
+
+	void set ();
+	void run (Frame&);
+};
+
+struct Crossing {
+	Biquad _low[2], _high[2], _same;
+
+	void   set (double f);
+	double low (double, int);
+	double high (double, int);
+	double through (double, int);
+};
+
+/** as many controls in each band as in the first one */
+struct Multipressor : Effect, MultipressorPorts {
+	enum { PerBand = GainMakeUp2 - GainMakeUp1 };
+
+	Crossing _one, _two, _three;
+	Line     _line[4][2];
+	Follower _env[4];
+	double   _rms[4] = { 1, 1, 1, 1 };
+	double   _square[4] = { 0, 0, 0, 0 };
+	double   _level[4] = { 0, 0, 0, 0 };
+	int      _late = 0;
+	bool     _any_solo = false;
+
+	void start ();
+	void set ();
+	void run (Frame&);
+};
 
 /** Off, Soft, Hard, Clip */
 static double clip (double x, int how)
@@ -177,13 +296,16 @@ Limiter::start ()
 	for (int c = 0; c < 2; ++c) {
 		_line[c].size (int (ms (10)) + 8);
 	}
+	/* the longest one: later it does not ask for memory */
+	_ahead.size (int (ms (10)) + 2);
 	_n = 0;
+	_meter[MeterOutput] = -60;
 }
 
 void
 Limiter::set ()
 {
-	const int n = int (ms (hi (.1, p (Lookahead)))) + 1;
+	const int n = int (ms (hi (.1, _raw[Lookahead]))) + 1;
 	if (n != _n) {
 		_n = n;
 		_ahead.size (n);
@@ -200,17 +322,17 @@ Limiter::run (Frame& s)
 	const double l = s.l * _in, r = s.r * _in;
 	_line[0].put (l);
 	_line[1].put (r);
-	const double tl = _peak.run (l, 0), tr = _peak.run (r, 1), k = on (TruePeakDetection) ? hi (tl, tr) : hi (fabs (_line[0].tap (1)), fabs (_line[1].tap (1)));
+	const double tl = _peak.run (l, 0), tr = _peak.run (r, 1), now = on (TruePeakDetection) ? hi (tl, tr) : hi (fabs (_line[0].tap (1)), fabs (_line[1].tap (1)));
+	/* the detector is one sample late, and what it sees is between two samples */
+	const double k = hi (now, _was);
+	_was           = now;
 	const double g = _ahead.run (k > 1 ? 1 / k : 1, _back);
-	/* the detector is one sample late, and it sees a curve: two samples of its ends */
 	s.l = clamp (_line[0].tap (_n + 1) * g, -1, 1) * _out;
 	s.r = clamp (_line[1].tap (_n + 1) * g, -1, 1) * _out;
 	_meter[MeterReduction] = to_db (g);
 	_meter[MeterOutput]    = fall (_meter[MeterOutput], loudest (s));
 }
 
-/** The release depends on how much it has worked: the more, the slower, so
- * that it does not pump */
 void
 AdaptiveLimiter::start ()
 {
@@ -218,13 +340,16 @@ AdaptiveLimiter::start ()
 		_line[c].size (int (ms (200)) + 8);
 		_dc[c] = 0;
 	}
+	_ahead.size (int (ms (200)) + 2);
 	_n = 0;
+	_meter[MeterInput]  = -60;
+	_meter[MeterOutput] = -60;
 }
 
 void
 AdaptiveLimiter::set ()
 {
-	const int n = int (ms (p (Lookahead))) + 1;
+	const int n = int (ms (_raw[Lookahead])) + 1;
 	if (n != _n) {
 		_n = n;
 		_ahead.size (n);
@@ -236,6 +361,8 @@ AdaptiveLimiter::set ()
 	_dc_k    = pole (_rate / (2 * pi * 3));
 }
 
+/** The release depends on how much it has worked: the more, the slower, so
+ * that it does not pump */
 void
 AdaptiveLimiter::run (Frame& s)
 {
@@ -249,7 +376,10 @@ AdaptiveLimiter::run (Frame& s)
 	}
 	_line[0].put (l);
 	_line[1].put (r);
-	const double tl = _peak.run (l, 0), tr = _peak.run (r, 1), k = on (TruePeakDetection) ? hi (tl, tr) : hi (fabs (_line[0].tap (1)), fabs (_line[1].tap (1)));
+	const double tl = _peak.run (l, 0), tr = _peak.run (r, 1), now = on (TruePeakDetection) ? hi (tl, tr) : hi (fabs (_line[0].tap (1)), fabs (_line[1].tap (1)));
+	/* the detector is one sample late, and what it sees is between two samples */
+	const double k = hi (now, _was);
+	_was           = now;
 	_work += _slow * ((k > 1 ? to_db (k) : 0) - _work);
 	const double g = _ahead.run (k > 1 ? 1 / k : 1, pole (ms (60 + 120 * lo (_work, 8))));
 	s.l = clamp (_line[0].tap (_n + 1) * g, -1, 1) * _out;
@@ -303,6 +433,7 @@ NoiseGate::run (Frame& s)
 	}
 	/* the Ducker is quiet when the gate would sound */
 	const double to = _open == (choice (Mode) == 0) ? 0 : p (Reduction);
+	_gain           = hi (_gain, p (Reduction));
 	_gain           = to > _gain ? lo (to, _gain + _up) : hi (to, _gain - _down);
 	_line[0].put (s.l);
 	_line[1].put (s.r);
@@ -310,7 +441,7 @@ NoiseGate::run (Frame& s)
 	s.l            = on (Monitor) ? a : _line[0].tap (_late) * g;
 	s.r            = on (Monitor) ? b : _line[1].tap (_late) * g;
 	_meter[MeterOpen] = _open ? 1 : 0;
-	_meter[MeterReduction] = _gain;
+	_meter[MeterReductionNow] = _gain;
 }
 
 /* ---- Enveloper ---- */
@@ -351,7 +482,7 @@ Enveloper::run (Frame& s)
 	const double m = from_db (_gain + _out);
 	s.l            = _line[0].tap (_late) * m;
 	s.r            = _line[1].tap (_late) * m;
-	_meter[MeterGain] = _gain;
+	_meter[MeterGainNow] = _gain;
 }
 
 /* ---- DeEsser 2 ---- */
@@ -397,7 +528,7 @@ DeEsser2::run (Frame& s)
 
 /** Linkwitz-Riley: each filter twice, so the bands add up flat */
 void
-Split::set (double f)
+Crossing::set (double f)
 {
 	for (int i = 0; i < 2; ++i) {
 		_low[i].low_pass (f, .7071);
@@ -406,10 +537,10 @@ Split::set (double f)
 	_same.all_pass (f, .7071);
 }
 
-double Split::low (double x, int c) { return _low[1].run (_low[0].run (x, c), c); }
-double Split::high (double x, int c) { return _high[1].run (_high[0].run (x, c), c); }
+double Crossing::low (double x, int c) { return _low[1].run (_low[0].run (x, c), c); }
+double Crossing::high (double x, int c) { return _high[1].run (_high[0].run (x, c), c); }
 /** only the change of phase of both halves together */
-double Split::through (double x, int c) { return _same.run (x, c); }
+double Crossing::through (double x, int c) { return _same.run (x, c); }
 
 void
 Multipressor::start ()
@@ -478,6 +609,19 @@ Multipressor::run (Frame& s)
 		s.l += _line[i][0].tap (_late) * a;
 		s.r += _line[i][1].tap (_late) * a;
 	}
+}
+
+void
+add_dynamics (std::vector<Kind>& l)
+{
+	l.push_back (kind<Compressor> ());
+	l.push_back (kind<Expander> ());
+	l.push_back (kind<Limiter> ());
+	l.push_back (kind<AdaptiveLimiter> ());
+	l.push_back (kind<NoiseGate> ());
+	l.push_back (kind<Enveloper> ());
+	l.push_back (kind<DeEsser2> ());
+	l.push_back (kind<Multipressor> ());
 }
 
 } // namespace OpenLogic

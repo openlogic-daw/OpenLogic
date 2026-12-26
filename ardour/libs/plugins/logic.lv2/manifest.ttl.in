@@ -1,0 +1,612 @@
+@prefix lv2:  <http://lv2plug.in/ns/lv2core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<urn:openlogic:compressor>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:compressor#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:expander>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:expander#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:limiter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:limiter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:adaptive-limiter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:adaptive-limiter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:noise-gate>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:noise-gate#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:enveloper>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:enveloper#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:deesser-2>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:deesser-2#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:multipressor>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:multipressor#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <dynamics.ttl> .
+
+<urn:openlogic:single-band-eq>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <eq.ttl> .
+
+<urn:openlogic:single-band-eq#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <eq.ttl> .
+
+<urn:openlogic:vintage-console-eq>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <eq.ttl> .
+
+<urn:openlogic:vintage-console-eq#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <eq.ttl> .
+
+<urn:openlogic:vintage-graphic-eq>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <eq.ttl> .
+
+<urn:openlogic:vintage-graphic-eq#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <eq.ttl> .
+
+<urn:openlogic:vintage-tube-eq>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <eq.ttl> .
+
+<urn:openlogic:vintage-tube-eq#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <eq.ttl> .
+
+<urn:openlogic:echo>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <delay.ttl> .
+
+<urn:openlogic:echo#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <delay.ttl> .
+
+<urn:openlogic:sample-delay>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <delay.ttl> .
+
+<urn:openlogic:sample-delay#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <delay.ttl> .
+
+<urn:openlogic:stereo-delay>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <delay.ttl> .
+
+<urn:openlogic:stereo-delay#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <delay.ttl> .
+
+<urn:openlogic:tape-delay>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <delay.ttl> .
+
+<urn:openlogic:tape-delay#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <delay.ttl> .
+
+<urn:openlogic:delay-designer>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <delay.ttl> .
+
+<urn:openlogic:delay-designer#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <delay.ttl> .
+
+<urn:openlogic:bitcrusher>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:bitcrusher#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:chromaglow>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:chromaglow#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:clip-distortion>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:clip-distortion#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:distortion>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:distortion#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:distortion-ii>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:distortion-ii#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:overdrive>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:overdrive#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:phase-distortion>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:phase-distortion#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:exciter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:exciter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:subbass>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:subbass#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <distortion.ttl> .
+
+<urn:openlogic:autofilter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <filter.ttl> .
+
+<urn:openlogic:autofilter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <filter.ttl> .
+
+<urn:openlogic:fuzz-wah>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <filter.ttl> .
+
+<urn:openlogic:fuzz-wah#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <filter.ttl> .
+
+<urn:openlogic:evoc-20-filterbank>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <filter.ttl> .
+
+<urn:openlogic:evoc-20-filterbank#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <filter.ttl> .
+
+<urn:openlogic:evoc-20-trackoscillator>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <filter.ttl> .
+
+<urn:openlogic:evoc-20-trackoscillator#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <filter.ttl> .
+
+<urn:openlogic:direction-mixer>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <imaging.ttl> .
+
+<urn:openlogic:direction-mixer#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <imaging.ttl> .
+
+<urn:openlogic:stereo-spread>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <imaging.ttl> .
+
+<urn:openlogic:stereo-spread#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <imaging.ttl> .
+
+<urn:openlogic:chorus>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:chorus#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:ensemble>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:ensemble#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:flanger>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:flanger#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:microphaser>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:microphaser#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:modulation-delay>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:modulation-delay#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:phaser>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:phaser#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:ringshifter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:ringshifter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:rotor-cabinet>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:rotor-cabinet#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:scanner-vibrato>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:scanner-vibrato#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:spreader>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:spreader#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:tremolo>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:tremolo#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <modulation.ttl> .
+
+<urn:openlogic:pitch-shifter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pitch.ttl> .
+
+<urn:openlogic:pitch-shifter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pitch.ttl> .
+
+<urn:openlogic:vocal-transformer>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pitch.ttl> .
+
+<urn:openlogic:vocal-transformer#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pitch.ttl> .
+
+<urn:openlogic:pitch-correction>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pitch.ttl> .
+
+<urn:openlogic:pitch-correction#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <pitch.ttl> .
+
+<urn:openlogic:silververb>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <reverb.ttl> .
+
+<urn:openlogic:silververb#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <reverb.ttl> .
+
+<urn:openlogic:chromaverb>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <reverb.ttl> .
+
+<urn:openlogic:chromaverb#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <reverb.ttl> .
+
+<urn:openlogic:enverb>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <reverb.ttl> .
+
+<urn:openlogic:enverb#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <reverb.ttl> .
+
+<urn:openlogic:space-designer>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <reverb.ttl> .
+
+<urn:openlogic:space-designer#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <reverb.ttl> .
+
+<urn:openlogic:linear-phase-eq>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <spectral.ttl> .
+
+<urn:openlogic:linear-phase-eq#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <spectral.ttl> .
+
+<urn:openlogic:spectral-gate>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <spectral.ttl> .
+
+<urn:openlogic:spectral-gate#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <spectral.ttl> .
+
+<urn:openlogic:amp-designer>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <amps.ttl> .
+
+<urn:openlogic:amp-designer#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <amps.ttl> .
+
+<urn:openlogic:bass-amp-designer>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <amps.ttl> .
+
+<urn:openlogic:bass-amp-designer#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <amps.ttl> .
+
+<urn:openlogic:gain>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <utility.ttl> .
+
+<urn:openlogic:gain#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <utility.ttl> .
+
+<urn:openlogic:test-oscillator>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <utility.ttl> .
+
+<urn:openlogic:test-oscillator#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <utility.ttl> .
+
+<urn:openlogic:correlation-meter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:correlation-meter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:level-meter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:level-meter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:loudness-meter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:loudness-meter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:tuner>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:tuner#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:bpm-counter>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .
+
+<urn:openlogic:bpm-counter#mono>
+	a lv2:Plugin ;
+	lv2:binary <logic@LIB_EXT@> ;
+	rdfs:seeAlso <metering.ttl> .

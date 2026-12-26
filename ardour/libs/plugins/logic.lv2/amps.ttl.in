@@ -1,0 +1,262 @@
+@prefix doap:  <http://usefulinc.com/ns/doap#> .
+@prefix foaf:  <http://xmlns.com/foaf/0.1/> .
+@prefix lv2:   <http://lv2plug.in/ns/lv2core#> .
+@prefix pprop: <http://lv2plug.in/ns/ext/port-props#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix time:  <http://lv2plug.in/ns/ext/time#> .
+@prefix unit:  <http://lv2plug.in/ns/extensions/units#> .
+
+<https://github.com/zuih01/OpenLogic>
+	a foaf:Project ;
+	foaf:name "OpenLogic" .
+
+<urn:openlogic:amp-designer>
+	a lv2:Plugin, doap:Project, lv2:SimulatorPlugin ;
+	doap:name "Amp Designer" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "amp" ; lv2:name "Amp" ; lv2:default 14 ; lv2:minimum 0 ; lv2:maximum 25 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Small Tweed Combo" ; rdf:value 0 ] , [ rdfs:label "Large Tweed Combo" ; rdf:value 1 ] , [ rdfs:label "Mini Tweed Combo" ; rdf:value 2 ] , [ rdfs:label "Large Black Panel Combo" ; rdf:value 3 ] , [ rdfs:label "Silver Panel Combo" ; rdf:value 4 ] , [ rdfs:label "Mini Black Panel Combo" ; rdf:value 5 ] , [ rdfs:label "Small Brown Panel Combo" ; rdf:value 6 ] , [ rdfs:label "Blues Blaster Combo" ; rdf:value 7 ] , [ rdfs:label "Vintage British Stack" ; rdf:value 8 ] , [ rdfs:label "Modern British Stack" ; rdf:value 9 ] , [ rdfs:label "Brown Stack" ; rdf:value 10 ] , [ rdfs:label "British Blues Combo" ; rdf:value 11 ] , [ rdfs:label "Modern American Stack" ; rdf:value 12 ] , [ rdfs:label "Studio Combo" ; rdf:value 13 ] , [ rdfs:label "British Combo" ; rdf:value 14 ] , [ rdfs:label "Small British Combo" ; rdf:value 15 ] , [ rdfs:label "Boutique British Combo" ; rdf:value 16 ] , [ rdfs:label "Sunshine Stack" ; rdf:value 17 ] , [ rdfs:label "Small Sunshine Combo" ; rdf:value 18 ] , [ rdfs:label "Stadium Stack" ; rdf:value 19 ] , [ rdfs:label "Stadium Combo" ; rdf:value 20 ] , [ rdfs:label "Boutique Retro Combo" ; rdf:value 21 ] , [ rdfs:label "High Octane Stack" ; rdf:value 22 ] , [ rdfs:label "Turbo Stack" ; rdf:value 23 ] , [ rdfs:label "Pawnshop Combo" ; rdf:value 24 ] , [ rdfs:label "Clean Preamp" ; rdf:value 25 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "cabinet" ; lv2:name "Cabinet" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 15 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "With the Amp" ; rdf:value 0 ] , [ rdfs:label "Tweed 1x12" ; rdf:value 1 ] , [ rdfs:label "Tweed 4x10" ; rdf:value 2 ] , [ rdfs:label "Tweed 1x10" ; rdf:value 3 ] , [ rdfs:label "Black Panel 4x10" ; rdf:value 4 ] , [ rdfs:label "Silver Panel 2x12" ; rdf:value 5 ] , [ rdfs:label "Black Panel 1x10" ; rdf:value 6 ] , [ rdfs:label "Brown Panel 1x12" ; rdf:value 7 ] , [ rdfs:label "Brown Panel 1x15" ; rdf:value 8 ] , [ rdfs:label "British 4x12" ; rdf:value 9 ] , [ rdfs:label "British 2x12" ; rdf:value 10 ] , [ rdfs:label "Modern American 4x12" ; rdf:value 11 ] , [ rdfs:label "Sunshine 4x12" ; rdf:value 12 ] , [ rdfs:label "Stadium 4x12" ; rdf:value 13 ] , [ rdfs:label "Pawnshop 1x8" ; rdf:value 14 ] , [ rdfs:label "Direct" ; rdf:value 15 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "mic" ; lv2:name "Mic" ; lv2:default 6 ; lv2:minimum 0 ; lv2:maximum 6 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Condenser 87" ; rdf:value 0 ] , [ rdfs:label "Condenser 414" ; rdf:value 1 ] , [ rdfs:label "Dynamic 20" ; rdf:value 2 ] , [ rdfs:label "Dynamic 57" ; rdf:value 3 ] , [ rdfs:label "Dynamic 421" ; rdf:value 4 ] , [ rdfs:label "Dynamic 609" ; rdf:value 5 ] , [ rdfs:label "Ribbon 121" ; rdf:value 6 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "mic_distance" ; lv2:name "Mic Distance" ; lv2:default 20.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "gain" ; lv2:name "Gain" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "bass" ; lv2:name "Bass" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "mids" ; lv2:name "Mids" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "treble" ; lv2:name "Treble" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "eq_voice" ; lv2:name "EQ Voice" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "British Bright" ; rdf:value 0 ] , [ rdfs:label "Vintage" ; rdf:value 1 ] , [ rdfs:label "US Classic" ; rdf:value 2 ] , [ rdfs:label "Modern" ; rdf:value 3 ] , [ rdfs:label "Boutique" ; rdf:value 4 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "presence" ; lv2:name "Presence" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "master" ; lv2:name "Master" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "reverb" ; lv2:name "Reverb" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "reverb_type" ; lv2:name "Reverb Type" ; lv2:default 3 ; lv2:minimum 0 ; lv2:maximum 4 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Vintage Spring" ; rdf:value 0 ] , [ rdfs:label "Bright Spring" ; rdf:value 1 ] , [ rdfs:label "Dark Spring" ; rdf:value 2 ] , [ rdfs:label "Rich Reverb" ; rdf:value 3 ] , [ rdfs:label "Warm Reverb" ; rdf:value 4 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "reverb_level" ; lv2:name "Reverb Level" ; lv2:default 3.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "effects" ; lv2:name "Effects" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "effect" ; lv2:name "Effect" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Trem" ; rdf:value 0 ] , [ rdfs:label "Vib" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "effect_depth" ; lv2:name "Effect Depth" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "effect_speed" ; lv2:name "Effect Speed" ; lv2:default 5.0 ; lv2:minimum 0.5 ; lv2:maximum 12.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "output" ; lv2:name "Output" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 19 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 20 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 21 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 22 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:amp-designer#mono>
+	a lv2:Plugin, doap:Project, lv2:SimulatorPlugin ;
+	doap:name "Amp Designer (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "amp" ; lv2:name "Amp" ; lv2:default 14 ; lv2:minimum 0 ; lv2:maximum 25 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Small Tweed Combo" ; rdf:value 0 ] , [ rdfs:label "Large Tweed Combo" ; rdf:value 1 ] , [ rdfs:label "Mini Tweed Combo" ; rdf:value 2 ] , [ rdfs:label "Large Black Panel Combo" ; rdf:value 3 ] , [ rdfs:label "Silver Panel Combo" ; rdf:value 4 ] , [ rdfs:label "Mini Black Panel Combo" ; rdf:value 5 ] , [ rdfs:label "Small Brown Panel Combo" ; rdf:value 6 ] , [ rdfs:label "Blues Blaster Combo" ; rdf:value 7 ] , [ rdfs:label "Vintage British Stack" ; rdf:value 8 ] , [ rdfs:label "Modern British Stack" ; rdf:value 9 ] , [ rdfs:label "Brown Stack" ; rdf:value 10 ] , [ rdfs:label "British Blues Combo" ; rdf:value 11 ] , [ rdfs:label "Modern American Stack" ; rdf:value 12 ] , [ rdfs:label "Studio Combo" ; rdf:value 13 ] , [ rdfs:label "British Combo" ; rdf:value 14 ] , [ rdfs:label "Small British Combo" ; rdf:value 15 ] , [ rdfs:label "Boutique British Combo" ; rdf:value 16 ] , [ rdfs:label "Sunshine Stack" ; rdf:value 17 ] , [ rdfs:label "Small Sunshine Combo" ; rdf:value 18 ] , [ rdfs:label "Stadium Stack" ; rdf:value 19 ] , [ rdfs:label "Stadium Combo" ; rdf:value 20 ] , [ rdfs:label "Boutique Retro Combo" ; rdf:value 21 ] , [ rdfs:label "High Octane Stack" ; rdf:value 22 ] , [ rdfs:label "Turbo Stack" ; rdf:value 23 ] , [ rdfs:label "Pawnshop Combo" ; rdf:value 24 ] , [ rdfs:label "Clean Preamp" ; rdf:value 25 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "cabinet" ; lv2:name "Cabinet" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 15 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "With the Amp" ; rdf:value 0 ] , [ rdfs:label "Tweed 1x12" ; rdf:value 1 ] , [ rdfs:label "Tweed 4x10" ; rdf:value 2 ] , [ rdfs:label "Tweed 1x10" ; rdf:value 3 ] , [ rdfs:label "Black Panel 4x10" ; rdf:value 4 ] , [ rdfs:label "Silver Panel 2x12" ; rdf:value 5 ] , [ rdfs:label "Black Panel 1x10" ; rdf:value 6 ] , [ rdfs:label "Brown Panel 1x12" ; rdf:value 7 ] , [ rdfs:label "Brown Panel 1x15" ; rdf:value 8 ] , [ rdfs:label "British 4x12" ; rdf:value 9 ] , [ rdfs:label "British 2x12" ; rdf:value 10 ] , [ rdfs:label "Modern American 4x12" ; rdf:value 11 ] , [ rdfs:label "Sunshine 4x12" ; rdf:value 12 ] , [ rdfs:label "Stadium 4x12" ; rdf:value 13 ] , [ rdfs:label "Pawnshop 1x8" ; rdf:value 14 ] , [ rdfs:label "Direct" ; rdf:value 15 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "mic" ; lv2:name "Mic" ; lv2:default 6 ; lv2:minimum 0 ; lv2:maximum 6 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Condenser 87" ; rdf:value 0 ] , [ rdfs:label "Condenser 414" ; rdf:value 1 ] , [ rdfs:label "Dynamic 20" ; rdf:value 2 ] , [ rdfs:label "Dynamic 57" ; rdf:value 3 ] , [ rdfs:label "Dynamic 421" ; rdf:value 4 ] , [ rdfs:label "Dynamic 609" ; rdf:value 5 ] , [ rdfs:label "Ribbon 121" ; rdf:value 6 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "mic_distance" ; lv2:name "Mic Distance" ; lv2:default 20.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "gain" ; lv2:name "Gain" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "bass" ; lv2:name "Bass" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "mids" ; lv2:name "Mids" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "treble" ; lv2:name "Treble" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "eq_voice" ; lv2:name "EQ Voice" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "British Bright" ; rdf:value 0 ] , [ rdfs:label "Vintage" ; rdf:value 1 ] , [ rdfs:label "US Classic" ; rdf:value 2 ] , [ rdfs:label "Modern" ; rdf:value 3 ] , [ rdfs:label "Boutique" ; rdf:value 4 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "presence" ; lv2:name "Presence" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "master" ; lv2:name "Master" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "reverb" ; lv2:name "Reverb" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "reverb_type" ; lv2:name "Reverb Type" ; lv2:default 3 ; lv2:minimum 0 ; lv2:maximum 4 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Vintage Spring" ; rdf:value 0 ] , [ rdfs:label "Bright Spring" ; rdf:value 1 ] , [ rdfs:label "Dark Spring" ; rdf:value 2 ] , [ rdfs:label "Rich Reverb" ; rdf:value 3 ] , [ rdfs:label "Warm Reverb" ; rdf:value 4 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "reverb_level" ; lv2:name "Reverb Level" ; lv2:default 3.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "effects" ; lv2:name "Effects" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "effect" ; lv2:name "Effect" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Trem" ; rdf:value 0 ] , [ rdfs:label "Vib" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "effect_depth" ; lv2:name "Effect Depth" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "effect_speed" ; lv2:name "Effect Speed" ; lv2:default 5.0 ; lv2:minimum 0.5 ; lv2:maximum 12.0 ; unit:unit unit:hz ; lv2:portProperty pprop:logarithmic
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "output" ; lv2:name "Output" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 19 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 20 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 21 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:bass-amp-designer>
+	a lv2:Plugin, doap:Project, lv2:SimulatorPlugin ;
+	doap:name "Bass Amp Designer" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "model" ; lv2:name "Model" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Modern Amp" ; rdf:value 0 ] , [ rdfs:label "Classic Amp" ; rdf:value 1 ] , [ rdfs:label "Flip Top Amp" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "cabinet" ; lv2:name "Cabinet" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Modern 15\"" ; rdf:value 0 ] , [ rdfs:label "Modern 10\"" ; rdf:value 1 ] , [ rdfs:label "Classic 8x10\"" ; rdf:value 2 ] , [ rdfs:label "Flip Top 1x15\"" ; rdf:value 3 ] , [ rdfs:label "Direct" ; rdf:value 4 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "channel" ; lv2:name "Channel" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "I" ; rdf:value 0 ] , [ rdfs:label "II" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "bright" ; lv2:name "Bright" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "gain" ; lv2:name "Gain" ; lv2:default 4.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "bass" ; lv2:name "Bass" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "mid" ; lv2:name "Mid" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "mid_freq" ; lv2:name "Mid Freq" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "1" ; rdf:value 0 ] , [ rdfs:label "2" ; rdf:value 1 ] , [ rdfs:label "3" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "treble" ; lv2:name "Treble" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "graphic_eq" ; lv2:name "Graphic EQ" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "f40_hz" ; lv2:name "40 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "f100_hz" ; lv2:name "100 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "f250_hz" ; lv2:name "250 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "f625_hz" ; lv2:name "625 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "f1560_hz" ; lv2:name "1560 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "f3900_hz" ; lv2:name "3900 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "f6600_hz" ; lv2:name "6600 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "compressor" ; lv2:name "Compressor" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "comp" ; lv2:name "Comp" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 19 ; lv2:symbol "comp_gain" ; lv2:name "Comp Gain" ; lv2:default 0.0 ; lv2:minimum -10.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 20 ; lv2:symbol "amp_direct" ; lv2:name "Amp / Direct" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 21 ; lv2:symbol "master" ; lv2:name "Master" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 22 ; lv2:symbol "output" ; lv2:name "Output" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 23 ; lv2:symbol "reduction" ; lv2:name "Reduction" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 24 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 25 ; lv2:symbol "in_2" ; lv2:name "Audio Input 2"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 26 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 27 ; lv2:symbol "out_2" ; lv2:name "Audio Output 2"
+	] .
+
+<urn:openlogic:bass-amp-designer#mono>
+	a lv2:Plugin, doap:Project, lv2:SimulatorPlugin ;
+	doap:name "Bass Amp Designer (Mono)" ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	doap:maintainer <https://github.com/zuih01/OpenLogic> ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	lv2:port [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "model" ; lv2:name "Model" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Modern Amp" ; rdf:value 0 ] , [ rdfs:label "Classic Amp" ; rdf:value 1 ] , [ rdfs:label "Flip Top Amp" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "cabinet" ; lv2:name "Cabinet" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 4 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "Modern 15\"" ; rdf:value 0 ] , [ rdfs:label "Modern 10\"" ; rdf:value 1 ] , [ rdfs:label "Classic 8x10\"" ; rdf:value 2 ] , [ rdfs:label "Flip Top 1x15\"" ; rdf:value 3 ] , [ rdfs:label "Direct" ; rdf:value 4 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "channel" ; lv2:name "Channel" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "I" ; rdf:value 0 ] , [ rdfs:label "II" ; rdf:value 1 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "bright" ; lv2:name "Bright" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "gain" ; lv2:name "Gain" ; lv2:default 4.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "bass" ; lv2:name "Bass" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "mid" ; lv2:name "Mid" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "mid_freq" ; lv2:name "Mid Freq" ; lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+		lv2:scalePoint [ rdfs:label "1" ; rdf:value 0 ] , [ rdfs:label "2" ; rdf:value 1 ] , [ rdfs:label "3" ; rdf:value 2 ]
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "treble" ; lv2:name "Treble" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "graphic_eq" ; lv2:name "Graphic EQ" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 10 ; lv2:symbol "f40_hz" ; lv2:name "40 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 11 ; lv2:symbol "f100_hz" ; lv2:name "100 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 12 ; lv2:symbol "f250_hz" ; lv2:name "250 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 13 ; lv2:symbol "f625_hz" ; lv2:name "625 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 14 ; lv2:symbol "f1560_hz" ; lv2:name "1560 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 15 ; lv2:symbol "f3900_hz" ; lv2:name "3900 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 16 ; lv2:symbol "f6600_hz" ; lv2:name "6600 Hz" ; lv2:default 0.0 ; lv2:minimum -15.0 ; lv2:maximum 15.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 17 ; lv2:symbol "compressor" ; lv2:name "Compressor" ; lv2:default 0 ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:portProperty lv2:integer, lv2:toggled
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "comp" ; lv2:name "Comp" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 19 ; lv2:symbol "comp_gain" ; lv2:name "Comp Gain" ; lv2:default 0.0 ; lv2:minimum -10.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 20 ; lv2:symbol "amp_direct" ; lv2:name "Amp / Direct" ; lv2:default 0.0 ; lv2:minimum 0.0 ; lv2:maximum 100.0 ; unit:unit unit:pc
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 21 ; lv2:symbol "master" ; lv2:name "Master" ; lv2:default 5.0 ; lv2:minimum 0.0 ; lv2:maximum 10.0
+	] , [
+		a lv2:InputPort, lv2:ControlPort ; lv2:index 22 ; lv2:symbol "output" ; lv2:name "Output" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 20.0 ; unit:unit unit:db
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ; lv2:index 23 ; lv2:symbol "reduction" ; lv2:name "Reduction" ; lv2:default 0.0 ; lv2:minimum -30.0 ; lv2:maximum 0.0 ; unit:unit unit:db
+	] , [
+		a lv2:InputPort, lv2:AudioPort ; lv2:index 24 ; lv2:symbol "in_1" ; lv2:name "Audio Input 1"
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ; lv2:index 25 ; lv2:symbol "out_1" ; lv2:name "Audio Output 1"
+	] .
