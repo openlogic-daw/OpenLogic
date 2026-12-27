@@ -115,7 +115,12 @@ MidiRegion::do_export (string const& path) const
 	/* caller must check for pre-existing file */
 	assert (!path.empty());
 	assert (!Glib::file_test (path, Glib::FILE_TEST_EXISTS));
-	newsrc = std::dynamic_pointer_cast<MidiSource> (SourceFactory::createWritable (DataType::MIDI, _session, path, _session.sample_rate (), false, true));
+	try {
+		newsrc = std::dynamic_pointer_cast<MidiSource> (SourceFactory::createWritable (DataType::MIDI, _session, path, _session.sample_rate (), false, true));
+	} catch (...) {
+		/* OpenLogic: the file cannot be written there, it is not a reason to quit */
+		return false;
+	}
 
 	{
 		/* Lock our source since we'll be reading from it.  write_to() will

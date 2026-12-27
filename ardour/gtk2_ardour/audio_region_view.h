@@ -55,6 +55,10 @@ class RegionFxLine;
 class RouteTimeAxisView;
 class PasteContext;
 
+namespace Logic {
+	class FlexItem;
+}
+
 class AudioRegionView : public RegionView, public LineMerger
 {
 public:
@@ -88,6 +92,8 @@ public:
 
 	void set_amplitude_above_axis (gdouble spp);
 	void logic_look (LogicLook&) const;
+	/** Flex may paint the waveform instead */
+	void logic_update_flex ();
 	/** "Waveform Zoom" button, for all regions */
 	static double logic_wave_zoom;
 
@@ -196,6 +202,7 @@ protected:
 	bool _end_xfade_visible;
 
 	std::shared_ptr<RegionFxLine> _fx_line;
+	Logic::FlexItem* _logic_flex = 0; ///< belongs to the canvas
 
 	double _amplitude_above_axis;
 	double logic_wave_height (uint32_t channels) const;

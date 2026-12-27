@@ -37,7 +37,12 @@ struct Page {
 	std::vector<Setting> settings;
 };
 
-const double wide = 640, tabs_y = 40, tab_w = 92, tab_h = 56, rows_y = tabs_y + tab_h + 24, row_h = 32, field_x = 290, field_w = 200;
+const double wide = 720, tabs_y = 40, tab_w = 92, tab_h = 56, rows_y = tabs_y + tab_h + 24, row_h = 32, field_x = 290, field_w = 200;
+
+const Timecode::TimecodeFormat rates[] = {
+	Timecode::timecode_23976, Timecode::timecode_24, Timecode::timecode_24976, Timecode::timecode_25, Timecode::timecode_2997,
+	Timecode::timecode_2997drop, Timecode::timecode_30, Timecode::timecode_30drop, Timecode::timecode_5994, Timecode::timecode_60
+};
 
 class SettingsSheet : public Sheet
 {
@@ -87,6 +92,26 @@ public:
 					}
 					chase (v);
 				} } } },
+			{ "metronomo", _("Metronome"), {
+				{ _("Click"), {}, [] () { return Config->get_clicking (); }, [] (int v) { Config->set_clicking (v); } },
+				{ _("Only while recording"), {}, [] () { return Config->get_click_record_only (); }, [] (int v) { Config->set_click_record_only (v); } },
+				{ _("Accent the first beat of the bar"), {}, [] () { return Config->get_use_click_emphasis (); }, [] (int v) { Config->set_use_click_emphasis (v); } },
+				{ _("Volume"), { "+6 dB", "0 dB", "\u22126 dB", "\u221212 dB", "\u221218 dB", "\u221224 dB" }, [] () {
+					const double g = Config->get_click_gain ();
+					return g <= 0 ? 5 : (int) std::min (5., std::max (0., rint (1 - 20 * log10 (g) / 6)));
+				}, [] (int v) { Config->set_click_gain (pow (10., (6 - 6 * v) / 20.)); } } } },
+			{ "enlace", _("Sync"), {
+				{ _("Frame Rate"), { "23.976 fps", "24 fps", "24.975 fps", "25 fps", "29.97 fps", "29.97 drop fps", "30 fps", "30 drop fps", "59.94 fps", "60 fps" }, [&c] () {
+					for (int i = 0; i < 10; ++i) {
+						if (rates[i] == c.get_timecode_format ()) {
+							return i;
+						}
+					}
+					return 6;
+				}, [&c] (int v) { c.set_timecode_format (rates[v]); } },
+				{ _("Sync Mode"), { _("Internal"), _("External") }, [&c] () { return (int) c.get_external_sync (); }, [&c] (int v) { c.set_external_sync (v); } },
+				{ _("Transmit MTC"), {}, [] () { return Config->get_send_mtc (); }, [] (int v) { Config->set_send_mtc (v); } },
+				{ _("Transmit MIDI Clock"), {}, [] () { return Config->get_send_midi_clock (); }, [] (int v) { Config->set_send_midi_clock (v); } } } },
 		};
 	}
 

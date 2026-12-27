@@ -126,8 +126,13 @@ private:
 bool blink_on (double period);
 
 /* measured in Logic, docs/videos-logic11.md */
-static constexpr double meter_fall  = 11.8; ///< dB per second
-static constexpr double meter_hold  = .8;   ///< seconds that the mark of the peak stays
+double meter_fall (); ///< dB per second, 11.8 unless Settings says other
+/** Settings, View, Appearance: Logic Pro 11 */
+bool  logic11 ();
+/** of the title bar and the control bar */
+Color bar_color ();
+
+double meter_hold (); ///< seconds that the mark of the peak stays, .8
 static constexpr double mute_period = 1.49; ///< the M of what is silenced by something else
 
 /** Text of the element below the pointer, for the Quick Help panel */
@@ -136,6 +141,11 @@ void set_help (std::string const&);
 
 /** EventBox that paints itself with cairo. All coordinates are unscaled
  * design pixels, the ui-scale is applied by the base class. */
+/** what set_color does with the greys while something is painted */
+enum Skin { NoSkin, PanelSkin, ToolSkin };
+/** @return the one there was */
+Skin set_skin (Skin);
+
 class Area : public Gtk::EventBox
 {
 public:
@@ -151,6 +161,8 @@ protected:
 	virtual void paint (cairo_t*, double w, double h) = 0;
 	virtual bool on_expose_event (GdkEventExpose*);
 	void set_tip (std::string const&);
+	/** how it looks in Logic Pro 11. The editors and the dialogs are as dark there */
+	virtual Skin skin () const { return PanelSkin; }
 
 private:
 	Color       _bg;
@@ -259,6 +271,7 @@ public:
 	/** paints the icon of a button: x, y, size and colour */
 	void set_painter (int, std::function<void (cairo_t*, double, double, double, Color)>);
 	double left_of (int) const;
+	void   set_visible (int, bool);
 
 	double width () const;
 	double height () const;
@@ -276,6 +289,7 @@ private:
 		Color                     on, fg, fg_on;
 		double                    width;
 		bool                      active, arrow, enabled;
+		bool                      hidden = false;
 		sigc::connection          c1, c2;
 		std::function<void (cairo_t*, double, double, double, Color)> painter;
 	};
@@ -353,6 +367,7 @@ void volume_pill (cairo_t*, double x, double y, double w, double value, double l
 class Bar : public Area
 {
 public:
+	Skin skin () const { return ToolSkin; }
 	Bar (double height, double pad_left, double pad_right, double gap);
 	~Bar ();
 

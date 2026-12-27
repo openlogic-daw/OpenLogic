@@ -96,7 +96,7 @@ GUIObjectState::get_string (const string& id, const string& prop_name, bool* emp
 	}
 	//assert (get_node (&_state, id) == i->second); // XXX performance penalty due to get_node()
 
-	XMLProperty const * p (i->second->property (prop_name));
+	XMLProperty const * p (i->second->property (attribute (prop_name)));
 	if (!p) {
 		if (empty) {
 			*empty = true;
@@ -165,5 +165,5 @@ GUIObjectState::remove_property (const string & id, const string & prop_name)
 	if (i == object_map.end()) {
 		return;
 	}
-	i->second->remove_property (prop_name);
+	i->second->remove_property (attribute (prop_name));
 }

@@ -80,10 +80,8 @@
 #include "midi_selection.h"
 #include "region_selection.h"
 #include "selection_memento.h"
-#include "trigger_clip_picker.h"
 #include "tempo_curve.h"
 
-#include "ptformat/ptformat.h"
 
 namespace Gtkmm2ext {
 	class Bindings;
@@ -115,7 +113,9 @@ namespace Logic {
 		struct Pass;
 	}
 	class Browser;
+	class Library;
 	class EditorsPanel;
+	class FlexView;
 	class Inspector;
 	class LoopGrid;
 	class Menus;
@@ -132,7 +132,6 @@ namespace Logic {
 	class SmartControls;
 }
 
-class AnalysisWindow;
 class AudioClock;
 class AudioRegionView;
 class AudioStreamView;
@@ -141,14 +140,12 @@ class MidiTimeAxisView;
 class EditorAutomationLine;
 class AutomationSelection;
 class AutomationTimeAxisView;
-class BundleManager;
 class ControlPoint;
 class CursorContext;
 class DragManager;
 class EditNoteDialog;
 class EditorCursor;
 class EditorGroupTabs;
-class EditorLocations;
 class EditorRegions;
 class EditorSections;
 class EditorSources;
@@ -170,8 +167,6 @@ class PluginSelector;
 class ProgressReporter;
 class QuantizeDialog;
 class RegionPeakCursor;
-class RhythmFerret;
-class RulerDialog;
 class SectionBox;
 class Selection;
 class SelectionPropertiesBox;
@@ -180,9 +175,8 @@ class StreamView;
 class GridLines;
 class TimeAxisView;
 class TimeInfoBox;
-class TimeFXDialog;
+namespace Logic { class TimeFXForm; }
 class TimeSelection;
-class RegionLayeringOrderEditor;
 class VerboseCursor;
 
 class Editor : public PublicEditor, public PBD::ScopedConnectionList
@@ -283,28 +277,16 @@ public:
 
 	/* analysis window */
 
-	void loudness_analyze_region_selection();
-	void loudness_analyze_range_selection();
 
-	void spectral_analyze_region_selection();
-	void spectral_analyze_range_selection();
+	void logic_measure ();
 
 	/* export */
 
-	void export_audio ();
 	void stem_export ();
-	void export_selection ();
-	void export_range ();
 	void export_region ();
-	void quick_export ();
-	void surround_export ();
 
 	/* export for analysis only */
-	void loudness_assistant (bool);
-	void loudness_assistant_marker ();
-	void measure_master_loudness (samplepos_t start, samplepos_t end, bool);
 
-	bool process_midi_export_dialog (MidiExportDialog& dialog, std::shared_ptr<ARDOUR::MidiRegion> midi_region);
 
 	void ensure_time_axis_view_is_visible (TimeAxisView const & tav, bool at_top);
 	void tav_zoom_step (bool coarser);
@@ -390,7 +372,6 @@ public:
 
 	void toggle_meter_updating();
 
-	void show_rhythm_ferret();
 
 	void goto_visual_state (uint32_t);
 	void save_visual_state (uint32_t);
@@ -607,6 +588,7 @@ private:
 	friend class Logic::Inspector;
 	friend class Logic::Sections;
 	friend class Logic::EditorsPanel;
+	friend class Logic::FlexView;
 	friend class Logic::SmartControls;
 	friend class Logic::Browser;
 	friend class Logic::LoopGrid;
@@ -620,6 +602,7 @@ private:
 	friend class Logic::StepGrid;
 	friend class Logic::TakeLanes;
 	Logic::Browser*              _logic_browser = 0;
+	Logic::Library*              _logic_library = 0;
 	Logic::LoopGrid*             _logic_loops = 0;
 	Logic::SidePanel*            _logic_side = 0;
 	bool                         _logic_tracks_shown = true;
@@ -772,8 +755,6 @@ private:
 
 	void hide_marker (ArdourCanvas::Item*, GdkEvent*);
 	void clear_marker_display ();
-	void mouse_add_new_range (Temporal::timepos_t);
-	void mouse_add_new_loop (Temporal::timepos_t);
 	void mouse_add_new_punch (Temporal::timepos_t);
 	bool choose_new_marker_name(std::string &name, bool is_range=false);
 	void update_marker_display ();
@@ -960,7 +941,6 @@ private:
 
 	Gtk::Widget* ruler_grabbed_widget;
 
-	RulerDialog* ruler_dialog;
 
 	void initialize_rulers ();
 	void initialize_ruler_actions ();
@@ -1132,7 +1112,6 @@ private:
 	Gtk::VBox           edit_controls_vbox;
 	Gtk::HBox           edit_controls_hbox;
 
-	TriggerClipPicker    _trigger_clip_picker;
 
 	void control_vertical_zoom_in_all ();
 	void control_vertical_zoom_out_all ();
@@ -1248,7 +1227,6 @@ private:
 	void do_layer_operation (LayerOperation);
 	void raise_region ();
 	void raise_region_to_top ();
-	void change_region_layering_order (bool from_context_menu);
 	void lower_region ();
 	void lower_region_to_bottom ();
 	void split_region_at_transients ();
@@ -1265,7 +1243,6 @@ private:
 	void remove_selected_regions ();
 	void remove_regions (const RegionSelection&, bool can_ripple, bool as_part_of_other_command);
 	void remove_clicked_region ();
-	void show_midi_list_editor ();
 	void rename_region ();
 	void duplicate_some_regions (RegionSelection&, float times);
 	void duplicate_selection (float times);
@@ -1413,17 +1390,13 @@ private:
 
 	ARDOUR::InterThreadInfo* current_interthread_info;
 
-	AnalysisWindow* analysis_window;
 
 	/* import & embed */
 	void external_audio_dialog ();
+	void logic_import_files (Editing::ImportMode const*);
 
 	/* PT import specific */
-	void external_pt_dialog ();
 	ARDOUR::ImportStatus import_pt_status;
-	static void*_import_pt_thread (void*);
-	void* import_pt_thread ();
-	PTFFormat import_ptf;
 
 	/* import specific info */
 
@@ -1465,10 +1438,6 @@ private:
 	void move_selected_tracks (bool);
 	void set_mark ();
 	void clear_markers ();
-	void clear_xrun_markers ();
-	void clear_ranges ();
-	void clear_cues ();
-	void clear_scenes ();
 	void clear_locations ();
 	void unhide_markers ();
 	void unhide_ranges ();
@@ -1527,18 +1496,22 @@ private:
 	bool logic_globals_shown () const;
 	void logic_toggle_globals ();
 	void logic_playhead_color (uint32_t);
+	/** the playhead goes with the pointer; the engine goes there when it is @p done */
+	void logic_drag_playhead (samplepos_t, bool done);
 	void logic_ruler_cursor (bool);
 	void logic_signature_dialog ();
 	int  logic_drag_mode () const;
 	void logic_set_drag_mode (int);
 	/** what happens to the regions below those that have been dragged */
 	void logic_resolve_overlaps (std::vector<std::shared_ptr<ARDOUR::Region> > const&);
-	void queue_draw_logic_headers ();
 	void logic_name_by_track ();
 	void logic_track_color ();
 	void logic_bars_changed ();
 public:
 	void logic_toggle_browser ();
+	void logic_toggle_library ();
+	bool logic_library_shown () const;
+	void queue_draw_logic_headers ();
 	bool logic_browser_shown () const;
 	void logic_side (int page);
 	bool logic_side_shown (int page) const;
@@ -2025,7 +1998,6 @@ private:
 	EditorSections*    _sections;
 	EditorSources*     _sources;
 	EditorSnapshots*   _snapshots;
-	EditorLocations*   _locations;
 
 	/* diskstream/route display management */
 	Glib::RefPtr<Gdk::Pixbuf> rec_enabled_icon;
@@ -2146,7 +2118,7 @@ private:
 	void duplicate_range (bool with_dialog);
 	void duplicate_regions (float times);
 
-	TimeFXDialog* current_timefx;
+	Logic::TimeFXForm* current_timefx;
 	static void* timefx_thread (void* arg);
 	void do_timefx (bool fixed_end);
 
@@ -2288,7 +2260,6 @@ private:
 
 	double visible_canvas_width() const { return _visible_canvas_width; }
 
-	RhythmFerret* rhythm_ferret;
 
 	void fit_tracks (TrackViewList &);
 	void fit_selection ();
@@ -2339,8 +2310,6 @@ private:
 
 	double _last_motion_y;
 
-	RegionLayeringOrderEditor* layering_order_editor;
-	void update_region_layering_order_editor ();
 
 	/** Track that was the source for the last cut/copy operation.  Used as a place
 	    to paste things iff there is no selected track.
@@ -2508,5 +2477,4 @@ private:
 	friend class EditorGroupTabs;
 
 	friend class EditorRoutes;
-	friend class RhythmFerret;
 };

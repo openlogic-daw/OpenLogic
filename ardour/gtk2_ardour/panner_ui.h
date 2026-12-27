@@ -82,7 +82,6 @@ public:
 
 private:
 	friend class MixerStrip;
-	friend class TriggerStrip;
 	friend class SendUI;
 
 	std::shared_ptr<ARDOUR::PannerShell> _panshell;

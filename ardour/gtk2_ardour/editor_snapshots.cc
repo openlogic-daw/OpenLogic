@@ -34,11 +34,12 @@
 #include "ardour/session_directory.h"
 
 #include "widgets/choice.h"
-#include "widgets/prompter.h"
 
 #include "editor_snapshots.h"
 #include "ardour_ui.h"
 #include "utils.h"
+
+#include "logic_forms.h"
 
 #include "pbd/i18n.h"
 
@@ -164,11 +165,10 @@ EditorSnapshots::popup_context_menu (int button, int32_t time, std::string snaps
 void
 EditorSnapshots::rename (std::string old_name)
 {
-	ArdourWidgets::Prompter prompter(true);
+	Logic::Prompter prompter;
 
 	string new_name;
 
-	prompter.set_name ("Prompter");
 	prompter.set_title (_("Rename Snapshot"));
 	prompter.add_button (Gtk::Stock::SAVE, Gtk::RESPONSE_ACCEPT);
 	prompter.set_prompt (_("New name of snapshot"));

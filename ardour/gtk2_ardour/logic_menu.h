@@ -9,11 +9,16 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <vector>
 
 #include <ytkmm/menu.h>
 #include <ytkmm/menubar.h>
+
+namespace ARDOUR {
+	class Route;
+}
 
 class Editor;
 class RouteTimeAxisView;
@@ -38,9 +43,19 @@ public:
 	static void screenset (int);
 	static void duplicate_tracks (Editor&, bool content);
 
-private:
-	static void file (Gtk::Menu&);
 	static void edit (Gtk::Menu&);
+	static void count_in_items (Gtk::Menu&);
+
+private:
+	static void select_tracks (std::function<bool (std::shared_ptr<ARDOUR::Route> const&)>);
+	static void separate_events (int by);
+	static void hide_unselected ();
+	static bool any_hidden ();
+	static void unhide_all ();
+	static void move_locators (int by);
+	static void automation_items (Gtk::Menu&);
+	static void remove_redundant_points ();
+	static void file (Gtk::Menu&);
 	static void tracks (Gtk::Menu&);
 	static void navigate (Gtk::Menu&);
 	static void record (Gtk::Menu&);

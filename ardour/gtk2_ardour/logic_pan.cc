@@ -106,6 +106,26 @@ PanKnob::paint (cairo_t* cr, std::shared_ptr<Route> r, double x, double y, doubl
 	}
 }
 
+bool
+PanKnob::can_choose (std::shared_ptr<Route> r)
+{
+	std::shared_ptr<Panner> p = r->panner ();
+	return p && p->in ().n_audio () == 2 && p->out ().n_audio () == 2;
+}
+
+void
+PanKnob::kinds (Gtk::Menu& m, std::shared_ptr<Route> r)
+{
+	const bool stereo = is_stereo_pan (r);
+	check_item (m, _("Stereo Pan"), stereo, [r] () {
+		r->panner_shell ()->select_panner_by_uri (stereo_pan);
+		if (is_stereo_pan (r)) {
+			set_stereo (r, r->pan_azimuth_control ()->get_value (), 1);
+		}
+	});
+	check_item (m, _("Balance"), !stereo, [r] () { r->panner_shell ()->select_panner_by_uri (balance); });
+}
+
 void
 PanKnob::press (std::shared_ptr<Route> r, GdkEventButton* ev, double x, double y, double size)
 {
@@ -114,18 +134,11 @@ PanKnob::press (std::shared_ptr<Route> r, GdkEventButton* ev, double x, double y
 	const double width    = stereo ? r->pan_width_control ()->get_value () : 0;
 
 	if (Keyboard::is_context_menu_event (ev)) {
-		std::shared_ptr<Panner> p = r->panner ();
-		if (!p || p->in ().n_audio () != 2 || p->out ().n_audio () != 2) {
-			return; /* mono: there is nothing to choose */
+		if (!can_choose (r)) {
+			return;
 		}
 		Gtk::Menu* m = fresh (_menu);
-		check_item (*m, _("Stereo Pan"), stereo, [r] () {
-			r->panner_shell ()->select_panner_by_uri (stereo_pan);
-			if (is_stereo_pan (r)) {
-				set_stereo (r, r->pan_azimuth_control ()->get_value (), 1);
-			}
-		});
-		check_item (*m, _("Balance"), !stereo, [r] () { r->panner_shell ()->select_panner_by_uri (balance); });
+		kinds (*m, r);
 		m->popup (ev->button, ev->time);
 		return;
 	}

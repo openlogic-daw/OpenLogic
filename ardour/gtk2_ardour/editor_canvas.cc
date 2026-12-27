@@ -72,6 +72,8 @@
 #include "ui_config.h"
 #include "verbose_cursor.h"
 
+#include "instrument_selector.h"
+
 #include "pbd/i18n.h"
 
 using namespace std;

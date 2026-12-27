@@ -76,6 +76,8 @@ public:
 	std::vector<MidiDeviceInfo*> get_device_info () { return m_device_info; }
 
 	MidiDeviceInfo* get_device_info (const std::string& name);
+	/** is it one that sends, and not only a synthesizer that receives? */
+	bool has_input (const std::string& name) const;
 
 	std::string port_id (uint32_t, bool input);
 	std::string port_name (uint32_t, bool input);

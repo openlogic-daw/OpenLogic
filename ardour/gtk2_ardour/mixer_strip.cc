@@ -89,9 +89,7 @@
 #include "gui_thread.h"
 #include "route_group_menu.h"
 #include "meter_patterns.h"
-#include "rta_manager.h"
 #include "ui_config.h"
-#include "triggerbox_ui.h"
 
 #include "pbd/i18n.h"
 
@@ -126,11 +124,9 @@ MixerStrip::MixerStrip (Mixer_UI& mx, Session* sess, bool in_mixer)
 	, input_button (true)
 	, output_button (false)
 	, monitor_section_button (0)
-	, _tmaster_widget (-1, 16)
 	, _comment_button (_("Comments"))
 	, trim_control (ArdourKnob::default_elements, ArdourKnob::Flags (ArdourKnob::Detent | ArdourKnob::ArcToZero))
 	, _master_volume_menu (0)
-	, _loudess_analysis_button (0)
 	, _visibility (X_("mixer-element-visibility"))
 	, _suspend_menu_callbacks (false)
 	, control_slave_ui (sess)
@@ -163,11 +159,9 @@ MixerStrip::MixerStrip (Mixer_UI& mx, Session* sess, std::shared_ptr<Route> rt, 
 	, input_button (true)
 	, output_button (false)
 	, monitor_section_button (0)
-	, _tmaster_widget (-1, 16)
 	, _comment_button (_("Comments"))
 	, trim_control (ArdourKnob::default_elements, ArdourKnob::Flags (ArdourKnob::Detent | ArdourKnob::ArcToZero))
 	, _master_volume_menu (0)
-	, _loudess_analysis_button (0)
 	, _visibility (X_("mixer-element-visibility"))
 	, _suspend_menu_callbacks (false)
 	, control_slave_ui (sess)
@@ -190,7 +184,6 @@ MixerStrip::init ()
 	route_ops_menu = 0;
 	_width_owner = 0;
 
-	_tmaster = new TriggerMaster (_tmaster_widget.root ());
 
 	/* the length of this string determines the width of the mixer strip when it is set to `wide' */
 	longest_label = "longest label";
@@ -280,7 +273,6 @@ MixerStrip::init ()
 	bottom_button_table.set_homogeneous (true);
 	bottom_button_table.attach (gpm.gain_automation_state_button, 0, 1, 0, 1);
 	bottom_button_table.attach (group_button, 0, 1, 1, 2);
-	bottom_button_table.attach (*rta_button,   1, 2, 1, 2);
 
 	name_button.set_name ("mixer strip button");
 	name_button.set_text_ellipsize (Pango::ELLIPSIZE_END);
@@ -289,12 +281,9 @@ MixerStrip::init ()
 	set_tooltip (&group_button, _("Mix group"));
 	group_button.set_name ("mixer strip button");
 
-	set_tooltip (rta_button, _("Realtime Analyzer\nLeft-click to toggle track analysis\nRight-click to toggle RTA window visibility"));
-	rta_button->set_name ("mixer strip button");
 
 	Gtk::Requisition mpb_size = gpm.meter_point_button.size_request();
 	group_button.set_size_request (mpb_size.width, mpb_size.height);
-	rta_button->set_size_request (mpb_size.width, mpb_size.height);
 
 	_comment_button.set_name (X_("mixer strip button"));
 	_comment_button.set_text_ellipsize (Pango::ELLIPSIZE_END);
@@ -336,7 +325,6 @@ MixerStrip::init ()
 	global_vpacker.pack_start (name_button, Gtk::PACK_SHRINK);
 	global_vpacker.pack_start (input_button_box, Gtk::PACK_SHRINK);
 	global_vpacker.pack_start (invert_button_box, Gtk::PACK_SHRINK);
-	global_vpacker.pack_start (_tmaster_widget, Gtk::PACK_SHRINK);
 	global_vpacker.pack_start (processor_box, true, true);
 	global_vpacker.pack_start (panners, Gtk::PACK_SHRINK);
 	global_vpacker.pack_start (rec_mon_table, Gtk::PACK_SHRINK);
@@ -412,7 +400,6 @@ MixerStrip::init ()
 	_visibility.add (&output_button, X_("Output"), _("Output"), false);
 	_visibility.add (&_comment_button, X_("Comments"), _("Comments"), false);
 	_visibility.add (&control_slave_ui, X_("VCA"), _("VCA Assigns"), false);
-	_visibility.add (&_tmaster_widget, X_("TriggerMaster"), _("Trigger Master"), false);
 
 	parameter_changed (X_("mixer-element-visibility"));
 	UIConfiguration::instance().ParameterChanged.connect (sigc::mem_fun (*this, &MixerStrip::parameter_changed));
@@ -528,9 +515,6 @@ MixerStrip::set_route (std::shared_ptr<Route> rt)
 	if (group_button.get_parent()) {
 		bottom_button_table.remove (group_button);
 	}
-	if (rta_button->get_parent()) {
-		rta_button->get_parent()->remove (*rta_button);
-	}
 
 	RouteUI::set_route (rt);
 
@@ -569,7 +553,6 @@ MixerStrip::set_route (std::shared_ptr<Route> rt)
 		solo_button->hide ();
 		mute_button->show ();
 		mute_solo_table.attach (*mute_button, 0, 2, 0, 1);
-		bottom_button_table.attach (*rta_button,   1, 2, 1, 2);
 		if (Config->get_use_master_volume ()) {
 			master_volume_table.show ();
 		}
@@ -592,7 +575,6 @@ MixerStrip::set_route (std::shared_ptr<Route> rt)
 		master_volume_table.hide ();
 	} else {
 		bottom_button_table.attach (group_button, 0, 1, 1, 2);
-		bottom_button_table.attach (*rta_button,   1, 2, 1, 2);
 		mute_solo_table.attach (*mute_button, 0, 1, 0, 1);
 		mute_solo_table.attach (*solo_button, 1, 2, 0, 1);
 		mute_button->show ();
@@ -601,7 +583,6 @@ MixerStrip::set_route (std::shared_ptr<Route> rt)
 	}
 
 	if (route()->is_master() && _volume_controller == 0) {
-		assert (_loudess_analysis_button == 0);
 		assert (route()->volume_control());
 		std::shared_ptr<AutomationControl> ac = route()->volume_control ();
 
@@ -610,17 +591,12 @@ MixerStrip::set_route (std::shared_ptr<Route> rt)
 		_volume_controller->set_size_request (PX_SCALE(19), -1);
 		_volume_controller->disable_vertical_scroll ();
 
-		_loudess_analysis_button = manage (new ArdourButton (S_("Loudness|LAN")));
-		_loudess_analysis_button->signal_clicked.connect (mem_fun (*this, &MixerStrip::loudess_analysis_button_clicked));
 		_volume_controller->signal_button_press_event().connect (mem_fun (*this, &MixerStrip::volume_controller_button_pressed), false);
 
 		set_tooltip (*_volume_controller, _("Master output volume"));
-		set_tooltip (_loudess_analysis_button, _("Measure loudness of the session, normalize master output volume"));
 
-		master_volume_table.attach (*_loudess_analysis_button, 0, 2, 0, 1);
 		master_volume_table.attach (*_volume_controller, 0, 2, 1, 2);
 
-		_loudess_analysis_button->show ();
 		_volume_controller->show ();
 		if (Config->get_use_master_volume ()) {
 			master_volume_table.show ();
@@ -635,11 +611,9 @@ MixerStrip::set_route (std::shared_ptr<Route> rt)
 	hide_master_spacer (false);
 
 	if (is_track()) {
-		_tmaster_widget.show ();
 		monitor_input_button->show ();
 		monitor_disk_button->show ();
 	} else {
-		_tmaster_widget.hide ();
 		monitor_input_button->hide();
 		monitor_disk_button->hide ();
 	}
@@ -769,7 +743,6 @@ MixerStrip::set_route (std::shared_ptr<Route> rt)
 	name_button.show();
 	_comment_button.show();
 	group_button.show();
-	rta_button->show();
 	gpm.gain_automation_state_button.show();
 
 	parameter_changed ("mixer-element-visibility");
@@ -1160,21 +1133,6 @@ MixerStrip::build_route_ops_menu ()
 		denormal_menu_item->set_active (_route->denormal_protection());
 	}
 
-	if (active && !_route->presentation_info().special (false)) {
-		items.push_back (CheckMenuElem (_("RTA")));
-		Gtk::CheckMenuItem* i = dynamic_cast<Gtk::CheckMenuItem *> (&items.back());
-		bool attached = RTAManager::instance ()->attached (_route);
-		i->set_active (attached);
-		i->signal_activate().connect ([this, attached]() {
-				if (attached) {
-					RTAManager::instance ()->remove (_route);
-				} else {
-					RTAManager::instance ()->attach (_route);
-					ARDOUR_UI::instance()->show_realtime_analyzer ();
-				}
-			});
-	}
-
 	/* Disk I/O */
 
 	if (active && is_track()) {
@@ -1384,12 +1342,6 @@ MixerStrip::width_button_pressed (GdkEventButton* ev)
 	}
 
 	return true;
-}
-
-void
-MixerStrip::loudess_analysis_button_clicked ()
-{
-	PublicEditor::instance().loudness_assistant (false);
 }
 
 bool
@@ -1948,7 +1900,6 @@ MixerStrip::update_sensitivity ()
 
 	input_button.set_sensitive (en && !send);
 	group_button.set_sensitive (en && !send);
-	rta_button->set_sensitive (en && !send);
 	gpm.meter_point_button.set_sensitive (en && !send);
 	mute_button->set_sensitive (en && !send);
 	solo_button->set_sensitive (en && !send);

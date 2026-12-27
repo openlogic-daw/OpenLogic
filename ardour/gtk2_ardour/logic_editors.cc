@@ -31,6 +31,8 @@
 #include "selection.h"
 #include "timers.h"
 
+#include "ui_config.h"
+
 #include "pbd/i18n.h"
 
 using namespace ARDOUR;
@@ -41,10 +43,33 @@ namespace Logic {
 
 char const* const note_names[] = { "C", "C\u266f", "D", "D\u266f", "E", "F", "F\u266f", "G", "G\u266f", "A", "A\u266f", "B" };
 
+NoteScale const note_scales[] = {
+	{ N_("Major"), 0xab5 }, { N_("Natural Minor"), 0x5ad }, { N_("Harmonic Minor"), 0x9ad }, { N_("Melodic Minor"), 0xaad },
+	{ N_("Major Pentatonic"), 0x295 }, { N_("Minor Pentatonic"), 0x4a9 }, { N_("Major Blues"), 0x29d }, { N_("Minor Blues"), 0x4e9 },
+	{ N_("Dorian"), 0x6ad }, { N_("Phrygian"), 0x5ab }, { N_("Lydian"), 0xad5 }, { N_("Mixolydian"), 0x6b5 }, { N_("Locrian"), 0x56b }
+};
+int const n_note_scales = sizeof (note_scales) / sizeof (note_scales[0]);
+
+int
+fit_scale (int note, int root, int scale)
+{
+	if (root < 0) {
+		return note;
+	}
+	for (int d = 0; d < 12; ++d) {
+		for (int k : { note - d, note + d }) {
+			if (k >= 0 && k <= 127 && note_scales[scale].degrees >> ((k - root + 120) % 12) & 1) {
+				return k;
+			}
+		}
+	}
+	return note;
+}
+
 std::string
 note_name (int n)
 {
-	return string_compose ("%1%2", note_names[n % 12], n / 12 - 2);
+	return string_compose ("%1%2", note_names[n % 12], n / 12 - (UIConfiguration::instance ().get_logic_middle_c () ? 1 : 2));
 }
 
 void

@@ -185,15 +185,3 @@ QuantizeWidget::threshold () const
 	return Temporal::Beats::ticks (threshold_adjustment.get_value ());
 }
 
-/* -------- */
-
-QuantizeDialog::QuantizeDialog (Gtk::Window& parent, EditingContext& ec)
-	: ArdourDialog (parent, _("Quantize"), false, false)
-	, quantize_widget (ec)
-{
-	get_vbox()->pack_start (quantize_widget);
-	get_vbox()->show_all ();
-
-	add_button (Stock::CANCEL, RESPONSE_CANCEL);
-	add_button (_("Quantize"), RESPONSE_OK);
-}

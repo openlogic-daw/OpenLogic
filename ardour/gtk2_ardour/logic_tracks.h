@@ -200,13 +200,13 @@ protected:
 	bool on_scroll_event (GdkEventScroll*);
 
 private:
-	enum Part { Nothing, Arrow, Icon, Mute, Solo, Rec, Input, AutoTrack, Name, Volume, Pan, AutoMode, AutoParam };
+	enum Part { Nothing, Arrow, Icon, Mute, Solo, Rec, Input, AutoTrack, Name, Volume, Pan, AutoMode, AutoParam, Flex, FlexMode };
 	struct Box {
 		double x, y, w, h;
 		bool   has (double px, double py) const { return w > 0 && px >= x && px < x + w && py >= y && py < y + h; }
 	};
 	struct Layout {
-		Box    number, arrow, icon, mute, solo, rec, input, name, volume, pan, track, mode, param;
+		Box    number, arrow, icon, mute, solo, rec, input, name, volume, pan, track, mode, param, flex, flex_mode;
 		double icon_size, text_size;
 	};
 
@@ -229,6 +229,7 @@ private:
 	bool               _has_takes, _restored;
 	bool               _silent = false;
 	bool               _auto = false; ///< the automation is shown
+	bool               _flex = false; ///< Flex is shown, and it is an audio track
 	StackLane*         _lane; ///< belongs to the canvas
 	sigc::connection   _timer, _meter_timer;
 };

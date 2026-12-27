@@ -52,7 +52,6 @@
 #include "keyboard.h"
 #include "public_editor.h"
 #include "route_sorter.h"
-#include "rta_manager.h"
 #include "utils.h"
 
 #include "pbd/i18n.h"
@@ -363,24 +362,6 @@ RouteListBase::on_tv_solo_safe_toggled (std::string const& path_string)
 }
 
 void
-RouteListBase::on_tv_rta_enable_toggled (std::string const& path_string)
-{
-	Gtk::TreeModel::Row        row       = *_model->get_iter (Gtk::TreeModel::Path (path_string));
-	std::shared_ptr<Stripable> stripable = row[_columns.stripable];
-	std::shared_ptr<Route>     route     = std::dynamic_pointer_cast<Route> (stripable);
-
-	if (route) {
-		bool attached = RTAManager::instance ()->attached (route);
-		if (attached) {
-			RTAManager::instance ()->remove (route);
-		} else {
-			RTAManager::instance ()->attach (route);
-			ARDOUR_UI::instance()->show_realtime_analyzer ();
-		}
-	}
-}
-
-void
 RouteListBase::build_menu ()
 {
 	using namespace Menu_Helpers;
@@ -663,7 +644,6 @@ RouteListBase::add_stripables (StripableList& slist)
 
 		if (route) {
 			route->active_changed.connect (_stripable_connections, invalidator (_scroller), std::bind (&RouteListBase::queue_idle_update, this), gui_context ());
-			route->gui_changed.connect (_stripable_connections, invalidator (_scroller), std::bind (&RouteListBase::handle_gui_changes, this, _1), gui_context());
 		}
 		stripable->DropReferences.connect (_stripable_connections, invalidator (_scroller), std::bind (&RouteListBase::remove_strip, this, ws), gui_context ());
 	}
@@ -1163,10 +1143,8 @@ RouteListBase::idle_update_mute_rec_solo_etc ()
 		(*i)[_columns.solo_safe_state]         = RouteUI::solo_safe_active_state (stripable) ? 1 : 0;
 		if (route) {
 			(*i)[_columns.active]      = route->active ();
-			(*i)[_columns.rta_enabled] = RTAManager::instance ()->attached (route);
 		} else {
 			(*i)[_columns.active]      = true;
-			(*i)[_columns.rta_enabled] = false;
 		}
 
 		std::shared_ptr<Track> trk (std::dynamic_pointer_cast<Track> (route));
@@ -1192,14 +1170,6 @@ RouteListBase::idle_update_mute_rec_solo_etc ()
 	}
 
 	return false; // do not call again (until needed)
-}
-
-void
-RouteListBase::handle_gui_changes (std::string const& what)
-{
-	if (what == "rta") {
-		queue_idle_update ();
-	}
 }
 
 void

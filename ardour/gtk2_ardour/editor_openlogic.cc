@@ -38,6 +38,7 @@
 #include "editor.h"
 #include "editor_cursors.h"
 #include "logic_browser.h"
+#include "logic_library.h"
 #include "logic_capture.h"
 #include "logic_dialogs.h"
 #include "logic_editors.h"
@@ -50,7 +51,6 @@
 #include "logic_takes.h"
 #include "mixer_ui.h"
 #include "mouse_cursors.h"
-#include "rc_option_editor.h"
 #include "region_view.h"
 #include "route_time_axis.h"
 #include "selection.h"
@@ -104,6 +104,12 @@ Editor::logic_setup ()
 	_logic_browser->set_no_show_all ();
 	_logic_browser->hide ();
 
+	_logic_library = Gtk::manage (new Logic::Library (*this));
+	content_hbox.pack_start (*_logic_library, false, false);
+	content_hbox.reorder_child (*_logic_library, 0);
+	_logic_library->set_no_show_all ();
+	_logic_library->hide ();
+
 	_logic_side = Gtk::manage (new Logic::SidePanel (*this));
 	_logic_side->show ();
 
@@ -139,6 +145,7 @@ Editor::logic_set_session ()
 	_logic_smart->set_session (_session);
 	_logic_inspector->set_session (_session);
 	_logic_browser->set_session (_session);
+	_logic_library->set_session (_session);
 	_logic_side->set_session (_session);
 	_logic_loops->set_session (_session);
 	_logic_mixer_panel->set_session (_session);
@@ -245,8 +252,27 @@ Editor::logic_toggle_browser ()
 	if (_logic_browser->get_visible ()) {
 		_logic_browser->hide ();
 	} else {
+		/* only one of them at the left */
+		_logic_library->hide ();
 		_logic_browser->show ();
 	}
+}
+
+void
+Editor::logic_toggle_library ()
+{
+	if (_logic_library->get_visible ()) {
+		_logic_library->hide ();
+	} else {
+		_logic_browser->hide ();
+		_logic_library->show ();
+	}
+}
+
+bool
+Editor::logic_library_shown () const
+{
+	return _logic_library && _logic_library->get_visible ();
 }
 
 bool
@@ -482,11 +508,7 @@ Editor::logic_new_tracks ()
 void
 Editor::logic_metronome_settings ()
 {
-	RCOptionEditor* o = ARDOUR_UI::instance ()->get_rc_option_editor ();
-	if (o) {
-		ARDOUR_UI::instance ()->show_tabbable (o);
-		o->set_current_page (_("Metronome"));
-	}
+	Logic::project_settings (*this, Logic::MetronomePage);
 }
 
 /* ---- Tempo, time signature and key ---- */
@@ -638,6 +660,20 @@ Editor::logic_toggle_globals ()
 {
 	UIConfiguration::instance ().set_logic_global_tracks (!logic_globals_shown ());
 	update_ruler_visibility ();
+}
+
+void
+Editor::logic_drag_playhead (samplepos_t s, bool done)
+{
+	if (!_session) {
+		return;
+	}
+	_dragging_playhead = !done;
+	_playhead_cursor->set_position (std::max<samplepos_t> (0, s));
+	if (done) {
+		_pending_locate_request = true;
+		_session->request_locate (_playhead_cursor->current_sample (), false, _session->transport_rolling () ? MustRoll : RollIfAppropriate);
+	}
 }
 
 void

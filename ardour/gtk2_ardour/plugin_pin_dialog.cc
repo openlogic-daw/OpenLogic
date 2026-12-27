@@ -50,6 +50,7 @@
 #include "ui_config.h"
 #include "utils.h"
 
+#include "ardour_message.h"
 #include "pbd/i18n.h"
 
 using namespace ARDOUR;
@@ -320,7 +321,7 @@ void
 PluginPinWidget::error_message_dialog (std::string const& msg) const
 {
 	assert (_session);
-	Gtk::MessageDialog d (
+	ArdourMessageDialog d (
 			_session->actively_recording () ? _("Cannot perform operation while actively recording.") : msg
 			, false, Gtk::MESSAGE_WARNING, Gtk::BUTTONS_OK, true);
 	d.run();

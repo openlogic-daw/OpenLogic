@@ -33,6 +33,7 @@
 #include "ardour/filesystem_paths.h"
 #include "ardour/profile.h"
 #include "ardour/recent_sessions.h"
+#include "ui_config.h"
 #include "ardour/rc_configuration.h"
 #include "ardour/search_paths.h"
 #include "ardour/session.h"
@@ -368,6 +369,17 @@ StartupFSM::dialog_response_handler (int response, StartupFSM::DialogID dialog_i
 void
 StartupFSM::handle_waiting_for_session_path ()
 {
+	if (ARDOUR_COMMAND_LINE::session_name.empty () && !new_session_required && UIConfiguration::instance ().get_logic_startup () == 1) {
+		/* OpenLogic: Settings, General, Open Most Recent Project */
+		ARDOUR::RecentSessions rs;
+		ARDOUR::read_recent_sessions (rs);
+		if (!rs.empty ()) {
+			const std::string p = Glib::build_filename (rs.front ().second, rs.front ().first + statefile_suffix);
+			if (Glib::file_test (p, Glib::FILE_TEST_EXISTS)) {
+				ARDOUR_COMMAND_LINE::session_name = p;
+			}
+		}
+	}
 	if (ARDOUR_COMMAND_LINE::session_name.empty()) {
 
 		/* nothing given on the command line ... show new session dialog */

@@ -186,7 +186,7 @@ Ventana ancha sobre las pistas:
 4. **Edit ▸ Create MIDI Track from Flex Pitch Data**. Aparece una pista de instrumento con las notas y se abre el Piano Roll.
 
 - La autora avisa: va mejor con una sola melodía.
-- Código: Flex Pitch está fuera del alcance (afinación), pero esto solo necesita detectar notas. Ardour incluye un analizador, `Polyphonic Transcription` (`libs/vamp-plugins`), que da nota y duración. **Propuesta:** opción directa `Create MIDI Track from Audio Region`, sin pasar por Flex. Calidad sin probar.
+- Código: Flex Pitch ya está escrito ([flex.md](flex.md)), pero esto solo necesita detectar notas. Ardour incluye un analizador, `Polyphonic Transcription` (`libs/vamp-plugins`), que da nota y duración. **Propuesta:** opción directa `Create MIDI Track from Audio Region`, sin pasar por Flex. Calidad sin probar.
 
 ### 16 y 17. Marquee (`d-0666`, `d-0686`)
 - Manteniendo `⌘` se dibuja un recuadro gris claro. `Espacio` reproduce y repite solo ese tramo.

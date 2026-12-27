@@ -32,7 +32,6 @@
 #include "widgets/ardour_button.h"
 #include "widgets/binding_proxy.h"
 
-#include "varispeed_dialog.h"
 
 namespace Gtk {
 	class Menu;
@@ -129,10 +128,7 @@ protected:
 	void                                   build_shuttle_context_menu ();
 	void                                   set_shuttle_max_speed (float);
 
-	VarispeedDialog             _vari_dialog;
 	ArdourWidgets::ArdourButton _vari_button;
-	void                        varispeed_button_clicked ();
-	bool                        varispeed_button_scroll_event (GdkEventScroll*);
 
 	bool on_enter_notify_event (GdkEventCrossing*);
 	bool on_leave_notify_event (GdkEventCrossing*);

@@ -42,22 +42,12 @@
 #include "actions.h"
 #include "ardour_message.h"
 #include "ardour_ui.h"
-#include "audio_clip_editor.h"
 #include "public_editor.h"
-#include "meterbridge.h"
 #include "luainstance.h"
-#include "luawindow.h"
 #include "mixer_ui.h"
 #include "logic_window.h"
-#include "recorder_ui.h"
-#include "trigger_page.h"
 #include "keyboard.h"
-#include "keyeditor.h"
-#include "rc_option_editor.h"
 #include "region_editor.h"
-#include "rta_manager.h"
-#include "route_params_ui.h"
-#include "trigger_ui.h"
 #include "step_entry.h"
 #include "opts.h"
 
@@ -128,11 +118,7 @@ ARDOUR_UI::connect_dependents_to_session (ARDOUR::Session *s)
 	editor->set_session (s);
 	BootMessage (_("Setup Mixer"));
 	mixer->set_session (s);
-	recorder->set_session (s);
-	trigger_page->set_session (s);
-	meterbridge->set_session (s);
 
-	RTAManager::instance ()->set_session (s);
 
 	/* its safe to do this now */
 
@@ -166,12 +152,6 @@ ARDOUR_UI::tab_window_root_drop (GtkNotebook* src,
 		tabbable = editor;
 	} else if (w == GTK_WIDGET(mixer->contents().gobj())) {
 		tabbable = mixer;
-	} else if (w == GTK_WIDGET(rc_option_editor->contents().gobj())) {
-		tabbable = rc_option_editor;
-	} else if (w == GTK_WIDGET(recorder->contents().gobj())) {
-		tabbable = recorder;
-	} else if (w == GTK_WIDGET(trigger_page->contents().gobj())) {
-		tabbable = trigger_page;
 	} else {
 		return 0;
 	}
@@ -192,25 +172,8 @@ ARDOUR_UI::tab_window_root_drop (GtkNotebook* src,
 bool
 ARDOUR_UI::idle_ask_about_quit ()
 {
-	const auto ask_before_closing = UIConfiguration::instance ().get_ask_before_closing_last_window ();
-
-	if ((_session && _session->dirty ()) || !ask_before_closing) {
-		finish ();
-	} else {
-		/* no session or session not dirty, but still ask anyway */
-
-		ArdourMessageDialog msg (string_compose (_("Quit %1?"), PROGRAM_NAME),
-		                         false, /* no markup */
-		                         Gtk::MESSAGE_INFO,
-		                         Gtk::BUTTONS_YES_NO,
-		                         true); /* modal */
-		msg.set_default_response (Gtk::RESPONSE_YES);
-		msg.set_position (UIConfiguration::instance().get_default_window_position());
-
-		if (msg.run () == Gtk::RESPONSE_YES) {
-			finish ();
-		}
-	}
+	/* OpenLogic: as Logic, it only asks when there is something to save */
+	finish ();
 
 	/* not reached but keep the compiler happy */
 
@@ -250,8 +213,6 @@ ARDOUR_UI::setup_windows ()
 	_tabs.signal_page_added().connect (sigc::mem_fun (*this, &ARDOUR_UI::tabs_page_added));
 	_tabs.signal_page_removed().connect (sigc::mem_fun (*this, &ARDOUR_UI::tabs_page_removed));
 
-	rc_option_editor = new RCOptionEditor;
-	rc_option_editor->StateChange.connect (sigc::mem_fun (*this, &ARDOUR_UI::tabbable_state_change));
 
 	if (create_editor ()) {
 		error << _("UI: cannot setup editor") << endmsg;
@@ -263,32 +224,14 @@ ARDOUR_UI::setup_windows ()
 		return -1;
 	}
 
-	if (create_recorder ()) {
-		error << _("UI: cannot setup recorder") << endmsg;
-		return -1;
-	}
-
-	if (create_trigger_page ()) {
-		error << _("UI: cannot setup trigger") << endmsg;
-		return -1;
-	}
-
-	if (create_meterbridge ()) {
-		error << _("UI: cannot setup meterbridge") << endmsg;
-		return -1;
-	}
-
 	/* all other dialogs are created conditionally */
 
 	we_have_dependents ();
 
 	/* order of addition affects order seen in initial window display */
 
-	rc_option_editor->add_to_notebook (_tabs);
 	mixer->add_to_notebook (_tabs);
 	editor->add_to_notebook (_tabs);
-	recorder->add_to_notebook (_tabs);
-	trigger_page->add_to_notebook (_tabs);
 
 	top_packer.pack_start (menu_bar_base, false, false);
 
@@ -364,6 +307,13 @@ ARDOUR_UI::apply_window_settings (bool with_size)
 			h = atoi (prop->value());
 		}
 
+		/* OpenLogic: never below the edge of the screen */
+		if (y >= 0 && h > 0) {
+			const int all = gdk_screen_height ();
+			h = std::min (h, all - 80);
+			y = std::max (0, std::min (y, all - 80 - h));
+		}
+
 		if (x >= 0 && y >= 0 && w >= 0 && h >= 0) {
 			_main_window.set_position (Gtk::WIN_POS_NONE);
 		}
@@ -391,12 +341,6 @@ ARDOUR_UI::apply_window_settings (bool with_size)
 
 	if (mixer && current_tab == "mixer") {
 		_tabs.set_current_page (_tabs.page_num (mixer->contents()));
-	} else if (rc_option_editor && current_tab == "preferences") {
-		_tabs.set_current_page (_tabs.page_num (rc_option_editor->contents()));
-	} else if (recorder && current_tab == "recorder") {
-		_tabs.set_current_page (_tabs.page_num (recorder->contents()));
-	} else if (trigger_page && current_tab == "trigger") {
-		_tabs.set_current_page (_tabs.page_num (trigger_page->contents()));
 	} else if (editor) {
 		_tabs.set_current_page (_tabs.page_num (editor->contents()));
 	}

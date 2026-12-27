@@ -26,6 +26,7 @@
 #include <gtkmm2ext/doi.h>
 
 #include "ardour_dialog.h"
+#include "logic_forms.h"
 #include "ardour_ui.h"
 #include "keyboard.h"
 #include "splash.h"
@@ -137,6 +138,7 @@ ArdourDialog::on_unmap ()
 void
 ArdourDialog::on_show ()
 {
+	Logic::dress (*this);
 	Dialog::on_show ();
 
 	// never allow the splash screen to obscure any dialog

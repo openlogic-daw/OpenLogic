@@ -59,6 +59,7 @@
 #include "public_editor.h"
 #include "audio_clock.h"
 #include "keyboard.h"
+#include "logic_dialogs.h"
 #include "logic_menu.h"
 #include "logic_window.h"
 #include "monitor_section.h"
@@ -69,19 +70,9 @@
 #include "gui_thread.h"
 #include "actions.h"
 #include "meter_patterns.h"
-#include "meterbridge.h"
-#include "keyeditor.h"
-#include "luawindow.h"
 #include "mixer_ui.h"
-#include "recorder_ui.h"
-#include "trigger_page.h"
 #include "window_manager.h"
-#include "global_port_matrix.h"
-#include "location_ui.h"
 #include "main_clock.h"
-#include "rc_option_editor.h"
-#include "rta_manager.h"
-#include "rta_window.h"
 #include "virtual_keyboard_window.h"
 
 #include <gtkmm2ext/application.h>
@@ -117,30 +108,6 @@ ARDOUR_UI::create_editor ()
 
 	// editor->signal_event().connect (sigc::bind (sigc::ptr_fun (&Keyboard::catch_user_event_for_pre_dialog_focus), editor));
 
-	return 0;
-}
-
-int
-ARDOUR_UI::create_recorder ()
-{
-	try {
-		recorder = new RecorderUI ();
-		recorder->StateChange.connect (sigc::mem_fun (*this, &ARDOUR_UI::tabbable_state_change));
-	} catch (failed_constructor& err) {
-		return -1;
-	}
-	return 0;
-}
-
-int
-ARDOUR_UI::create_trigger_page ()
-{
-	try {
-		trigger_page = new TriggerPage ();
-		trigger_page->StateChange.connect (sigc::mem_fun (*this, &ARDOUR_UI::tabbable_state_change));
-	} catch (failed_constructor& err) {
-		return -1;
-	}
 	return 0;
 }
 
@@ -250,9 +217,6 @@ ARDOUR_UI::install_actions ()
 	act = ActionManager::register_action (main_actions, X_("CloseVideo"), _("Remove Video"),
 	                                      sigc::mem_fun (*this, &ARDOUR_UI::remove_video));
 	act->set_sensitive (false);
-	act = ActionManager::register_action (main_actions, X_("ExportVideo"), _("Export to Video File..."),
-	                                      hide_return (sigc::bind (sigc::mem_fun(*this, &ARDOUR_UI::export_video), false)));
-	ActionManager::session_sensitive_actions.push_back (act);
 
 	act = ActionManager::register_action (main_actions, X_("SnapshotStay"), _("Snapshot (& keep working on current version) ..."), sigc::bind (sigc::mem_fun(*this, &ARDOUR_UI::snapshot_session), false));
 	ActionManager::session_sensitive_actions.push_back (act);
@@ -270,7 +234,7 @@ ARDOUR_UI::install_actions ()
 	act = ActionManager::register_action (main_actions, X_("SaveAs"), _("Save a Copy As..."), sigc::mem_fun(*this, &ARDOUR_UI::save_session_as));
 	ActionManager::session_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_action (main_actions, X_("Archive"), _("Archive..."), sigc::mem_fun(*this, &ARDOUR_UI::archive_session));
+	act = ActionManager::register_action (main_actions, X_("Archive"), _("Save A Copy As..."), sigc::mem_fun(*this, &ARDOUR_UI::save_a_copy_as));
 	ActionManager::session_sensitive_actions.push_back (act);
 	ActionManager::rec_sensitive_actions.push_back (act);
 
@@ -285,11 +249,6 @@ ARDOUR_UI::install_actions ()
 	act = ActionManager::register_action (main_actions, X_("ManageTemplates"), _("Templates"), sigc::mem_fun(*this, &ARDOUR_UI::manage_templates));
 	ActionManager::session_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_action (main_actions, X_("ExportStrips"), _("Save Mixer Strips..."), sigc::mem_fun (*this, &ARDOUR_UI::export_strips));
-	ActionManager::session_sensitive_actions.push_back (act);
-	ActionManager::write_sensitive_actions.push_back (act);
-	ActionManager::rec_sensitive_actions.push_back (act);
-
 	act = ActionManager::register_action (main_actions, X_("ImportStrips"), _("Import Mixer Strips..."), sigc::mem_fun (*this, &ARDOUR_UI::import_strips));
 	ActionManager::session_sensitive_actions.push_back (act);
 	ActionManager::write_sensitive_actions.push_back (act);
@@ -298,21 +257,11 @@ ARDOUR_UI::install_actions ()
 	act = ActionManager::register_action (main_actions, X_("Metadata"), _("Metadata"));
 	ActionManager::session_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_action (main_actions, X_("EditMetadata"), _("Edit Metadata..."),  sigc::mem_fun(*this, &ARDOUR_UI::edit_metadata));
-	ActionManager::session_sensitive_actions.push_back (act);
-
-	act = ActionManager::register_action (main_actions, X_("ImportMetadata"), _("Import Metadata..."),  sigc::mem_fun(*this, &ARDOUR_UI::import_metadata));
-	ActionManager::session_sensitive_actions.push_back (act);
-
 	act = ActionManager::register_action (main_actions, X_("Export"), _("Export"));
 	ActionManager::session_sensitive_actions.push_back (act);
 
 	act = ActionManager::register_action (main_actions, X_("FlushWastebasket"), _("Flush Wastebasket"),  sigc::mem_fun (*(ARDOUR_UI::instance()), &ARDOUR_UI::flush_trash));
 
-	act = ActionManager::register_action (main_actions, X_("PrintKeyBindings"), _("Print Keyboard Shortcuts"),  sigc::ptr_fun (&KeyEditor::print));
-
-	ActionManager::write_sensitive_actions.push_back (act);
-	ActionManager::session_sensitive_actions.push_back (act);
 
 	/* these actions are intended to be shared across all windows */
 
@@ -321,13 +270,8 @@ ARDOUR_UI::install_actions ()
 	ActionManager::register_action (common_actions, X_("Hide"), _("Hide"), sigc::mem_fun (*this, &ARDOUR_UI::hide_application));
 
 	if (Profile->get_mixbus()) {
-		ActionManager::register_action (common_actions, X_("show-ui-prefs"), _("Show more UI preferences"), sigc::mem_fun (*this, &ARDOUR_UI::show_ui_prefs));
 	}
 
-	ActionManager::register_action (common_actions, X_("toggle-meterbridge"), S_("Window|Meterbridge"),  sigc::mem_fun(*this, &ARDOUR_UI::toggle_meterbridge));
-
-	act = ActionManager::register_action (common_actions, X_("NewMIDITracer"), _("MIDI Tracer"), sigc::mem_fun(*this, &ARDOUR_UI::new_midi_tracer_window));
-	ActionManager::session_sensitive_actions.push_back (act);
 
 	ActionManager::register_action (common_actions, X_("chat"), _("Chat"),  sigc::mem_fun(*this, &ARDOUR_UI::launch_chat));
 	ActionManager::register_action (common_actions, X_("tutorial"), S_("Help|Tutorial"),  mem_fun(*this, &ARDOUR_UI::launch_tutorial));
@@ -553,7 +497,7 @@ ARDOUR_UI::install_actions ()
 	act = ActionManager::register_toggle_action (main_actions, X_("ResetAllPeakDisplays"), _("Reset Mixer Meter Peaks"), []() { ArdourMeter::ResetAllPeakDisplays (); });
 	ActionManager::session_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_toggle_action (main_actions, X_("ResetMeterPeakHold"), _("Reset All Meter Peak Hold"), []() { ArdourMeter::ResetAllPeakDisplays (); ActionManager::get_action ("Recorder", "reset-input-peak-hold")->activate (); });
+	act = ActionManager::register_toggle_action (main_actions, X_("ResetMeterPeakHold"), _("Reset All Meter Peak Hold"), []() { ArdourMeter::ResetAllPeakDisplays (); });
 	ActionManager::session_sensitive_actions.push_back (act);
 
 	act = ActionManager::register_action (main_actions, X_("MonitorMenu"), _("Monitor Section")); /* just the submenu item */
@@ -674,12 +618,7 @@ ARDOUR_UI::install_dependent_actions ()
 
 	act = ActionManager::register_action (main_actions, X_("StemExport"), _("All Tracks as Audio Files..."),  sigc::mem_fun (*editor, &PublicEditor::stem_export));
 	ActionManager::session_sensitive_actions.push_back (act);
-
-	act = ActionManager::register_action (main_actions, X_("QuickExport"), _("Quick Bounce..."),  sigc::mem_fun (*editor, &PublicEditor::quick_export));
-	ActionManager::session_sensitive_actions.push_back (act);
-
-	act = ActionManager::register_action (main_actions, X_("SurroundExport"), _("Export Surround Master..."),  sigc::mem_fun (*editor, &PublicEditor::surround_export));
-	act->set_sensitive (false);
+	ActionManager::write_sensitive_actions.push_back (act);
 
 	act = ActionManager::register_action (main_actions, X_("ExportAudio"), _("Bounce Project..."),  sigc::mem_fun (*editor, &PublicEditor::logic_bounce));
 	ActionManager::session_sensitive_actions.push_back (act);
@@ -778,31 +717,21 @@ ARDOUR_UI::install_dependent_actions ()
 
 	/* XXX */
 
-	ActionManager::register_action (common_actions, X_("menu-show-preferences"), _("Preferences"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::show_tabbable), rc_option_editor));
+	ActionManager::register_action (common_actions, X_("logic-settings"), _("Settings"), [] () { Logic::settings_dialog (); });
+	ActionManager::register_action (common_actions, X_("menu-show-preferences"), _("Preferences"), [] () { Logic::settings_dialog (); });
+	ActionManager::register_action (common_actions, X_("logic-key-commands"), _("Key Commands"), [] () { Logic::key_commands (); });
 
 	ActionManager::register_action (common_actions, X_("hide-editor"), _("Hide"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::hide_tabbable), editor));
 	ActionManager::register_action (common_actions, X_("hide-mixer"), _("Hide"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::hide_tabbable), mixer));
-	ActionManager::register_action (common_actions, X_("hide-preferences"), _("Hide"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::hide_tabbable), rc_option_editor));
-	ActionManager::register_action (common_actions, X_("hide-recorder"), _("Hide"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::hide_tabbable), recorder));
-	ActionManager::register_action (common_actions, X_("hide-trigger"), _("Hide"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::hide_tabbable), trigger_page));
 
 	ActionManager::register_action (common_actions, X_("attach-editor"), _("Attach"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::attach_tabbable), editor));
 	ActionManager::register_action (common_actions, X_("attach-mixer"), _("Attach"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::attach_tabbable), mixer));
-	ActionManager::register_action (common_actions, X_("attach-preferences"), _("Attach"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::attach_tabbable), rc_option_editor));
-	ActionManager::register_action (common_actions, X_("attach-recorder"), _("Attach"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::attach_tabbable), recorder));
-	ActionManager::register_action (common_actions, X_("attach-trigger"), _("Attach"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::attach_tabbable), trigger_page));
 
 	ActionManager::register_action (common_actions, X_("detach-editor"), _("Detach"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::detach_tabbable), editor));
 	ActionManager::register_action (common_actions, X_("detach-mixer"), _("Detach"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::detach_tabbable), mixer));
-	ActionManager::register_action (common_actions, X_("detach-preferences"), _("Detach"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::detach_tabbable), rc_option_editor));
-	ActionManager::register_action (common_actions, X_("detach-recorder"), _("Detach"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::detach_tabbable), recorder));
-	ActionManager::register_action (common_actions, X_("detach-trigger"), _("Detach"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::detach_tabbable), trigger_page));
 
 	ActionManager::register_action (common_actions, X_("show-editor"), _("Show Editor"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::show_tabbable), editor));
 	ActionManager::register_action (common_actions, X_("show-mixer"), _("Show Mixer"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::show_tabbable), mixer));
-	ActionManager::register_action (common_actions, X_("show-preferences"), _("Show"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::show_tabbable), rc_option_editor));
-	ActionManager::register_action (common_actions, X_("show-recorder"), _("Show Recorder"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::show_tabbable), recorder));
-	ActionManager::register_action (common_actions, X_("show-trigger"), _("Show Cues"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::show_tabbable), trigger_page));
 
 	/* These "change" actions are not intended to be used inside menus, but
 	   are for the tab/window control buttons, which have somewhat odd
@@ -810,9 +739,6 @@ ARDOUR_UI::install_dependent_actions ()
 	*/
 	ActionManager::register_action (common_actions, X_("change-editor-visibility"), _("Change"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::button_change_tabbable_visibility), editor));
 	ActionManager::register_action (common_actions, X_("change-mixer-visibility"), _("Change"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::button_change_tabbable_visibility), mixer));
-	ActionManager::register_action (common_actions, X_("change-preferences-visibility"), _("Change"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::button_change_tabbable_visibility), rc_option_editor));
-	ActionManager::register_action (common_actions, X_("change-recorder-visibility"), _("Change"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::button_change_tabbable_visibility), recorder));
-	ActionManager::register_action (common_actions, X_("change-trigger-visibility"), _("Change"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::button_change_tabbable_visibility), trigger_page));
 
 	/* These "change" actions are not intended to be used inside menus, but
 	   are for the tab/window control key bindings, which have somewhat odd
@@ -820,9 +746,6 @@ ARDOUR_UI::install_dependent_actions ()
 	*/
 	ActionManager::register_action (common_actions, X_("key-change-editor-visibility"), _("Change"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::key_change_tabbable_visibility), editor));
 	ActionManager::register_action (common_actions, X_("key-change-mixer-visibility"), _("Change"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::key_change_tabbable_visibility), mixer));
-	ActionManager::register_action (common_actions, X_("key-change-preferences-visibility"), _("Change"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::key_change_tabbable_visibility), rc_option_editor));
-	ActionManager::register_action (common_actions, X_("key-change-recorder-visibility"), _("Change"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::key_change_tabbable_visibility), recorder));
-	ActionManager::register_action (common_actions, X_("key-change-trigger-visibility"), _("Change"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::key_change_tabbable_visibility), trigger_page));
 
 	ActionManager::register_action (common_actions, X_("previous-tab"), _("Previous Tab"), sigc::mem_fun (*this, &ARDOUR_UI::step_up_through_tabs));
 	ActionManager::register_action (common_actions, X_("next-tab"), _("Next Tab"), sigc::mem_fun (*this, &ARDOUR_UI::step_down_through_tabs));
@@ -997,8 +920,6 @@ ARDOUR_UI::build_menu_bar ()
 	ev_path->signal_button_press_event().connect (sigc::mem_fun (*this, &ARDOUR_UI::path_button_press));
 	ev_name->signal_button_press_event().connect (sigc::mem_fun (*this, &ARDOUR_UI::path_button_press));
 	ev_audio->signal_button_press_event().connect (sigc::mem_fun (*this, &ARDOUR_UI::audio_button_press));
-	ev_format->signal_button_press_event().connect (sigc::mem_fun (*this, &ARDOUR_UI::format_button_press));
-	ev_timecode->signal_button_press_event().connect (sigc::mem_fun (*this, &ARDOUR_UI::timecode_button_press));
 
 	ArdourWidgets::set_tooltip (session_path_label, _("Double click to open session folder."));
 	ArdourWidgets::set_tooltip (format_label, _("Double click to edit audio file format."));
@@ -1041,9 +962,6 @@ ARDOUR_UI::use_menubar_as_top_menubar ()
 void
 ARDOUR_UI::save_ardour_state ()
 {
-	if (!keyboard || !mixer || !editor || !meterbridge) {
-		return;
-	}
 
 	/* XXX this is all a bit dubious. add_extra_xml() uses
 	   a different lifetime model from add_instant_xml().
@@ -1060,6 +978,10 @@ ARDOUR_UI::save_ardour_state ()
 	gint mx, my, mw, mh;
 	_main_window.get_position (mx, my);
 	_main_window.get_size (mw, mh);
+	/* OpenLogic: GTK puts the caption again when it opens the window */
+	const int cap = Logic::removed_caption (_main_window);
+	my += cap;
+	mh -= cap;
 
 	XMLNode main_window_node (X_("Main"));
 	main_window_node.set_property (X_("x"), mx);
@@ -1074,12 +996,6 @@ ARDOUR_UI::save_ardour_state ()
 		current_tab = "editor";
 	} else if (current_page_number == _tabs.page_num (mixer->contents())) {
 		current_tab = "mixer";
-	} else if (current_page_number == _tabs.page_num (recorder->contents())) {
-		current_tab = "recorder";
-	} else if (current_page_number == _tabs.page_num (trigger_page->contents())) {
-		current_tab = "trigger";
-	} else if (current_page_number == _tabs.page_num (rc_option_editor->contents())) {
-		current_tab = "preferences";
 	}
 
 	main_window_node.set_property (X_("current-tab"), current_tab);
@@ -1098,10 +1014,6 @@ ARDOUR_UI::save_ardour_state ()
 
 	XMLNode& enode (editor->get_state());
 	XMLNode& mnode (mixer->get_state());
-	XMLNode& bnode (meterbridge->get_state());
-	XMLNode& pnode (rc_option_editor->get_state());
-	XMLNode& rnode (recorder->get_state());
-	XMLNode& tnode (trigger_page->get_state());
 
 	/* store clock modes */
 	XMLNode* cnode = new XMLNode(X_("ClockModes"));
@@ -1126,23 +1038,12 @@ ARDOUR_UI::save_ardour_state ()
 		_session->add_instant_xml (main_window_node);
 		_session->add_instant_xml (enode);
 		_session->add_instant_xml (mnode);
-		_session->add_instant_xml (pnode);
-		_session->add_instant_xml (bnode);
-		_session->add_instant_xml (rnode);
-		_session->add_instant_xml (tnode);
 		_session->add_instant_xml (*cnode);
-		if (location_ui) {
-			_session->add_instant_xml (location_ui->ui().get_state ());
-		}
-		if (rtawindow) {
-			_session->add_instant_xml (rtawindow->get_state ());
-		}
 		if (virtual_keyboard_window) {
 			XMLNode& vkstate (virtual_keyboard_window->get_state());
 			vkstate.add_child_nocopy (virtual_keyboard_window.get_state ());
 			_session->add_instant_xml (vkstate);
 		}
-		_session->add_instant_xml (RTAManager::instance()->get_state(), false);
 	}
 
 	/* save current Window settings and sizes for new sessions */
@@ -1150,17 +1051,7 @@ ARDOUR_UI::save_ardour_state ()
 		Config->add_instant_xml (main_window_node);
 		Config->add_instant_xml (enode);
 		Config->add_instant_xml (mnode);
-		Config->add_instant_xml (pnode);
-		Config->add_instant_xml (bnode);
-		Config->add_instant_xml (rnode);
-		Config->add_instant_xml (tnode);
 		Config->add_instant_xml (*cnode);
-		if (location_ui) {
-			Config->add_instant_xml (location_ui->ui().get_state ());
-		}
-		if (rtawindow) {
-			Config->add_instant_xml (rtawindow->get_state ());
-		}
 		if (virtual_keyboard_window) {
 			XMLNode& vkstate (virtual_keyboard_window->get_state());
 			vkstate.add_child_nocopy (virtual_keyboard_window.get_state ());
@@ -1170,10 +1061,6 @@ ARDOUR_UI::save_ardour_state ()
 
 	delete &enode;
 	delete &mnode;
-	delete &bnode;
-	delete &pnode;
-	delete &rnode;
-	delete &tnode;
 	delete cnode;
 
 	Keyboard::save_keybindings ();
@@ -1200,12 +1087,6 @@ ARDOUR_UI::focus_on_clock ()
 	}
 	if (mixer->tabbed() && _tabs.get_current_page() == _tabs.page_num (mixer->contents())) {
 		mixer->focus_on_clock ();
-	}
-	if (recorder->tabbed() && _tabs.get_current_page() == _tabs.page_num (recorder->contents())) {
-		recorder->focus_on_clock ();
-	}
-	if (trigger_page->tabbed() && _tabs.get_current_page() == _tabs.page_num (trigger_page->contents())) {
-		trigger_page->focus_on_clock ();
 	}
 }
 

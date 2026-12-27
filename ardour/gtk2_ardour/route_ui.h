@@ -64,14 +64,12 @@ namespace Gtk {
 
 namespace ArdourWidgets {
 	class ArdourButton;
-	class Prompter;
 }
 
 class ArdourWindow;
 class IOSelectorWindow;
 class PatchChangeGridDialog;
 class PlaylistSelector;
-class SaveTemplateDialog;
 
 class RoutePinWindowProxy : public WM::ProxyBase
 {
@@ -147,8 +145,6 @@ public:
 	bool show_sends_release (GdkEventButton*);
 	bool solo_isolate_button_release (GdkEventButton*);
 	bool solo_safe_button_release (GdkEventButton*);
-	bool rta_press (GdkEventButton*);
-	bool rta_release (GdkEventButton*);
 
 	bool monitor_release (GdkEventButton*, ARDOUR::MonitorChoice);
 	bool monitor_input_press (GdkEventButton*);
@@ -199,7 +195,6 @@ protected:
 	ArdourWidgets::ArdourButton* show_sends_button; /* busses */
 	ArdourWidgets::ArdourButton* monitor_input_button;
 	ArdourWidgets::ArdourButton* monitor_disk_button;
-	ArdourWidgets::ArdourButton* rta_button;
 
 	ArdourWidgets::ArdourButton* solo_safe_led;
 	ArdourWidgets::ArdourButton* solo_isolated_led;
@@ -290,7 +285,6 @@ private:
 	void session_rec_enable_changed ();
 	void denormal_protection_changed ();
 	void muting_change ();
-	void handle_gui_changes (std::string const&);
 
 	void step_edit_changed (bool);
 	void toggle_rec_safe ();
@@ -317,7 +311,6 @@ private:
 
 	std::string route_state_id () const;
 
-	void save_as_template_dialog_response (int response, SaveTemplateDialog* d);
 
 	std::string resolve_new_group_playlist_name (std::string const&, std::vector<std::shared_ptr<ARDOUR::Playlist> > const&);
 

@@ -94,21 +94,17 @@
 #include "widgets/ardour_spacer.h"
 #include "widgets/eventboxext.h"
 #include "widgets/tooltips.h"
-#include "widgets/prompter.h"
 
 #include "control_protocol/control_protocol.h"
 
 #include "actions.h"
-#include "analysis_window.h"
 #include "ardour_message.h"
 #include "audio_clock.h"
 #include "audio_region_view.h"
 #include "audio_streamview.h"
 #include "audio_time_axis.h"
 #include "automation_time_axis.h"
-#include "bundle_manager.h"
 #include "chord_box.h"
-#include "crossfade_edit.h"
 #include "debug.h"
 #include "editing.h"
 #include "editing_convert.h"
@@ -116,7 +112,6 @@
 #include "editor_cursors.h"
 #include "editor_drag.h"
 #include "editor_group_tabs.h"
-#include "editor_locations.h"
 #include "editor_regions.h"
 #include "editor_route_groups.h"
 #include "editor_routes.h"
@@ -127,11 +122,10 @@
 #include "editor_summary.h"
 #include "editor_vsummary.h"
 #include "enums_convert.h"
-#include "export_report.h"
-#include "global_port_matrix.h"
 #include "gui_object.h"
 #include "gui_thread.h"
 #include "keyboard.h"
+#include "logic_buses.h"
 #include "logic_menu.h"
 #include "luainstance.h"
 #include "logic_browser.h"
@@ -151,9 +145,7 @@
 #include "public_editor.h"
 #include "quantize_dialog.h"
 #include "region_peak_cursor.h"
-#include "region_layering_order_editor.h"
 #include "rgb_macros.h"
-#include "rhythm_ferret.h"
 #include "route_sorter.h"
 #include "selection.h"
 #include "selection_properties_box.h"
@@ -165,6 +157,10 @@
 #include "utils.h"
 #include "vca_time_axis.h"
 #include "verbose_cursor.h"
+
+#include "logic_form_dialogs.h"
+
+#include "logic_forms.h"
 
 #include "pbd/i18n.h"
 
@@ -255,7 +251,6 @@ Editor::Editor ()
 	, _canvas_grid_zone (nullptr)
 	, no_ruler_shown_update (false)
 	,  ruler_grabbed_widget (nullptr)
-	, ruler_dialog (nullptr)
 	, timecode_ruler_scale (timecode_show_many_hours)
 	, timecode_mark_modulo (0)
 	, timecode_nmarks (0)
@@ -304,7 +299,6 @@ Editor::Editor ()
 	, paste_count (0)
 	, sfbrowser (nullptr)
 	, current_interthread_info (nullptr)
-	, analysis_window (nullptr)
 	, select_new_marker (false)
 	, have_pending_keyboard_selection (false)
 	, pending_keyboard_selection_start (0)
@@ -343,7 +337,6 @@ Editor::Editor ()
 	, _regions (nullptr)
 	, _sections (nullptr)
 	, _snapshots (nullptr)
-	, _locations (nullptr)
 	, show_gain_after_trim (false)
 	, _no_not_select_reimported_tracks (false)
 	, selection_op_cmd_depth (0)
@@ -357,7 +350,6 @@ Editor::Editor ()
 	, last_track_height_step_timestamp (0)
 	, _edit_point (EditAtMouse)
 	, meters_running (false)
-	, rhythm_ferret (nullptr)
 	, _have_idled (false)
 	, resize_idle_id (-1)
 	, _pending_resize_amount (0)
@@ -368,7 +360,6 @@ Editor::Editor ()
 	, _vsummary (nullptr)
 	, _group_tabs (nullptr)
 	, _last_motion_y (0)
-	, layering_order_editor (nullptr)
 	, _last_cut_copy_source_track (nullptr)
 	, _region_selection_change_updates_region_list (true)
 	, _following_mixer_selection (false)
@@ -518,7 +509,6 @@ Editor::Editor ()
 	_sources = new EditorSources (*this);
 	_sections = new EditorSections (*this);
 	_snapshots = new EditorSnapshots ();
-	_locations = new EditorLocations (*this);
 	_properties_box = new SelectionPropertiesBox (SelectionPropertiesBox::DispositionMask (SelectionPropertiesBox::ShowRegions | SelectionPropertiesBox::ShowRoutes));
 
 	logic_setup (); /* takes the place of the properties box */
@@ -663,11 +653,9 @@ Editor::Editor ()
 	add_notebook_page (_("Tracks"), _("Tracks & Busses"), _routes->widget ());
 	add_notebook_page (_("Sources"), _("Sources"), _sources->widget ());
 	add_notebook_page (_("Regions"), _("Regions"), _regions->widget ());
-	add_notebook_page (_("Clips"), _("Clips"), _trigger_clip_picker);
 	add_notebook_page (_("Arrange"), _("Arrangement"), _sections->widget ());
 	add_notebook_page (_("Snaps"), _("Snapshots"), _snapshots->widget ());
 	add_notebook_page (_("Groups"), _("Track & Bus Groups"), _route_groups->widget ());
-	add_notebook_page (_("Marks"), _("Ranges & Marks"), _locations->widget ());
 
 	/* Don't want to create adjustments for this, and C++ API doesn't allow
 	 * a ScrolledWindow without specified adjustments (unlike the C
@@ -792,13 +780,11 @@ Editor::~Editor()
 	delete _drags;
 	delete nudge_clock;
 	delete _region_peak_cursor;
-	delete quantize_dialog;
 	delete _summary;
 	delete _group_tabs;
 	delete _regions;
 	delete _snapshots;
 	delete _sections;
-	delete _locations;
 	delete _properties_box;
 	delete selection;
 	delete cut_buffer;
@@ -973,7 +959,16 @@ Editor::instant_save ()
 		return;
 	}
 
-	_session->add_instant_xml (get_state());
+	/* OpenLogic: a while after the last change. It is written to the disk, and
+	 * this comes at each step of the zoom */
+	static sigc::connection later;
+	later.disconnect ();
+	later = Glib::signal_timeout ().connect ([this] () {
+		if (_session && !no_save_instant) {
+			_session->add_instant_xml (get_state ());
+		}
+		return false;
+	}, 700);
 }
 
 void
@@ -1261,7 +1256,6 @@ Editor::set_session (Session *t)
 	 * before the visible state has been loaded from instant.xml */
 	_leftmost_sample = session_gui_extents().first.samples();
 
-	_trigger_clip_picker.set_session (_session);
 	_application_bar.set_session (_session);
 	nudge_clock->set_session (_session);
 	_summary->set_session (_session);
@@ -1274,16 +1268,7 @@ Editor::set_session (Session *t)
 	_snapshots->set_session (_session);
 	_sections->set_session (_session);
 	_routes->set_session (_session);
-	_locations->set_session (_session);
 	_properties_box->set_session (_session);
-
-	if (rhythm_ferret) {
-		rhythm_ferret->set_session (_session);
-	}
-
-	if (analysis_window) {
-		analysis_window->set_session (_session);
-	}
 
 	if (sfbrowser) {
 		sfbrowser->set_session (_session);
@@ -1380,6 +1365,8 @@ Editor::set_session (Session *t)
 	for (TrackViewList::iterator i = track_views.begin(); i != track_views.end(); ++i) {
 		(static_cast<TimeAxisView*>(*i))->set_samples_per_pixel (samples_per_pixel);
 	}
+
+	logic_measure ();
 
 	/* OpenLogic: once per frame of the monitor, the playhead moves without steps */
 	super_rapid_screen_update_connection = Timers::smooth_connect (
@@ -1711,138 +1698,6 @@ Editor::build_track_region_context_menu ()
 	return &track_region_context_menu;
 }
 
-void
-Editor::loudness_analyze_region_selection ()
-{
-	if (!_session) {
-		return;
-	}
-	Selection& s (PublicEditor::instance ().get_selection ());
-	RegionSelection ars = s.regions;
-	ARDOUR::AnalysisGraph ag (_session);
-	samplecnt_t total_work = 0;
-
-	for (RegionSelection::iterator j = ars.begin (); j != ars.end (); ++j) {
-		AudioRegionView* arv = dynamic_cast<AudioRegionView*> (*j);
-		if (!arv) {
-			continue;
-		}
-		if (!std::dynamic_pointer_cast<AudioRegion> (arv->region ())) {
-			continue;
-		}
-		assert (dynamic_cast<RouteTimeAxisView *> (&arv->get_time_axis_view ()));
-		total_work += arv->region ()->length_samples ();
-	}
-
-	SimpleProgressDialog spd (_("Region Loudness Analysis"), sigc::mem_fun (ag, &AnalysisGraph::cancel));
-	ScopedConnection c;
-	ag.set_total_samples (total_work);
-	ag.Progress.connect_same_thread (c, std::bind (&SimpleProgressDialog::update_progress, &spd, _1, _2));
-	spd.show();
-
-	for (RegionSelection::iterator j = ars.begin (); j != ars.end (); ++j) {
-		AudioRegionView* arv = dynamic_cast<AudioRegionView*> (*j);
-		if (!arv) {
-			continue;
-		}
-		std::shared_ptr<AudioRegion> ar = std::dynamic_pointer_cast<AudioRegion> (arv->region ());
-		if (!ar) {
-			continue;
-		}
-		ag.analyze_region (ar);
-	}
-	spd.hide();
-	if (!ag.canceled ()) {
-		ExportReport er (_("Audio Report/Analysis"), ag.results ());
-		er.run();
-	}
-}
-
-void
-Editor::loudness_analyze_range_selection ()
-{
-	if (!_session) {
-		return;
-	}
-	Selection& s (PublicEditor::instance ().get_selection ());
-	TimeSelection ts = s.time;
-	ARDOUR::AnalysisGraph ag (_session);
-	samplecnt_t total_work = 0;
-
-	for (TrackSelection::iterator i = s.tracks.begin (); i != s.tracks.end (); ++i) {
-		std::shared_ptr<AudioPlaylist> pl = std::dynamic_pointer_cast<AudioPlaylist> ((*i)->playlist ());
-		if (!pl) {
-			continue;
-		}
-		RouteUI *rui = dynamic_cast<RouteUI *> (*i);
-		if (!pl || !rui) {
-			continue;
-		}
-		for (std::list<TimelineRange>::iterator j = ts.begin (); j != ts.end (); ++j) {
-			total_work += j->length_samples ();
-		}
-	}
-
-	SimpleProgressDialog spd (_("Range Loudness Analysis"), sigc::mem_fun (ag, &AnalysisGraph::cancel));
-	ScopedConnection c;
-	ag.set_total_samples (total_work);
-	ag.Progress.connect_same_thread (c, std::bind (&SimpleProgressDialog::update_progress, &spd, _1, _2));
-	spd.show();
-
-	for (TrackSelection::iterator i = s.tracks.begin (); i != s.tracks.end (); ++i) {
-		std::shared_ptr<AudioPlaylist> pl = std::dynamic_pointer_cast<AudioPlaylist> ((*i)->playlist ());
-		if (!pl) {
-			continue;
-		}
-		RouteUI *rui = dynamic_cast<RouteUI *> (*i);
-		if (!pl || !rui) {
-			continue;
-		}
-		ag.analyze_range (rui->route (), pl, ts);
-	}
-	spd.hide();
-	if (!ag.canceled ()) {
-		ExportReport er (_("Audio Report/Analysis"), ag.results ());
-		er.run();
-	}
-}
-
-void
-Editor::spectral_analyze_region_selection ()
-{
-	if (analysis_window == 0) {
-		analysis_window = new AnalysisWindow();
-
-		if (_session != 0)
-			analysis_window->set_session(_session);
-
-		analysis_window->show_all();
-	}
-
-	analysis_window->set_regionmode();
-	analysis_window->analyze();
-
-	analysis_window->present();
-}
-
-void
-Editor::spectral_analyze_range_selection()
-{
-	if (analysis_window == 0) {
-		analysis_window = new AnalysisWindow();
-
-		if (_session != 0)
-			analysis_window->set_session(_session);
-
-		analysis_window->show_all();
-	}
-
-	analysis_window->set_rangemode();
-	analysis_window->analyze();
-
-	analysis_window->present();
-}
-
 Menu*
 Editor::build_track_selection_context_menu ()
 {
@@ -1889,9 +1744,6 @@ Editor::add_region_context_items (Menu_Helpers::MenuList& edit_items, std::share
 	const timepos_t position = get_preferred_edit_position (EDIT_IGNORE_NONE, true);
 
 	edit_items.push_back (*_popup_region_menu_item);
-	if (Config->get_layer_model() == Manual && track->playlist()->count_regions_at (position) > 1 && (layering_order_editor == 0 || !layering_order_editor->get_visible ())) {
-		edit_items.push_back (*manage (_region_actions->get_action ("choose-top-region-context-menu")->create_menu_item ()));
-	}
 	edit_items.push_back (SeparatorElem());
 }
 
@@ -1911,10 +1763,6 @@ Editor::add_selection_context_items (Menu_Helpers::MenuList& edit_items, bool ti
 
 	if (!time_selection_only) {
 		edit_items.push_back (SeparatorElem());
-		edit_items.push_back (MenuElem (_("Loudness Analysis"), sigc::mem_fun(*this, &Editor::loudness_analyze_range_selection)));
-		edit_items.push_back (MenuElem (_("Spectral Analysis"), sigc::mem_fun(*this, &Editor::spectral_analyze_range_selection)));
-		edit_items.push_back (SeparatorElem());
-		edit_items.push_back (MenuElem (_("Loudness Assistant..."), sigc::bind (sigc::mem_fun (*this, &Editor::loudness_assistant), true)));
 		edit_items.push_back (SeparatorElem());
 
 		edit_items.push_back (
@@ -1977,9 +1825,7 @@ Editor::add_selection_context_items (Menu_Helpers::MenuList& edit_items, bool ti
 		edit_items.push_back (MenuElem (_("Bounce (with processing)"), sigc::bind (sigc::mem_fun(*this, &Editor::bounce_range_selection), NewSource, true)));
 	}
 
-	edit_items.push_back (MenuElem (_("Export Range..."), sigc::mem_fun(*this, &Editor::export_selection)));
 	if (ARDOUR_UI::instance()->video_timeline->get_duration() > 0) {
-		edit_items.push_back (MenuElem (_("Export Video Range..."), sigc::bind (sigc::mem_fun(*(ARDOUR_UI::instance()), &ARDOUR_UI::export_video), true)));
 	}
 }
 
@@ -2332,10 +2178,10 @@ Editor::set_state (const XMLNode& node, int version)
 
 	int32_t el_page;
 	if (node.get_property (X_("editor-list-page"), el_page)) {
-		_the_notebook.set_current_page (el_page);
-	} else {
-		el_page = _the_notebook.get_current_page ();
+		/* it can be from when there were more */
+		_the_notebook.set_current_page (std::max (0, std::min (el_page, _the_notebook.get_n_pages () - 1)));
 	}
+	el_page = _the_notebook.get_current_page ();
 	std::string label (_the_notebook.get_tab_label_text (*_the_notebook.get_nth_page (el_page)));
 	_notebook_tab1.set_active (label);
 	_notebook_tab2.set_active (label);
@@ -2361,7 +2207,6 @@ Editor::set_state (const XMLNode& node, int version)
 	XMLNodeList children = node.children ();
 	for (XMLNodeList::const_iterator i = children.begin(); i != children.end(); ++i) {
 		selection->set_state (**i, Stateful::current_state_version);
-		_locations->set_state (**i);
 	}
 
 	if (node.get_property ("maximised", yn)) {
@@ -2434,7 +2279,6 @@ Editor::get_state () const
 
 	node->set_property ("nudge-clock-value", nudge_clock->current_duration());
 
-	node->add_child_nocopy (_locations->get_state ());
 
 	return *node;
 }
@@ -3110,43 +2954,11 @@ Editor::duplicate_range (bool with_dialog)
 
 	if (with_dialog) {
 
-		ArdourDialog win (_("Duplicate"));
-		Label label (_("Number of duplications:"));
-		Adjustment adjustment (1.0, 1.0, 1000000.0, 1.0, 5.0);
-		SpinButton spinner (adjustment, 0.0, 1);
-		HBox hbox;
-
-		win.get_vbox()->set_spacing (12);
-		win.get_vbox()->pack_start (hbox);
-		hbox.set_border_width (6);
-		hbox.pack_start (label, PACK_EXPAND_PADDING, 12);
-
-		/* dialogs have ::add_action_widget() but that puts the spinner in the wrong
-		   place, visually. so do this by hand.
-		*/
-
-		hbox.pack_start (spinner, PACK_EXPAND_PADDING, 12);
-		spinner.signal_activate().connect (sigc::bind (sigc::mem_fun (win, &ArdourDialog::response), RESPONSE_ACCEPT));
-		spinner.grab_focus();
-
-		hbox.show ();
-		label.show ();
-		spinner.show ();
-
-		win.add_button (Stock::CANCEL, RESPONSE_CANCEL);
-		win.add_button (_("Duplicate"), RESPONSE_ACCEPT);
-		win.set_default_response (RESPONSE_ACCEPT);
-
-		spinner.grab_focus ();
-
-		switch (win.run ()) {
-		case RESPONSE_ACCEPT:
-			break;
-		default:
+		double n = 1;
+		if (!Logic::ask_number (_("Repeat Regions"), _("Number of Copies"), _("OK"), n, 1, 10000)) {
 			return;
 		}
-
-		times = adjustment.get_value();
+		times = n;
 	}
 
 	if ((current_mouse_mode() == MouseRange)) {
@@ -3667,13 +3479,11 @@ Editor::stamp_new_playlist (string title, string &name, string &pgroup, bool cop
 		}
 	}
 
-	Prompter prompter (true);
+	Logic::Prompter prompter;
 	prompter.set_title (title);
 	prompter.set_prompt (_("Name for new playlist:"));
 	prompter.set_initial_text (name);
 	prompter.add_button (Gtk::Stock::NEW, Gtk::RESPONSE_ACCEPT);
-	prompter.set_response_sensitive (Gtk::RESPONSE_ACCEPT, true);
-	prompter.show_all ();
 
 	while (true) {
 		if (prompter.run () != Gtk::RESPONSE_ACCEPT) {
@@ -4327,10 +4137,6 @@ Editor::get_regions_from_selection_and_entered () const
 {
 	RegionSelection regions = selection->regions;
 
-	if (regions.empty() && !selection->triggers.empty()) {
-		regions = selection->trigger_regionview_proxy();
-	}
-
 	if (regions.empty() && entered_regionview) {
 		regions.add (entered_regionview);
 	}
@@ -4437,18 +4243,6 @@ Editor::rtav_from_route (std::shared_ptr<Route> route) const
 		}
 	}
 	return NULL;
-}
-
-void
-Editor::show_rhythm_ferret ()
-{
-	if (rhythm_ferret == 0) {
-		rhythm_ferret = new RhythmFerret(*this);
-	}
-
-	rhythm_ferret->set_session (_session);
-	rhythm_ferret->show ();
-	rhythm_ferret->present ();
 }
 
 void
@@ -4806,7 +4600,7 @@ Editor::add_stripables (StripableList& sl)
 
 			track_views.push_back (rtv);
 			if (!initial_selection || new_selection.empty()) {
-				if (r->is_normal_route()) {
+				if (r->is_normal_route() && !Logic::Buses::making ()) {
 					new_selection.push_back (rtv);
 				}
 			}
@@ -5496,46 +5290,6 @@ void
 Editor::trigger_script (int i)
 {
 	LuaInstance::instance()-> call_action (i);
-}
-
-void
-Editor::change_region_layering_order (bool from_context_menu)
-{
-	const timepos_t position = get_preferred_edit_position (EDIT_IGNORE_NONE, from_context_menu);
-
-	if (!clicked_routeview) {
-		if (layering_order_editor) {
-			layering_order_editor->hide ();
-		}
-		return;
-	}
-
-	std::shared_ptr<Track> track = std::dynamic_pointer_cast<Track> (clicked_routeview->route());
-
-	if (!track) {
-		return;
-	}
-
-	std::shared_ptr<Playlist> pl = track->playlist();
-
-	if (!pl) {
-		return;
-	}
-
-	if (layering_order_editor == 0) {
-		layering_order_editor = new RegionLayeringOrderEditor (*this);
-	}
-
-	layering_order_editor->set_context (clicked_routeview->name(), _session, clicked_routeview, pl, position);
-	layering_order_editor->maybe_present ();
-}
-
-void
-Editor::update_region_layering_order_editor ()
-{
-	if (layering_order_editor && layering_order_editor->get_visible ()) {
-		change_region_layering_order (true);
-	}
 }
 
 void

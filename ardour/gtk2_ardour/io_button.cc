@@ -17,6 +17,9 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
+#include <cstring>
+#include <algorithm>
+#include "ardour/audio_port.h"
 #include "ardour/async_midi_port.h"
 #include "ardour/audioengine.h"
 #include "ardour/io_plug.h"
@@ -594,7 +597,7 @@ IOButton::button_press (GdkEventButton* ev)
 			return true;
 	}
 
-	citems.push_back (MenuElem (_("Disconnect"), sigc::mem_fun (*this, &IOButton::disconnect)));
+	citems.push_back (MenuElem (_input ? _("No Input") : _("No Output"), sigc::mem_fun (*this, &IOButton::disconnect)));
 	citems.push_back (SeparatorElem ());
 	uint32_t const n_with_separator = citems.size ();
 
@@ -685,31 +688,23 @@ IOButton::button_press (GdkEventButton* ev)
 		}
 	}
 
-	if (citems.size () > n_with_separator) {
-		citems.push_back (SeparatorElem ());
-	}
-
-	if (_input || !ARDOUR::Profile->get_mixbus ()) {
-		bool need_separator = false;
-		for (DataType::iterator i = DataType::begin (); i != DataType::end (); ++i) {
-			if (!io ()->can_add_port (*i)) {
-				continue;
-			}
-			need_separator = true;
-			citems.push_back (
-			    MenuElem (
-			        string_compose (_("Add %1 port"), (*i).to_i18n_string ()),
-			        sigc::bind (sigc::mem_fun (*this, &IOButton::add_port), *i)));
-		}
-		if (need_separator) {
+	/* OpenLogic: the format of the input, as the button beside it in Logic.
+	 * Neither ports nor the grid of connections of Ardour */
+	const uint32_t n_audio = io ()->n_ports ().n_audio ();
+	if (_input && track () && (n_audio == 1 || n_audio == 2) && !track ()->rec_enable_control ()->get_value ()) {
+		if (citems.size () > n_with_separator) {
 			citems.push_back (SeparatorElem ());
 		}
-	}
-
-	if (_input) {
-		citems.push_back (MenuElem (_("Routing Grid"), sigc::mem_fun (*_route_ui, &RouteUI::edit_input_configuration)));
-	} else {
-		citems.push_back (MenuElem (_("Routing Grid"), sigc::mem_fun (*_route_ui, &RouteUI::edit_output_configuration)));
+		if (n_audio == 1) {
+			citems.push_back (MenuElem (_("Stereo Input"), sigc::bind (sigc::mem_fun (*this, &IOButton::add_port), DataType (DataType::AUDIO))));
+		} else {
+			std::weak_ptr<Route> w (_route);
+			citems.push_back (MenuElem (_("Mono Input"), [w] () {
+				if (std::shared_ptr<Route> r = w.lock ()) {
+					r->input ()->remove_port (r->input ()->audio (1));
+				}
+			}));
+		}
 	}
 
 	Gtkmm2ext::anchored_menu_popup (&_menu, this, "", 1, ev->time);
@@ -789,6 +784,14 @@ IOButton::maybe_add_bundle_to_menu (std::shared_ptr<Bundle> b, ARDOUR::BundleLis
 
 	if (pos == 0) {
 		n.erase (0, 7);
+	}
+
+	/* "in 1" and "out 1+2" are "Input 1" and "Output 1-2" in Logic */
+	for (auto const& w : { std::make_pair ("in ", "Input "), std::make_pair ("out ", "Output ") }) {
+		if (n.find (w.first) == 0) {
+			n = w.second + n.substr (strlen (w.first));
+			std::replace (n.begin (), n.end (), '+', '-');
+		}
 	}
 
 	citems.push_back (MenuElemNoMnemonic (n, sigc::bind (sigc::mem_fun (*this, &IOButton::bundle_chosen), b)));

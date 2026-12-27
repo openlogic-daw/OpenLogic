@@ -1363,9 +1363,9 @@ style "logic_sheet"
 widget "LogicSheet" style:highest "logic_sheet"
 style "logic_panel"
 {
-	bg[NORMAL] = "#222222"
-	bg[ACTIVE] = "#222222"
-	bg[INSENSITIVE] = "#222222"
+	bg[NORMAL] = @background
+	bg[ACTIVE] = @background
+	bg[INSENSITIVE] = @background
 }
 # painted by logic_glass.cc
 style "logic_menu"

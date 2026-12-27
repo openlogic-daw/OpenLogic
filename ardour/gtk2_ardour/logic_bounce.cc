@@ -14,12 +14,20 @@
 #include <glib/gstdio.h>
 #include <glibmm/main.h>
 #include <glibmm/miscutils.h>
-#include <ytkmm/filechooserdialog.h>
 #include <ytkmm/stock.h>
 
 #include "ardour/audio_track.h"
 #include "ardour/export_filename.h"
+#include "ardour/broadcast_info.h"
+#include "ardour/audioregion.h"
+#include "ardour/export_channel.h"
+#include "ardour/export_channel_configuration.h"
 #include "ardour/export_format_manager.h"
+#include "ardour/export_handler.h"
+#include "ardour/export_timespan.h"
+#include "ardour/filename_extensions.h"
+#include "ardour/midi_region.h"
+#include "ardour/utils.h"
 #include "ardour/export_format_specification.h"
 #include "ardour/export_formats.h"
 #include "ardour/export_profile_manager.h"
@@ -33,9 +41,12 @@
 #include "editor.h"
 #include "gui_thread.h"
 #include "logic_dialogs.h"
+#include "logic_forms.h"
 #include "logic_editors.h"
 #include "logic_menus.h"
 #include "logic_panels.h"
+#include "region_view.h"
+#include "route_time_axis.h"
 #include "selection.h"
 #include "timers.h"
 
@@ -119,6 +130,47 @@ public:
 	}
 
 	std::shared_ptr<ExportStatus> status () const { return _status; }
+
+	typedef std::vector<ExportChannelConfigPtr> Parts;
+	ExportChannelConfigPtr part () { return _handler->add_channel_config (); }
+
+	/** a file for each of @p parts, with its name */
+	bool run_parts (Parts const& parts, std::string const& folder, samplepos_t start, samplepos_t end)
+	{
+		ExportFilenamePtr   name   = _manager->get_filenames ().front ()->filename;
+		ExportFormatSpecPtr format = _manager->get_formats ().front ()->format;
+		ExportTimespanPtr   span   = _handler->add_timespan ();
+		span->set_name ("OpenLogic");
+		span->set_range (start, end);
+		_handler->reset ();
+		name->set_folder (folder);
+		name->set_timespan (span);
+		name->include_timespan       = false;
+		name->include_channel_config = true;
+		for (auto const& p : parts) {
+			std::shared_ptr<AudioGrapher::BroadcastInfo> info;
+			if (format->has_broadcast_info ()) {
+				std::shared_ptr<BroadcastInfo> b (new BroadcastInfo);
+				b->set_from_session (*_session, start);
+				info = b;
+			}
+			_handler->add_export_config (span, p, format, name, info);
+		}
+		try {
+			if (_handler->do_export ()) {
+				return false;
+			}
+		} catch (std::exception&) {
+			return false;
+		}
+		while (_status->running ()) {
+			GUIIdle ();
+			Glib::usleep (10000);
+		}
+		_status->finish (TRS_UI);
+		name->set_channel_config (ExportChannelConfigPtr ());
+		return !_status->aborted ();
+	}
 };
 
 static const double sheet_w = 683.4;
@@ -240,8 +292,8 @@ private:
 class BounceProgress : public Sheet
 {
 public:
-	BounceProgress (std::shared_ptr<ExportStatus> st)
-		: Sheet (_("Bouncing\u2026"), 420, title_h + 18 + 30 + 18 + 26 + 18)
+	BounceProgress (std::shared_ptr<ExportStatus> st, std::string const& title = _("Bouncing\u2026"))
+		: Sheet (title, 420, title_h + 18 + 30 + 18 + 26 + 18)
 		, _st (st)
 	{
 		const double cw = text_width (_("Cancel"), 13) + 34;
@@ -269,6 +321,212 @@ private:
 
 } // namespace
 
+/** where the last region of the project ends */
+static samplepos_t
+last_sample (Session& s)
+{
+	samplepos_t last = 0;
+	for (auto const& r : held (s.get_tracks ())) {
+		std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (r);
+		if (t && t->playlist () && !t->playlist ()->empty ()) {
+			last = std::max (last, t->playlist ()->get_extent ().second.samples ());
+		}
+	}
+	return last;
+}
+
+static void
+usual_rate (Session& s)
+{
+	static bool first = true;
+	if (first) {
+		static int const rates[] = { 44100, 48000, 88200, 96000, 192000 };
+		for (int i = 0; i < 5; ++i) {
+			if (s.nominal_sample_rate () == rates[i]) {
+				bounce_now.rate = i;
+			}
+		}
+		first = false;
+	}
+}
+
+namespace {
+
+/** what is common to all that is exported */
+class ExportForm : public Form
+{
+public:
+	ExportForm (std::string const& title, bool tracks)
+		: Form (title, _("Export"), 460, 150)
+	{
+		kind = bounce_now.destination ? bounce_now.destination + 1 : bounce_now.type;
+		choice (_("Save Format"), { "WAVE", "AIFF", "MP3", "FLAC" }, &kind);
+		choice (_("Bit Depth"), { "24-bit", "16-bit", "32-bit float" }, &bounce_now.depth).enabled = [this] () { return kind != 2; };
+		choice (_("Normalize"), { _("Overload Protection Only"), _("On"), _("Off") }, &bounce_now.normalize);
+		if (tracks) {
+			folder (_("Where"), &where);
+			check (_("Bypass Effect Plug-ins"), &bypass);
+		}
+	}
+	BounceSettings const& settings () const
+	{
+		bounce_now.type        = kind == 1;
+		bounce_now.destination = kind > 1 ? kind - 1 : 0;
+		return bounce_now;
+	}
+	char const* extension () const
+	{
+		static char const* const x[] = { ".wav", ".aiff", ".mp3", ".flac" };
+		return x[kind];
+	}
+	int         kind;
+	std::string where;
+	bool        bypass = false;
+};
+
+} // namespace
+
+static void
+run_export (Bouncer& x, Bouncer::Parts const& parts, std::string const& folder, samplepos_t a, samplepos_t b, std::string const& done)
+{
+	BounceProgress p (x.status (), _("Exporting\u2026"));
+	p.set_transient_for (ARDOUR_UI::instance ()->main_window ());
+	p.set_position (Gtk::WIN_POS_CENTER_ON_PARENT);
+	p.show ();
+	const bool ok = x.run_parts (parts, folder, a, b), aborted = x.status ()->aborted ();
+	p.hide ();
+	notice (ok ? done : aborted ? std::string (_("Export canceled")) : std::string (_("It could not be exported")));
+}
+
+void
+export_tracks (Editor& e)
+{
+	Session* s = e.session ();
+	if (!s || s->actively_recording ()) {
+		return;
+	}
+	const samplepos_t last = last_sample (*s);
+	if (!last) {
+		notice (_("There is nothing to export"));
+		return;
+	}
+	usual_rate (*s);
+	ExportForm f (_("Export All Tracks as Audio Files"), true);
+	f.where = s->session_directory ().export_path ();
+	if (f.run () != Gtk::RESPONSE_ACCEPT) {
+		return;
+	}
+	Bouncer x;
+	x.set_session (s);
+	if (!x.configure (f.settings ())) {
+		notice (_("It could not be exported"));
+		return;
+	}
+	RouteList tracks;
+	for (auto const& r : held (s->get_tracks ())) {
+		std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (r);
+		if (t && t->playlist () && !t->playlist ()->empty () && !r->muted () && r->active ()) {
+			tracks.push_back (r);
+		}
+	}
+	tracks.sort (Stripable::Sorter ());
+	std::set<std::string> used;
+	Bouncer::Parts        parts;
+	for (auto const& r : tracks) {
+		ExportChannelConfigPtr c = x.part ();
+		if (f.bypass && std::dynamic_pointer_cast<AudioTrack> (r)) {
+			std::list<ExportChannelPtr> l;
+			RouteExportChannel::create_from_route (l, r);
+			c->register_channels (l);
+		} else {
+			for (uint32_t i = 0; i < r->n_outputs ().n_audio (); ++i) {
+				if (std::shared_ptr<AudioPort> port = r->output ()->audio (i)) {
+					PortExportChannel* p = new PortExportChannel;
+					p->add_port (port);
+					c->register_channel (ExportChannelPtr (p));
+				}
+			}
+		}
+		if (!c->get_n_chans ()) {
+			continue;
+		}
+		const std::string base = legalize_for_path (r->name ());
+		std::string       name = base;
+		for (int n = 2; !used.insert (name).second; ++n) {
+			name = string_compose ("%1 %2", base, n);
+		}
+		c->set_name (name);
+		parts.push_back (c);
+	}
+	if (parts.empty ()) {
+		notice (_("There is nothing to export"));
+		return;
+	}
+	int there = 0;
+	for (auto const& c : parts) {
+		there += Glib::file_test (Glib::build_filename (f.where, c->name () + f.extension ()), Glib::FILE_TEST_EXISTS);
+	}
+	if (there && ask_buttons (string_compose (_("%1 of the files already exist. Do you want to replace them?"), there), _("Replacing them will overwrite their current contents."), { _("Replace"), _("Cancel") }, 1)) {
+		return;
+	}
+	g_mkdir_with_parents (f.where.c_str (), 0755);
+	run_export (x, parts, f.where, 0, last, string_compose (_("%1 tracks exported"), parts.size ()));
+}
+
+void
+export_region (Editor& e)
+{
+	Session* s = e.session ();
+	if (!s || e.get_selection ().regions.empty ()) {
+		notice (_("Select a region first"));
+		return;
+	}
+	RegionView*             v = e.get_selection ().regions.front ();
+	std::shared_ptr<Region> r = v->region ();
+	if (std::shared_ptr<MidiRegion> m = std::dynamic_pointer_cast<MidiRegion> (r)) {
+		const std::vector<std::string> to = ask_files (SaveFile, _("Export Region as MIDI File"), "*.mid", s->session_directory ().export_path (), r->name () + ".mid");
+		if (!to.empty ()) {
+			/* it is not written over a file that exists */
+			::g_unlink (to.front ().c_str ());
+			notice (m->do_export (to.front ()) ? string_compose (_("Exported \u201c%1\u201d"), r->name ()) : std::string (_("It could not be exported")));
+		}
+		return;
+	}
+	std::shared_ptr<AudioRegion> a = std::dynamic_pointer_cast<AudioRegion> (r);
+	RouteTimeAxisView*           t = dynamic_cast<RouteTimeAxisView*> (&v->get_time_axis_view ());
+	AudioTrack*                  k = t ? dynamic_cast<AudioTrack*> (t->route ().get ()) : 0;
+	if (!a || !k) {
+		return;
+	}
+	usual_rate (*s);
+	ExportForm f (_("Export Region as Audio File"), false);
+	if (f.run () != Gtk::RESPONSE_ACCEPT) {
+		return;
+	}
+	const std::vector<std::string> to = ask_files (SaveFile, _("Export Region as Audio File"), "", s->session_directory ().export_path (), r->name () + f.extension ());
+	if (to.empty ()) {
+		return;
+	}
+	std::string name = Glib::path_get_basename (to.front ());
+	if (Glib::str_has_suffix (name, f.extension ())) {
+		name.resize (name.size () - strlen (f.extension ()));
+	}
+	Bouncer x;
+	x.set_session (s);
+	if (!x.configure (f.settings ())) {
+		notice (_("It could not be exported"));
+		return;
+	}
+	RegionExportChannelFactory from (s, *a, *k, RegionExportChannelFactory::Fades);
+	ExportChannelConfigPtr     c = x.part ();
+	c->set_region_processing_type (RegionExportChannelFactory::Fades);
+	for (uint32_t i = 0; i < a->n_channels (); ++i) {
+		c->register_channel (from.create (i));
+	}
+	c->set_name (name);
+	run_export (x, { c }, Glib::path_get_dirname (to.front ()), r->position_sample (), r->position_sample () + r->length_samples (), string_compose (_("Exported \u201c%1\u201d"), name));
+}
+
 void
 bounce_dialog (Editor& e)
 {
@@ -283,14 +541,7 @@ bounce_dialog (Editor& e)
 		a = loop->start ();
 		b = loop->end ();
 	} else {
-		samplepos_t last = 0;
-		for (auto const& r : held (s->get_tracks ())) {
-			if (std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (r)) {
-				if (t->playlist () && !t->playlist ()->empty ()) {
-					last = std::max (last, t->playlist ()->get_extent ().second.samples ());
-				}
-			}
-		}
+		const samplepos_t last = last_sample (*s);
 		if (!last) {
 			notice (_("There is nothing to bounce"));
 			return;
@@ -302,34 +553,18 @@ bounce_dialog (Editor& e)
 		}
 		b = timepos_t (map->quarters_at (BBT_Argument (end)));
 	}
-	static bool first = true;
-	if (first) {
-		static int const rates[] = { 44100, 48000, 88200, 96000, 192000 };
-		for (int i = 0; i < 5; ++i) {
-			if (s->nominal_sample_rate () == rates[i]) {
-				bounce_now.rate = i;
-			}
-		}
-		first = false;
-	}
+	usual_rate (*s);
 	BounceSheet d (*s, s->snap_name (), a, b);
 	if (d.run () != Gtk::RESPONSE_OK) {
 		return;
 	}
 
-	Gtk::FileChooserDialog save (_("Bounce"), Gtk::FILE_CHOOSER_ACTION_SAVE);
-	save.add_button (Gtk::Stock::CANCEL, Gtk::RESPONSE_CANCEL);
-	save.add_button (_("Bounce"), Gtk::RESPONSE_OK);
-	save.set_default_response (Gtk::RESPONSE_OK);
-	save.set_current_folder (s->session_directory ().export_path ());
-	save.set_current_name (s->snap_name ());
-	save.set_do_overwrite_confirmation (true);
-	if (save.run () != Gtk::RESPONSE_OK) {
+	const std::vector<std::string> to = ask_files (SaveFile, _("Bounce"), "", s->session_directory ().export_path (), s->snap_name ());
+	if (to.empty ()) {
 		return;
 	}
-	save.hide ();
-	std::string       name = Glib::path_get_basename (save.get_filename ());
-	std::string const dir  = Glib::path_get_dirname (save.get_filename ());
+	std::string       name = Glib::path_get_basename (to.front ());
+	std::string const dir  = Glib::path_get_dirname (to.front ());
 	for (char const* x : { ".wav", ".aiff", ".mp3", ".flac" }) {
 		const size_t l = strlen (x);
 		if (name.size () > l && !g_ascii_strcasecmp (name.c_str () + name.size () - l, x)) {

@@ -41,6 +41,7 @@
 #include "control_point.h"
 #include "control_point_dialog.h"
 #include "edit_note_dialog.h"
+#include "logic_dialogs.h"
 #include "editing_context.h"
 #include "editing_convert.h"
 #include "editor_cursors.h"
@@ -52,13 +53,12 @@
 #include "note_base.h"
 #include "pianoroll_window.h"
 #include "quantize_dialog.h"
-#include "rc_option_editor.h"
 #include "selection.h"
 #include "selection_memento.h"
-#include "transform_dialog.h"
-#include "transpose_dialog.h"
 #include "utils.h"
 #include "verbose_cursor.h"
+
+#include "logic_form_dialogs.h"
 
 #include "pbd/i18n.h"
 
@@ -180,7 +180,6 @@ EditingContext::EditingContext (std::string const & name)
 	, _track_canvas_width (0)
 	, _visible_canvas_width (0)
 	, _visible_canvas_height (0)
-	, quantize_dialog (nullptr)
 	, vertical_adjustment (0.0, 0.0, 10.0, 400.0)
 	, horizontal_adjustment (0.0, 0.0, 1e16)
 	, own_bindings (nullptr)
@@ -1937,26 +1936,13 @@ EditingContext::get_quantize_op ()
 {
 	EC_LOCAL_TEMPO_SCOPE;
 
-	if (!quantize_dialog) {
-		quantize_dialog = new QuantizeDialog (*transient_parent (), *this);
-	}
+	Logic::QuantizeForm q (*this);
 
-	quantize_dialog->present ();
-	int r = quantize_dialog->run ();
-	quantize_dialog->hide ();
-
-
-	if (r != Gtk::RESPONSE_OK) {
+	if (q.run () != Gtk::RESPONSE_ACCEPT) {
 		return nullptr;
 	}
 
-	return new Quantize (quantize_dialog->snap_start(),
-	                     quantize_dialog->snap_end(),
-	                     quantize_dialog->start_grid_size(),
-	                     quantize_dialog->end_grid_size(),
-	                     quantize_dialog->strength(),
-	                     quantize_dialog->swing(),
-	                     quantize_dialog->threshold());
+	return new Quantize (q.snap_start (), q.snap_end (), q.start_grid_size (), q.end_grid_size (), q.strength (), q.swing (), q.threshold ());
 }
 
 Strum*
@@ -2258,13 +2244,9 @@ EditingContext::transform_regions (const MidiViews& rs)
 		return;
 	}
 
-	TransformDialog td (*transient_parent ());
+	Logic::TransformForm td;
 
-	td.present();
-	const int r = td.run();
-	td.hide();
-
-	if (r == Gtk::RESPONSE_OK) {
+	if (td.run () == Gtk::RESPONSE_ACCEPT) {
 		Transform transform(td.get());
 		apply_midi_note_edit_op(transform, rs);
 	}
@@ -2312,7 +2294,7 @@ EditingContext::transpose_regions (const MidiViews& rs)
 		return;
 	}
 
-	TransposeDialog d (*transient_parent ());
+	Logic::TransposeForm d;
 	int const r = d.run ();
 
 	if (r == RESPONSE_ACCEPT) {
@@ -2807,11 +2789,7 @@ EditingContext::snap_mode_button_clicked (GdkEventButton* ev)
 		return true;
 	}
 
-	RCOptionEditor* rc_option_editor = ARDOUR_UI::instance()->get_rc_option_editor();
-	if (rc_option_editor) {
-		ARDOUR_UI::instance()->show_tabbable (rc_option_editor);
-		rc_option_editor->set_current_page (_("Editor/Snap"));
-	}
+	Logic::settings_dialog (Logic::ViewSettings);
 
 	return true;
 }
@@ -2865,11 +2843,17 @@ EditingContext::idle_visual_changer ()
 
 	pending_visual_change.pending = (VisualChange::Type) 0;
 
+	const double      x = horizontal_adjustment.get_value (), y = vertical_adjustment.get_value ();
+	const samplecnt_t z = samples_per_pixel;
+
 	visual_changer (vc);
 
 	pending_visual_change.being_handled = false;
 
-	visual_change_queued = true;
+	/* OpenLogic: only when there is something to draw. If it has moved by
+	 * less than a pixel nothing is drawn, pre_render() does not come and the
+	 * view stood still until something else was drawn */
+	visual_change_queued = x != horizontal_adjustment.get_value () || y != vertical_adjustment.get_value () || z != samples_per_pixel;
 
 	return G_SOURCE_REMOVE; /* this is always a one-shot call */
 }

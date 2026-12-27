@@ -91,6 +91,8 @@ private:
 	MidiFilter                  _shadow_midi_filter;
 	std::weak_ptr<MIDI::Parser> _trace_parser;
 	bool                        _data_fetched_for_cycle;
+	bool                        _varispeed_used = false; /* OpenLogic, see varispeed.h */
+	int8_t                      _varispeed_notes[16][128] = {}; ///< semitones that each note that sounds was moved
 
 	void resolve_notes (void* buffer, samplepos_t when);
 	void pull_input (pframes_t nframes, bool adjust_speed);

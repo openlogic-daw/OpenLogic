@@ -186,8 +186,7 @@ Editor::logic_hold_tool (guint state)
 void
 Editor::logic_flex ()
 {
-	const bool on = current_mouse_mode () == MouseTimeFX;
-	logic_choose_tool (on ? MouseObject : MouseTimeFX, on);
+	Logic::show_flex (*this, !Logic::flex_shown ());
 }
 
 void

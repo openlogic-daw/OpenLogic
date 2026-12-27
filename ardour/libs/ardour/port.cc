@@ -728,6 +728,30 @@ Port::reconnect ()
 
 	std::vector <std::string> c_int, c_ext, f_int, f_ext;
 
+	/* OpenLogic: connections are remembered for each device. With one that
+	 * is new here, the channels are those that were used with the last one:
+	 * Input 1 is still Input 1. All the ports are reconnected in a row, by
+	 * the thread that started the engine */
+	static std::string now[2], last[2];
+	const int          way = receives_input () ? 1 : 0;
+	if (now[way] != bid) {
+		last[way] = now[way];
+		now[way]  = bid;
+	}
+	{
+		PBD::RWLock::WriterLock lw (_connections_lock);
+		if (_ext_connections.find (bid) == _ext_connections.end () && !_ext_connections.empty ()) {
+			/* a project from another computer: any device it knows */
+			auto       from   = _ext_connections.find (last[way]);
+			const auto before = from != _ext_connections.end () ? from->second : _ext_connections.begin ()->second;
+			for (auto const& c : before) {
+				if (c.find ("system:") == 0 && c.find ("midi") == std::string::npos) {
+					_ext_connections[bid].insert (c);
+				}
+			}
+		}
+	}
+
 	PBD::RWLock::ReaderLock lm (_connections_lock);
 
 	if (_ext_connections.find (bid) != _ext_connections.end ()) {

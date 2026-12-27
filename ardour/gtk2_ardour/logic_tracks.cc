@@ -46,6 +46,8 @@
 #include "editor.h"
 #include "floating_text_entry.h"
 #include "logic_bar.h"
+#include "logic_flex.h"
+#include "logic_menu.h"
 #include "logic_menus.h"
 #include "logic_editors.h"
 #include "logic_stacks.h"
@@ -110,9 +112,7 @@ TracksBar::TracksBar (Editor& e)
 
 	_auto = add (new Group (Group::Segments));
 	_auto->add ("automatizacion", _("Automation\nShows automation curves on the tracks."), [] () { Logic::activate ("Editor", "toggle-all-existing-automation"); });
-	_auto->add ("flex", _("Flex\nStretch regions in time by dragging their edges."), [this] () {
-		_editor.logic_choose_tool (_editor.current_mouse_mode () == MouseTimeFX ? MouseObject : MouseTimeFX, true);
-	});
+	_auto->add ("flex", _("Show/Hide Flex\nStretch audio in time, or edit the pitch of its notes. The edits are heard all the same while it is hidden."), [this] () { show_flex (_editor, !flex_shown ()); });
 
 	_catch = add (new Group (Group::Segments));
 	_catch->add ("catch", _("Catch Playhead\nThe view follows the playhead during playback."), [this] () { _editor.toggle_follow_playhead (); });
@@ -227,6 +227,7 @@ TracksBar::smart_grid ()
 void
 TracksBar::update ()
 {
+	flex_poll (_editor); /* also while the Tracks area is not seen */
 	if (_views) {
 		_views->set_active (0, _editor.logic_loops_shown ());
 		_views->set_active (1, _editor.logic_tracks_shown ());
@@ -266,7 +267,7 @@ TracksBar::update ()
 
 	_catch->set_active (0, _editor.follow_playhead ());
 	const MouseMode mode = _editor.current_mouse_mode ();
-	_auto->set_active (1, mode == MouseTimeFX);
+	_auto->set_active (1, flex_shown ());
 	for (auto const& t : tools) {
 		if (t.mode == mode) {
 			_tools->set_icon (0, t.icon);
@@ -304,31 +305,8 @@ TracksBar::update ()
 void
 TracksBar::edit_menu ()
 {
-	using namespace Gtk::Menu_Helpers;
 	Gtk::Menu* m = fresh (_menu);
-	action_item (*m, "Editing", "undo", _("Undo"));
-	action_item (*m, "Editing", "redo", _("Redo"));
-	separator (*m);
-	action_item (*m, "Editing", "editor-cut", _("Cut"));
-	action_item (*m, "Editing", "editor-copy", _("Copy"));
-	action_item (*m, "Editing", "editor-paste", _("Paste"));
-	action_item (*m, "Editing", "editor-delete", _("Delete"));
-	separator (*m);
-	action_item (*m, "Editor", "select-all-objects", _("Select All"));
-	separator (*m);
-	action_item (*m, "Editor", "duplicate", _("Repeat Once"));
-	action_item (*m, "Editor", "multi-duplicate", _("Repeat Multiple…"));
-	Gtk::Menu* s = Gtk::manage (new Gtk::Menu);
-	s->set_name ("ArdourContextMenu");
-	action_item (*s, "Editor", "split-region", _("Regions at Playhead"));
-	action_item (*s, "Editor", "separate-from-loop", _("Regions at Locators"));
-	m->items ().push_back (MenuElem (_("Split"), *s));
-	action_item (*m, "Editor", "editor-consolidate", _("Join Regions"));
-	Gtk::Menu* v = Gtk::manage (new Gtk::Menu);
-	v->set_name ("ArdourContextMenu");
-	action_item (*v, "Region", "align-regions-start", _("To Playhead"));
-	action_item (*v, "Region", "naturalize-region", _("To Recorded Position"));
-	m->items ().push_back (MenuElem (_("Move"), *v));
+	Menus::edit (*m);
 	_menus->menu_below (*m, _menus->left_of (0));
 }
 
@@ -336,15 +314,27 @@ void
 TracksBar::functions_menu ()
 {
 	Gtk::Menu* m = fresh (_menu);
+	action_item (*m, "Region", "rename-region", _("Rename Region"));
+	action_item (*m, "Editor", "logic-name-by-track", _("Name Regions by Track Name"));
+	item (*m, _("Name Track by Region Name"), [this] () {
+		for (auto const& v : _editor.get_selection ().regions) {
+			if (RouteTimeAxisView* t = dynamic_cast<RouteTimeAxisView*> (&v->get_time_axis_view ())) {
+				t->route ()->set_name (v->region ()->name ());
+			}
+		}
+	}, !_editor.get_selection ().regions.empty ());
+	separator (*m);
 	action_item (*m, "Editor", "logic-mute", _("Mute On/Off"));
 	action_item (*m, "Region", "loop-region", _("Loop On/Off"));
 	separator (*m);
-	action_item (*m, "Editor", "logic-name-by-track", _("Name Regions by Track Name"));
-	action_item (*m, "Editor", "logic-cycle-from-selection", _("Set Locators by Selection and Enable Cycle"));
-	separator (*m);
-	action_item (*m, "Region", "strip-region-silence", _("Remove Silence from Audio Region…"));
+	action_item (*m, "Editor", "logic-remove-silence", _("Remove Silence from Audio Region…"));
 	action_item (*m, "Region", "normalize-region", _("Normalize Region Gain…"));
 	action_item (*m, "Region", "quantize-region", _("Quantize…"));
+	separator (*m);
+	action_item (*m, "Region", "toggle-region-fades", _("Fades On/Off"));
+	Gtk::Menu* f = submenu (*m, _("Folder"));
+	action_item (*f, "Region", "combine-regions", _("Pack Folder"));
+	action_item (*f, "Region", "uncombine-regions", _("Unpack Folder"));
 	separator (*m);
 	action_item (*m, "Editor", "logic-create-stack", _("Create Track Stack…"));
 	action_item (*m, "Editor", "logic-flatten-stack", _("Flatten Stack"));
@@ -401,6 +391,8 @@ TracksBar::snap_menu ()
 {
 	Gtk::Menu*     m = fresh (_menu);
 	const GridType g = _editor.grid_type ();
+	check_item (*m, _("Snap to Grid"), _editor.snap_mode () != SnapOff, [this] () { _editor.set_snap_mode (_editor.snap_mode () == SnapOff ? SnapMagnetic : SnapOff); });
+	separator (*m);
 	check_item (*m, _("Smart"), _smart, [this] () { _smart = true; smart_grid (); });
 	separator (*m);
 	auto entry = [&] (char const* label, GridType t, bool on) {

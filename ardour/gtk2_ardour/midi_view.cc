@@ -72,7 +72,6 @@
 #include "keyboard.h"
 #include "midi_channel_dialog.h"
 #include "midi_cut_buffer.h"
-#include "midi_list_editor.h"
 #include "midi_view.h"
 #include "midi_time_axis.h"
 #include "midi_util.h"
@@ -131,7 +130,6 @@ MidiView::MidiView (std::shared_ptr<MidiTrack> mt,
 	, _visible_channel (-1)
 	, _sensitive (true)
 	, _optimization_iterator (_events.end())
-	, _list_editor (nullptr)
 	, _no_sound_notes (false)
 	, _last_display_zoom (0)
 	, _last_event_x (0)
@@ -171,7 +169,6 @@ MidiView::MidiView (MidiView const & other)
 	, draw_drag (nullptr)
 	, _visible_channel (-1)
 	, _optimization_iterator (_events.end())
-	, _list_editor (0)
 	, _no_sound_notes (false)
 	, _last_display_zoom (0)
 	, _last_event_x (0)
@@ -219,7 +216,6 @@ MidiView::~MidiView ()
 	connections_requiring_model.drop_connections();
 	region_connections.drop_connections ();
 
-	delete _list_editor;
 
 	if (_unfinished_live_notes) {
 		end_write();
@@ -911,19 +907,6 @@ MidiView::velocity_edit ()
 	}
 
 	apply_note_diff ();
-}
-
-void
-MidiView::show_list_editor ()
-{
-	if (!_midi_track) {
-		return;
-	}
-
-	if (!_list_editor) {
-		_list_editor = new MidiListEditor (_editing_context.session(), midi_region(), _midi_track);
-	}
-	_list_editor->present ();
 }
 
 

@@ -55,6 +55,7 @@
 #include "ardour_ui.h"
 #include "debug.h"
 #include "engine_dialog.h"
+#include "logic_dialogs.h"
 #include "gui_thread.h"
 #include "opts.h"
 #include "pbd/i18n.h"
@@ -453,16 +454,212 @@ EngineControl::SignalBlocker::~SignalBlocker ()
 	ec.unblock_changed_signals ();
 }
 
+/** OpenLogic: whoever wants this window gets Settings, Audio */
 void
 EngineControl::on_show ()
 {
-	ArdourDialog::on_show ();
-	if (!ARDOUR::AudioEngine::instance ()->current_backend () || !ARDOUR::AudioEngine::instance ()->running ()) {
-		// re-check _have_control (jackd running) see #6041
+	Glib::signal_idle ().connect (sigc::mem_fun (*this, &EngineControl::logic_ask));
+}
+
+/** the backend with the drivers of Windows, or the one without sound */
+static string
+backend_with (bool sound)
+{
+	vector<ARDOUR::AudioBackendInfo const*> all = ARDOUR::AudioEngine::instance ()->available_backends ();
+	for (auto const& b : all) {
+		if ((string (b->name).find ("Dummy") == string::npos) == sound) {
+			return b->name;
+		}
+	}
+	return "";
+}
+
+bool
+EngineControl::logic_ask ()
+{
+	pop_splash ();
+	ARDOUR::AudioEngine* e = ARDOUR::AudioEngine::instance ();
+	if (!e->current_backend () || !e->running ()) {
 		backend_changed ();
 	}
-	device_changed ();
-	start_stop_button.grab_focus ();
+	Logic::settings_dialog (Logic::AudioSettings);
+	if (!e->running () && push_state_to_backend (true) != 0) {
+		/* the project opens anyway, without sound */
+		logic_set (LogicDriver, _("No Audio Device"));
+		Logic::notice (_("The audio device could not be opened"));
+	}
+	response (RESPONSE_OK);
+	return false;
+}
+
+static vector<string>
+combo_names (Gtk::ComboBoxText const& c)
+{
+	vector<string>                   v;
+	Glib::RefPtr<Gtk::TreeModel const> m = c.get_model ();
+	if (m) {
+		for (auto const& r : m->children ()) {
+			string s;
+			r.get_value (0, s);
+			v.push_back (s);
+		}
+	}
+	return v;
+}
+
+vector<string>
+EngineControl::logic_names (LogicItem i) const
+{
+	static vector<string> drivers;
+	switch (i) {
+		case LogicDriver: {
+			if (get_backend () == backend_with (true)) {
+				drivers = combo_names (driver_combo);
+			}
+			vector<string> v = drivers.empty () ? vector<string> (1, _("Windows Audio")) : drivers;
+			v.push_back (_("No Audio Device"));
+			return v;
+		}
+		case LogicDevice: return combo_names (device_combo);
+		case LogicInput: return combo_names (input_device_combo);
+		case LogicOutput: return combo_names (output_device_combo);
+		default: return combo_names (buffer_size_combo);
+	}
+}
+
+string
+EngineControl::logic_now (LogicItem i) const
+{
+	switch (i) {
+		case LogicDriver: return get_backend () == backend_with (true) ? string (driver_combo.get_active_text ()) : string (_("No Audio Device"));
+		case LogicDevice: return get_device_name ();
+		case LogicInput: return get_input_device_name ();
+		case LogicOutput: return get_output_device_name ();
+		default: return buffer_size_combo.get_active_text ();
+	}
+}
+
+bool
+EngineControl::logic_two_devices () const
+{
+	std::shared_ptr<ARDOUR::AudioBackend> b = ARDOUR::AudioEngine::instance ()->current_backend ();
+	return b && b->use_separate_input_and_output_devices ();
+}
+
+/** as if it had been chosen in the lists of this window */
+void
+EngineControl::logic_put (LogicItem i, string const& name)
+{
+	switch (i) {
+		case LogicDriver: {
+			const bool none = name == _("No Audio Device");
+			const string b  = backend_with (!none);
+			if (get_backend () != b) {
+				backend_combo.set_active_text (b);
+			}
+			if (!none) {
+				set_active_text_if_present (driver_combo, name);
+			}
+			break;
+		}
+		case LogicDevice: set_active_text_if_present (device_combo, name); break;
+		case LogicInput: set_active_text_if_present (input_device_combo, name); break;
+		case LogicOutput: set_active_text_if_present (output_device_combo, name); break;
+		case LogicBuffer: set_active_text_if_present (buffer_size_combo, name); break;
+	}
+}
+
+bool
+EngineControl::logic_set (LogicItem what, string const& name)
+{
+	ARDOUR::AudioEngine* e = ARDOUR::AudioEngine::instance ();
+	std::shared_ptr<ARDOUR::AudioBackend> b = e->current_backend ();
+	const bool running = e->running ();
+
+	if (running && name == logic_now (what)) {
+		return true;
+	}
+	if (what == LogicBuffer && running && b && b->can_change_buffer_size_when_running ()) {
+		logic_put (what, name);
+		post_push ();
+		return b->buffer_size () == get_buffer_size ();
+	}
+	static const LogicItem all[] = { LogicDriver, LogicDevice, LogicInput, LogicOutput, LogicBuffer };
+	string                 was[5];
+	for (LogicItem i : all) {
+		was[i] = logic_now (i);
+	}
+	if (running) {
+		stop_engine ();
+	}
+	logic_put (what, name);
+	if (what != LogicBuffer) {
+		/* the size stays, if the new device has it */
+		logic_put (LogicBuffer, was[LogicBuffer]);
+	}
+	if (push_state_to_backend (true) == 0 && e->running ()) {
+		return true;
+	}
+	if (e->running ()) {
+		stop_engine ();
+	}
+	for (LogicItem i : all) {
+		logic_put (i, was[i]);
+	}
+	if (running) {
+		push_state_to_backend (true);
+	}
+	return false;
+}
+
+void
+EngineControl::logic_look_for_devices ()
+{
+	ARDOUR::AudioEngine* e = ARDOUR::AudioEngine::instance ();
+	std::shared_ptr<ARDOUR::AudioBackend> b = e->current_backend ();
+	if (!b) {
+		return;
+	}
+	const bool   running = e->running ();
+	const string in = get_input_device_name (), out = get_output_device_name (), dev = get_device_name (), buf = logic_now (LogicBuffer);
+	if (running) {
+		stop_engine ();
+	}
+	if (b->update_devices ()) {
+		list_devices ();
+		logic_put (LogicDevice, dev);
+		logic_put (LogicInput, in);
+		logic_put (LogicOutput, out);
+		logic_put (LogicBuffer, buf);
+	}
+	if (running) {
+		push_state_to_backend (true);
+	}
+}
+
+vector<pair<string, bool> >
+EngineControl::logic_midi_devices () const
+{
+	vector<pair<string, bool> > v;
+	for (auto const& d : _midi_devices) {
+		v.push_back (make_pair (d->name, d->enabled));
+	}
+	return v;
+}
+
+void
+EngineControl::logic_enable_midi_device (string const& name, bool yn)
+{
+	MidiDeviceSettings d = find_midi_device (name);
+	if (!d) {
+		return;
+	}
+	d->enabled = yn;
+	std::shared_ptr<ARDOUR::AudioBackend> b = ARDOUR::AudioEngine::instance ()->current_backend ();
+	if (b && ARDOUR::AudioEngine::instance ()->running ()) {
+		b->set_midi_device_enabled (name, yn);
+		post_push ();
+	}
 }
 
 void

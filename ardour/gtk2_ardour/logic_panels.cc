@@ -32,6 +32,7 @@
 #include "editor.h"
 #include "logic_menus.h"
 #include "logic_stacks.h"
+#include "logic_dialogs.h"
 #include "logic_panels.h"
 #include "midi_region_view.h"
 #include "region_selection.h"
@@ -160,7 +161,7 @@ Sections::for_audio (std::string const& what, std::function<void (std::shared_pt
 }
 
 /** the copies that follow a region without a gap */
-static std::vector<std::shared_ptr<Region> >
+std::vector<std::shared_ptr<Region> >
 copies_after (std::shared_ptr<Region> r)
 {
 	std::vector<std::shared_ptr<Region> > v;
@@ -193,14 +194,20 @@ Sections::looped () const
 void
 Sections::toggle_loop ()
 {
-	if (regions ().empty ()) {
-		return;
-	}
-	const bool                            on = looped ();
+	toggle_region_loop (_editor);
+}
+
+void
+toggle_region_loop (Editor& _editor)
+{
 	std::vector<std::shared_ptr<Region> > rs;
-	for (auto const& v : regions ()) {
+	for (auto const& v : _editor.get_selection ().regions) {
 		rs.push_back (v->region ());
 	}
+	if (rs.empty ()) {
+		return;
+	}
+	const bool on = !copies_after (rs.front ()).empty ();
 	_editor.begin_reversible_command (_("Loop"));
 	for (auto const& r : rs) {
 		std::shared_ptr<Playlist> pl = r->playlist ();
@@ -285,6 +292,55 @@ Sections::color_menu ()
 		});
 	}
 	m->popup (1, gtk_get_current_event_time ());
+}
+
+/** Flex Mode, and what each mode lets one choose */
+void
+Sections::flex_rows (std::shared_ptr<Route> r, std::function<Row& (Kind, double, std::string const&, std::string const&)> push)
+{
+	const FlexTrack t = flex_track (r);
+	Row&            m = push (Choice, 28, _("Flex Mode"), t.name ());
+	m.click           = [this, r] () {
+		Gtk::Menu* menu = fresh (_menu);
+		FlexTrack  now  = flex_track (r);
+		check_item (*menu, _("Off"), !now.on, [this, r, now] () {
+			FlexTrack off = now;
+			off.on        = false;
+			set_flex_track (_editor, r, off);
+		});
+		separator (*menu);
+		flex_menu (*menu, _editor, r);
+		menu->popup (1, gtk_get_current_event_time ());
+	};
+	const std::vector<std::shared_ptr<AudioRegion> > all = flex_regions (r);
+	if (!t.on || all.empty ()) {
+		return;
+	}
+	std::shared_ptr<FlexState const> f = all.front ()->flex ();
+	char                             buf[32];
+	auto number = [&] (char const* title, char const* unit, double v, double lo, double hi, double step, std::function<void (FlexState&, double)> set) {
+		Row& n = push (Number, 28, title, "");
+		snprintf (buf, sizeof (buf), "%.0f", v);
+		n.value = buf;
+		n.unit  = unit;
+		n.v     = v;
+		n.lo    = lo;
+		n.hi    = hi;
+		n.track = true;
+		n.step  = step;
+		n.set   = [this, r, title, set] (double x) { flex_change (_editor, r, title, [set, x] (FlexState& s) { set (s, x); }); };
+	};
+	if (t.mode == FlexState::Slicing) {
+		Row&       g  = push (Check, 28, _("Fill Gaps"), "");
+		const bool on = f->fill;
+		g.on          = on;
+		g.click       = [this, r, on] () { flex_change (_editor, r, _("Fill Gaps"), [on] (FlexState& s) { s.fill = !on; }); };
+		number (_("Decay"), "ms", rint (f->decay * 1000), 10, 5000, 10, [] (FlexState& s, double v) { s.decay = v / 1000; });
+		number (_("Slice Length"), "%", f->slice, 1, 100, 1, [] (FlexState& s, double v) { s.slice = v; });
+	} else if (t.mode == FlexState::Pitch) {
+		number (_("Formant Track"), "%", rint (f->formant_track * 100), 0, 100, 1, [] (FlexState& s, double v) { s.formant_track = v / 100; });
+		number (_("Formant Shift"), "ct", f->formant_shift, -1200, 1200, 10, [] (FlexState& s, double v) { s.formant_shift = v; });
+	}
 }
 
 void
@@ -418,8 +474,8 @@ Sections::build ()
 		Row& c           = push (ColorRow, 28, _("Color"), "");
 		c.click          = [this] () { color_menu (); };
 		if (t->is_audio_track ()) {
-			push (Choice, 28, _("Freeze Mode"), _("Source Only"));
-			push (Choice, 28, _("Flex Mode"), _("Off"));
+			push (Choice, 28, _("Freeze Mode"), flex_track (t->route ()).on ? _("Source Only") : _("Pre Fader"));
+			flex_rows (t->route (), push);
 		} else if (t->is_midi_track ()) {
 			push (Choice, 28, _("Default Region Type"), _("MIDI"));
 			push (Choice, 28, _("MIDI Input"), _("All"));
@@ -567,7 +623,7 @@ Sections::on_button_press_event (GdkEventButton* ev)
 		std::function<void ()> f = r->click; /* rows may be built again meanwhile */
 		f ();
 		poll ();
-	} else if (r->set && (!regions ().empty () || r->title == _("Q-Swing"))) {
+	} else if (r->set && (!regions ().empty () || r->track || r->title == _("Q-Swing"))) {
 		_grab       = r - &_rows[0];
 		_grab_y     = y;
 		_grab_value = _now = r->v;
@@ -598,7 +654,7 @@ Sections::on_motion_notify_event (GdkEventMotion* ev)
 	const double y = ev->y / scale ();
 	if (_grab >= 0) {
 		Row const& r = _rows[_grab];
-		_now         = std::min (r.hi, std::max (r.lo, _grab_value + rint ((_grab_y - y) / 4)));
+		_now         = std::min (r.hi, std::max (r.lo, _grab_value + rint ((_grab_y - y) / 4) * r.step));
 		queue_draw ();
 		return true;
 	}
@@ -743,16 +799,18 @@ Inspector::poll ()
 	const bool             m   = r == out && out && out->volume_control ();
 	_left.set_route (r);
 	_right.set_route (out, m);
-	int fx = 2, sends = 1;
+	Strip::Count n;
 	if (r) {
-		Strip::count (r, fx, sends);
+		Strip::count (r, n);
 	}
 	if (out && !m) {
-		int none = 1;
-		Strip::count (out, fx, none);
+		Strip::Count o;
+		Strip::count (out, o);
+		n.fx   = std::max (n.fx, o.fx);
+		n.midi = std::max (n.midi, o.midi);
 	}
-	_left.set_rows (fx, sends);
-	_right.set_rows (fx, sends);
+	_left.set_rows (n);
+	_right.set_rows (n);
 }
 
 /* ---- tabs ---- */

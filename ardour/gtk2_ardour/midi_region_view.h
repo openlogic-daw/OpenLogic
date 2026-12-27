@@ -62,7 +62,6 @@ class GhostRegion;
 class AutomationTimeAxisView;
 class AutomationRegionView;
 class MidiCutBuffer;
-class MidiListEditor;
 class EditNoteDialog;
 class PatchChange;
 class ItemCounts;

@@ -56,12 +56,13 @@
 #include "ardour/debug.h"
 #include "ardour/filesystem_paths.h"
 
-#include "widgets/prompter.h"
 
 #include "ardour_dialog.h"
 #include "sfdb_freesound_mootcher.h"
 #include "gui_thread.h"
 #include "ui_config.h"
+
+#include "logic_forms.h"
 
 #include "pbd/i18n.h"
 
@@ -258,17 +259,13 @@ Mootcher::get_oauth_token()
 		report_login_error ("cannot open " + oauth_url);
 		return false;
 	}
-	ArdourWidgets::Prompter token_entry(true);
+	Logic::Prompter token_entry;
 	token_entry.set_prompt(_("Please log in to Freesound in the browser window that's just been opened, and paste the authorization code here"));
 	token_entry.set_title(_("Authorization Code"));
 	token_entry.set_keep_above (true);
 
-	token_entry.set_name ("TokenEntryWindow");
 	// token_entry.set_size_request (250, -1);
-	token_entry.set_position (Gtk::WIN_POS_MOUSE);
-	token_entry.set_position (Gtk::WIN_POS_MOUSE);
 	token_entry.add_button (Gtk::Stock::OK, Gtk::RESPONSE_ACCEPT);
-	token_entry.show ();
 
 	if (token_entry.run () != Gtk::RESPONSE_ACCEPT)
 		return false;

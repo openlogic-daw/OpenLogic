@@ -138,6 +138,7 @@ Filter::finish (std::shared_ptr<Region> region, SourceList& nsrcs, string region
 	plist.add (Properties::start, std::numeric_limits<timepos_t>::min());
 	plist.add (Properties::name, region_name);
 	plist.add (Properties::whole_file, true);
+	plist.remove (Properties::flex); /* the new audio has it already, and its samples are others */
 
 	std::shared_ptr<Region> r = RegionFactory::create (nsrcs, plist);
 	std::shared_ptr<AudioRegion> ar = std::dynamic_pointer_cast<AudioRegion> (r);

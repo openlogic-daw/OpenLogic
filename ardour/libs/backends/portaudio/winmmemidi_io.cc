@@ -293,6 +293,18 @@ WinMMEMidiIO::get_device_info (const std::string& name)
 	return 0;
 }
 
+bool
+WinMMEMidiIO::has_input (const std::string& name) const
+{
+	for (unsigned i = 0; i < midiInGetNumDevs (); ++i) {
+		std::string n;
+		if (get_input_name_from_index (i, n) && n == name) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void
 WinMMEMidiIO::create_input_devices ()
 {

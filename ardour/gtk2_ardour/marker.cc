@@ -563,7 +563,15 @@ ArdourMarker::setup_name_display ()
 	int name_width;
 	int name_height;
 
-	pixel_size (_name, name_font, name_width, name_height);
+	/* OpenLogic: measured once, this comes at each step of the zoom */
+	static std::map<std::pair<std::string, double>, std::pair<int, int>> known;
+	auto k = known.find ({ _name, scale });
+	if (k == known.end ()) {
+		pixel_size (_name, name_font, name_width, name_height);
+		k = known.insert ({ { _name, scale }, { name_width, name_height } }).first;
+	}
+	name_width  = k->second.first;
+	name_height = k->second.second;
 	name_width = min ((double) name_width + padding, limit);
 
 	if (_name_flag) {

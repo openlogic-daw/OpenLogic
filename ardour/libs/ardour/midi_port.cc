@@ -33,6 +33,8 @@
 #include "ardour/midi_port.h"
 #include "ardour/scale.h"
 #include "ardour/session.h"
+#include "ardour/async_midi_port.h"
+#include "ardour/varispeed.h"
 
 #include "pbd/i18n.h"
 
@@ -398,7 +400,21 @@ MidiPort::flush_buffers (pframes_t nframes)
 		// see AudioEngine::split_cycle (), PortManager::cycle_end()
 		if ((adjusted_time >= _global_port_buffer_offset) && (adjusted_time < _global_port_buffer_offset + nframes)) {
 			pframes_t tme = floor (adjusted_time / speed_ratio);
-			if (port_engine.midi_event_put (port_buffer, tme, ev.buffer(), ev.size()) != 0) {
+			uint8_t const* data = ev.buffer ();
+			uint8_t        moved[3];
+			/* OpenLogic, Varispeed and MIDI: other devices play in the same key. Not the drums */
+			if ((_varispeed_used || Varispeed::semitones ()) && ev.size () == 3 && (data[0] & 0xf0) <= 0x90 && (data[0] & 0x0f) != 9 && !dynamic_cast<AsyncMIDIPort*> (this)) {
+				int8_t& by = _varispeed_notes[data[0] & 0x0f][data[1] & 0x7f];
+				if ((data[0] & 0xf0) == 0x90 && data[2]) {
+					by              = Varispeed::semitones ();
+					_varispeed_used = true;
+				}
+				moved[0] = data[0];
+				moved[1] = std::max (0, std::min (127, data[1] + by));
+				moved[2] = data[2];
+				data     = moved;
+			}
+			if (port_engine.midi_event_put (port_buffer, tme, data, ev.size()) != 0) {
 				cerr << "write failed, dropped event, time " << adjusted_time << '/' << ev.time() << endl;
 			}
 		} else {

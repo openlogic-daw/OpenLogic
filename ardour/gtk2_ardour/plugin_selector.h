@@ -64,6 +64,8 @@ public:
 	void on_show ();
 
 	Gtk::Menu* plugin_menu ();
+	/** OpenLogic: only instruments. The caller deletes it */
+	Gtk::Menu* instrument_menu ();
 	void show_manager ();
 
 private:
@@ -186,6 +188,7 @@ private:
 	bool _need_tag_save;
 	bool _need_status_save;
 	bool _need_menu_rebuild;
+	sigc::connection _stats_idle; /* OpenLogic */
 	bool _inhibit_refill;
 };
 

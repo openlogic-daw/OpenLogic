@@ -67,9 +67,50 @@ px (double v)
 	return (int) rint (v * scale ());
 }
 
+/* ---- Logic Pro 11: lighter greys, measured in captures ---- */
+
+static Skin the_skin = NoSkin;
+
+Skin
+set_skin (Skin s)
+{
+	const Skin before = the_skin;
+	the_skin          = s;
+	return before;
+}
+
+static Color
+skinned (Color c)
+{
+	const int r = (c >> 24) & 255, g = (c >> 16) & 255, b = (c >> 8) & 255;
+	/* the blue of what is on, and what is not */
+	switch (c >> 8) {
+		case 0x0d5295: return 0x276cba00 | (c & 255);
+		case 0x2a69a6: return 0x3f7fca00 | (c & 255);
+		case 0x2c3540: return 0x66666600 | (c & 255);
+		case 0x7c8894: return 0xb8b8b800 | (c & 255);
+		default: break;
+	}
+	if (abs (r - g) > 3 || abs (g - b) > 5 || (c & 255) < 0x80) {
+		return c;
+	}
+	/* from the greys of 13 to those of 11 */
+	static const int panel[][2] = { { 0, 0 }, { 0x14, 0x34 }, { 0x1c, 0x48 }, { 0x22, 0x55 }, { 0x26, 0x57 }, { 0x32, 0x67 }, { 0x41, 0x73 }, { 0x5e, 0x98 }, { 0x85, 0xb4 }, { 0xff, 0xff } };
+	static const int tools[][2] = { { 0, 0 }, { 0x14, 0x30 }, { 0x22, 0x47 }, { 0x33, 0x57 }, { 0x41, 0x69 }, { 0x5e, 0x8c }, { 0x85, 0xb0 }, { 0xff, 0xff } };
+	const int (*t)[2]           = the_skin == ToolSkin ? tools : panel;
+	while (t[1][0] < g) {
+		++t;
+	}
+	const int v = t[0][1] + (g - t[0][0]) * (t[1][1] - t[0][1]) / (t[1][0] - t[0][0]);
+	return ((Color) v << 24) | (v << 16) | (v << 8) | (c & 255);
+}
+
 void
 set_color (cairo_t* cr, Color c)
 {
+	if (the_skin != NoSkin) {
+		c = skinned (c);
+	}
 	cairo_set_source_rgba (cr, ((c >> 24) & 255) / 255., ((c >> 16) & 255) / 255., ((c >> 8) & 255) / 255., (c & 255) / 255.);
 }
 
@@ -339,33 +380,98 @@ text_key (std::string const& str, double size, int weight, unsigned flags, doubl
 	return buf + str;
 }
 
-/** The layouts are kept: nearly everything is painted again with the same words,
- * and to look for the glyphs is what takes the time. Not to be freed.
- * @p max not 0: cut to that width */
-static PangoLayout*
-layout_for (cairo_t* cr, std::string const& str, double size, int weight, unsigned flags, double max = 0)
+namespace {
+
+/** Words that have been drawn already. Nearly everything is painted again with
+ * the same ones, and to draw them is what takes the time in each frame */
+struct Words {
+	struct Mask {
+		cairo_surface_t* s;
+		int              x, y; ///< of its corner, from that of the text
+	};
+	PangoLayout*                       layout;
+	double                             w, h, x;
+	std::unordered_map<unsigned, Mask> masks; ///< for each part of a pixel and each scale
+};
+
+} // namespace
+
+/** @p max not 0: cut to that width */
+static Words&
+words (cairo_t* cr, std::string const& str, double size, int weight, unsigned flags, double max = 0)
 {
-	static std::unordered_map<std::string, PangoLayout*> known;
-	const std::string                                    key = text_key (str, size, weight, flags, max);
-	auto                                                 i   = known.find (key);
+	static std::unordered_map<std::string, Words> known;
+	const std::string                             key = text_key (str, size, weight, flags, max);
+	auto                                          i   = known.find (key);
 	if (i != known.end ()) {
-		pango_cairo_update_layout (cr, i->second);
 		return i->second;
 	}
 	if (known.size () > 2000) {
 		/* counters and such: begin again */
 		for (auto const& k : known) {
-			g_object_unref (k.second);
+			g_object_unref (k.second.layout);
+			for (auto const& m : k.second.masks) {
+				cairo_surface_destroy (m.second.s);
+			}
 		}
 		known.clear ();
 	}
-	PangoLayout* l = new_layout (cr, str, size, weight, flags);
+	Words& t = known[key];
+	t.layout = new_layout (cr, str, size, weight, flags);
 	if (max > 0) {
-		pango_layout_set_ellipsize (l, PANGO_ELLIPSIZE_END);
-		pango_layout_set_width (l, std::max (1., max) * PANGO_SCALE);
+		pango_layout_set_ellipsize (t.layout, PANGO_ELLIPSIZE_END);
+		pango_layout_set_width (t.layout, std::max (1., max) * PANGO_SCALE);
 	}
-	known[key] = l;
-	return l;
+	PangoRectangle r;
+	pango_layout_get_extents (t.layout, 0, &r);
+	t.w = r.width / (double) PANGO_SCALE;
+	t.h = r.height / (double) PANGO_SCALE;
+	t.x = r.x / (double) PANGO_SCALE;
+	return t;
+}
+
+/** at quarters of a pixel, so that a text that moves does not jump */
+static void
+draw_words (cairo_t* cr, Words& t, double x, double y)
+{
+	cairo_matrix_t m;
+	cairo_get_matrix (cr, &m);
+	if (m.xy != 0 || m.yx != 0 || m.xx != m.yy || m.xx <= 0 || m.xx > 8) {
+		cairo_move_to (cr, x, y);
+		pango_cairo_update_layout (cr, t.layout);
+		pango_cairo_show_layout (cr, t.layout);
+		return;
+	}
+	const int qx = (int) floor ((x * m.xx + m.x0) * 4 + .5), qy = (int) floor ((y * m.yy + m.y0) * 4 + .5);
+	const int fx = qx & 3, fy = qy & 3, px = (qx - fx) / 4, py = (qy - fy) / 4;
+	const unsigned key = (unsigned) rint (m.xx * 10000) * 16 + fx * 4 + fy;
+	auto           i   = t.masks.find (key);
+	if (i == t.masks.end ()) {
+		if (t.masks.size () > 32) {
+			/* something is changing its size */
+			for (auto const& k : t.masks) {
+				cairo_surface_destroy (k.second.s);
+			}
+			t.masks.clear ();
+		}
+		PangoRectangle ink;
+		pango_layout_get_extents (t.layout, &ink, 0);
+		const double     k  = m.xx / PANGO_SCALE;
+		const int        x0 = (int) floor (ink.x * k) - 2, y0 = (int) floor (ink.y * k) - 2;
+		const int        w  = (int) ceil ((ink.x + ink.width) * k) + 3 - x0, h = (int) ceil ((ink.y + ink.height) * k) + 3 - y0;
+		cairo_surface_t* s  = cairo_image_surface_create (CAIRO_FORMAT_A8, std::max (1, w), std::max (1, h));
+		cairo_t*         c  = cairo_create (s);
+		cairo_translate (c, fx / 4. - x0, fy / 4. - y0);
+		cairo_scale (c, m.xx, m.yy);
+		pango_cairo_update_layout (c, t.layout);
+		pango_cairo_show_layout (c, t.layout);
+		cairo_destroy (c);
+		i = t.masks.insert ({ key, { s, x0, y0 } }).first;
+	}
+	cairo_save (cr);
+	cairo_identity_matrix (cr);
+	cairo_mask_surface (cr, i->second.s, px + i->second.x, py + i->second.y);
+	cairo_restore (cr);
 }
 
 double
@@ -374,24 +480,18 @@ text (cairo_t* cr, std::string const& str, double x, double yc, double size, Col
 	if (str.empty ()) {
 		return 0;
 	}
-	PangoLayout*   l = layout_for (cr, str, size, weight, flags);
-	PangoRectangle r;
-	pango_layout_get_extents (l, 0, &r);
-	double w = r.width / (double) PANGO_SCALE;
-	if (max > 0 && w > max) {
-		l = layout_for (cr, str, size, weight, flags, max);
-		pango_layout_get_extents (l, 0, &r);
-		w = r.width / (double) PANGO_SCALE;
+	Words* t = &words (cr, str, size, weight, flags);
+	if (max > 0 && t->w > max) {
+		t = &words (cr, str, size, weight, flags, max);
 	}
 	if (align == Center) {
-		x -= w * .5;
+		x -= t->w * .5;
 	} else if (align == Right) {
-		x -= w;
+		x -= t->w;
 	}
 	set_color (cr, c);
-	cairo_move_to (cr, x - r.x / (double) PANGO_SCALE, yc - r.height * .5 / PANGO_SCALE);
-	pango_cairo_show_layout (cr, l);
-	return w;
+	draw_words (cr, *t, x - t->x, yc - t->h * .5);
+	return t->w;
 }
 
 double

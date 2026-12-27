@@ -27,6 +27,7 @@
 #include <list>
 
 #include "pbd/fastlog.h"
+#include "pbd/mutex.h"
 #include "pbd/undo.h"
 
 #include "ardour/ardour.h"
@@ -51,6 +52,7 @@ namespace Properties {
 	LIBARDOUR_API extern PBD::PropertyDescriptor<bool> fade_out_active;
 	LIBARDOUR_API extern PBD::PropertyDescriptor<bool> fade_before_fx;
 	LIBARDOUR_API extern PBD::PropertyDescriptor<float> scale_amplitude;
+	LIBARDOUR_API extern PBD::PropertyDescriptor<std::string> flex; /* OpenLogic, see flex.h */
 	LIBARDOUR_API extern PBD::PropertyDescriptor<std::shared_ptr<AutomationList> > fade_in;
 	LIBARDOUR_API extern PBD::PropertyDescriptor<std::shared_ptr<AutomationList> > inverse_fade_in;
 	LIBARDOUR_API extern PBD::PropertyDescriptor<std::shared_ptr<AutomationList> > fade_out;
@@ -63,6 +65,8 @@ class Session;
 class Filter;
 class AudioSource;
 class RegionFxPlugin;
+class FlexSound;
+struct FlexState;
 class PlugInsertBase;
 
 class LIBARDOUR_API AudioRegion : public Region, public AudioReadable
@@ -196,6 +200,17 @@ class LIBARDOUR_API AudioRegion : public Region, public AudioReadable
 		return _automatable.control(id);
 	}
 
+	/* OpenLogic: Flex Time and Flex Pitch, see flex.h */
+
+	/** never null; it does not change, another one takes its place */
+	std::shared_ptr<FlexState const> flex () const;
+	/** the same with its text, and the sound that it has now */
+	std::shared_ptr<FlexState const> flex (std::string& text, std::shared_ptr<FlexSound const>& sound) const;
+	/** part of a command: clear_changes () before, StatefulDiffCommand after */
+	void set_flex (FlexState const&);
+	void set_flex_sound (std::shared_ptr<FlexSound const>);
+	std::vector<std::shared_ptr<AudioSource> > flex_sources () const;
+
 	/* export */
 
 	bool do_export (std::string const&) const;
@@ -240,6 +255,15 @@ class LIBARDOUR_API AudioRegion : public Region, public AudioReadable
 	PBD::Property<bool>     _fade_before_fx;
 	/** linear gain to apply to the whole region */
 	PBD::Property<gain_t>   _scale_amplitude;
+	PBD::Property<std::string> _flex;
+
+	/* what the threads that read the region use; _flex is only of the interface */
+	mutable PBD::Mutex               _flex_lock;
+	std::string                      _flex_text;
+	std::shared_ptr<FlexState const> _flex_state;
+	std::shared_ptr<FlexSound const> _flex_sound;
+	void flex_changed ();
+	void copy_flex (std::shared_ptr<const AudioRegion>);
 
 	void register_properties ();
 	void post_set (const PBD::PropertyChange&);

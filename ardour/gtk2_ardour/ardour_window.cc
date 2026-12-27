@@ -24,6 +24,7 @@
 #include <gtkmm2ext/doi.h>
 
 #include "ardour_window.h"
+#include "logic_forms.h"
 #include "ardour_ui.h"
 #include "ui_config.h"
 #include "keyboard.h"
@@ -99,6 +100,13 @@ ArdourWindow::on_focus_out_event (GdkEventFocus *ev)
 		Keyboard::the_keyboard().focus_out_window (ev, this);
 	}
 	return Window::on_focus_out_event (ev);
+}
+
+void
+ArdourWindow::on_show ()
+{
+	Logic::dress (*this);
+	Window::on_show ();
 }
 
 void

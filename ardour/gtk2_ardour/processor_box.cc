@@ -50,7 +50,6 @@
 #include "gtkmm2ext/rgb_macros.h"
 
 #include "widgets/choice.h"
-#include "widgets/prompter.h"
 #include "widgets/tooltips.h"
 
 #include "ardour/amp.h"
@@ -98,9 +97,11 @@
 #include "script_selector.h"
 #include "send_ui.h"
 #include "timers.h"
-#include "triggerbox_ui.h"
 #include "new_plugin_preset_dialog.h"
 
+#include "logic_forms.h"
+
+#include "ardour_message.h"
 #include "pbd/i18n.h"
 
 #ifndef NDEBUG
@@ -2179,7 +2180,7 @@ ProcessorBox::plugin_drop (Gtk::SelectionData const &data, ProcessorEntry* posit
 				"Processor Drag/Drop failed. Probably because\n\
 the I/O configuration of the plugins could\n\
 not match the configuration of this track.");
-		MessageDialog am (msg);
+		ArdourMessageDialog am (msg);
 		am.run ();
 	}
 }
@@ -2842,7 +2843,7 @@ ProcessorBox::use_plugins (const SelectedPlugins& plugins)
 		int rv =_route->add_processor_by_index (processor, _placement, &err_streams, Config->get_new_plugins_active ());
 
 		if (rv == -1) {
-			MessageDialog am (_("Cannot add plugin while recording"));
+			ArdourMessageDialog am (_("Cannot add plugin while recording"));
 			am.run ();
 			// XXX SHAREDPTR delete plugin here .. do we even need to care?
 			return true;
@@ -3637,13 +3638,11 @@ ProcessorBox::rename_processor (std::shared_ptr<Processor> processor)
 {
 	shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (processor);
 
-	Prompter name_prompter (true);
+	Logic::Prompter name_prompter;
 	name_prompter.set_title (pi ? _("Rename Processor") : _("Rename Plugin"));
 	name_prompter.set_prompt (_("New name:"));
 	name_prompter.set_initial_text (processor->name());
 	name_prompter.add_button (_("Rename"), Gtk::RESPONSE_ACCEPT);
-	name_prompter.set_response_sensitive (Gtk::RESPONSE_ACCEPT, false);
-	name_prompter.show_all ();
 
 	if (pi) {
 		name_prompter.set_default_text (pi->plugin ()->name ());
@@ -3880,7 +3879,7 @@ ProcessorBox::paste_processor_state (const XMLNodeList& nlist, std::shared_ptr<P
 			"Copying the set of processors on the clipboard failed,\n\
 probably because the I/O configuration of the plugins\n\
 could not match the configuration of this track.");
-		MessageDialog am (msg);
+		ArdourMessageDialog am (msg);
 		am.run ();
 	}
 }

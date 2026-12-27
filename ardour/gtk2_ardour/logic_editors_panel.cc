@@ -55,6 +55,7 @@ EditorsPanel::EditorsPanel (Editor& e)
 	, _info (-1, 40, sigc::mem_fun (*this, &EditorsPanel::paint_info))
 	, _wave (-1, 100, sigc::mem_fun (*this, &EditorsPanel::paint_wave))
 	, _empty (-1, 100, sigc::mem_fun (*this, &EditorsPanel::paint_empty))
+	, _flex (e)
 	, _roll (e)
 	, _steps (e)
 	, _score (e)
@@ -68,9 +69,16 @@ EditorsPanel::EditorsPanel (Editor& e)
 	_wave.signal_motion_notify_event ().connect (sigc::mem_fun (*this, &EditorsPanel::wave_move), false);
 	_wave.signal_button_release_event ().connect (sigc::mem_fun (*this, &EditorsPanel::wave_release), false);
 	pack_start (_tabs, false, false);
+	pack_start (_flex, true, true);
 	pack_start (_info, false, false);
 	pack_start (_wave, true, true);
 	pack_start (_empty, true, true);
+	_flex.set_no_show_all ();
+	_flex.Switched.connect ([this] () {
+		if (_mode == Audio) {
+			show_page (_page);
+		}
+	});
 	Gtk::Widget* const all[] = { &_roll, &_steps, &_score, &_tempo };
 	for (Gtk::Widget* w : all) {
 		pack_start (*w, true, true);
@@ -101,6 +109,7 @@ EditorsPanel::set_session (Session* s)
 	show_mode (Empty);
 	_region.reset ();
 	_state = 0;
+	_flex.set_track (std::shared_ptr<Track> (), std::shared_ptr<Region> ());
 	_roll.set_region (std::shared_ptr<MidiRegion> (), std::shared_ptr<MidiTrack> ());
 	_steps.set_region (std::shared_ptr<MidiRegion> (), std::shared_ptr<MidiTrack> ());
 	_score.set_region (std::shared_ptr<MidiRegion> (), std::shared_ptr<MidiTrack> ());
@@ -131,7 +140,7 @@ EditorsPanel::show_mode (Mode m, int page)
 	_mode           = m;
 	if (m == Empty) {
 		_empty.show ();
-		Gtk::Widget* const all[] = { &_tabs, &_info, &_wave, &_roll, &_steps, &_score, &_tempo };
+		Gtk::Widget* const all[] = { &_tabs, &_info, &_wave, &_flex, &_roll, &_steps, &_score, &_tempo };
 		for (Gtk::Widget* w : all) {
 			w->hide ();
 		}
@@ -163,8 +172,11 @@ EditorsPanel::show_page (Page page)
 	show (_steps, page == Steps);
 	show (_score, page == Notation);
 	show (_tempo, page == Tempo);
-	show (_info, page == Wave);
-	show (_wave, page == Wave);
+	/* its bar is always there; its view, instead of the waveform */
+	set_child_packing (_flex, _flex.showing (), _flex.showing ());
+	show (_flex, page == Wave);
+	show (_info, page == Wave && !_flex.showing ());
+	show (_wave, page == Wave && !_flex.showing ());
 }
 
 void
@@ -240,6 +252,8 @@ EditorsPanel::poll ()
 		} else {
 			_track.reset ();
 			_tempo.set_region (r);
+			RouteTimeAxisView* const v = dynamic_cast<RouteTimeAxisView*> (&rv->get_time_axis_view ());
+			_flex.set_track (v ? v->track () : std::shared_ptr<Track> (), r);
 			show_mode (Audio);
 		}
 	} else if (!rv) {
@@ -275,8 +289,10 @@ EditorsPanel::poll ()
 			case Notation:
 				_score.poll ();
 				break;
-			case Tempo:
 			case Wave:
+				_flex.poll ();
+				break;
+			case Tempo:
 				break;
 		}
 	}
@@ -291,7 +307,7 @@ EditorsPanel::poll ()
 		if (rv) {
 			mix (h, rv->get_time_axis_view ().color ().gobj ()->red);
 		}
-		if (h != _state) {
+		if (h != _state && !_flex.showing ()) {
 			_state = h;
 			_peaks.clear ();
 			_info.queue_draw ();

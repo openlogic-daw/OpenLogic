@@ -1,0 +1,142 @@
+/*
+ * OpenLogic - Flex Time and Flex Pitch
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ */
+
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "ardour/flex_dsp.h"
+#include "ardour/libardour_visibility.h"
+#include "ardour/types.h"
+
+namespace ARDOUR {
+
+class AudioRegion;
+class AudioSource;
+struct PeakData;
+
+/** What has been done with Flex in a region. It is one more of its properties,
+ * so it is saved, copied and undone with it, and the audio file is never touched.
+ *
+ * All positions are samples of the source. "from" is the place in the file,
+ * "to" where it is heard. Out of lo..hi nothing changes. */
+struct LIBARDOUR_API FlexState {
+	enum Mode { Off, Pitch, Monophonic, Slicing, Rhythmic, Polyphonic, Speed, Tempophone };
+
+	/** a flex marker */
+	struct Mark {
+		samplepos_t from, to;
+	};
+
+	struct Note {
+		samplepos_t from, until;    ///< in the file
+		samplepos_t at, end;        ///< where it is heard
+		float       pitch;          ///< as it was sung, MIDI with decimals
+		int         key;            ///< the note it is now
+		float       fine    = 0;    ///< cents out of the centre of that note
+		float       in      = 0;    ///< pitch drift at the start, cents
+		float       out     = 0;    ///< and at the end
+		float       vibrato = 100;  ///< percent
+		float       gain    = 0;    ///< dB
+		float       formant = 0;    ///< cents
+		float       correct = 0;    ///< the slider: percent
+
+		/** cents out of the centre when it was sung */
+		float sung () const;
+		bool  same_sound () const;
+		bool  same_time () const { return from == at && until == end; }
+	};
+
+	Mode              mode      = Off;
+	bool              automatic = false; ///< the mode was chosen by the program
+	samplepos_t       lo = 0, hi = 0;
+	bool              fill          = true; ///< Slicing: Fill Gaps
+	float             decay         = .5f;  ///< seconds
+	float             slice         = 100;  ///< percent
+	float             formant_track = 0;    ///< how much the formants go with the pitch, 0 to 1
+	float             formant_shift = 0;    ///< cents
+	std::vector<Mark> marks;                ///< in order, both by from and by to
+	std::vector<Note> notes;                ///< in order; empty while they are as they were found
+
+	std::string      to_string () const;
+	static FlexState parse (std::string const&);
+
+	bool time () const { return mode > Pitch; }
+	/** the points that fix the time in this mode, lo and hi among them */
+	std::vector<Mark> map () const;
+	/** the audio sounds as it is in the file */
+	bool neutral () const;
+
+	static double source_of (std::vector<Mark> const& map, double heard);
+	static double heard_of (std::vector<Mark> const& map, double source);
+};
+
+/** What the program finds in the audio, from the sample @p from on */
+struct LIBARDOUR_API FlexAnalysis {
+	samplepos_t               from = 0, until = 0;
+	FlexDSP::Track            track;
+	FlexDSP::Epochs           epochs;
+	std::vector<FlexState::Note> notes;
+	std::vector<samplepos_t>  transients;
+	FlexState::Mode           best = FlexState::Polyphonic;
+};
+
+/** Pieces that are not heard as they are in the file */
+class FlexSound
+{
+public:
+	struct Piece {
+		std::string                      key; ///< what it is made from
+		samplepos_t                      at = 0;
+		samplecnt_t                      length = 0;
+		std::vector<std::vector<Sample>> audio;
+	};
+	std::vector<std::shared_ptr<Piece const>> pieces;
+	std::string                               state;
+
+	/** puts them over what was read of the source from @p start on */
+	void lay (Sample*, samplepos_t start, samplecnt_t, uint32_t channel) const;
+};
+
+class LIBARDOUR_API Flex
+{
+public:
+	typedef std::vector<std::shared_ptr<AudioSource> > Sources;
+
+	/** ends the thread; called when the library is closed */
+	static void terminate ();
+	/** forgets everything; called when a project is closed */
+	static void flush ();
+
+	/** the sound of a region has to be made again, in the background */
+	static void request (std::shared_ptr<AudioRegion>);
+	/** what was found in that part of the audio; null, and it is looked for, if it is not known yet */
+	static std::shared_ptr<FlexAnalysis const> analysis (std::shared_ptr<AudioRegion const>);
+
+	/** Gives the regions the sound that is ready. The interface calls it
+	 * regularly from its own thread. @return true if something has changed */
+	static bool deliver ();
+	/** something is being made or looked for */
+	static bool busy ();
+
+	static std::shared_ptr<FlexSound const> make (Sources const&, FlexState const&, std::string const& text, std::shared_ptr<FlexSound const> before);
+
+	/** The waveform between two samples of what is heard, with Flex applied.
+	 * @p peaks gets @p n values */
+	static void peaks (std::shared_ptr<AudioRegion const>, std::vector<FlexState::Mark> const& map, uint32_t channel,
+	                   double start, double per_pixel, int n, std::vector<PeakData>& peaks);
+
+private:
+	static void work ();
+	static std::shared_ptr<FlexAnalysis const> analyse (Sources const&, samplepos_t from, samplepos_t until);
+};
+
+} // namespace ARDOUR

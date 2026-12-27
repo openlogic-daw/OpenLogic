@@ -177,6 +177,20 @@ UI_CONFIG_VARIABLE (bool, no_strobe, "no-strobe", false)
 
 /* OpenLogic */
 UI_CONFIG_VARIABLE (int, logic_track_header, "logic-track-header", 15)
+UI_CONFIG_VARIABLE (int, logic_strip_parts, "logic-strip-parts", 0x3fff)
+UI_CONFIG_VARIABLE (bool, logic_wide_strips, "logic-wide-strips", false)
 UI_CONFIG_VARIABLE (int, logic_drag_mode, "logic-drag-mode", 1)
 UI_CONFIG_VARIABLE (bool, logic_global_tracks, "logic-global-tracks", true)
 UI_CONFIG_VARIABLE (bool, logic_quick_help, "logic-quick-help", false)
+UI_CONFIG_VARIABLE (int, logic_look, "logic-look", 0) /* 0: Logic 13, 1: Logic 11 */
+UI_CONFIG_VARIABLE (int, logic_startup, "logic-startup", 0) /* 0: ask, 1: the most recent project */
+UI_CONFIG_VARIABLE (bool, logic_animations, "logic-animations", true)
+UI_CONFIG_VARIABLE (int, logic_middle_c, "logic-middle-c", 0) /* 0: C3, 1: C4 */
+UI_CONFIG_VARIABLE (float, logic_meter_fall, "logic-meter-fall", 11.8f) /* dB per second */
+UI_CONFIG_VARIABLE (float, logic_meter_hold, "logic-meter-hold", .8f) /* seconds */
+UI_CONFIG_VARIABLE (bool, logic_recent_plugins, "logic-recent-plugins", true)
+UI_CONFIG_VARIABLE (bool, logic_track_selects_regions, "logic-track-selects-regions", true)
+UI_CONFIG_VARIABLE (std::string, logic_recent_commands, "logic-recent-commands", "")
+UI_CONFIG_VARIABLE (std::string, logic_info_artist, "logic-info-artist", "")
+UI_CONFIG_VARIABLE (std::string, logic_info_composer, "logic-info-composer", "")
+UI_CONFIG_VARIABLE (std::string, logic_info_album, "logic-info-album", "")

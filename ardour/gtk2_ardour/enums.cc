@@ -24,7 +24,6 @@
 
 #include "pbd/enumwriter.h"
 
-#include "add_route_dialog.h"
 #include "audio_clock.h"
 #include "editing.h"
 #include "editor_items.h"
@@ -60,7 +59,6 @@ setup_gtk_ardour_enums ()
 	StartupFSM::DialogID startup_dialog;
 	Gtk::ResponseType dialog_response;
 	Gtk::WindowPosition window_position;
-	AddRouteDialog::TypeWanted type_wanted;
 	NoteNameDisplay note_name_display;
 	MarkerClickBehavior marker_click_behavior;
 	RegionEditDisposition region_edit_disposition;
@@ -244,13 +242,6 @@ setup_gtk_ardour_enums ()
 	REGISTER_ENUM (WIN_POS_CENTER_ON_PARENT);
 	REGISTER (window_position);
 
-	REGISTER_CLASS_ENUM (AddRouteDialog, AudioTrack);
-	REGISTER_CLASS_ENUM (AddRouteDialog, MidiTrack);
-	REGISTER_CLASS_ENUM (AddRouteDialog, AudioBus);
-	REGISTER_CLASS_ENUM (AddRouteDialog, MidiBus);
-	REGISTER_CLASS_ENUM (AddRouteDialog, VCAMaster);
-	REGISTER_CLASS_ENUM (AddRouteDialog, FoldbackBus);
-	REGISTER (type_wanted);
 
 	REGISTER_CLASS_ENUM (Editing, MarkerClickSelectOnly);
 	REGISTER_CLASS_ENUM (Editing, MarkerClickLocate);

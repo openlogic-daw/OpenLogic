@@ -13,7 +13,7 @@ param(
   [switch]$Abrir,
   [switch]$Limpio,
   [switch]$Configurar,
-  [int]$Tareas = [Math]::Max(1, [Environment]::ProcessorCount - 1),
+  [int]$Tareas = [Environment]::ProcessorCount,
   [string]$Msys = 'D:\msys64'
 )
 $ErrorActionPreference = 'Stop'
@@ -71,6 +71,17 @@ try {
   foreach ($k in $antes.Keys) { [Environment]::SetEnvironmentVariable($k, $antes[$k], 'Process') }
   $propio.PriorityClass = $prioridad
   if ($creada) { subst $unidad /D }
+}
+# El Finder de WacOS, para abrir y guardar. Con ajustes propios: no toca los de WacOS.
+# Sin él se usa la ventana de archivos de Windows.
+$wacos = if ($env:WACOS) { $env:WACOS } else { Join-Path ([Environment]::GetFolderPath('Desktop')) 'proyectos claude\interfaz macos\WacOS' }
+$finder = Join-Path $wacos 'bin\WacOSFinder.exe'
+if (Test-Path $finder) {
+  $destino = Join-Path $raiz 'OpenLogic\bin\Finder'
+  New-Item -ItemType Directory -Force "$destino\icones", "$destino\config\Shell" | Out-Null
+  Copy-Item $finder $destino -Force
+  Copy-Item (Join-Path $wacos 'icones\tahoe') "$destino\icones" -Recurse -Force
+  "idioma=en`ntema=escuro`ndestaque=azul`naparencia_auto=0`nfinder_gnome=0`nbotones_windows=0" | Set-Content "$destino\config\Shell\ajustes.txt" -Encoding utf8
 }
 Write-Host ("Listo en {0:hh\:mm\:ss}: {1}" -f $reloj.Elapsed, $exe) -ForegroundColor Green
 if ($Abrir) { Start-Process $exe }

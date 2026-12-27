@@ -68,7 +68,6 @@
 #include "gtkmm2ext/utils.h"
 
 #include "widgets/ardour_button.h"
-#include "widgets/prompter.h"
 #include "widgets/tooltips.h"
 
 #include "ardour_ui.h"
@@ -969,7 +968,6 @@ RouteTimeAxisView::build_display_menu ()
 
 	if (active) {
 		items.push_back (SeparatorElem());
-		items.push_back (MenuElem (_("Duplicate..."), std::bind (&ARDOUR_UI::start_duplicate_routes, ARDOUR_UI::instance())));
 	}
 	items.push_back (SeparatorElem());
 	items.push_back (MenuElem (_("Remove"), sigc::mem_fun(_editor, &PublicEditor::remove_tracks)));

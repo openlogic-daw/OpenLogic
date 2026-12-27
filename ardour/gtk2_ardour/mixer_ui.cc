@@ -68,7 +68,6 @@
 #include "gtkmm2ext/window_title.h"
 #include "gtkmm2ext/doi.h"
 
-#include "widgets/prompter.h"
 #include "widgets/tearoff.h"
 #include "widgets/tooltips.h"
 
@@ -95,6 +94,8 @@
 #include "timers.h"
 #include "ui_config.h"
 #include "vca_master_strip.h"
+
+#include "logic_forms.h"
 
 #include "pbd/i18n.h"
 
@@ -853,8 +854,6 @@ Mixer_UI::remove_surround_master (SurroundStrip* strip)
 	RefPtr<ToggleAction> surround_action = ActionManager::get_toggle_action (X_("Mixer"), "ToggleSurroundMaster");
 	surround_action->set_active (false);
 
-	Glib::RefPtr<Action> surround_export = ActionManager::get_action (X_("Main"), X_("SurroundExport"));
-	surround_export->set_sensitive (false);
 }
 
 void
@@ -1047,7 +1046,7 @@ Mixer_UI::fan_out (std::weak_ptr<Route> wr, bool to_busses, bool group)
 
 	const uint32_t n_outputs = pi->output_streams ().n_audio ();
 	if (route->n_outputs ().n_audio () != n_outputs) {
-		MessageDialog msg (string_compose (
+		ArdourMessageDialog msg (string_compose (
 					_("The Plugin's number of audio outputs ports (%1) does not match the Tracks's number of audio outputs (%2). Cannot fan out."),
 					n_outputs, route->n_outputs ().n_audio ()));
 		msg.run ();
@@ -1066,7 +1065,7 @@ Mixer_UI::fan_out (std::weak_ptr<Route> wr, bool to_busses, bool group)
 	}
 
 	if (busnames.size () < 2) {
-		MessageDialog msg (_("Instrument has only 1 output bus. Nothing to fan out."));
+		ArdourMessageDialog msg (_("Instrument has only 1 output bus. Nothing to fan out."));
 		msg.run ();
 		return;
 	}
@@ -1329,11 +1328,9 @@ Mixer_UI::set_session (Session* sess)
 	update_scene_buttons();
 
 	RefPtr<ToggleAction> surround_action = ActionManager::get_toggle_action (X_("Mixer"), "ToggleSurroundMaster");
-	Glib::RefPtr<Action> surround_export = ActionManager::get_action (X_("Main"), X_("SurroundExport"));
 
 	if (!_session) {
 		surround_action->set_sensitive (false);
-		surround_export->set_sensitive (false);
 
 		PBD::Unwinder<bool> uw (ignore_plugin_reorder, true);
 		favorite_plugins_model->clear ();
@@ -1351,7 +1348,6 @@ Mixer_UI::set_session (Session* sess)
 
 	surround_action->set_sensitive (_session->vapor_barrier ());
 	surround_action->set_active (nullptr != _session->surround_master());
-	surround_export->set_sensitive (_session->vapor_export_barrier () && nullptr != _session->surround_master ());
 
 	parameter_changed ("show-group-tabs");
 
@@ -2646,10 +2642,9 @@ Mixer_UI::set_state (const XMLNode& node, int version)
 
 	int32_t sidebar_page;
 	if (node.get_property (X_("mixer-sidebar-page"), sidebar_page)) {
-		_sidebar_notebook.set_current_page (sidebar_page);
-	} else {
-		sidebar_page = _sidebar_notebook.get_current_page ();
+		_sidebar_notebook.set_current_page (std::max (0, std::min (sidebar_page, _sidebar_notebook.get_n_pages () - 1)));
 	}
+	sidebar_page = _sidebar_notebook.get_current_page ();
 	update_sidebar_pagers (sidebar_page);
 
 	float fract;
@@ -4190,20 +4185,18 @@ Mixer_UI::store_mixer_scene (size_t n)
 	}
 
 	/* prompt the user for a scene name */
-	ArdourWidgets::Prompter name_prompter (true);
+	Logic::Prompter name_prompter;
 	string result;
 	bool done = false;
 	name_prompter.set_title (_("Store Scene"));
 	name_prompter.set_prompt (_("Scene name:"));
 	name_prompter.set_initial_text (str);
 	name_prompter.add_button (_("Store"), Gtk::RESPONSE_ACCEPT);
-	name_prompter.show_all ();
 
 	while (!done) {
 		switch (name_prompter.run ()) {
 		case Gtk::RESPONSE_ACCEPT:
 			name_prompter.get_result (result);
-			name_prompter.hide ();
 			if (result.length()) {
 				_session->store_nth_mixer_scene (n);
 				std::shared_ptr<MixerScene> ms = _session->nth_mixer_scene (n, false);
@@ -4322,20 +4315,18 @@ Mixer_UI::rename_mixer_scene (size_t n)
 	}
 
 	/* prompt the user for a scene name */
-	ArdourWidgets::Prompter name_prompter (true);
+	Logic::Prompter name_prompter;
 	string result;
 	bool done = false;
 	name_prompter.set_title (_("Rename Scene"));
 	name_prompter.set_prompt (_("Scene name:"));
 	name_prompter.set_initial_text (ms->name());
 	name_prompter.add_button (_("Rename"), Gtk::RESPONSE_ACCEPT);
-	name_prompter.show_all ();
 
 	while (!done) {
 		switch (name_prompter.run ()) {
 		case Gtk::RESPONSE_ACCEPT:
 			name_prompter.get_result (result);
-			name_prompter.hide ();
 			if (result.length()) {
 				std::shared_ptr<MixerScene> ms = _session->nth_mixer_scene (n, false);
 				ms->set_name(result);
@@ -4621,8 +4612,6 @@ Mixer_UI::toggle_surround_master ()
 
 	act->set_active (have_sm);
 
-	Glib::RefPtr<Action> surround_export = ActionManager::get_action (X_("Main"), X_("SurroundExport"));
-	surround_export->set_sensitive (have_sm && _session->vapor_export_barrier ());
 }
 
 void
@@ -4637,6 +4626,4 @@ Mixer_UI::sync_surround_action ()
 
 	act->set_active (have_sm);
 
-	Glib::RefPtr<Action> surround_export = ActionManager::get_action (X_("Main"), X_("SurroundExport"));
-	surround_export->set_sensitive (have_sm && _session->vapor_export_barrier ());
 }

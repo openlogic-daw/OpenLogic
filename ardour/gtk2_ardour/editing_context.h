@@ -714,7 +714,6 @@ class EditingContext : public ARDOUR::SessionHandlePtr, public AxisViewProvider,
 	double _visible_canvas_width;
 	double _visible_canvas_height; ///< height of the visible area of the track canvas
 
-	QuantizeDialog* quantize_dialog;
 
 
 	virtual bool button_press_handler (ArdourCanvas::Item*, GdkEvent*, ItemType) = 0;

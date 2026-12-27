@@ -35,6 +35,7 @@
 #include "group_tabs.h"
 #include "ui_config.h"
 
+#include "ardour_message.h"
 #include "pbd/i18n.h"
 
 using namespace Gtk;
@@ -207,7 +208,7 @@ RouteGroupDialog::name_check () const
 
 	_group->set_name (_initial_name);
 
-	MessageDialog msg (
+	ArdourMessageDialog msg (
 		_("The group name is not unique. Please use a different name."),
 		false,
 		Gtk::MESSAGE_ERROR,
@@ -215,7 +216,6 @@ RouteGroupDialog::name_check () const
 		true
 		);
 
-	msg.set_position (UIConfiguration::instance().get_default_window_position());
 	msg.run ();
 
 	return false;

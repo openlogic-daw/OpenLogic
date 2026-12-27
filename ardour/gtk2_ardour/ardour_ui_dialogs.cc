@@ -50,46 +50,23 @@
 #include "gtkmm2ext/utils.h"
 
 #include "actions.h"
-#include "add_route_dialog.h"
 #include "add_video_dialog.h"
 #include "ardour_ui.h"
-#include "big_clock_window.h"
-#include "big_transport_window.h"
-#include "bundle_manager.h"
-#include "dsp_stats_window.h"
-#include "global_port_matrix.h"
 #include "gui_object.h"
 #include "gui_thread.h"
-#include "keyeditor.h"
-#include "strip_export_dialog.h"
 #include "strip_import_dialog.h"
-#include "library_download_dialog.h"
-#include "location_ui.h"
-#include "lua_script_manager.h"
-#include "luawindow.h"
 #include "main_clock.h"
-#include "meterbridge.h"
 #include "meter_patterns.h"
 #include "monitor_section.h"
-#include "midi_tracer.h"
 #include "mixer_ui.h"
 #include "pianoroll_window.h"
-#include "plugin_dspload_window.h"
-#include "plugin_manager_ui.h"
 #include "public_editor.h"
 #include "processor_box.h"
-#include "rc_option_editor.h"
-#include "recorder_ui.h"
-#include "route_params_ui.h"
-#include "rta_window.h"
+#include "logic_dialogs.h"
 #include "shuttle_control.h"
-#include "session_option_editor.h"
-#include "speaker_dialog.h"
 #include "splash.h"
 #include "sfdb_ui.h"
 #include "timers.h"
-#include "transport_masters_dialog.h"
-#include "trigger_page.h"
 #include "virtual_keyboard_window.h"
 
 #include "pbd/i18n.h"
@@ -131,13 +108,15 @@ ARDOUR_UI::set_session (Session *s)
 
 	if (!_session) {
 		/* Session option editor cannot exist across change-of-session */
-		session_option_editor.drop_window ();
 		/* Ditto for AddVideoDialog */
 		add_video_dialog.drop_window ();
 		/* screensaver + layered button sensitivity */
 		map_transport_state ();
 		return;
 	}
+
+	/* OpenLogic: nothing of the project that was open before */
+	gui_object_state->load (XMLNode (GUIObjectState::xml_node_name));
 
 	const XMLNode* node = _session->extra_xml (X_("UI"));
 
@@ -151,6 +130,8 @@ ARDOUR_UI::set_session (Session *s)
 		}
 	}
 
+	_session->SessionSaveUnderway.connect_same_thread (_gui_state_connection, std::bind (&ARDOUR_UI::add_gui_state, this));
+
 	WM::Manager::instance().set_session (s);
 	apply_window_settings (false);
 
@@ -160,7 +141,6 @@ ARDOUR_UI::set_session (Session *s)
 	secondary_clock->set_session (s);
 	big_clock->set_session (s);
 	video_timeline->set_session (s);
-	rc_option_editor->set_session (s);
 
 	roll_controllable->set_session (s);
 	stop_controllable->set_session (s);
@@ -300,10 +280,6 @@ ARDOUR_UI::unload_session (bool hide_stuff, bool force_unload)
 		close_all_dialogs ();
 		editor->hide ();
 		mixer->hide ();
-		meterbridge->hide ();
-		audio_port_matrix->hide();
-		midi_port_matrix->hide();
-		route_params->hide();
 	}
 
 	second_connection.disconnect ();
@@ -404,24 +380,12 @@ ARDOUR_UI::step_up_through_tabs ()
 
 	/* this list must match the order of visibility buttons */
 
-	if (recorder->tabbed()) {
-		candidates.push_back (recorder);
-	}
-
 	if (editor->tabbed()) {
 		candidates.push_back (editor);
 	}
 
 	if (mixer->tabbed()) {
 		candidates.push_back (mixer);
-	}
-
-	if (trigger_page->tabbed()) {
-		candidates.push_back (trigger_page);
-	}
-
-	if (rc_option_editor->tabbed()) {
-		candidates.push_back (rc_option_editor);
 	}
 
 	if (candidates.size() < 2) {
@@ -453,24 +417,12 @@ ARDOUR_UI::step_down_through_tabs ()
 
 	/* this list must match the order of visibility buttons */
 
-	if (recorder->tabbed()) {
-		candidates.push_back (recorder);
-	}
-
 	if (editor->tabbed()) {
 		candidates.push_back (editor);
 	}
 
 	if (mixer->tabbed()) {
 		candidates.push_back (mixer);
-	}
-
-	if (trigger_page->tabbed()) {
-		candidates.push_back (trigger_page);
-	}
-
-	if (rc_option_editor->tabbed()) {
-		candidates.push_back (rc_option_editor);
 	}
 
 	if (candidates.size() < 2) {
@@ -587,9 +539,6 @@ ARDOUR_UI::tabs_page_added (Widget*,guint)
 
 		editor_visibility_button.drag_source_set (drag_target_entries);
 		mixer_visibility_button.drag_source_set (drag_target_entries);
-		prefs_visibility_button.drag_source_set (drag_target_entries);
-		recorder_visibility_button.drag_source_set (drag_target_entries);
-		trigger_page_visibility_button.drag_source_set (drag_target_entries);
 
 		editor_visibility_button.drag_source_set_icon (Gtkmm2ext::pixbuf_from_string (editor->name(),
 		                                                                              Pango::FontDescription ("Sans 24"),
@@ -599,18 +548,6 @@ ARDOUR_UI::tabs_page_added (Widget*,guint)
 		                                                                             Pango::FontDescription ("Sans 24"),
 		                                                                             0, 0,
 		                                                                             Gdk::Color ("red")));
-		prefs_visibility_button.drag_source_set_icon (Gtkmm2ext::pixbuf_from_string (rc_option_editor->name(),
-		                                                                             Pango::FontDescription ("Sans 24"),
-		                                                                             0, 0,
-		                                                                             Gdk::Color ("red")));
-		recorder_visibility_button.drag_source_set_icon (Gtkmm2ext::pixbuf_from_string (recorder->name(),
-		                                                                                Pango::FontDescription ("Sans 24"),
-		                                                                                0, 0,
-		                                                                                Gdk::Color ("red")));
-		trigger_page_visibility_button.drag_source_set_icon (Gtkmm2ext::pixbuf_from_string (recorder->name(),
-		                                                                                    Pango::FontDescription ("Sans 24"),
-		                                                                                    0, 0,
-		                                                                                    Gdk::Color ("red")));
 	}
 }
 
@@ -620,9 +557,6 @@ ARDOUR_UI::tabs_page_removed (Widget*, guint)
 	if (_tabs.get_n_pages() < 2) {
 		editor_visibility_button.drag_source_unset ();
 		mixer_visibility_button.drag_source_unset ();
-		prefs_visibility_button.drag_source_unset ();
-		recorder_visibility_button.drag_source_unset ();
-		trigger_page_visibility_button.drag_source_unset ();
 	}
 }
 
@@ -635,12 +569,6 @@ ARDOUR_UI::tabs_switch (GtkNotebookPage*, guint page)
 		}
 		if (mixer) {
 			mixer->tab_btn_box ().remove ();
-		}
-		if (recorder) {
-			recorder->tab_btn_box ().remove ();
-		}
-		if (trigger_page) {
-			trigger_page->tab_btn_box ().remove ();
 		}
 	}
 
@@ -655,18 +583,6 @@ ARDOUR_UI::tabs_switch (GtkNotebookPage*, guint page)
 			mixer_visibility_button.set_active_state (Gtkmm2ext::Off);
 		}
 
-		if (rc_option_editor && (rc_option_editor->tabbed() || rc_option_editor->tabbed_by_default())) {
-			prefs_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (recorder && (recorder->tabbed() || recorder->tabbed_by_default())) {
-			recorder_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (trigger_page && (trigger_page->tabbed() || trigger_page->tabbed_by_default())) {
-			trigger_page_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
 	} else if (mixer && (page == (guint) _tabs.page_num (mixer->contents()))) {
 
 		mixer->tab_btn_box ().add (tabbables_table);
@@ -676,82 +592,6 @@ ARDOUR_UI::tabs_switch (GtkNotebookPage*, guint page)
 		}
 
 		mixer_visibility_button.set_active_state (Gtkmm2ext::ImplicitActive);
-
-		if (rc_option_editor && (rc_option_editor->tabbed() || rc_option_editor->tabbed_by_default())) {
-			prefs_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (recorder && (recorder->tabbed() || recorder->tabbed_by_default())) {
-			recorder_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (trigger_page && (trigger_page->tabbed() || trigger_page->tabbed_by_default())) {
-			trigger_page_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-	} else if (page == (guint) _tabs.page_num (rc_option_editor->contents())) {
-
-		if (editor && (editor->tabbed() || editor->tabbed_by_default())) {
-			editor_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (mixer && (mixer->tabbed() || mixer->tabbed_by_default())) {
-			mixer_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		prefs_visibility_button.set_active_state (Gtkmm2ext::ImplicitActive);
-
-		if (recorder && (recorder->tabbed() || recorder->tabbed_by_default())) {
-			recorder_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (trigger_page && (trigger_page->tabbed() || trigger_page->tabbed_by_default())) {
-			trigger_page_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-	} else if (page == (guint) _tabs.page_num (recorder->contents())) {
-
-		recorder->tab_btn_box ().add (tabbables_table);
-
-		if (editor && (editor->tabbed() || editor->tabbed_by_default())) {
-			editor_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (mixer && (mixer->tabbed() || mixer->tabbed_by_default())) {
-			mixer_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (rc_option_editor && (rc_option_editor->tabbed() || rc_option_editor->tabbed_by_default())) {
-			prefs_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		recorder_visibility_button.set_active_state (Gtkmm2ext::ImplicitActive);
-
-		if (trigger_page && (trigger_page->tabbed() || trigger_page->tabbed_by_default())) {
-			trigger_page_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-	} else if (page == (guint) _tabs.page_num (trigger_page->contents())) {
-
-		trigger_page->tab_btn_box ().add (tabbables_table);
-
-		if (editor && (editor->tabbed() || editor->tabbed_by_default())) {
-			editor_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (mixer && (mixer->tabbed() || mixer->tabbed_by_default())) {
-			mixer_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (rc_option_editor && (rc_option_editor->tabbed() || rc_option_editor->tabbed_by_default())) {
-			prefs_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		if (recorder && (recorder->tabbed() || recorder->tabbed_by_default())) {
-			recorder_visibility_button.set_active_state (Gtkmm2ext::Off);
-		}
-
-		trigger_page_visibility_button.set_active_state (Gtkmm2ext::ImplicitActive);
 
 	}
 }
@@ -839,12 +679,6 @@ ARDOUR_UI::tabbable_state_change (Tabbable& t)
 		vis_button = &editor_visibility_button;
 	} else if (&t == mixer) {
 		vis_button = &mixer_visibility_button;
-	} else if (&t == rc_option_editor) {
-		vis_button = &prefs_visibility_button;
-	} else if (&t == recorder) {
-		vis_button = &recorder_visibility_button;
-	} else if (&t == trigger_page) {
-		vis_button = &trigger_page_visibility_button;
 	}
 
 	if (!vis_button) {
@@ -870,102 +704,10 @@ ARDOUR_UI::tabbable_state_change (Tabbable& t)
 	}
 }
 
-void
-ARDOUR_UI::toggle_meterbridge ()
-{
-	assert (editor && mixer && meterbridge);
-
-	bool show = false;
-	bool obscuring = false;
-
-	if (meterbridge->not_visible ()) {
-		show = true;
-	} else if ((editor->window_visible() && ARDOUR_UI_UTILS::windows_overlap (editor->own_window(), meterbridge)) ||
-	           (mixer->window_visible () && ARDOUR_UI_UTILS::windows_overlap (mixer->own_window(), meterbridge))) {
-		obscuring = true;
-	}
-
-	if (obscuring && ((editor->own_window() && editor->own_window()->property_has_toplevel_focus()) ||
-	                  (mixer->own_window() && mixer->own_window()->property_has_toplevel_focus()))) {
-		show = true;
-	}
-
-	if (show) {
-		meterbridge->show_window ();
-		meterbridge->present ();
-		meterbridge->raise ();
-	} else {
-		meterbridge->hide_window (NULL);
-	}
-}
-
-void
-ARDOUR_UI::new_midi_tracer_window ()
-{
-	RefPtr<Action> act = ActionManager::get_action (X_("Common"), X_("NewMIDITracer"));
-	if (!act) {
-		return;
-	}
-
-	std::list<MidiTracer*>::iterator i = _midi_tracer_windows.begin ();
-	while (i != _midi_tracer_windows.end() && (*i)->get_visible() == true) {
-		++i;
-	}
-
-	if (i == _midi_tracer_windows.end()) {
-		/* all our MIDITracer windows are visible; make a new one */
-		MidiTracer* t = new MidiTracer ();
-		t->show_all ();
-		_midi_tracer_windows.push_back (t);
-	} else {
-		/* reuse the hidden one */
-		(*i)->show_all ();
-	}
-}
-
-KeyEditor*
-ARDOUR_UI::create_key_editor ()
-{
-	KeyEditor* kedit = new KeyEditor;
-
-	for (auto & b : Bindings::bindings) {
-		if (!b->parent()) {
-			kedit->add_tab (b->name(), *b);
-		}
-	}
-
-	return kedit;
-}
-
-BundleManager*
-ARDOUR_UI::create_bundle_manager ()
-{
-	return new BundleManager (_session);
-}
-
 AddVideoDialog*
 ARDOUR_UI::create_add_video_dialog ()
 {
 	return new AddVideoDialog (_session);
-}
-
-SessionOptionEditor*
-ARDOUR_UI::create_session_option_editor ()
-{
-	return new SessionOptionEditor (_session);
-}
-
-BigClockWindow*
-ARDOUR_UI::create_big_clock_window ()
-{
-	return new BigClockWindow (*big_clock);
-}
-
-BigTransportWindow*
-ARDOUR_UI::create_big_transport_window ()
-{
-	BigTransportWindow* btw = new BigTransportWindow ();
-	return btw;
 }
 
 VirtualKeyboardWindow*
@@ -974,42 +716,6 @@ ARDOUR_UI::create_virtual_keyboard_window ()
 	VirtualKeyboardWindow* vkbd = new VirtualKeyboardWindow ();
 	return vkbd;
 }
-
-void
-ARDOUR_UI::show_library_download_window ()
-{
-	library_download_window->show ();
-}
-
-LibraryDownloadDialog*
-ARDOUR_UI::create_library_download_window ()
-{
-	LibraryDownloadDialog* ldd = new LibraryDownloadDialog ();
-	return ldd;
-}
-
-LuaWindow*
-ARDOUR_UI::create_luawindow ()
-{
-	LuaWindow* luawindow = LuaWindow::instance ();
-	return luawindow;
-}
-
-RTAWindow*
-ARDOUR_UI::create_rtawindow ()
-{
-	RTAWindow* rtawindow = new RTAWindow ();
-	return rtawindow;
-}
-
-void ARDOUR_UI::export_strips ()
-{
-	if (_session) {
-		StripExportDialog esd (*editor, _session);
-		esd.run();
-	}
-}
-
 void ARDOUR_UI::import_strips ()
 {
 	if (_session) {
@@ -1046,12 +752,6 @@ ARDOUR_UI::tabbed_window_state_event_handler (GdkEventWindowState* ev, void* obj
 
 		if ((ev->changed_mask & GDK_WINDOW_STATE_FULLSCREEN) &&
 		    (ev->new_window_state & GDK_WINDOW_STATE_FULLSCREEN)) {
-			if (big_clock_window) {
-				big_clock_window->set_transient_for (*editor->own_window());
-			}
-			if (big_transport_window) {
-				big_transport_window->set_transient_for (*editor->own_window());
-			}
 			if (virtual_keyboard_window) {
 				virtual_keyboard_window->set_transient_for (*editor->own_window());
 			}
@@ -1061,12 +761,6 @@ ARDOUR_UI::tabbed_window_state_event_handler (GdkEventWindowState* ev, void* obj
 
 		if ((ev->changed_mask & GDK_WINDOW_STATE_FULLSCREEN) &&
 		    (ev->new_window_state & GDK_WINDOW_STATE_FULLSCREEN)) {
-			if (big_clock_window) {
-				big_clock_window->set_transient_for (*mixer->own_window());
-			}
-			if (big_transport_window) {
-				big_transport_window->set_transient_for (*mixer->own_window());
-			}
 			if (virtual_keyboard_window) {
 				virtual_keyboard_window->set_transient_for (*mixer->own_window());
 			}
@@ -1085,50 +779,4 @@ ARDOUR_UI::toggle_mixer_space()
 	} else {
 		mixer->restore_mixer_space ();
 	}
-}
-void
-ARDOUR_UI::show_lua_window ()
-{
-	Glib::RefPtr<ToggleAction> tact = ActionManager::get_toggle_action ("Window", "toggle-luawindow");
-	tact->set_active();
-}
-
-void
-ARDOUR_UI::show_plugin_manager ()
-{
-	Glib::RefPtr<ToggleAction> tact = ActionManager::get_toggle_action ("Window", "toggle-plugin-manager");
-	tact->set_active();
-}
-
-void
-ARDOUR_UI::show_realtime_analyzer ()
-{
-	Glib::RefPtr<ToggleAction> tact = ActionManager::get_toggle_action ("Window", "toggle-rtawindow");
-	tact->set_active();
-}
-
-bool
-ARDOUR_UI::timecode_button_press (GdkEventButton* ev)
-{
-	if (ev->button != 1 || ev->type != GDK_2BUTTON_PRESS) {
-		return false;
-	}
-	if (_session) {
-		session_option_editor->show ();
-		session_option_editor->set_current_page (_("Timecode"));
-	}
-	return true;
-}
-
-bool
-ARDOUR_UI::format_button_press (GdkEventButton* ev)
-{
-	if (ev->button != 1 || ev->type != GDK_2BUTTON_PRESS) {
-		return false;
-	}
-	if (_session) {
-		session_option_editor->show ();
-		session_option_editor->set_current_page (_("Media"));
-	}
-	return true;
 }

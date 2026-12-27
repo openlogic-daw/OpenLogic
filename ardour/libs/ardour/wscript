@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 from waflib.extras import autowaf as autowaf
-from waflib import Options, Task
+from waflib import Options, Task, Utils
 import sys
 import platform as PLATFORM
 import os
@@ -87,6 +87,9 @@ libardour_sources = [
         'filename_extensions.cc',
         'filesystem_paths.cc',
         'filter.cc',
+        'flex.cc',
+        'flex_dsp.cc',
+        'varispeed.cc',
         'find_session.cc',
         'fixed_delay.cc',
         'fluid_synth.cc',
@@ -417,6 +420,10 @@ def build(bld):
         obj.uselib += ['DL']
     elif bld.env['build_target'] == 'mingw':
         obj.cxxflags += ['-Og']
+        obj.features = Utils.to_list (obj.features) + ['pch'] # OpenLogic
+        obj.pch       = 'logic_pch.h'
+        # these see the VAMP plug-ins, whose names are the same as ours
+        obj.no_pch    = ['audioanalyser.cc', 'onset_detector.cc', 'transient_detector.cc', 'session_midi.cc']
     else: # MSVC
         obj.defines +=  ['NOMINMAX']
         obj.lib      =  ['OLE32']

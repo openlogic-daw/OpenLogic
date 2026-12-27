@@ -56,7 +56,7 @@
 #include "editing.h"
 #include "actions.h"
 #include "gui_thread.h"
-#include "ruler_dialog.h"
+#include "logic_bar.h"
 #include "time_axis_view.h"
 #include "editor_drag.h"
 #include "editor_cursors.h"
@@ -210,15 +210,8 @@ Editor::initialize_ruler_actions ()
 }
 
 bool
-Editor::ruler_label_button_release (GdkEventButton* ev)
+Editor::ruler_label_button_release (GdkEventButton*)
 {
-	if (Gtkmm2ext::Keyboard::is_context_menu_event (ev)) {
-		if (!ruler_dialog) {
-			ruler_dialog = new RulerDialog ();
-		}
-		ruler_dialog->present ();
-	}
-
 	return true;
 }
 
@@ -241,19 +234,15 @@ Editor::popup_ruler_menu (timepos_t const & where, ItemType t)
 	switch (t) {
 	case TempoBarItem:
 	case TempoCurveItem:
-		ruler_items.push_back (MenuElem (_("Add New Tempo"), sigc::bind (sigc::mem_fun(*this, &Editor::mouse_add_new_tempo_event), where)));
+		ruler_items.push_back (MenuElem (_("Create Tempo Event"), sigc::bind (sigc::mem_fun(*this, &Editor::mouse_add_new_tempo_event), where)));
 		ruler_items.push_back (SeparatorElem ());
-		ruler_items.push_back (MenuElem (_("Clear All Tempos"), sigc::mem_fun (*this, &Editor::clear_tempo_markers)));
-		ruler_items.push_back (SeparatorElem ());
-		ruler_items.push_back (MenuElem (_("Clear All Earlier Tempos"), sigc::bind (sigc::mem_fun (*this, &Editor::clear_tempo_markers_before), where, true)));
-		ruler_items.push_back (MenuElem (_("Clear All Later Tempos"), sigc::bind (sigc::mem_fun (*this, &Editor::clear_tempo_markers_after), where, true)));
-		ruler_items.push_back (SeparatorElem ());
-		ruler_items.push_back (MenuElem (_("Clear All Earlier Tempos (w/BBT markers)"), sigc::bind (sigc::mem_fun (*this, &Editor::clear_tempo_markers_before), where, false)));
-		ruler_items.push_back (MenuElem (_("Clear All Later Tempos (w/BBT markers)"), sigc::bind (sigc::mem_fun (*this, &Editor::clear_tempo_markers_after), where, false)));
+		ruler_items.push_back (MenuElem (_("Delete Tempo Events Before"), sigc::bind (sigc::mem_fun (*this, &Editor::clear_tempo_markers_before), where, true)));
+		ruler_items.push_back (MenuElem (_("Delete Tempo Events After"), sigc::bind (sigc::mem_fun (*this, &Editor::clear_tempo_markers_after), where, true)));
+		ruler_items.push_back (MenuElem (_("Delete All Tempo Events"), sigc::mem_fun (*this, &Editor::clear_tempo_markers)));
 		break;
 
 	case MeterBarItem:
-		ruler_items.push_back (MenuElem (_("New Time Signature"), sigc::bind (sigc::mem_fun(*this, &Editor::mouse_add_new_meter_event), where)));
+		ruler_items.push_back (MenuElem (_("Create Time Signature"), sigc::bind (sigc::mem_fun(*this, &Editor::mouse_add_new_meter_event), where)));
 		break;
 
 	case VideoBarItem:
@@ -296,89 +285,17 @@ Editor::popup_ruler_menu (timepos_t const & where, ItemType t)
 		}
 		break;
 
-	case BBTRulerItem:
-		ruler_items.push_back (MenuElem (_("Add BBT Marker"), sigc::bind (sigc::mem_fun (*this, &Editor::mouse_add_bbt_marker_event), where)));
-		break;
-
-	default: {
-		ruler_items.push_back (MenuElem ("Add..."));
-		Gtk::MenuItem& add_menu = ruler_items.back();
-		Gtk::Menu* a_menu = new Gtk::Menu;
-		MenuList& add_items = a_menu->items();
-		add_items.push_back (MenuElem (_("Location Marker"), sigc::bind (sigc::mem_fun(*this, &Editor::add_location_mark_with_flag), where, Location::Flags (Location::IsMark), 0)));
-		add_items.push_back (MenuElem (_("Arrangement Marker"), sigc::bind (sigc::mem_fun(*this, &Editor::add_location_mark_with_flag), where, Location::Flags(Location::IsMark | Location::IsSection), 0)));
-		add_items.push_back (MenuElem (_("CD Track Marker"), sigc::bind (sigc::mem_fun(*this, &Editor::add_location_mark_with_flag), where, Location::Flags(Location::IsMark |Location::IsCDMarker), 0)));
-		add_items.push_back (MenuElem (_("Cue Marker...")));
-		Gtk::MenuItem& cue_submenu = add_items.back();
-		Gtk::Menu* cue_menu = new Gtk::Menu;
-		MenuList& cue_items = cue_menu->items();
-		cue_items.push_back (MenuElem (_("Stop All Cues"), sigc::bind (sigc::mem_fun (*this, &Editor::add_location_mark_with_flag), where, Location::Flags(Location::IsMark |Location::IsCueMarker), CueRecord::stop_all)));
-		for (int32_t n = 0; n < TriggerBox::default_triggers_per_box; ++n) {
-			cue_items.push_back (MenuElem (string_compose (_("Cue %1"), cue_marker_name (n)), sigc::bind (sigc::mem_fun(*this, &Editor::add_location_mark_with_flag), where, Location::Flags(Location::IsMark |Location::IsCueMarker), n)));
-		}
-		cue_submenu.set_submenu (*cue_menu);
-
-		add_items.push_back (SeparatorElem());
-
-		add_items.push_back (MenuElem (_("Range"), sigc::bind (sigc::mem_fun (*this, &Editor::mouse_add_new_range), where)));
-		add_items.push_back (MenuElem (_("Loop Range"), sigc::bind (sigc::mem_fun (*this, &Editor::mouse_add_new_loop), where)));
-		add_items.push_back (MenuElem (_("Punch Range"), sigc::bind (sigc::mem_fun (*this, &Editor::mouse_add_new_punch), where)));
-		add_menu.set_submenu (*a_menu);
-
-		ruler_items.push_back (MenuElem ("Remove..."));
-		Gtk::MenuItem& clear_menu = ruler_items.back();
-		Gtk::Menu* c_menu = new Gtk::Menu;
-		MenuList& clear_items = c_menu->items();
-		clear_items.push_back (MenuElem (_("All Locations"), sigc::mem_fun(*this, &Editor::clear_markers)));
-		clear_items.push_back (MenuElem (_("All Ranges"), sigc::mem_fun(*this, &Editor::clear_ranges)));
-		clear_items.push_back (MenuElem (_("All Cues"), sigc::mem_fun (*this, &Editor::clear_cues)));
-		clear_items.push_back (MenuElem (_("All Xruns"), sigc::mem_fun(*this, &Editor::clear_xrun_markers)));
-		clear_items.push_back (MenuElem (_("All (MIDI) Scenes"), sigc::mem_fun (*this, &Editor::clear_scenes)));
-		clear_menu.set_submenu (*c_menu);
-
-		}
+	default:
+		ruler_items.push_back (MenuElem (_("Create Marker"), sigc::bind (sigc::mem_fun(*this, &Editor::add_location_mark_with_flag), where, Location::Flags (Location::IsMark), 0)));
+		ruler_items.push_back (MenuElem (_("Create Arrangement Marker"), sigc::bind (sigc::mem_fun(*this, &Editor::add_location_mark_with_flag), where, Location::Flags(Location::IsMark | Location::IsSection), 0)));
+		ruler_items.push_back (MenuElem (_("Create Autopunch Area"), sigc::bind (sigc::mem_fun (*this, &Editor::mouse_add_new_punch), where)));
+		ruler_items.push_back (SeparatorElem());
+		ruler_items.push_back (MenuElem (_("Set Locators by Selection and Enable Cycle"), [] () { Logic::activate ("Editor", "logic-cycle-from-selection"); }));
+		ruler_items.push_back (MenuElem (_("Open Marker List"), [] () { Logic::activate ("Editor", "logic-marker-list"); }));
+		ruler_items.push_back (SeparatorElem());
+		ruler_items.push_back (MenuElem (_("Delete All Markers"), sigc::mem_fun(*this, &Editor::clear_markers)));
 		break;
 	}
-
-	ruler_items.push_back (SeparatorElem());
-
-	/* Gtkmm does not expose the ::set_related_action() API for
-	 * Gtk::Activatable, so we have to drop to C to create menu items
-	 * directly from actions.
-	 */
-
-#define MAKE_ACTION_ITEM(menu,item,action_group,action_name) \
-	(item) = new (Gtk::CheckMenuItem); \
-	gtk_activatable_set_related_action (GTK_ACTIVATABLE((item)->gobj()), ActionManager::get_action (action_group, action_name)->gobj()); \
-	(item)->set_draw_as_radio (); \
-	(menu)->append (*(item));
-
-	Gtk::Menu* ms_menu = new (Gtk::Menu);
-	Gtk::CheckMenuItem* ms_item;
-
-	MAKE_ACTION_ITEM (ms_menu, ms_item, X_("Rulers"), X_("show-all-markers"));
-	MAKE_ACTION_ITEM (ms_menu, ms_item, X_("Rulers"), X_("show-cue-markers"));
-	MAKE_ACTION_ITEM (ms_menu, ms_item, X_("Rulers"), X_("show-cd-markers"));
-	MAKE_ACTION_ITEM (ms_menu, ms_item, X_("Rulers"), X_("show-scene-markers"));
-	MAKE_ACTION_ITEM (ms_menu, ms_item, X_("Rulers"), X_("show-location-markers"));
-
-	ruler_items.push_back (MenuElem (_("Show Locations...")));
-	Gtk::MenuItem& marker_show_menu = ruler_items.back();
-	marker_show_menu.set_submenu (*ms_menu);
-
-	Gtk::Menu* rs_menu = new (Gtk::Menu);
-	Gtk::CheckMenuItem* rs_item;
-	MAKE_ACTION_ITEM (rs_menu, rs_item, X_("Rulers"), X_("show-all-ranges"));
-	MAKE_ACTION_ITEM (rs_menu, rs_item, X_("Rulers"), X_("show-punch-range"));
-	MAKE_ACTION_ITEM (rs_menu, rs_item, X_("Rulers"), X_("show-loop-range"));
-	MAKE_ACTION_ITEM (rs_menu, rs_item, X_("Rulers"), X_("show-session-range"));
-	MAKE_ACTION_ITEM (rs_menu, rs_item, X_("Rulers"), X_("show-other-ranges"));
-
-	ruler_items.push_back (MenuElem (_("Show Ranges...")));
-	Gtk::MenuItem& range_show_menu = ruler_items.back();
-	range_show_menu.set_submenu (*rs_menu);
-
-#undef MAKE_ACTION_ITEM
 
 	if (!ruler_items.empty()) {
 		editor_ruler_menu->popup (1, gtk_get_current_event_time());

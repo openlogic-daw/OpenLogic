@@ -106,6 +106,9 @@ NoteGrid::on_button_press_event (GdkEventButton* ev)
 	_db = _dl = 0;
 	_dn       = 0;
 	_moved = _copy = false;
+	/* the second press of a double click comes while the first one still
+	 * holds the note */
+	_grab = Nothing;
 	_held.reset ();
 
 	if (x < ins_w) {
@@ -134,6 +137,36 @@ NoteGrid::on_button_press_event (GdkEventButton* ev)
 		}
 		return true;
 	}
+	if (_lane && y > bottom ()) {
+		if (ev->button != 1 || x < grid_x ()) {
+			return true;
+		}
+		if (Note n = velocity_at (x, y)) {
+			if (!_selected.count (n)) {
+				_selected.clear ();
+				_selected.insert (n);
+				Changed ();
+			}
+			_velocities.clear ();
+			for (auto const& s : selected ()) {
+				_velocities.push_back ({ s, s->velocity () });
+			}
+			_grab = VelocityLane;
+		} else {
+			_selected.clear ();
+			Changed ();
+		}
+		queue_draw ();
+		return true;
+	}
+	double ha, hb;
+	if (_handles && ev->button == 1 && y > grid_y () && handles_at (ha, hb)) {
+		const double xa = grid_x () + ha * _z - _sx, xb = grid_x () + hb * _z - _sx;
+		if ((x > xa - 9 && x < xa + 1) || (x > xb - 1 && x < xb + 9)) {
+			_grab = x < xa + 1 ? HandleLeft : HandleRight;
+			return true;
+		}
+	}
 	if (ev->button == 1 && y > h - 11 && x > grid_x () && (high () - low ()) * _z > view_w ()) {
 		_grab = HBar;
 		return true;
@@ -145,7 +178,7 @@ NoteGrid::on_button_press_event (GdkEventButton* ev)
 	if (y < grid_y ()) {
 		if (ev->button == 1 && x > grid_x () && session ()) {
 			_grab = Locate;
-			session ()->request_locate (timepos_t (Beats::from_double (region_position () + std::max (low (), snap (beat_at (x))))).samples ());
+			move_playhead (false);
 		}
 		return true;
 	}
@@ -178,6 +211,30 @@ NoteGrid::on_button_press_event (GdkEventButton* ev)
 			queue_draw ();
 		}
 		Gtk::Menu* m = fresh (_menu);
+		if (!n) {
+			/* where there is no note */
+			const double b = floor (beat_at (x) / step ()) * step ();
+			const int    p = pitch_at (y);
+			item (*m, _("Create Note"), [this, b, p] () {
+				_grab      = Draw;
+				_new_at    = std::max (0., b);
+				_new_pitch = p;
+				commit ();
+				_grab = Nothing;
+			}, b >= 0 && _track.lock () != 0);
+			separator (*m);
+			item (*m, _("Paste"), [this] () { paste (); }, can_paste () && model ());
+			separator (*m);
+			item (*m, _("Select All"), [this] () { select_all (); });
+			item (*m, _("Select Overlapped Notes"), [this] () { select_overlapped (); });
+			item (*m, _("Deselect All"), [this] () { deselect (); }, any_selected ());
+			separator (*m);
+			color_items (*m);
+			separator (*m);
+			check_item (*m, _("Scroll in Play"), _scroll, [this] () { _scroll = !_scroll; });
+			m->popup (3, ev->time);
+			return true;
+		}
 		item (*m, _("Select All"), [this] () { select_all (); });
 		separator (*m);
 		item (*m, _("Cut"), [this] () { cut_selected (); }, any_selected ());
@@ -203,9 +260,51 @@ NoteGrid::on_button_press_event (GdkEventButton* ev)
 		erase_at (x, y);
 		return true;
 	}
+	if (tool == Zoom) {
+		if (ev->type == GDK_2BUTTON_PRESS) {
+			fit ();
+		} else {
+			_grab = ZoomBox;
+		}
+		return true;
+	}
+	if (n && (tool == Scissors || tool == Glue || tool == QuantizeTool)) {
+		if (ev->type != GDK_BUTTON_PRESS) {
+			return true;
+		}
+		if (!_selected.count (n)) {
+			if (tool != Glue) {
+				_selected.clear ();
+			}
+			_selected.insert (n);
+		}
+		if (tool == Scissors) {
+			const double c = snap (beat_at (x));
+			split_notes ([c] (double, double) { return std::vector<double> (1, c); });
+		} else if (tool == Glue) {
+			/* with the next one of its key, if it is alone */
+			if (_selected.size () == 1) {
+				Note next;
+				for (auto const& o : notes ()) {
+					if (o->note () == n->note () && at (o) > at (n) && (!next || at (o) < at (next))) {
+						next = o;
+					}
+				}
+				if (next) {
+					_selected.insert (next);
+				}
+			}
+			join_notes ();
+		} else {
+			quantize ();
+		}
+		return true;
+	}
 	if (tool == Brush) {
 		_grab = Paint;
 		_painted.clear ();
+		_last_x = x;
+		_last_y = y;
 		paint_at (x, y);
 		return true;
 	}
@@ -229,7 +328,7 @@ NoteGrid::on_button_press_event (GdkEventButton* ev)
 		_held         = n;
 		_new_len      = length_of (n);
 		_new_velocity = n->velocity ();
-		_grab         = tool == Velocity ? VelocityTool : edge ? Resize : Move;
+		_grab         = tool == Velocity ? VelocityTool : edge || tool == Finger ? Resize : Move;
 		if (_grab == VelocityTool) {
 			_velocities.clear ();
 			for (auto const& s : selected ()) {
@@ -282,11 +381,21 @@ NoteGrid::on_motion_notify_event (GdkEventMotion* ev)
 		queue_draw ();
 		return false;
 	}
-	if (_moved || hypot (x - _gx, y - _gy) >= 3) {
+	if (_moved || _grab == Keys || _grab == Locate || hypot (x - _gx, y - _gy) >= 3) {
 		_copy = _grab == Move && (ev->state & GDK_MOD1_MASK);
 		drag ();
 	}
 	return true;
+}
+
+/** the line goes with the pointer, not from line to line of the grid */
+void
+NoteGrid::move_playhead (bool done)
+{
+	if (session ()) {
+		_editor.logic_drag_playhead (timepos_t (Beats::from_double (std::max (0., region_position () + std::max (low (), beat_at (_x))))).samples (), done);
+		frame ();
+	}
 }
 
 /** what is grabbed goes to the pointer */
@@ -294,6 +403,9 @@ void
 NoteGrid::drag ()
 {
 	const double x = _x, y = _y;
+	if ((_grab == Move || _grab == Resize) && !_held) {
+		return;
+	}
 	switch (_grab) {
 		case Nothing:
 			return;
@@ -306,7 +418,7 @@ NoteGrid::drag ()
 				top    = std::max<int> (top, n->note ());
 				bottom = std::min<int> (bottom, n->note ());
 			}
-			_db         = std::max (snap ((x - _gx) / _z), -low);
+			_db         = std::max (snapped_move (at (_held), (x - _gx) / _z), -low);
 			const int d = (int) limit (-rint ((y - _gy) / key_h), -bottom, 127 - top);
 			if (d != _dn) {
 				_dn = d;
@@ -316,11 +428,24 @@ NoteGrid::drag ()
 		}
 		case Resize:
 			_moved = true;
-			_dl    = snap ((x - _gx) / _z);
+			_dl    = std::max (snapped_move (at (_held) + length_of (_held), (x - _gx) / _z), .0625 - length_of (_held));
 			break;
 		case Draw:
 			_moved   = true;
 			_new_len = std::max (grid () > 0 ? std::min (1., grid ()) : .0625, snap (_dl + (x - _gx) / _z));
+			break;
+		case HandleLeft:
+		case HandleRight: {
+			double a, b;
+			if (handles_at (a, b)) {
+				_moved = true;
+				_db    = snapped_move (_grab == HandleLeft ? a : b, (x - _gx) / _z);
+				_db    = _grab == HandleLeft ? limit (_db, -a, b - a - .0625) : std::max (_db, a - b + .0625);
+			}
+			break;
+		}
+		case ZoomBox:
+			_moved = true;
 			break;
 		case Rubber: {
 			_moved    = true;
@@ -340,6 +465,10 @@ NoteGrid::drag ()
 			_moved = true;
 			slider_to (x);
 			break;
+		case VelocityLane:
+			_moved = true;
+			_dn    = (int) rint ((_gy - y) * 127 / (lane_h - 14));
+			break;
 		case VelocityTool:
 			_moved = true;
 			_dn    = (int) rint (_gy - y);
@@ -355,17 +484,26 @@ NoteGrid::drag ()
 		case Keys:
 			if (pitch_at (y) != _sounding) {
 				audition (pitch_at (y), 100);
+				draw_part (ins_w, 46);
 			}
-			break;
+			return;
 		case Erase:
 			erase_at (x, y);
 			break;
-		case Paint:
-			paint_at (x, y);
+		case Paint: {
+			/* a quick pointer jumps over some cells */
+			const double from = _last_x, up = _last_y;
+			const int    n    = std::max (1, (int) ceil (std::max (fabs (x - from), fabs (y - up)) / 4));
+			for (int i = 1; i <= n; ++i) {
+				paint_at (from + (x - from) * i / n, up + (y - up) * i / n);
+			}
+			_last_x = x;
+			_last_y = y;
+		}
 			break;
 		case Locate:
-			session ()->request_locate (timepos_t (Beats::from_double (region_position () + std::max (low (), snap (beat_at (x))))).samples ());
-			break;
+			move_playhead (false);
+			return;
 	}
 	queue_draw ();
 }
@@ -415,6 +553,25 @@ NoteGrid::commit ()
 	}
 	const std::vector<Note> s = selected ();
 
+	if (_grab == ZoomBox) {
+		if (_moved && fabs (_x - _gx) > 8 && fabs (_y - _gy) > 8) {
+			const double a = beat_at (std::min (_x, _gx)), b = beat_at (std::max (_x, _gx));
+			const int    hi = pitch_at (std::min (_y, _gy)), lo = pitch_at (std::max (_y, _gy));
+			_z    = limit (view_w () / std::max (.1, b - a), 24, 260);
+			key_h = rint (limit (view_h () / (hi - lo + 1), 8, 32));
+			_sx   = a * _z;
+			_sy   = (127 - hi) * key_h;
+			clamp ();
+		}
+		return;
+	}
+	if ((_grab == HandleLeft || _grab == HandleRight) && _moved && _db) {
+		double a, b;
+		if (handles_at (a, b)) {
+			stretch_notes (a, b, a + (_grab == HandleLeft ? _db : 0), b + (_grab == HandleRight ? _db : 0));
+		}
+		return;
+	}
 	if (_grab == Strength || _grab == Swing) {
 		if (_q) {
 			run_quantize ();
@@ -471,7 +628,7 @@ NoteGrid::commit ()
 		}
 		_new_len = std::max (.0625, length_of (_held) + _dl);
 		m->apply_diff_command_as_commit (*session (), c);
-	} else if ((_grab == VelocitySlider || _grab == VelocityTool) && _dn && !_velocities.empty ()) {
+	} else if ((_grab == VelocitySlider || _grab == VelocityTool || _grab == VelocityLane) && _dn && !_velocities.empty ()) {
 		for (auto& p : _velocities) {
 			p.second += _dn;
 		}
@@ -596,6 +753,9 @@ NoteGrid::paste ()
 bool
 NoteGrid::on_button_release_event (GdkEventButton*)
 {
+	if (_grab == Locate) {
+		move_playhead (true);
+	}
 	commit ();
 	stop_audition ();
 	_grab  = Nothing;
@@ -663,6 +823,20 @@ NoteGrid::key (GdkEventKey* ev)
 				break;
 		}
 	}
+	const bool ctrl = ev->state & GDK_CONTROL_MASK, shift = ev->state & GDK_SHIFT_MASK;
+	switch (ev->keyval) {
+		case GDK_backslash:
+		case GDK_bar:
+			shift ? force_legato (false, false) : remove_overlaps (1);
+			return true;
+		case GDK_bracketleft:
+		case GDK_bracketright:
+			if (ctrl) {
+				trim_to_playhead (ev->keyval == GDK_bracketleft);
+				return true;
+			}
+			break;
+	}
 	if ((ev->keyval == GDK_q || ev->keyval == GDK_Q) && !(ev->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK))) {
 		quantize ();
 		return true;
@@ -704,12 +878,27 @@ PianoRoll::PianoRoll (Editor& e)
 	_tools->add ("puntero", _("Left-click Tool|Pointer, Pencil, or Eraser."), sigc::mem_fun (*this, &PianoRoll::tool_menu));
 	_tools->set_arrow (0, true);
 	_bar.add_space ();
+	_view = _bar.add (new Group (Group::Segments));
+	_view->add ("autoh", _("Auto Zoom\nThe notes of the region fill the editor."), [this] () {
+		_grid._auto_zoom = !_grid._auto_zoom;
+		_view->set_active (0, _grid._auto_zoom);
+		_grid._auto_zoom ? _grid.fit () : _grid.reset_zoom ();
+	}, c_on);
+	_view->add ("automatizacion", _("Automation/MIDI\nShows the velocity of the notes below them."), [this] () {
+		_grid._lane = !_grid._lane;
+		_view->set_active (1, _grid._lane);
+		_grid.changed_options ();
+	}, c_on);
 	_snap = _bar.add (new Group (Group::Segments));
 	_snap->add_text (_("Smart"), _("Snap Mode"), sigc::mem_fun (*this, &PianoRoll::snap_menu), true, 110);
+	_vzoom = _bar.add (new Slider (Slider::Zoom, _("Vertical Zoom"), "flechasv"));
+	_vzoom->set_value ((_grid.key_height () - 8) / 24);
+	_vzoom->Moved.connect ([this] (double v) { _grid.set_key_height (8 + rint (24 * v)); });
+	_vzoom->set_min_bar (820);
 	_zoom = _bar.add (new Slider (Slider::Zoom, _("Horizontal Zoom"), "flechash"));
 	_zoom->set_value ((_grid.zoom () - 24) / 236);
 	_zoom->Moved.connect ([this] (double v) { _grid.set_zoom (24 + 236 * v); });
-	_grid.Changed.connect (sigc::track_obj ([this] () { _zoom->set_value ((_grid.zoom () - 24) / 236); }, *this));
+	_grid.Changed.connect (sigc::track_obj ([this] () { _zoom->set_value ((_grid.zoom () - 24) / 236); _vzoom->set_value ((_grid.key_height () - 8) / 24); }, *this));
 	pack_start (_bar, false, false);
 	pack_start (_grid, true, true);
 	_bar.show ();
@@ -738,11 +927,79 @@ PianoRoll::edit_menu ()
 	item (*m, _("Cut"), [this] () { _grid.cut_selected (); }, _grid.any_selected ());
 	item (*m, _("Copy"), [this] () { _grid.copy_selected (); }, _grid.any_selected ());
 	item (*m, _("Paste"), [this] () { _grid.paste (); }, NoteGrid::can_paste ());
-	item (*m, _("Delete"), [this] () { _grid.remove_selected (); }, _grid.any_selected ());
+	const bool some = _grid.any_selected ();
+	item (*m, _("Delete"), [this] () { _grid.remove_selected (); }, some);
 	separator (*m);
-	item (*m, _("Select All"), [this] () { _grid.select_all (); });
-	item (*m, _("Invert Selection"), [this] () { _grid.invert_selection (); });
-	item (*m, _("Select Equal Subpositions"), [this] () { _grid.select_same_position (); }, _grid.any_selected ());
+	Gtk::Menu* s = submenu (*m, _("Select"));
+	item (*s, _("All"), [this] () { _grid.select_all (); });
+	item (*s, _("Invert Selection"), [this] () { _grid.invert_selection (); });
+	item (*s, _("Equal Subpositions"), [this] () { _grid.select_same_position (); }, some);
+	item (*s, _("Overlapped Notes"), [this] () { _grid.select_overlapped (); });
+	separator (*s);
+	item (*s, _("Same Note Name"), [this] () { _grid.select_like (MidiEditor::SameName); }, some);
+	item (*s, _("Same Pitch"), [this] () { _grid.select_like (MidiEditor::SamePitch); }, some);
+	item (*s, _("Same MIDI Channel"), [this] () { _grid.select_like (MidiEditor::SameChannel); }, some);
+	item (*s, _("Highest Notes"), [this] () { _grid.select_like (MidiEditor::Highest); });
+	item (*s, _("Lowest Notes"), [this] () { _grid.select_like (MidiEditor::Lowest); });
+	separator (*s);
+	item (*s, _("Next Event"), [this] () { _grid.select_beside (1); });
+	item (*s, _("Previous Event"), [this] () { _grid.select_beside (-1); });
+	separator (*s);
+	item (*s, _("Deselect All"), [this] () { _grid.deselect (); }, some);
+	Gtk::Menu* r = submenu (*m, _("Repeat"));
+	item (*r, _("Once"), [this] () { _grid.repeat_notes (1); }, some);
+	item (*r, _("Multiple…"), [this] () {
+		ask (_bar, _("Number of copies"), "4", [this] (std::string const& v) { _grid.repeat_notes ((int) limit (atoi (v.c_str ()), 1, 200)); });
+	}, some);
+	Gtk::Menu* l = submenu (*m, _("Length"));
+	item (*l, _("Double"), [this] () { _grid.scale_length (2); });
+	item (*l, _("Halve"), [this] () { _grid.scale_length (.5); });
+	Gtk::Menu* c = submenu (*l, _("Change"));
+	static struct { char const* name; double beats; } const lengths[] = { { "1/1 Note", 4 }, { "1/2 Note", 2 }, { "1/4 Note", 1 }, { "1/8 Note", .5 }, { "1/16 Note", .25 }, { "1/32 Note", .125 }, { "1/64 Note", .0625 } };
+	for (auto const& i : lengths) {
+		const double b = i.beats;
+		item (*c, _(i.name), [this, b] () { _grid.set_length (b); });
+	}
+	Gtk::Menu* p = submenu (*m, _("Split"));
+	item (*p, _("At Playhead"), [this] () { _grid.split_at_playhead (); });
+	for (int n = 2; n <= 8; n = n < 4 ? n + 1 : n * 2) {
+		item (*p, string_compose (_("Into %1 Notes"), n), [this, n] () { _grid.split_in (n); }, some);
+	}
+	item (*m, _("Join Notes"), [this] () { _grid.join_notes (); }, some);
+	Gtk::Menu* v = submenu (*m, _("Move"));
+	item (*v, _("To Playhead"), [this] () { _grid.move_to_playhead (); }, some);
+	item (*v, _("Nudge Left"), [this] () { _grid.nudge_notes (-_grid.nudge ()); });
+	item (*v, _("Nudge Right"), [this] () { _grid.nudge_notes (_grid.nudge ()); });
+	item (*v, _("Rotate Left"), [this] () { _grid.rotate_notes (-_grid.nudge ()); });
+	item (*v, _("Rotate Right"), [this] () { _grid.rotate_notes (_grid.nudge ()); });
+	Gtk::Menu* u = submenu (*v, _("Set Nudge Value To"));
+	check_item (*u, _("Tick"), _grid.nudge () < .01, [this] () { _grid.set_nudge (1 / 960.); });
+	for (auto const& i : lengths) {
+		const double b = i.beats;
+		check_item (*u, _(i.name), _grid.nudge () == b, [this, b] () { _grid.set_nudge (b); });
+	}
+	Gtk::Menu* t = submenu (*m, _("Trim"));
+	item (*t, _("Note Overlaps to Selected"), [this] () { _grid.remove_overlaps (0); }, some);
+	item (*t, _("Note Overlaps to Following Notes"), [this] () { _grid.remove_overlaps (1); });
+	item (*t, _("Note Overlaps to Repeated Notes"), [this] () { _grid.remove_overlaps (2); });
+	separator (*t);
+	item (*t, _("Note Start to Playhead"), [this] () { _grid.trim_to_playhead (true); });
+	item (*t, _("Note End to Playhead"), [this] () { _grid.trim_to_playhead (false); });
+	separator (*t);
+	item (*t, _("Note End to Selected (Force Legato)"), [this] () { _grid.force_legato (true, false); }, some);
+	item (*t, _("Note End to Following Notes (Force Legato)"), [this] () { _grid.force_legato (false, false); });
+	item (*t, _("Note End to Following Notes (Keep Overlap)"), [this] () { _grid.force_legato (false, true); });
+	Gtk::Menu* o = submenu (*m, _("Transpose"));
+	static struct { char const* name; int by; } const steps[] = { { N_("+1 Semitone"), 1 }, { N_("-1 Semitone"), -1 }, { N_("+12 Semitones"), 12 }, { N_("-12 Semitones"), -12 } };
+	for (auto const& i : steps) {
+		const int by = i.by;
+		item (*o, _(i.name), [this, by] () { _grid.transpose (by); }, some);
+	}
+	separator (*m);
+	Gtk::Menu* d = submenu (*m, _("Delete MIDI Events"));
+	item (*d, _("Duplicates"), [this] () { _grid.delete_events (0); });
+	item (*d, _("Outside Region Boundaries"), [this] () { _grid.delete_events (1); });
+	item (*d, _("Unselected Within Region"), [this] () { _grid.delete_events (2); }, some);
 	_menus->menu_below (*m);
 }
 
@@ -750,12 +1007,19 @@ void
 PianoRoll::functions_menu ()
 {
 	Gtk::Menu* m = fresh (_menu);
-	item (*m, _("Quantize"), [this] () { _grid.quantize (); });
+	check_item (*m, _("Time Handles"), _grid._handles, [this] () {
+		_grid._handles = !_grid._handles;
+		_grid.changed_options ();
+	});
+	separator (*m);
+	item (*m, _("Quantize Notes"), [this] () { _grid.quantize (); });
+	item (*m, _("Dequantize"), [this] () { _grid.undo_quantize (); });
 	check_item (*m, _("Scale Quantize"), _grid.scale_quantize (), [this] () { _grid.set_scale_quantize (!_grid.scale_quantize ()); });
 	separator (*m);
-	item (*m, _("Humanize"), [this] () { _grid.humanize (); });
-	item (*m, _("Transpose Up 1 Octave"), [this] () { _grid.transpose (12); }, _grid.any_selected ());
-	item (*m, _("Transpose Down 1 Octave"), [this] () { _grid.transpose (-12); }, _grid.any_selected ());
+	item (*m, _("Convert Sustain Pedal to Note Length"), [this] () { _grid.pedal_to_length (); });
+	item (*m, _("Set MIDI Channel to Voice Number"), [this] () { _grid.voices_to_channels (); });
+	separator (*m);
+	midi_transform_items (*submenu (*m, _("MIDI Transform")), _grid);
 	separator (*m);
 	item (*m, _("Convert to Pattern Region"), [this] () { ToPattern (); });
 	_menus->menu_below (*m, _menus->left_of (1));
@@ -776,6 +1040,18 @@ PianoRoll::view_menu ()
 			_grid.set_catch (true);
 		}
 	});
+	separator (*m);
+	auto option = [&] (char const* name, bool on, std::function<void ()> f) {
+		check_item (*m, name, on, [this, f] () {
+			f ();
+			_grid.changed_options ();
+		});
+	};
+	option (_("Local Inspector"), _grid._inspector, [this] () { _grid._inspector = !_grid._inspector; });
+	option (_("Drum Names"), _grid.drum_names (), [this] () { _grid._drums = !_grid.drum_names (); });
+	option (_("Note Labels"), _grid._labels, [this] () { _grid._labels = !_grid._labels; });
+	_grid.color_items (*submenu (*m, _("Set Note Color")));
+	option (_("Secondary Ruler"), _grid._time_ruler, [this] () { _grid._time_ruler = !_grid._time_ruler; });
 	_menus->menu_below (*m, _menus->left_of (2));
 }
 
@@ -785,15 +1061,31 @@ void
 PianoRoll::snap_menu ()
 {
 	Gtk::Menu* m = fresh (_menu);
-	for (int i = 0; i < 5; ++i) {
-		if (i == 1 || i == 4) {
-			separator (*m);
-		}
-		check_item (*m, _(snaps[i]), _grid.snap_to () == i, [this, i] () {
-			_grid.set_snap ((NoteGrid::Snap) i);
-			_snap->set_text (0, _(snaps[i]));
+	auto add = [&] (char const* name, NoteGrid::Snap s, double v = 0) {
+		check_item (*m, _(name), _grid.snap_to () == s && _grid.snap_value () == v, [this, name, s, v] () {
+			_grid.set_snap (s, v);
+			_snap->set_text (0, _(name));
 		});
+	};
+	for (int i = 0; i < 4; ++i) {
+		add (snaps[i], (NoteGrid::Snap) i);
 	}
+	add (N_("Ticks"), NoteGrid::SnapTicks);
+	add (N_("Frames"), NoteGrid::SnapFrames);
+	separator (*m);
+	static struct { char const* name; double beats; } const values[] = {
+		{ "1/1 Note", 4 }, { "1/2 Note", 2 }, { "1/4 Note", 1 }, { "1/8 Note", .5 }, { "1/16 Note", .25 }, { "1/32 Note", .125 }, { "1/64 Note", .0625 },
+		{ "1/4 Triplet", 2 / 3. }, { "1/8 Triplet", 1 / 3. }, { "1/16 Triplet", 1 / 6. }, { "1/32 Triplet", 1 / 12. }
+	};
+	for (auto const& v : values) {
+		add (v.name, NoteGrid::SnapValue, v.beats);
+	}
+	separator (*m);
+	add (N_("Same as Time Quantize"), NoteGrid::SnapQuantize);
+	add (snaps[4], NoteGrid::SnapNone);
+	separator (*m);
+	check_item (*m, _("Snap to Absolute Value"), _grid.absolute (), [this] () { _grid.set_absolute (true); });
+	check_item (*m, _("Snap to Relative Value"), !_grid.absolute (), [this] () { _grid.set_absolute (false); });
 	_snap->menu_below (*m);
 }
 
@@ -803,10 +1095,11 @@ PianoRoll::tool_menu ()
 	struct {
 		char const *icon, *name;
 	} static const tools[] = {
-		{ "puntero", N_("Pointer Tool") }, { "lapiz", N_("Pencil Tool") }, { "borrador", N_("Eraser Tool") }, { "mas", N_("Brush Tool") }, { "ganancia", N_("Velocity Tool") }
+		{ "puntero", N_("Pointer Tool") }, { "lapiz", N_("Pencil Tool") }, { "borrador", N_("Eraser Tool") }, { "mas", N_("Brush Tool") }, { "ganancia", N_("Velocity Tool") },
+		{ "deslizar", N_("Finger Tool") }, { "tijeras", N_("Scissors Tool") }, { "unir", N_("Glue Tool") }, { "rejilla", N_("Quantize Tool") }, { "lupa", N_("Zoom Tool") }
 	};
 	Gtk::Menu* m = fresh (_menu);
-	for (int i = 0; i < 5; ++i) {
+	for (int i = 0; i < 10; ++i) {
 		char const* ic = tools[i].icon;
 		tool_item (*m, ic, _(tools[i].name), _grid.tool () == i, [this, i, ic] () {
 			_grid.set_tool ((NoteGrid::Tool) i);
@@ -814,6 +1107,15 @@ PianoRoll::tool_menu ()
 		});
 	}
 	_tools->menu_below (*m);
+}
+
+void
+NoteGrid::color_items (Gtk::Menu& m)
+{
+	static char const* const names[] = { N_("Region Colors"), N_("Velocity Colors"), N_("MIDI Channel Colors") };
+	for (int i = 0; i < 3; ++i) {
+		check_item (m, _(names[i]), _colors == i, [this, i] () { set_colors ((NoteColor) i); });
+	}
 }
 
 } // namespace Logic

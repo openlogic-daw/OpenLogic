@@ -176,6 +176,30 @@ static void command_line_parse_error (int *argc, char** argv[]) {}
 #if defined NOMAIN
 int nomain (int argc, char *argv[])
 #else
+/** finds the main window of an OpenLogic that is open already */
+static BOOL CALLBACK
+another_openlogic (HWND w, LPARAM found)
+{
+	DWORD pid = 0;
+	GetWindowThreadProcessId (w, &pid);
+	RECT r;
+	if (pid == GetCurrentProcessId () || !IsWindowVisible (w) || !GetWindowRect (w, &r) || r.right - r.left < 300) {
+		return TRUE;
+	}
+	char  mine[MAX_PATH] = "", its[MAX_PATH] = "";
+	DWORD size = MAX_PATH;
+	GetModuleFileNameA (0, mine, MAX_PATH);
+	if (HANDLE p = OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+		QueryFullProcessImageNameA (p, 0, its, &size);
+		CloseHandle (p);
+	}
+	if (_stricmp (mine, its)) {
+		return TRUE;
+	}
+	*(HWND*) found = w;
+	return FALSE;
+}
+
 int main (int argc, char *argv[])
 #endif
 {
@@ -317,13 +341,25 @@ int main (int argc, char *argv[])
 		     << endl;
 	}
 
-	CreateMutexA (0, 1, string_compose ("%1%2", PROGRAM_NAME, PROGRAM_VERSION).c_str ());
-	if (GetLastError() == ERROR_ALREADY_EXISTS) {
-		Gtk::Main main (argc, argv);
-		Gtk::MessageDialog msg (string_compose (_("%1 is already running."), PROGRAM_NAME),
-				false, Gtk::MESSAGE_ERROR , Gtk::BUTTONS_OK, true);
-		msg.run ();
-		exit (EXIT_FAILURE);
+	/* OpenLogic: only one at a time. The one that is open comes to the front;
+	 * if it is closing it is waited for */
+	for (int tries = 0;; ++tries) {
+		HANDLE mine = CreateMutexA (0, 1, string_compose ("%1%2", PROGRAM_NAME, PROGRAM_VERSION).c_str ());
+		if (GetLastError () != ERROR_ALREADY_EXISTS) {
+			break;
+		}
+		CloseHandle (mine);
+		HWND other = 0;
+		EnumWindows (&another_openlogic, (LPARAM) &other);
+		if (other) {
+			SetForegroundWindow (other);
+			exit (EXIT_SUCCESS);
+		}
+		if (tries == 100) {
+			MessageBoxW (0, L"OpenLogic is still closing. Try again in a moment.", L"OpenLogic", MB_OK | MB_SETFOREGROUND);
+			exit (EXIT_FAILURE);
+		}
+		Sleep (100);
 	}
 
 #ifdef HAVE_DRMINGW

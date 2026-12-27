@@ -51,6 +51,7 @@ void editor_unfocus ();
 class MidiEditor : public Area
 {
 public:
+	Skin skin () const { return NoSkin; }
 	typedef std::shared_ptr<Evoral::Note<Temporal::Beats> > Note;
 
 	MidiEditor (Editor&);
@@ -70,6 +71,30 @@ public:
 	void set_velocity (std::vector<std::pair<Note, int> > const&);
 	bool any_selected () const { return !_selected.empty (); }
 
+	/* logic_note_tools.cc: on the selected notes, or on all if there are none */
+	void scale_length (double);
+	void set_length (double beats);
+	void trim_to_playhead (bool start);
+	void force_legato (bool to_selected, bool overlap);
+	void remove_overlaps (int what);
+	void split_at_playhead ();
+	void split_in (int parts);
+	void join_notes ();
+	void repeat_notes (int times);
+	void move_to_playhead ();
+	void nudge_notes (double beats);
+	void rotate_notes (double beats);
+	void stretch_notes (double from, double to, double new_from, double new_to);
+	void delete_events (int what);
+	void pedal_to_length ();
+	void select_overlapped ();
+	enum Like { SameName, SamePitch, SameChannel, Highest, Lowest };
+	void select_like (Like);
+	/** the note that comes after the last selected one, or before the first */
+	void select_beside (int by);
+	void voices_to_channels ();
+	void deselect () { select ([] (Note const&) { return false; }); }
+
 	sigc::signal<void> Changed;
 
 	virtual bool key (GdkEventKey*);
@@ -80,6 +105,9 @@ protected:
 	/** notes that sound in the region */
 	std::vector<Note> notes () const;
 	std::vector<Note> selected () const;
+public:
+	void transform (int what);
+protected:
 	/** beats since the start of the region */
 	double at (Note const&) const;
 	double length_of (Note const&) const;
@@ -98,6 +126,12 @@ protected:
 	void take_keys ();
 	void prune ();
 	void select (std::function<bool (Note const&)> const&);
+	struct Copy {
+		Note   like;
+		double at, length;
+	};
+	void edit_notes (std::string const& name, bool only_selected, std::function<bool (Note const&, double& at, double& length, int& pitch)>, std::vector<Copy> const& more = std::vector<Copy> ());
+	void split_notes (std::function<std::vector<double> (double at, double length)>);
 	/** before the notes are compared */
 	virtual void sync () {}
 	/** once per frame: what moves with the playhead */
@@ -114,7 +148,11 @@ protected:
 	std::unique_ptr<Gtk::Menu>         _menu;
 
 private:
+
+protected:
 	void frame ();
+
+private:
 
 	double           _line; ///< the last playhead_x ()
 	sigc::connection _frame_timer;
@@ -124,7 +162,7 @@ private:
 class NoteGrid : public MidiEditor
 {
 public:
-	enum Tool { Pointer, Pencil, Eraser, Brush, Velocity };
+	enum Tool { Pointer, Pencil, Eraser, Brush, Velocity, Finger, Scissors, Glue, QuantizeTool, Zoom };
 
 	NoteGrid (Editor&);
 
@@ -137,8 +175,28 @@ public:
 	Tool tool () const { return _tool; }
 	void set_catch (bool yn) { _catch = yn; }
 	void quantize ();
-	enum Snap { SnapSmart, SnapBar, SnapBeat, SnapDivision, SnapNone };
-	void set_snap (Snap s) { _snap = s; }
+	enum Snap { SnapSmart, SnapBar, SnapBeat, SnapDivision, SnapNone, SnapTicks, SnapFrames, SnapQuantize, SnapValue };
+	void set_snap (Snap s, double value = 0) { _snap = s; _snap_value = value; }
+	double snap_value () const { return _snap_value; }
+	void set_absolute (bool yn) { _absolute = yn; }
+	bool absolute () const { return _absolute; }
+
+	enum NoteColor { RegionColors, VelocityColors, ChannelColors };
+	void set_colors (NoteColor c) { _colors = c; queue_draw (); }
+	NoteColor note_colors () const { return _colors; }
+	void color_items (Gtk::Menu&);
+	/** options of the menu View and buttons */
+	bool _labels = false, _time_ruler = false, _inspector = true, _handles = false, _lane = false, _auto_zoom = false;
+	int  _drums = -1; ///< names of drums on the keys; -1: if the track is of drums
+	bool drum_names () const;
+	void changed_options () { _center = false; queue_draw (); }
+	void fit ();
+	double nudge () const { return _nudge; }
+	void set_nudge (double b) { _nudge = b; }
+	double key_height () const { return key_h; }
+	void   set_key_height (double);
+	void   reset_zoom () { key_h = 16; _z = 96; _center = true; Changed (); queue_draw (); }
+	void   undo_quantize ();
 	Snap snap_to () const { return _snap; }
 	void set_scroll (bool yn) { _scroll = yn; }
 	bool scroll_in_play () const { return _scroll; }
@@ -166,14 +224,16 @@ protected:
 	double playhead_x () const;
 
 private:
-	enum Grab { Nothing, Move, Resize, Draw, Rubber, Strength, Swing, VelocitySlider, VelocityTool, HBar, VBar, Keys, Erase, Paint, Locate };
+	enum Grab { Nothing, Move, Resize, Draw, Rubber, Strength, Swing, VelocitySlider, VelocityTool, HBar, VBar, Keys, Erase, Paint, Locate, HandleLeft, HandleRight, VelocityLane, ZoomBox };
+	double _last_x = 0, _last_y = 0; ///< of the brush
 
-	static constexpr double key_h = 16, ins_w = 230;
+	static constexpr double lane_h = 96;
+	double key_h = 16, ins_w = 230;
 	/* rows of the note inspector */
 	static constexpr double y_quant = 90, y_strength = 123, y_swing = 162, y_velocity = 213;
 
 	void   run_quantize ();
-	double grid_x () const { return 276; }
+	double grid_x () const { return ins_w + 46; }
 	double grid_y () const { return 40; }
 	double view_w () const;
 	double view_h () const;
@@ -198,15 +258,28 @@ private:
 	Note   note_at (double x, double y, bool* edge = 0) const;
 	void   slider_to (double x);
 	void   drag ();
+	void   move_playhead (bool done);
 	void   commit ();
 	void   quantize_menu ();
 	void   erase_at (double x, double y);
 	void   paint_at (double x, double y);
 	void   snap_to_scale ();
+	void   paint_velocities (cairo_t*, double w, double h);
+	double velocity_y (int) const;
+	Note   velocity_at (double x, double y) const;
+	bool   handles_at (double& a, double& b) const;
+	void   paint_handles (cairo_t*, double h);
+	double snap_beats () const;
+	double bottom () const { return design_height () - (_lane ? lane_h : 0); }
+	Color  note_color (Note const&, int velocity, bool selected, bool edge, double alpha = 1) const;
+	double snapped_move (double from, double by) const;
 
 	double _z, _sx, _sy;
 	Tool   _tool;
 	bool   _catch, _in_scale, _center, _scroll;
+	bool   _absolute = false;
+	double _snap_value = 0, _nudge = .25;
+	NoteColor _colors = VelocityColors;
 	Snap   _snap;
 	Elastic _ex, _ey;
 	Stopwatch _clock;
@@ -240,6 +313,9 @@ private:
 	static double              _clipboard_at;
 };
 
+/** Humanize, Reversed, Crescendo... of the menu MIDI Transform */
+void midi_transform_items (Gtk::Menu&, MidiEditor&);
+
 class PianoRoll : public Gtk::VBox
 {
 public:
@@ -261,29 +337,56 @@ private:
 	Editor&                    _editor;
 	Bar                        _bar;
 	NoteGrid                   _grid;
-	Group *                    _menus, *_catch, *_tools, *_snap;
+	Group *                    _menus, *_catch, *_tools, *_snap, *_view;
+	Slider*                    _vzoom;
 	Slider*                    _zoom;
 	std::unique_ptr<Gtk::Menu> _menu;
 };
 
-/** Rows of sixteen steps, stored as the notes of the region */
+/** Rows of steps, stored as the notes of the region. What a note can not say
+ * (repeats, chance, the length of each row...) is kept beside, see _hash */
 class StepGrid : public MidiEditor
 {
 public:
 	StepGrid (Editor&);
 
+	/** what can be set for each step */
+	enum Lane { Vel, Gate, Tie, Pitch, Octave, Loop, Repeat, Chance, Offset, Rate, Skip, n_lanes };
+	struct LaneInfo {
+		char const* name;
+		int         lo, hi, usual;
+		double      per_pixel;
+	};
+	static LaneInfo const lanes[];
+	static char const*    rate_name (int);
+	static const int      n_rates = 27;
+
 	void set_region (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
-	void set_mode (int m) { _mode = m; queue_draw (); } ///< 0: on/off, 1: velocity, 2: tie
+	void set_mode (int m); ///< 0: on/off, or 1 + Lane
+	int  mode () const { return _mode; }
 	void set_steps (int);
 	int  steps () const { return _steps; }
+	void set_rate (int);
+	int  rate () const { return _rate; }
 	void add_row (int pitch);
 	void add_row_menu ();
+	void rate_menu (Gtk::Menu&, int now, bool pattern_too, std::function<void (int)>);
+	void scale_menu (Gtk::Menu&);
+	std::string scale_text () const;
+
+	void edit_menu (Gtk::Menu&);
+	void functions_menu (Gtk::Menu&);
+	void view_menu (Gtk::Menu&);
+	bool can_use (Lane) const;
 
 	/** patterns repeat their steps along the region */
 	static bool is_pattern (std::shared_ptr<ARDOUR::MidiRegion>);
 	static void set_pattern (std::shared_ptr<ARDOUR::MidiRegion>, bool);
 
 	bool key (GdkEventKey*);
+
+	/** the mode, the length or the rate are others */
+	sigc::signal<void> Setup;
 
 protected:
 	void paint (cairo_t*, double, double);
@@ -301,29 +404,80 @@ private:
 		std::string      name;
 		char const*      icon;
 		Color            color;
-		std::vector<int> steps; ///< velocities
-		std::vector<int> ties;  ///< the note goes on in the next step
+		bool             mute = false, solo = false, open = false;
+		int              rate = -1, start = 0, length = 0; ///< -1 and 0: those of the pattern
+		std::vector<int> v[n_lanes];                       ///< Vel 0 is a step that is off
+		std::vector<int> shown { Vel, Repeat, Pitch, Octave };
+		int              now = -1; ///< the step that sounds
 	};
+	struct Place {
+		int row = -1, lane = -1 /* the main one */, step = -1;
+		bool operator== (Place const& o) const { return row == o.row && lane == o.lane && step == o.step; }
+	};
+	struct Sound {
+		double at, length;
+		int    pitch, velocity;
+	};
+	typedef std::pair<int, int> Cell; ///< row and step
 
 	void   load ();
+	void   from_notes ();
+	size_t notes_hash () const;
+	std::string as_text () const;
+	bool   from_text (std::string const&);
 	void   save ();
-	void   store (std::vector<Row>);
-	std::vector<Row> some (std::set<int> const& which) const;
-	bool   cell_at (double x, double y, int& row, int& step) const;
+	void   store ();
+	std::vector<Sound> sounds (Row const&, double end) const;
+	double beats (int rate) const;
+	double step_beats (Row const&, int step) const;
+	int    row_length (Row const&) const;
+	int    step_now (Row const&, double at) const;
+	void   clear_lanes (Row&) const;
+	bool   heard (Row const&) const;
+
+	bool   place_at (double x, double y, Place&) const;
+	double row_y (int) const;
+	double row_height (Row const&) const;
+	double all_height () const;
 	double cell_x (int) const;
 	double cell_w () const;
+	void   paint_head (cairo_t*, int row, double y);
+	void   paint_step (cairo_t*, Row const&, int row, int lane, int step, double y, double h);
+	std::string value_text (Row const&, int lane, int step) const;
+	int    part_at (double x) const;
+	void   row_menu (int);
+	void   lane_menu (int row, int lane);
+	void   values_menu (Gtk::Menu&, std::function<void (int)>);
+	void   randomize (Row&, int lane);
+	void   reset (Row&, int lane);
+	void   copy_steps ();
+	void   paste_steps ();
+	void   clear_picked ();
+	void   repeat_step ();
+	void   duplicate_row ();
+	void   sort_rows (int by);
+	void   change_row (std::function<void (Row&)>);
+	void   change_all (std::function<void (Row&)>);
+	void   save_template ();
+	static std::string template_file ();
 
 	std::vector<Row> _rows;
-	int              _mode, _steps;
-	int              _now = -1; ///< the step that sounds
-	double           _sy;
-	int              _grab_row, _grab_step, _hover_row, _hover_part;
+	int              _mode, _steps, _rate;
+	int              _root = -1, _scale = 0;
+	double           _sy, _row_h;
+	int              _focus; ///< the row of the last click
+	size_t           _hash;  ///< of the notes that the rows have made
+	bool             _row_colors = true, _by_region = false, _falling = false;
+	int              _sorted = -1;
+	Place            _hover, _grab;
+	int              _part; ///< of the head, below the pointer
 	bool             _grab_on;
+	int              _grab_last = 0;
 	double           _grab_y;
-	int              _grab_v;
-	std::set<std::pair<int, int> >                 _picked; ///< steps that change together
-	std::vector<std::pair<std::pair<int, int>, int> > _grab_all;
-	std::vector<Row>                               _clipboard;
+	std::set<Cell>   _picked; ///< steps that change together
+	std::vector<std::pair<Cell, int> > _grab_all;
+	std::vector<Row> _clipboard;
+	std::vector<std::pair<Cell, std::vector<int> > > _step_clipboard;
 };
 
 class StepSequencer : public Gtk::VBox
@@ -335,10 +489,12 @@ public:
 
 private:
 	class Info;
+	void setup ();
+
 	Bar                            _bar;
 	StepGrid                       _grid;
 	Info*                          _info;
-	Group *                        _modes, *_length, *_add;
+	Group *                        _menus, *_modes, *_scale, *_length, *_add;
 	std::unique_ptr<Gtk::Menu>     _menu;
 };
 
@@ -383,6 +539,7 @@ private:
 class SmartTempo : public Area
 {
 public:
+	Skin skin () const { return NoSkin; }
 	SmartTempo (Editor&);
 	~SmartTempo ();
 	void set_region (std::shared_ptr<ARDOUR::Region>);
@@ -402,9 +559,18 @@ private:
 	struct Button {
 		std::string            text;
 		double                 x, w;
-		std::function<void ()> run;
+		std::function<void ()> run;  ///< empty: it is off
+		int                    half; ///< -1: all of the height
+
+		Button (std::string const& t, double x_, double w_, std::function<void ()> f, int h = -1) : text (t), x (x_), w (w_), run (f), half (h) {}
 	};
 	void analyse ();
+	void save ();
+	void change_tempo (double);
+	void edit_menu ();
+	void view_menu ();
+	void signature_menu ();
+	bool over (Button const&, double x, double y) const;
 
 	Editor&                       _editor;
 	std::weak_ptr<ARDOUR::Region> _region;
@@ -415,6 +581,10 @@ private:
 	std::vector<Button>           _buttons;
 	int                           _hover;
 	double                        _head; ///< x of the playhead
+	double                        _tempo_x = 0;
+	int                           _per_bar = 4, _note = 4;
+	bool                          _changed = false, _transients = true, _grid = true;
+	std::unique_ptr<Gtk::Menu>    _menu;
 	sigc::connection              _timer;
 };
 

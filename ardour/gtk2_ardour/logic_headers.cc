@@ -48,7 +48,9 @@
 #include "logic_bar.h"
 #include "logic_menus.h"
 #include "logic_editors.h"
+#include "logic_flex.h"
 #include "logic_stacks.h"
+#include "logic_strip.h"
 #include "logic_takes.h"
 #include "logic_region.h"
 #include "logic_tracks.h"
@@ -83,6 +85,7 @@ Header::Header (RouteTimeAxisView& v)
 	, _restored (false)
 	, _lane (0)
 {
+	set_background (0x222222ff); // painted in memory: they move with the tracks
 	set_size_request (px (HeaderWidth), -1);
 	_timer       = Timers::super_rapid_connect (sigc::mem_fun (*this, &Header::update));
 	_meter_timer = Timers::smooth_connect (sigc::mem_fun (*this, &Header::update_meter));
@@ -122,6 +125,9 @@ curve_state (RouteTimeAxisView const& v)
 		return _("Read");
 	}
 	const AutoState s = c->control ()->automation_state ();
+	if (c->parameter ().type () == GainAutomation && v.route () && trim_mode (v.route ())) {
+		return _("Trim");
+	}
 	return s == Off && !curve_has_points (v) ? _("Read") : state_name (s);
 }
 
@@ -153,12 +159,14 @@ Header::layout (double w, double h) const
 	Layout     l;
 	const bool min  = h < 32;
 	const bool au   = _auto && !min;
-	const bool tall = h >= 110 && !au;
-	const bool two  = tall || au || h >= 54 || w < 430;
+	const bool fx   = _flex && !min && !au;
+	const bool menu = fx && h >= 66;
+	const bool tall = h >= 110 && !au && !fx;
+	const bool two  = tall || au || fx || h >= 54 || w < 430;
 	const double in = w - 1; /* border */
 	const Box  none = { 0, 0, 0, 0 };
 
-	l.volume = l.pan = l.track = l.mode = l.param = none;
+	l.volume = l.pan = l.track = l.mode = l.param = l.flex = l.flex_mode = none;
 	l.number         = { 0, 0, 24, h };
 	l.text_size      = min ? 11.5 : 13;
 
@@ -180,7 +188,7 @@ Header::layout (double w, double h) const
 		l.icon      = { 56, 0, 48, h - 1 };
 		l.icon_size = 31;
 		bx          = 111;
-		by          = au ? floor ((h - 1 - 24) / 2) + 2 : two ? floor (h * .5) + 2 : 12 + (h - 44) / 2;
+		by          = au || menu ? floor ((h - 1 - 24) / 2) + 2 : two ? floor (h * .5) + 2 : 12 + (h - 44) / 2;
 	}
 	l.mute  = { bx, by, 20, bh };
 	l.solo  = { bx + 20, by, 20, bh };
@@ -203,6 +211,15 @@ Header::layout (double w, double h) const
 			const double ay = floor (h - 1 - r + (r - 17) / 2);
 			l.mode   = { bx, ay, text_width (curve_state (_view), 12) + 18, 17 };
 			l.param  = { bx + l.mode.w + 9, ay, right - 70 - bx - l.mode.w - 9, 17 };
+		}
+		if (fx) {
+			const double r = (h - 1 - 24) / 2;
+			l.flex   = { bx + 92, by, 24, 20 };
+			l.volume = { bx + 123, by + .5, right - 24 - 7 - bx - 123, 19 };
+			if (menu) {
+				l.name      = { bx, floor ((r - 17) / 2), right - bx, 17 };
+				l.flex_mode = { bx, floor (h - 1 - r + (r - 17) / 2), std::min (190., right - bx), 17 };
+			}
 		}
 	} else {
 		l.volume = { right - 127, 12.5 + (h - 44) / 2, 127, 19 };
@@ -229,6 +246,8 @@ Header::part_at (double x, double y) const
 	if (l.track.has (x, y)) { return AutoTrack; }
 	if (l.mode.has (x, y)) { return AutoMode; }
 	if (l.param.has (x, y)) { return AutoParam; }
+	if (l.flex.has (x, y)) { return Flex; }
+	if (l.flex_mode.has (x, y)) { return FlexMode; }
 	if (l.volume.has (x, y)) { return Volume; }
 	if (l.pan.has (x, y)) { return Pan; }
 	if (l.name.has (x, y) && fabs (y - l.name.y - l.name.h / 2) < 12) { return Name; }
@@ -258,7 +277,7 @@ Header::update_meter ()
 	const double          s      = scale ();
 	const Gtk::Allocation a      = get_allocation ();
 	const double          before = _level;
-	_level = std::max (std::min (1., std::max (0., (db + 60) / 60)), _level - meter_fall / 60 * _clock.lap ());
+	_level = std::max (std::min (1., std::max (0., (db + 60) / 60)), _level - meter_fall () / 60 * _clock.lap ());
 	if (_level == before) {
 		return;
 	}
@@ -311,6 +330,7 @@ Header::update ()
 
 	std::shared_ptr<AutomationTimeAxisView> curve = _view.logic_curve ();
 	_auto = curve != 0;
+	_flex = flex_shown () && _view.is_audio_track ();
 	if (curve) {
 		curve->logic_poll ();
 	}
@@ -338,6 +358,10 @@ Header::update ()
 	mix (h, _has_takes);
 	mix (h, _view.logic_takes_shown ());
 	mix (h, _auto);
+	mix (h, _flex);
+	if (_flex) {
+		mix (h, flex_track (r).name ());
+	}
 	if (curve && curve->control ()) {
 		mix (h, curve->name ());
 		mix (h, curve_state (_view));
@@ -497,6 +521,22 @@ Header::paint (cairo_t* cr, double w, double h)
 		}
 	}
 
+	if (l.flex.w > 0) {
+		const FlexTrack f = flex_track (r);
+		fill_rounded (cr, l.flex.x, l.flex.y, l.flex.w, l.flex.h, 4.5, f.on ? 0x025ca1ff : sel ? 0x474747ff : 0x333333ff);
+		if (_hover == Flex) {
+			fill_rounded (cr, l.flex.x, l.flex.y, l.flex.w, l.flex.h, 4.5, 0xffffff1f);
+		}
+		icon (cr, "flex", l.flex.x + 5, l.flex.y + 3, 14, fg, f.on ? 0x025ca1ff : 0x333333ff);
+		if (l.flex_mode.w > 0) {
+			Box const&   b  = l.flex_mode;
+			const double yc = b.y + b.h / 2;
+			fill_rounded (cr, b.x, b.y, b.w, b.h, 4, _hover == FlexMode ? 0x4a4a4aff : sel ? 0x474747ff : 0x333333ff);
+			text (cr, f.name (), b.x + 7, yc, 12, f.on ? fg : 0x999999ff, Left, 300, b.w - 26);
+			icon (cr, "sube_baja", b.x + b.w - 14, yc - 5, 10, 0x999999ff, 0x333333ff);
+		}
+	}
+
 	if (l.pan.w > 0 && r->pan_azimuth_control ()) {
 		_pan.paint (cr, r, l.pan.x, l.pan.y, 20, _hover == Pan || _pan.grabbed ());
 	}
@@ -582,6 +622,23 @@ Header::on_button_press_event (GdkEventButton* ev)
 	}
 	case AutoTrack:
 		return true;
+	case Flex:
+		if (!twice && ev->button == 1) {
+			FlexTrack t = flex_track (r);
+			t.on        = !t.on;
+			set_flex_track (_view._editor, r, t);
+			queue_draw ();
+		}
+		return true;
+	case FlexMode:
+		if (!twice && ev->button == 1) {
+			static std::unique_ptr<Gtk::Menu> modes;
+			Gtk::Menu* m = fresh (modes);
+			flex_menu (*m, _view._editor, r);
+			const Box b = layout (design_width (), design_height ()).flex_mode;
+			popup_below (*m, *this, b.x, b.y + b.h);
+		}
+		return true;
 	case AutoMode:
 	case AutoParam: {
 		std::shared_ptr<AutomationTimeAxisView> c = _view.logic_curve ();
@@ -641,6 +698,17 @@ Header::on_button_press_event (GdkEventButton* ev)
 	default:
 		break;
 	}
+	if (!twice && ev->button == 1 && !(ev->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK)) && UIConfiguration::instance ().get_logic_track_selects_regions () && _view.track ()) {
+		/* once the track has been selected */
+		Editor*                                 e = &static_cast<Editor&> (_view.editor ());
+		std::weak_ptr<ARDOUR::Playlist> const pl = _view.track ()->playlist ();
+		Glib::signal_idle ().connect_once ([e, pl] () {
+			std::shared_ptr<ARDOUR::Playlist> p = pl.lock ();
+			if (p && e->session ()) {
+				e->logic_select ([p] (std::shared_ptr<ARDOUR::Region> x) { return x->playlist () == p; }, _("select region"));
+			}
+		});
+	}
 	return false;
 }
 
@@ -661,7 +729,9 @@ Header::on_button_release_event (GdkEventButton* ev)
 		case Mute: _view.mute_release (ev); return true;
 		case Solo: _view.solo_release (ev); return true;
 		case Rec: _view.rec_enable_release (ev); return true;
-		case Input: return true;
+		case Input:
+		case Flex:
+		case FlexMode: return true;
 		default: break;
 	}
 	return false;
@@ -693,6 +763,8 @@ Header::on_motion_notify_event (GdkEventMotion* ev)
 			case Solo: set_help (_("Solo\nSolos the track. The Mute buttons of all other tracks flash.")); break;
 			case Rec: set_help (_("Record Enable\nArms the track for recording.")); break;
 			case Input: set_help (_("Input Monitoring\nLets you hear incoming audio.")); break;
+			case Flex: set_help (_("Flex\nTurns on Flex for the track.")); break;
+			case FlexMode: set_help (_("Flex Mode\nChooses how the audio of the track is stretched, or Flex Pitch.")); break;
 			case Volume: set_help (_("Volume\nDrag to change the volume. Double-click to reset it to 0 dB.")); break;
 			case Pan: set_help (_("Pan\nDrag up or down to change the position in the stereo field.")); break;
 			default: set_help (_("Track Header\nClick to select the track, drag to move it, double-click the name to rename it.")); break;

@@ -24,6 +24,7 @@
 
 namespace ARDOUR {
 	class Session;
+	class Region;
 	class Route;
 }
 
@@ -33,6 +34,29 @@ namespace Logic {
 
 /** Short message near the bottom of the window, that goes away by itself */
 void notice (std::string const&);
+
+enum FileWindow { OpenFile, OpenFiles, SaveFile, ChooseFolder };
+/** the Finder, to choose files. Empty: cancelled. @p patterns as "*.wav;*.mp3" */
+std::vector<std::string> ask_files (FileWindow, std::string const& title, std::string const& patterns = "", std::string const& folder = "", std::string const& name = "");
+
+/** "Creating tracks…  1 of 5", while something long is done */
+class Progress
+{
+public:
+	Progress (std::string const& what);
+	~Progress ();
+	/** it is seen from the second one on, or when the first takes long */
+	void at (uint32_t n, uint32_t of);
+
+private:
+	std::string                  _what, _count;
+	double                       _part;
+	std::unique_ptr<Gtk::Window> _window;
+};
+
+void import_musicxml (Editor&);
+void import_final_cut (Editor&);
+void import_aaf (Editor&);
 
 /** Rounded corners and no caption */
 void plain_window (Gtk::Window&);
@@ -72,6 +96,7 @@ protected:
 	/** menu over a field, with the current one on top of it. @p heads are titles before some of them */
 	void   popup_over (std::vector<std::string> const&, int now, double x, double yc, double w, std::vector<std::pair<int, std::string>> const& heads, std::function<void (int)>);
 	void   resize_sheet (double w, double h);
+	void   rename_sheet (std::string const& s) { _title = s; redraw (); }
 	bool   on_key_press_event (GdkEventKey*);
 	Area&  area () { return _area; }
 	double sheet_width () const { return _w; }
@@ -85,6 +110,7 @@ private:
 	class Face : public Area
 	{
 	public:
+	Skin skin () const { return NoSkin; }
 		Face (Sheet&, double w, double h);
 		/** what it looks like, at its size on the screen */
 		cairo_surface_t* picture (int w, int h);
@@ -168,10 +194,33 @@ char const* key_name (int); /* "Cmaj" to "Bmin", 0 when there are no more */
 /** Question of the system. @return the number of the button; the first is the usual one */
 int ask_buttons (std::string const& title, std::string const& text, std::vector<std::string> const& buttons, int cancel);
 
-enum ProjectPage { GeneralPage, AudioPage, RecordingPage, SmartTempoPage, MidiPage };
+enum ProjectPage { GeneralPage, AudioPage, RecordingPage, SmartTempoPage, MidiPage, MetronomePage, SyncPage };
 void project_settings (Editor&, ProjectPage = GeneralPage);
+
+/** Settings of the program. The names of its pages end with 0 */
+extern char const* const settings_pages[];
+void settings_dialog (int page = 0);
+
+/** The shortcuts, and how to change them */
+void key_commands ();
+
+/** Which plug-ins there are, and the search for more */
+void plugin_manager ();
+enum { AudioSettings = 1, RecordingSettings = 2, MidiSettings = 3, AutomationSettings = 6, ViewSettings = 8 };
+/** My Info, in a project that begins */
+void write_my_info ();
 
 /** Bounce the project or the cycle area */
 void bounce_dialog (Editor&);
+/** Export, All Tracks as Audio Files */
+void export_tracks (Editor&);
+/** Export, Region as Audio File: a MIDI one is a MIDI file */
+void export_region (Editor&);
+/** Bounce Regions in Place */
+void bounce_in_place (Editor&);
+/** Loop of the selected regions, on or off */
+void toggle_region_loop (Editor&);
+/** the copies that follow a region without a gap: its loop */
+std::vector<std::shared_ptr<ARDOUR::Region> > copies_after (std::shared_ptr<ARDOUR::Region>);
 
 } // namespace Logic

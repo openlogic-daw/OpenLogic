@@ -31,31 +31,24 @@
       <separator/>
 
       <menu name='Export' action='Export'>
-        <menuitem action='QuickExport'/>
         <menuitem action='ExportAudio'/>
 #ifdef VAPOR
-        <menuitem action='SurroundExport'/>
 #endif
         <menuitem action='StemExport'/>
-        <menuitem action='ExportVideo'/>
       </menu>
 
       <separator/>
 
 #ifdef PTFORMAT
-      <menuitem action='addExistingPTFiles'/>
 #endif
       <menuitem action='ImportStrips'/>
-      <menuitem action='ExportStrips'/>
       <menuitem action='SaveTemplate'/>
 
       <separator/>
 
-      <menuitem action='toggle-session-options-editor'/>
 #ifdef VAPOR
       <menuitem action='ToggleSurroundMaster'/>
 #endif
-      <menuitem action='LoudnessAssistant'/>
 
       <menu name='MonitorMenu' action='MonitorMenu'>
         <menuitem action='UseMonitorSection'/>
@@ -64,10 +57,6 @@
         <menuitem action='monitor-mono'/>
       </menu>
 
-      <menu name='Metadata' action='Metadata'>
-        <menuitem action='EditMetadata'/>
-        <menuitem action='ImportMetadata'/>
-      </menu>
 
       <menu name='Cleanup' action='Cleanup'>
         <menuitem action='bring-into-session'/>
@@ -173,9 +162,6 @@
       </menu>
       <separator/>
       <menu action="AnalyzeMenu">
-        <menuitem action='editor-analyze-spectrum'/>
-        <menuitem action='editor-analyze-loudness'/>
-        <menuitem action='editor-loudness-assistant'/>
       </menu>
      <separator/>
       <menuitem action='tag-last-capture'/>
@@ -243,7 +229,6 @@
       <menuitem action='show-touched-automation'/>
       <separator/>
       <menu action="LuaScripts">
-        <menuitem action='toggle-script-manager'/>
         <separator/>
         <menuitem action='script-1'/>
         <menuitem action='script-2'/>
@@ -327,8 +312,6 @@
       <separator/>
       <menuitem action='loop-region'/>
       <menuitem action='rename-region'/>
-      <menuitem action='loudness-analyze-region'/>
-      <menuitem action='spectral-analyze-region'/>
       <menu action='RegionMenuEdit'>
         <menuitem action='edit-region-dedicated-window'/>
         <separator/>
@@ -341,7 +324,6 @@
         <menuitem action='split-multichannel-region'/>
         <menuitem action='close-region-gaps'/>
         <menuitem action='place-transient' />
-        <menuitem action='show-rhythm-ferret'/>
         <menuitem action='strip-region-silence'/>
         <menuitem action='reverse-region'/>
       </menu>
@@ -361,7 +343,6 @@
         <menuitem action='fork-region'/>
         <menuitem action='fork-regions-from-unselected'/>
         <menuitem action='deinterlace-midi'/>
-        <menuitem action='show-region-list-editor'/>
       </menu>
       <menu action='RegionMenuGain'>
         <menuitem action='toggle-opaque-region'/>
@@ -526,16 +507,6 @@
         <menuitem action='set-session-end-from-playhead'/>
       </menu>
 
-      <menu action="CueMenu">
-        <menuitem action='trigger-cue-0'/>
-        <menuitem action='trigger-cue-1'/>
-        <menuitem action='trigger-cue-2'/>
-        <menuitem action='trigger-cue-3'/>
-        <menuitem action='trigger-cue-4'/>
-        <menuitem action='trigger-cue-5'/>
-        <menuitem action='trigger-cue-6'/>
-        <menuitem action='trigger-cue-7'/>
-      </menu>
 
       <separator/>
       <menuitem action='ToggleTimeMaster'/>
@@ -682,8 +653,6 @@
       <menuitem action='show-marker-lines'/>
 
       <separator/>
-      <menuitem action='ToggleTriggerList'/>
-      <menuitem action='ToggleTriggerProps'/>
 
       <separator/>
       <menuitem action='ToggleMixerList'/>
@@ -717,32 +686,8 @@
         <menuitem action='attach-mixer'/>
         <menuitem action='detach-mixer'/>
       </menu>
-      <menu action='RecorderMenu'>
-        <menuitem action='show-recorder'/>
-        <menuitem action='hide-recorder'/>
-        <menuitem action='attach-recorder'/>
-        <menuitem action='detach-recorder'/>
-      </menu>
-      <menu action='TriggerMenu'>
-        <menuitem action='show-trigger'/>
-        <menuitem action='hide-trigger'/>
-        <menuitem action='attach-trigger'/>
-        <menuitem action='detach-trigger'/>
-      </menu>
-      <menu action='PrefsMenu'>
-        <menuitem action='show-preferences'/>
-        <menuitem action='hide-preferences'/>
-        <menuitem action='attach-preferences'/>
-        <menuitem action='detach-preferences'/>
-      </menu>
       <!-- Common Ardour Windows (all toggle) !-->
-      <menuitem action='toggle-meterbridge'/>
-      <menuitem action='toggle-rtawindow'/>
-      <menuitem action='toggle-locations'/>
-      <menuitem action='toggle-big-clock'/>
-      <menuitem action='toggle-big-transport'/>
       <menuitem action='toggle-virtual-keyboard'/>
-      <menuitem action='toggle-library-downloader'/>
 
       <separator/><!-- Video Monitor !-->
       <menuitem action='ToggleJadeo'/>
@@ -750,39 +695,25 @@
       <separator/>
 
       <separator/><!-- Connection dialogs !-->
-      <menuitem action='toggle-audio-connection-manager'/>
-      <menuitem action='toggle-midi-connection-manager'/>
 
 #ifndef MIXBUS
       <separator/><!-- Ardour specific connection customization !-->
-      <menuitem action='toggle-inspector'/>
-      <menuitem action='toggle-bundle-manager'/>
 #if 0
-      <menuitem action='toggle-speaker-config'/>
 #endif
 #endif
 
       <separator/><!-- Plugin Related !-->
-      <menuitem action='toggle-plugin-manager'/>
 #ifndef MIXBUS
-      <menuitem action='toggle-io-plugins'/>
 #endif
 
       <separator/><!-- Misc Configuration !-->
-      <menuitem action='toggle-luawindow'/>
       <menuitem action='ManageTemplates'/>
-      <menuitem action='toggle-transport-masters'/>
-      <menuitem action='toggle-key-editor'/>
 
       <separator/><!-- Performance measurement !-->
-      <menuitem action='toggle-plugin-dsp-load'/>
-      <menuitem action='toggle-dsp-statistics'/>
 #if 0
-      <menuitem action='toggle-idle-o-meter'/>
 #endif
 
       <separator/><!-- Logging !-->
-      <menuitem action='NewMIDITracer'/>
       <menuitem action='toggle-log-window'/>
     </menu>
 
@@ -824,24 +755,12 @@
   </popup>
 
   <popup action="recorderTabbableButtonMenu" accelerators='true'>
-    <menuitem action='show-recorder'/>
-    <menuitem action='hide-recorder'/>
-    <menuitem action='attach-recorder'/>
-    <menuitem action='detach-recorder'/>
   </popup>
 
   <popup action="preferencesTabbableButtonMenu" accelerators='true'>
-    <menuitem action='show-preferences'/>
-    <menuitem action='hide-preferences'/>
-    <menuitem action='attach-preferences'/>
-    <menuitem action='detach-preferences'/>
   </popup>
 
   <popup action="triggerTabbableButtonMenu" accelerators='true'>
-    <menuitem action='show-trigger'/>
-    <menuitem action='hide-trigger'/>
-    <menuitem action='attach-trigger'/>
-    <menuitem action='detach-trigger'/>
   </popup>
 
   <popup action="RulerMenuPopup" accelerators='true'>
@@ -953,7 +872,6 @@
       <menuitem action='split-multichannel-region'/>
       <menuitem action='close-region-gaps'/>
       <menuitem action='place-transient' />
-      <menuitem action='show-rhythm-ferret'/>
       <menuitem action='strip-region-silence'/>
       <menuitem action='reverse-region'/>
     </menu>
@@ -967,7 +885,6 @@
       <menuitem action='fork-region'/>
       <menuitem action='fork-regions-from-unselected'/>
       <menuitem action='deinterlace-midi'/>
-      <menuitem action='show-region-list-editor'/>
     </menu>
     <menu action='RegionMenuPosition'>
       <menuitem action='naturalize-region'/>
@@ -1036,8 +953,6 @@
 #ifndef MIXBUS
     <menuitem action='bounce-regions-processed'/>
 #endif
-    <menuitem action='loudness-analyze-region'/>
-    <menuitem action='spectral-analyze-region'/>
     <separator/>
     <menuitem action='remove-region'/>
   </popup>

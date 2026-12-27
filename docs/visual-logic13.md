@@ -424,4 +424,4 @@ Título, descripción y atajo de lo que hay bajo el cursor. Va arriba del Inspec
 Izquierda: destino (Sin comprimir, MP3, M4A, CD), inicio, fin, modo, incluir cola, información de tempo y normalizar. Derecha: tipo de archivo, bits, frecuencia, formato y dithering. Abajo, el espacio necesario y la duración.
 
 ### Editor de audio (`80`)
-Pestañas Pista, Archivo y Smart Tempo. Solo se ve Pista con Flex Pitch, que está fuera del alcance; sirve para el marco. Falta ver la pestaña Archivo.
+Pestañas Pista, Archivo y Smart Tempo. Solo se ve Pista con Flex Pitch (ver [flex.md](flex.md)). Falta ver la pestaña Archivo.

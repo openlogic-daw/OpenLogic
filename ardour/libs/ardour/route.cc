@@ -92,6 +92,7 @@
 #include "ardour/scale.h"
 #include "ardour/send.h"
 #include "ardour/session.h"
+#include "ardour/varispeed.h"
 #include "ardour/solo_control.h"
 #include "ardour/solo_isolate_control.h"
 #include "ardour/surround_return.h"
@@ -581,6 +582,10 @@ Route::process_output_buffers (BufferSet& bufs,
 			} else {
 				latency += proc->effective_latency ();
 			}
+		}
+
+		if (proc == _main_outs && is_master ()) {
+			Varispeed::run (_session, bufs, nframes); /* OpenLogic */
 		}
 
 		if (speed < 0) {

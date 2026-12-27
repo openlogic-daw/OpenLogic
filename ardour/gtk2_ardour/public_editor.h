@@ -203,6 +203,8 @@ public:
 	virtual bool logic_quick_help_shown () const = 0;
 	virtual void logic_note_pad () = 0;
 	virtual void logic_toggle_browser () = 0;
+	virtual void logic_toggle_library () = 0;
+	virtual bool logic_library_shown () const = 0;
 	virtual bool logic_browser_shown () const = 0;
 	virtual void logic_side (int page) = 0;
 	virtual bool logic_side_shown (int page) const = 0;
@@ -259,23 +261,17 @@ public:
 	                       std::shared_ptr<ARDOUR::Track> track = std::shared_ptr<ARDOUR::Track>()) = 0;
 
 	/** Open main export dialog */
-	virtual void export_audio () = 0;
 
 	/** Open stem export dialog */
 	virtual void stem_export () = 0;
 
 	/** Open export dialog with current selection preselected */
-	virtual void export_selection () = 0;
 
 	/** Open export dialog with current range preselected */
-	virtual void export_range () = 0;
 
 	/** Open Simple Export Dialog */
-	virtual void quick_export () = 0;
 
-	virtual void surround_export () = 0;
 
-	virtual void loudness_assistant (bool) = 0;
 
 	virtual void register_actions () = 0;
 	virtual void clear_playlist (std::shared_ptr<ARDOUR::Playlist>) = 0;

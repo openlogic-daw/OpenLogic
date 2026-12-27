@@ -35,9 +35,11 @@
 #include "editor.h"
 #include "instrument_selector.h"
 #include "logic_dialogs.h"
+#include "logic_library.h"
 #include "logic_menus.h"
 #include "midi_time_axis.h"
 #include "public_editor.h"
+#include "ui_config.h"
 
 #include "pbd/i18n.h"
 
@@ -61,6 +63,7 @@ struct Choices {
 	bool usual        = true;
 	bool browser      = false, editor = false;
 	bool monitor      = false, record = false;
+	bool library      = false, patch = false, multi = false;
 	int  input        = 1, output = 0, destination = 0, instrument = -1;
 };
 Choices last;
@@ -139,7 +142,25 @@ public:
 			name = _("Guitar");
 		}
 		Session*                            s    = _e.session ();
-		std::vector<std::shared_ptr<Route>> made = create_tracks (_e, k, _count, &pi, name, color, input_width ());
+		/* one instrument, and each track a channel of it */
+		const bool    multi = last.multi && instrument && last.kind < 2 && _count > 1 && pi;
+		PluginInfoPtr none;
+		std::vector<std::shared_ptr<Route>> made = create_tracks (_e, k, multi ? _count - 1 : _count, multi ? &none : &pi, name, color, input_width ());
+		if (multi) {
+			std::vector<std::shared_ptr<Route>> first = create_tracks (_e, k, 1, &pi, pi->name.c_str (), color);
+			if (first.empty ()) {
+				return;
+			}
+			std::shared_ptr<Route> to = first.front ();
+			for (size_t i = 0; i < made.size (); ++i) {
+				made[i]->output ()->disconnect ();
+				made[i]->output ()->connect (made[i]->output ()->nth (0), to->input ()->nth (0)->name ());
+			}
+			made.insert (made.begin (), to);
+			for (size_t i = 0; i < made.size () && i < 16; ++i) {
+				std::dynamic_pointer_cast<MidiTrack> (made[i])->set_playback_channel_mode (ForceChannel, 1 << i);
+			}
+		}
 		int                                 n    = 0;
 		for (auto const& r : made) {
 			if (last.kind == 2) {
@@ -153,8 +174,11 @@ public:
 				if (last.destination > 0) {
 					r->output ()->connect (r->output ()->nth (0), _midi_outs[last.destination - 1]);
 				}
-			} else if (last.output > 0) {
+			} else if (last.output > 0 && !(multi && n > 0)) {
 				connect_output (r, n);
+			}
+			if (last.kind == 3 && last.patch) {
+				load_default_patch (r);
 			}
 			if (std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (r)) {
 				if (last.monitor && last.kind == 3) {
@@ -169,6 +193,8 @@ public:
 		s->set_dirty ();
 		if (last.browser && !_e.logic_browser_shown ()) {
 			_e.logic_toggle_browser ();
+		} else if (last.library && !_e.logic_library_shown ()) {
+			_e.logic_toggle_library ();
 		}
 		if (last.editor && !static_cast<PublicEditor&> (_e).logic_editors_shown ()) {
 			static_cast<PublicEditor&> (_e).logic_toggle_editors ();
@@ -313,6 +339,13 @@ protected:
 		for (auto const& c : _checks) {
 			if (fabs (y - c.y) < 9.5 && x >= c.x && x < c.x + 24 + text_width (c.label, 13, 400)) {
 				*c.on = !*c.on;
+				if (*c.on && (c.on == &last.library || c.on == &last.browser)) {
+					/* they share the place */
+					(c.on == &last.library ? last.browser : last.library) = false;
+				}
+				if (c.on == &last.multi && last.multi && _count == 1) {
+					_count = 16;
+				}
 				redraw ();
 				return;
 			}
@@ -321,9 +354,7 @@ protected:
 			const double ax = d.first + std::min (330., text_width (d.second, 13, 400)) + 13;
 			if (hypot (x - ax, y - _device_y) < 9) {
 				Glib::signal_idle ().connect_once ([] () {
-					if (Glib::RefPtr<Gtk::ToggleAction> a = ActionManager::get_toggle_action ("Window", "toggle-audio-midi-setup")) {
-						a->set_active (true);
-					}
+					settings_dialog (AudioSettings);
 				});
 				response (Gtk::RESPONSE_CANCEL);
 				return;
@@ -523,12 +554,20 @@ private:
 			int& n = x == l ? left : right;
 			_checks.push_back ({ x, 348. + 19 * n++, s, on });
 		};
+		auto library = [&] () {
+			if (logic11 ()) {
+				check (l, _("Open Library"), &last.library);
+			} else {
+				check (l, _("Open Browser"), &last.browser);
+			}
+		};
 		const std::string device_in = string_compose (_("Device: %1"), _device_in), device_out = string_compose (_("Device: %1"), _device_out);
 
 		if (last.kind == 3) {
 			_fields.push_back ({ Input, l, _("Audio Input:"), input_names ()[last.input] });
 			check (l, _("Ascending"), &last.in_ascending);
-			check (l, _("Open Browser"), &last.browser);
+			check (l, _("Load Default Patch"), &last.patch);
+			library ();
 			check (r, _("Ascending"), &last.out_ascending);
 			check (r, _("Input Monitoring"), &last.monitor);
 			check (r, _("Record Enable"), &last.record);
@@ -538,7 +577,7 @@ private:
 			if (v) {
 				check (l, _("Use Default Chord Progression for New Regions"), &last.usual);
 			}
-			check (l, _("Open Browser"), &last.browser);
+			library ();
 			check (l, _("Open Editor"), &last.editor);
 		} else {
 			if (v == 0) {
@@ -547,9 +586,10 @@ private:
 			} else {
 				_fields.push_back ({ Destination, l, _("MIDI Destination:"), last.destination ? port (last.destination - 1) : std::string (_("None")) });
 			}
-			check (l, _("Open Browser"), &last.browser);
+			library ();
 			check (l, _("Open Editor"), &last.editor);
 			if (v == 0) {
+				check (r, _("Multi-timbral"), &last.multi);
 				check (r, _("Ascending"), &last.out_ascending);
 			}
 		}
@@ -680,6 +720,7 @@ begin_project (int tries)
 		}
 		return;
 	}
+	write_my_info ();
 	const ProjectStart p = start;
 	start                = StartNothing;
 	if (setup.use) {
@@ -727,7 +768,7 @@ begin_project (int tries)
 void
 project_created ()
 {
-	if (start != StartNothing || setup.use) {
+	if (start != StartNothing || setup.use || !UIConfiguration::instance ().get_logic_info_artist ().empty () || !UIConfiguration::instance ().get_logic_info_composer ().empty () || !UIConfiguration::instance ().get_logic_info_album ().empty ()) {
 		Glib::signal_timeout ().connect_once ([] () { begin_project (100); }, 150);
 	}
 }

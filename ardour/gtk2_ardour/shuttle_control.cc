@@ -197,8 +197,6 @@ ShuttleControl::ShuttleControl ()
 
 	_vari_button.set_name ("vari button");
 	_vari_button.set_text (S_("VariSpeed|VS"));
-	_vari_button.signal_clicked.connect (sigc::mem_fun (*this, &ShuttleControl::varispeed_button_clicked));
-	_vari_button.signal_scroll_event ().connect (sigc::mem_fun (*this, &ShuttleControl::varispeed_button_scroll_event), false);
 
 	/* gtkmm 2.4: the C++ wrapper doesn't work */
 	g_signal_connect ((GObject*)gobj (), "query-tooltip", G_CALLBACK (qt), NULL);
@@ -211,44 +209,6 @@ ShuttleControl::~ShuttleControl ()
 	cairo_pattern_destroy (pattern);
 	cairo_pattern_destroy (shine_pattern);
 	delete shuttle_context_menu;
-}
-
-void
-ShuttleControl::varispeed_button_clicked ()
-{
-	if (_session->default_play_speed () == 1.0 && !_vari_dialog.get_visible ()) {
-		_vari_dialog.present ();
-	} else {
-		_vari_dialog.hide ();
-	}
-}
-
-bool
-ShuttleControl::varispeed_button_scroll_event (GdkEventScroll* ev)
-{
-	double semi = 1.0;
-
-	if (ev->state & Gtkmm2ext::Keyboard::GainFineScaleModifier) {
-		if (ev->state & Gtkmm2ext::Keyboard::GainExtraFineScaleModifier) {
-			semi = 0.1;
-		} else {
-			semi = 0.5;
-		}
-	}
-
-	switch (ev->direction) {
-		case GDK_SCROLL_UP:
-		case GDK_SCROLL_RIGHT:
-			_vari_dialog.present ();
-			_vari_dialog.adj_semi (semi);
-			break;
-		case GDK_SCROLL_DOWN:
-		case GDK_SCROLL_LEFT:
-			_vari_dialog.present ();
-			_vari_dialog.adj_semi (-semi);
-			break;
-	}
-	return true;
 }
 
 void
@@ -275,14 +235,12 @@ ShuttleControl::set_session (Session* s)
 	SessionHandlePtr::set_session (s);
 
 	if (_session) {
-		_vari_dialog.set_session (_session);
 		_session->add_controllable (_controllable);
 		_info_button.set_session (s);
 		_session->config.ParameterChanged.connect (_session_connections, MISSING_INVALIDATOR, std::bind (&ShuttleControl::parameter_changed, this, _1), gui_context());
 		/* set sensitivity */
 		parameter_changed ("external-sync");
 	} else {
-		_vari_dialog.hide ();
 		_vari_button.set_sensitive (false);
 		set_sensitive (false);
 	}
@@ -769,7 +727,6 @@ ShuttleControl::parameter_changed (std::string p)
 		shuttle_context_menu = 0;
 	} else if (p == "external-sync") {
 		if (!_session || _session->config.get_external_sync() || !Port::can_varispeed ()) {
-			_vari_dialog.hide ();
 			_vari_button.set_sensitive (false);
 			if (shuttle_grabbed) {
 				shuttle_grabbed = false;

@@ -460,7 +460,7 @@ PortAudioBackend::enumerate_midi_devices () const
 	for (std::vector<MidiDeviceInfo*>::const_iterator i = device_info.begin();
 	     i != device_info.end();
 	     ++i) {
-		midi_device_status.push_back(DeviceStatus((*i)->device_name, true));
+		midi_device_status.push_back(DeviceStatus((*i)->device_name, _midiio->has_input ((*i)->device_name))); /* OpenLogic: "available" is that it sends */
 	}
 	return midi_device_status;
 }

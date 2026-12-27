@@ -38,7 +38,6 @@
 #include "ardour/filesystem_paths.h"
 
 #include "about.h"
-#include "configinfo.h"
 #include "rgb_macros.h"
 
 #include "pbd/i18n.h"
@@ -587,9 +586,8 @@ POSSIBILITY OF SUCH DAMAGES.\n\
        under MSVC). Hopefully this won't affect gcc */
 
 About::About ()
-	: config_info (0)
 #ifdef WITH_PAYMENT_OPTIONS
-	, paypal_pixmap (paypal_xpm)
+	: paypal_pixmap (paypal_xpm)
 #endif
 {
 	// set_type_hint(Gdk::WINDOW_TYPE_HINT_SPLASHSCREEN);
@@ -651,11 +649,7 @@ About::About ()
 				     codename,
 				     revision, cpu_arch, suffix)));
 
-	Gtk::Button* config_button = manage (new Button (_("Config")));
 
-	get_action_area()->add (*config_button);
-	get_action_area()->reorder_child (*config_button, 0);
-	config_button->signal_clicked().connect (mem_fun (*this, &About::show_config_info));
 
 	Gtk::Button *btn = static_cast<Gtk::Button*>(get_widget_for_response(Gtk::RESPONSE_CANCEL));
 	if (btn) {
@@ -666,18 +660,6 @@ About::About ()
 
 About::~About ()
 {
-	delete config_info;
-}
-
-void
-About::show_config_info ()
-{
-	if (!config_info) {
-		config_info = new ConfigInfoDialog;
-	}
-
-	config_info->run ();
-	config_info->hide ();
 }
 
 void

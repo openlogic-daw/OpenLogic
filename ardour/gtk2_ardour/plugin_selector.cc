@@ -29,6 +29,7 @@
 
 #include <cstdio>
 #include <map>
+#include <set>
 
 #include <algorithm>
 
@@ -57,6 +58,7 @@
 #include "plugin_scan_dialog.h"
 #include "plugin_selector.h"
 #include "ardour_ui.h"
+#include "logic_dialogs.h"
 #include "plugin_utils.h"
 #include "gui_thread.h"
 #include "ui_config.h"
@@ -90,6 +92,18 @@ PluginSelector::PluginSelector (PluginManager& mgr)
 
 	manager.PluginListChanged.connect (plugin_list_changed_connection, invalidator (*this), std::bind (&PluginSelector::build_plugin_menu, this), gui_context());
 	manager.PluginStatusChanged.connect (plugin_list_changed_connection, invalidator (*this), std::bind (&PluginSelector::build_plugin_menu, this), gui_context());
+	manager.PluginStatsChanged.connect (plugin_list_changed_connection, invalidator (*this), [this] () {
+		/* not now: the menu may be what has just been used */
+		if (!_stats_idle.connected ()) {
+			_stats_idle = Glib::signal_timeout ().connect ([this] () {
+				if (_plugin_menu && _plugin_menu->get_mapped ()) {
+					return true;
+				}
+				build_plugin_menu ();
+				return false;
+			}, 500);
+		}
+	}, gui_context());
 	manager.PluginTagChanged.connect (plugin_list_changed_connection, invalidator (*this), std::bind (&PluginSelector::build_plugin_menu, this), gui_context());
 
 	manager.PluginStatusChanged.connect (plugin_list_changed_connection, invalidator (*this), std::bind (&PluginSelector::plugin_status_changed, this, _1, _2, _3), gui_context());
@@ -793,7 +807,7 @@ PluginSelector::run ()
 				if (p) {
 					plugins.push_back (p);
 				} else {
-					MessageDialog msg (string_compose (_("The plugin \"%1\" could not be loaded\n\nSee the Log window for more details (maybe)"), pp->name));
+					ArdourMessageDialog msg (string_compose (_("The plugin \"%1\" could not be loaded\n\nSee the Log window for more details (maybe)"), pp->name));
 					msg.run ();
 				}
 			}
@@ -938,12 +952,37 @@ struct PluginMenuCompareByCreator {
 	}
 };
 
+/* OpenLogic: names that more than one plug-in has */
+static std::set<std::string> same_names;
+
+static void
+find_same_names (PluginInfoList const& l)
+{
+	std::set<std::string> seen;
+	same_names.clear ();
+	for (auto const& i : l) {
+		if (!seen.insert (i->name).second) {
+			same_names.insert (i->name);
+		}
+	}
+}
+
+string GetPluginTypeStr (PluginInfoPtr);
+
 /** @return Plugin menu. The caller should not delete it */
 Gtk::Menu*
 PluginSelector::plugin_menu()
 {
 	if (_plugin_menu->get_attach_widget ()) {
 		_plugin_menu->detach ();
+	}
+	/* what a slot added at the top for itself */
+	while (!_plugin_menu->items ().empty ()) {
+		Gtk::Widget* w = &*_plugin_menu->items ().begin ();
+		if (!w || !w->get_data (Glib::Quark ("logic-slot"))) {
+			break;
+		}
+		_plugin_menu->items ().erase (_plugin_menu->items ().begin ());
 	}
 	return _plugin_menu;
 }
@@ -970,6 +1009,13 @@ PluginSelector::build_plugin_menu ()
 
 	using namespace Menu_Helpers;
 
+	/* OpenLogic: instruments have their own menu, at their own slot */
+	all_plugs.remove_if ([this] (PluginInfoPtr const& i) {
+		const PluginManager::PluginStatusType st = manager.get_status (i);
+		return i->is_instrument () || st == PluginManager::Hidden || st == PluginManager::Concealed;
+	});
+	find_same_names (all_plugs);
+
 	delete _plugin_menu;
 
 	_plugin_menu = new Menu;
@@ -978,7 +1024,27 @@ PluginSelector::build_plugin_menu ()
 	MenuList& items = _plugin_menu->items();
 	items.clear ();
 
-	/* OpenLogic: the kinds of effect first, then the makers, as in Logic */
+	/* OpenLogic: the last five, the kinds of effect, then the makers, as in Logic */
+	if (UIConfiguration::instance ().get_logic_recent_plugins ()) {
+		std::vector<std::pair<int64_t, PluginInfoPtr> > last;
+		for (auto const& i : all_plugs) {
+			int64_t  lru;
+			uint64_t uses;
+			const PluginManager::PluginStatusType st = manager.get_status (i);
+			if (st != PluginManager::Hidden && st != PluginManager::Concealed && !i->is_internal () && !i->is_instrument () && manager.stats (i, lru, uses) && uses > 0) {
+				last.push_back (std::make_pair (lru, i));
+			}
+		}
+		std::sort (last.begin (), last.end (), [] (std::pair<int64_t, PluginInfoPtr> const& a, std::pair<int64_t, PluginInfoPtr> const& b) { return a.first > b.first; });
+		for (size_t i = 0; i < last.size () && i < 5; ++i) {
+			MenuElem elem (last[i].second->name, sigc::bind (sigc::mem_fun (*this, &PluginSelector::plugin_chosen_from_menu), last[i].second));
+			elem.get_child ()->set_use_underline (false);
+			items.push_back (elem);
+		}
+		if (!last.empty ()) {
+			items.push_back (SeparatorElem ());
+		}
+	}
 	add_tag_menus (items, all_plugs);
 	items.push_back (SeparatorElem ());
 	items.push_back (MenuElem (_("Plug-ins by Manufacturer"), *manage (create_by_creator_menu (all_plugs))));
@@ -989,12 +1055,66 @@ PluginSelector::build_plugin_menu ()
 		items.push_back (MenuElem (_("Favorites"), *manage (favs)));
 	}
 	items.push_back (SeparatorElem ());
-	items.push_back (MenuElem (_("Plug-in Manager…"), sigc::mem_fun (*this, &PluginSelector::show_manager)));
+	items.push_back (MenuElem (_("Plug-in Manager…"), [] () { Logic::plugin_manager (); }));
+}
+
+Gtk::Menu*
+PluginSelector::instrument_menu ()
+{
+	using namespace Menu_Helpers;
+	PluginInfoList l;
+	for (PluginInfoList const* p : { &manager.vst3_plugin_info (), &manager.windows_vst_plugin_info (), &manager.lv2_plugin_info (), &manager.lua_plugin_info () }) {
+		for (auto const& i : *p) {
+			const PluginManager::PluginStatusType st = manager.get_status (i);
+			if (i->is_instrument () && !i->is_internal () && st != PluginManager::Hidden && st != PluginManager::Concealed) {
+				l.push_back (i);
+			}
+		}
+	}
+	find_same_names (l);
+	l.sort (PluginABCSorter ());
+
+	Menu* m = new Menu;
+	m->set_name ("ArdourContextMenu");
+	std::map<std::string, Menu*> makers;
+	auto add = [this] (Menu& to, PluginInfoPtr i) {
+		MenuElem e (i->name + GetPluginTypeStr (i), sigc::bind (sigc::mem_fun (*this, &PluginSelector::plugin_chosen_from_menu), i));
+		e.get_child ()->set_use_underline (false);
+		to.items ().push_back (e);
+	};
+	for (auto const& i : l) {
+		if (i->type == ARDOUR::LV2 || i->type == ARDOUR::Lua) {
+			add (*m, i);
+			continue;
+		}
+		const std::string who = i->creator.size () < 2 ? std::string (_("Unknown")) : i->creator;
+		Menu*&            sub = makers[who];
+		if (!sub) {
+			sub = manage (new Menu);
+			sub->set_name ("ArdourContextMenu");
+		}
+		add (*sub, i);
+	}
+	if (!makers.empty () && !m->items ().empty ()) {
+		m->items ().push_back (SeparatorElem ());
+	}
+	for (auto const& k : makers) {
+		MenuElem e (k.first, *k.second);
+		e.get_child ()->set_use_underline (false);
+		m->items ().push_back (e);
+	}
+	m->items ().push_back (SeparatorElem ());
+	m->items ().push_back (MenuElem (_("Plug-in Manager…"), [] () { Logic::plugin_manager (); }));
+	return m;
 }
 
 string
 GetPluginTypeStr(PluginInfoPtr info)
 {
+	/* OpenLogic: the format is said only when it tells two apart */
+	if (same_names.count (info->name) == 0) {
+		return "";
+	}
 	return string_compose (" (%1)", PluginManager::plugin_type_name (info->type, false));
 }
 
@@ -1087,7 +1207,50 @@ PluginSelector::add_tag_menus (Gtk::Menu_Helpers::MenuList& by_tags_items, ARDOU
 	typedef std::map<std::string,Gtk::Menu*> SubmenuMap;
 	SubmenuMap tags_submenu_map;
 
-	std::vector<std::string> all_tags = manager.get_all_tags (PluginManager::NoHidden);
+	/* OpenLogic: the names of Logic; several kinds may go in the same submenu */
+	auto called = [] (std::string const& tag) -> std::string {
+		static std::map<std::string, char const*> const names = {
+			{ "amplifier", N_("Amps and Pedals") }, { "simulator", N_("Amps and Pedals") }, { "delay", N_("Delay") }, { "distortion", N_("Distortion") }, { "waveshaper", N_("Distortion") },
+			{ "equalizer", N_("EQ") }, { "eq", N_("EQ") }, { "filter", N_("Filter") }, { "spatial", N_("Imaging") }, { "analyzer", N_("Metering") }, { "visualization", N_("Metering") },
+			{ "modulator", N_("Modulation") }, { "chorus", N_("Modulation") }, { "flanger", N_("Modulation") }, { "phaser", N_("Modulation") },
+			{ "pitch", N_("Pitch") }, { "shifter", N_("Pitch") }, { "reverb", N_("Reverb") }, { "utility", N_("Utility") }, { "mixer", N_("Utility") },
+			{ "generator", N_("Generators") }, { "oscillator", N_("Generators") }, { "instrument", N_("Instruments") }, { "synth", N_("Instruments") },
+			{ "guitar", N_("Amps and Pedals") }, { "modulation", N_("Modulation") }, { "compressor", N_("Dynamics") }, { "limiter", N_("Dynamics") }, { "strip", N_("Channel Strip") }, { "channel", N_("Channel Strip") }, { "channel-strip", N_("Channel Strip") }, { "imaging", N_("Imaging") }, { "restoration", N_("Utility") }, { "mastering", N_("Dynamics") }, { "tools", N_("Utility") }, { "network", N_("Utility") }, { "fx", N_("Other") }, { "stereo", N_("Other") }, { "mono", N_("Other") }, { "surround", N_("Other") }, { "example", N_("Other") }, { "effect", N_("Other") }, { "plugin", N_("Other") }, { "unknown", N_("Other") }, { "inline-ui", N_("Other") },
+		};
+		if (tag.compare (0, 3, "dyn") == 0) {
+			return _("Dynamics");
+		}
+		if (tag.compare (0, 3, "eq:") == 0) {
+			return _("EQ");
+		}
+		auto n = names.find (tag);
+		if (n != names.end ()) {
+			return _(n->second);
+		}
+		/* what the makers make up is not a kind of Logic's */
+		return _("Other");
+	};
+	std::set<std::string> kinds;
+	for (auto const& i : all_plugs) {
+		if (!i->is_internal ()) {
+			std::set<std::string> own;
+			for (auto const& t : manager.get_tags (i)) {
+				own.insert (called (t));
+			}
+			if (own.size () > 1) {
+				own.erase (_("Other"));
+			}
+			if (own.empty ()) {
+				own.insert (_("Other"));
+			}
+			kinds.insert (own.begin (), own.end ());
+		}
+	}
+	const bool others = kinds.erase (_("Other"));
+	std::vector<std::string> all_tags (kinds.begin (), kinds.end ());
+	if (others) {
+		all_tags.push_back (_("Other"));
+	}
 	for (vector<string>::iterator t = all_tags.begin(); t != all_tags.end(); ++t) {
 		Gtk::Menu *submenu = new Gtk::Menu;
 		by_tags_items.push_back (MenuElem (*t, *manage (submenu)));
@@ -1106,8 +1269,17 @@ PluginSelector::add_tag_menus (Gtk::Menu_Helpers::MenuList& by_tags_items, ARDOU
 		if ((*i)->is_internal ()) continue;
 
 		/* for each tag in the plugins tag list, add it to that submenu */
-		vector<string> tokens = manager.get_tags(*i);
-		for (vector<string>::iterator t = tokens.begin(); t != tokens.end(); ++t) {
+		std::set<std::string> tokens;
+		for (auto const& t : manager.get_tags (*i)) {
+			tokens.insert (called (t));
+		}
+		if (tokens.size () > 1) {
+			tokens.erase (_("Other"));
+		}
+		if (tokens.empty ()) {
+			tokens.insert (_("Other"));
+		}
+		for (auto t = tokens.begin(); t != tokens.end(); ++t) {
 			SubmenuMap::iterator x;
 			Gtk::Menu* submenu;
 			if ((x = tags_submenu_map.find (*t)) != tags_submenu_map.end()) {
@@ -1192,7 +1364,6 @@ PluginSelector::show_manager ()
 	if (scan_now) {
 		PluginScanDialog psd (false, true);
 		psd.start ();
-		ARDOUR_UI::instance()->show_plugin_manager ();
 	}
 
 	show_all();

@@ -38,7 +38,6 @@ widgets_sources = [
         'pane.cc',
         'paths_dialog.cc',
         'popup.cc',
-        'prompter.cc',
         'searchbar.cc',
         'slider_controller.cc',
         'stateful_button.cc',

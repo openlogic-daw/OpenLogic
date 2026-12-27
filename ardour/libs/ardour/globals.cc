@@ -88,6 +88,7 @@
 #include "LuaBridge/LuaBridge.h"
 
 #include "ardour/analyser.h"
+#include "ardour/flex.h"
 #include "ardour/audio_backend.h"
 #include "ardour/audio_library.h"
 #include "ardour/audioengine.h"
@@ -739,6 +740,7 @@ ARDOUR::cleanup ()
 	delete TriggerBox::worker;
 
 	Analyser::terminate ();
+	Flex::terminate ();
 	SourceFactory::terminate ();
 
 	release_dma_latency ();

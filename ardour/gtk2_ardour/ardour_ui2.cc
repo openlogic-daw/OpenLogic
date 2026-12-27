@@ -64,13 +64,9 @@
 #include "actions.h"
 #include "main_clock.h"
 #include "mixer_ui.h"
-#include "recorder_ui.h"
-#include "trigger_page.h"
 #include "utils.h"
-#include "midi_tracer.h"
-#include "global_port_matrix.h"
-#include "location_ui.h"
-#include "rc_option_editor.h"
+#include "engine_dialog.h"
+#include "logic_dialogs.h"
 
 #include "pbd/i18n.h"
 
@@ -174,9 +170,6 @@ ARDOUR_UI::setup_transport ()
 
 	editor_visibility_button.set_related_action (ActionManager::get_action (X_("Common"), X_("change-editor-visibility")));
 	mixer_visibility_button.set_related_action (ActionManager::get_action (X_("Common"), X_("change-mixer-visibility")));
-	prefs_visibility_button.set_related_action (ActionManager::get_action (X_("Common"), X_("change-preferences-visibility")));
-	recorder_visibility_button.set_related_action (ActionManager::get_action (X_("Common"), X_("change-recorder-visibility")));
-	trigger_page_visibility_button.set_related_action (ActionManager::get_action (X_("Common"), X_("change-trigger-visibility")));
 
 	/* connect signals */
 	ARDOUR_UI::Clock.connect (sigc::bind (sigc::mem_fun (*primary_clock, &MainClock::set), false, false));
@@ -186,25 +179,16 @@ ARDOUR_UI::setup_transport ()
 
 	editor_visibility_button.signal_drag_failed().connect (sigc::bind (sigc::ptr_fun (drag_failed), editor));
 	mixer_visibility_button.signal_drag_failed().connect (sigc::bind (sigc::ptr_fun (drag_failed), mixer));
-	prefs_visibility_button.signal_drag_failed().connect (sigc::bind (sigc::ptr_fun (drag_failed), rc_option_editor));
-	recorder_visibility_button.signal_drag_failed().connect (sigc::bind (sigc::ptr_fun (drag_failed), recorder));
-	trigger_page_visibility_button.signal_drag_failed().connect (sigc::bind (sigc::ptr_fun (drag_failed), trigger_page));
 
 	/* catch context clicks so that we can show a menu on these buttons */
 
 	editor_visibility_button.signal_button_press_event().connect (sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::tabbable_visibility_button_press), X_("editor")), false);
 	mixer_visibility_button.signal_button_press_event().connect (sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::tabbable_visibility_button_press), X_("mixer")), false);
-	prefs_visibility_button.signal_button_press_event().connect (sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::tabbable_visibility_button_press), X_("preferences")), false);
-	recorder_visibility_button.signal_button_press_event().connect (sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::tabbable_visibility_button_press), X_("recorder")), false);
-	trigger_page_visibility_button.signal_button_press_event().connect (sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::tabbable_visibility_button_press), X_("trigger")), false);
 
 	/* setup widget style/name */
 
 	editor_visibility_button.set_name (X_("page switch button"));
 	mixer_visibility_button.set_name (X_("page switch button"));
-	prefs_visibility_button.set_name (X_("page switch button"));
-	recorder_visibility_button.set_name (X_("page switch button"));
-	trigger_page_visibility_button.set_name (X_("page switch button"));
 
 	/* and widget text */
 
@@ -218,27 +202,12 @@ ARDOUR_UI::setup_transport ()
 	                                    string_compose (_("Left-Click to show the %1 window\n"
 	                                                      "Right-click to show more options"), mixer->name()));
 
-	Gtkmm2ext::UI::instance()->set_tip (prefs_visibility_button,
-	                                    string_compose (_("Left-Click to show the %1 window\n"
-	                                                      "Right-click to show more options"), rc_option_editor->name()));
-
-	Gtkmm2ext::UI::instance()->set_tip (recorder_visibility_button,
-	                                    string_compose (_("Left-Click to show the %1 window\n"
-	                                                      "Right-click to show more options"), recorder->name()));
-
-	Gtkmm2ext::UI::instance()->set_tip (trigger_page_visibility_button,
-	                                    string_compose (_("Left-Click to show the %1 window\n"
-	                                                      "Right-click to show more options"), trigger_page->name()));
-
 
 	/* transport control size-group */
 
 	//tab selections
-	button_height_size_group->add_widget (trigger_page_visibility_button);
-	button_height_size_group->add_widget (recorder_visibility_button);
 	button_height_size_group->add_widget (editor_visibility_button);
 	button_height_size_group->add_widget (mixer_visibility_button);
-	button_height_size_group->add_widget (prefs_visibility_button);
 
 	/* and the main table layout */
 	int vpadding = 3;
@@ -246,9 +215,6 @@ ARDOUR_UI::setup_transport ()
 	int col = 0;
 #define TCOL col, col + 1
 
-	tabbables_table.attach (recorder_visibility_button,     TCOL, 0, 1 , FILL, FILL, hpadding, vpadding);
-	tabbables_table.attach (trigger_page_visibility_button, TCOL, 1, 2 , FILL, FILL, hpadding, vpadding);
-	++col;
 	tabbables_table.attach (editor_visibility_button,       TCOL, 0, 1 , FILL, FILL, hpadding, vpadding);
 	tabbables_table.attach (mixer_visibility_button,        TCOL, 1, 2 , FILL, FILL, hpadding, vpadding);
 	++col;
@@ -335,30 +301,51 @@ ARDOUR_UI::restore_editing_space ()
 }
 
 void
-ARDOUR_UI::show_ui_prefs ()
+ARDOUR_UI::show_mixer_prefs ()
 {
-	if (rc_option_editor) {
-		show_tabbable (rc_option_editor);
-		rc_option_editor->set_current_page (_("Appearance"));
+	Logic::settings_dialog (Logic::ViewSettings);
+}
+
+/** the menus go in the bar of the title, dark or grey */
+void
+ARDOUR_UI::logic_menus_look ()
+{
+	const bool       grey = UIConfiguration::instance ().get_logic_look () == 1;
+	const Gdk::Color bg ("#a0a0a0"), ink ("#1c1c1c");
+	auto             dress = [&] (Gtk::Widget& w) {
+		for (Gtk::StateType s : { Gtk::STATE_NORMAL, Gtk::STATE_ACTIVE }) {
+			if (grey) {
+				w.modify_bg (s, bg);
+				w.modify_fg (s, ink);
+			} else {
+				w.unset_bg (s);
+				w.unset_fg (s);
+			}
+		}
+		w.queue_draw ();
+	};
+	dress (menu_bar_base);
+	if (_logic_menus) {
+		dress (*_logic_menus);
+		for (auto& i : _logic_menus->items ()) {
+			dress (i);
+			if (Gtk::Widget* l = i.get_child ()) {
+				dress (*l);
+			}
+		}
 	}
 }
 
-void
-ARDOUR_UI::show_mixer_prefs ()
+EngineControl*
+ARDOUR_UI::logic_engine ()
 {
-	if (rc_option_editor) {
-		show_tabbable (rc_option_editor);
-		rc_option_editor->set_current_page (_("Signal Flow"));
-	}
+	return dynamic_cast<EngineControl*> (audio_midi_setup.get (true));
 }
 
 void
 ARDOUR_UI::show_plugin_prefs ()
 {
-	if (rc_option_editor) {
-		show_tabbable (rc_option_editor);
-		rc_option_editor->set_current_page (_("Plugins"));
-	}
+	Logic::plugin_manager ();
 }
 
 bool
@@ -369,8 +356,7 @@ ARDOUR_UI::click_button_clicked (GdkEventButton* ev)
 		return false;
 	}
 
-	show_tabbable (rc_option_editor);
-	rc_option_editor->set_current_page (_("Metronome"));
+	editor->logic_metronome_settings ();
 	return true;
 }
 

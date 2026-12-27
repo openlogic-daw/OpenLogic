@@ -48,7 +48,6 @@
 
 #include "add_video_dialog.h"
 #include "ardour_ui.h"
-#include "export_video_dialog.h"
 #include "public_editor.h"
 #include "utils_videotl.h"
 #include "transcode_video_dialog.h"
@@ -392,11 +391,3 @@ ARDOUR_UI::flush_videotimeline_cache (bool localcacheonly)
 	editor->queue_visual_videotimeline_update();
 }
 
-void
-ARDOUR_UI::export_video (bool range)
-{
-	export_video_dialog->set_session (_session);
-	export_video_dialog->apply_state(editor->get_selection().time, range);
-	export_video_dialog->run ();
-	export_video_dialog->hide ();
-}

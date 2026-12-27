@@ -55,7 +55,6 @@
 
 #include "widgets/choice.h"
 #include "widgets/popup.h"
-#include "widgets/prompter.h"
 
 #include "ardour/audioengine.h"
 #include "ardour/audio_track.h"
@@ -103,7 +102,6 @@
 #include "editor_sources.h"
 #include "editor_routes.h"
 #include "gui_thread.h"
-#include "insert_remove_time_dialog.h"
 #include "interthread_progress_window.h"
 #include "item_counts.h"
 #include "keyboard.h"
@@ -111,7 +109,6 @@
 #include "midi_region_view.h"
 #include "mixer_ui.h"
 #include "mixer_strip.h"
-#include "normalize_dialog.h"
 #include "note.h"
 #include "paste_context.h"
 #include "patch_change_dialog.h"
@@ -122,16 +119,16 @@
 #include "selection.h"
 #include "selection_templates.h"
 #include "streamview.h"
-#include "strip_silence_dialog.h"
 #include "tempo_map_change.h"
 #include "time_axis_view.h"
 #include "timers.h"
-#include "transpose_dialog.h"
-#include "transform_dialog.h"
-#include "triggerbox_ui.h"
 #include "ui_config.h"
 #include "utils.h"
 #include "vca_time_axis.h"
+
+#include "logic_form_dialogs.h"
+
+#include "logic_forms.h"
 
 #include "pbd/i18n.h"
 
@@ -1904,7 +1901,7 @@ Editor::choose_new_marker_name(string &name, bool is_range) {
 		return true;
 	}
 
-	Prompter dialog (true);
+	Logic::Prompter dialog;
 
 	dialog.set_prompt (_("New Name:"));
 
@@ -1914,7 +1911,6 @@ Editor::choose_new_marker_name(string &name, bool is_range) {
 		dialog.set_title (_("New Location Marker"));
 	}
 
-	dialog.set_name ("MarkNameWindow");
 	dialog.set_size_request (250, -1);
 	dialog.set_position (UIConfiguration::instance().get_default_window_position());
 
@@ -2277,86 +2273,6 @@ Editor::clear_markers ()
 	if (_session->locations()->clear_markers ()) {
 		XMLNode &after = _session->locations()->get_state();
 		_session->add_command(new MementoCommand<Locations>(*(_session->locations()), &before, &after));
-		commit_reversible_command ();
-	} else {
-		abort_reversible_command ();
-	}
-}
-
-void
-Editor::clear_xrun_markers ()
-{
-	if (!_session) {
-		return;
-	}
-
-	begin_reversible_command (_("clear xrun markers"));
-
-	XMLNode &before = _session->locations()->get_state();
-	if (_session->locations()->clear_xrun_markers ()) {
-		XMLNode &after = _session->locations()->get_state();
-		_session->add_command(new MementoCommand<Locations>(*(_session->locations()), &before, &after));
-
-		commit_reversible_command ();
-	} else {
-		abort_reversible_command ();
-	}
-}
-
-void
-Editor::clear_ranges ()
-{
-	if (!_session) {
-		return;
-	}
-
-	begin_reversible_command (_("clear ranges"));
-
-	XMLNode &before = _session->locations()->get_state();
-
-	if (_session->locations()->clear_ranges ()) {
-
-		XMLNode &after = _session->locations()->get_state();
-		_session->add_command(new MementoCommand<Locations>(*(_session->locations()), &before, &after));
-
-		commit_reversible_command ();
-	} else {
-		abort_reversible_command ();
-	}
-}
-
-void
-Editor::clear_cues ()
-{
-	if (!_session) {
-		return;
-	}
-
-	begin_reversible_command (_("clear cues"));
-
-	XMLNode &before = _session->locations()->get_state();
-
-	if (_session->locations()->clear_cue_markers (0, max_samplepos)) {
-
-		XMLNode &after = _session->locations()->get_state();
-		_session->add_command(new MementoCommand<Locations>(*(_session->locations()), &before, &after));
-
-		commit_reversible_command ();
-	} else {
-		abort_reversible_command ();
-	}
-}
-
-void
-Editor::clear_scenes ()
-{
-	begin_reversible_command (_("clear locations"));
-
-	XMLNode &before = _session->locations()->get_state();
-	if (_session->locations()->clear_scene_markers (0, max_samplepos)) {
-		XMLNode &after = _session->locations()->get_state();
-		_session->add_command(new MementoCommand<Locations>(*(_session->locations()), &before, &after));
-
 		commit_reversible_command ();
 	} else {
 		abort_reversible_command ();
@@ -2795,13 +2711,6 @@ void
 Editor::lower_region_to_bottom ()
 {
 	do_layer_operation (LowerToBottom);
-}
-
-/** Show the midi list editor for the selected MIDI regions */
-void
-Editor::show_midi_list_editor ()
-{
-	selection->foreach_midi_regionview (&MidiRegionView::show_list_editor);
 }
 
 void
@@ -4097,102 +4006,18 @@ Editor::bounce_range_selection (BounceTarget target, bool with_processing)
 	{
 		/*prompt the user for a new name*/
 
-		ArdourWidgets::Prompter dialog (true);
+		Logic::Prompter dialog;
 
 		dialog.set_prompt (_("Name for Bounced Range:"));
 
-		dialog.set_name ("BounceNameWindow");
-		dialog.set_size_request (400, -1);
-		dialog.set_position (UIConfiguration::instance().get_default_window_position());
-
-		dialog.add_button (_("Bounce"), RESPONSE_ACCEPT);
 		dialog.set_initial_text (bounce_name);
+		dialog.set_title (_("Bounce Ranges in Place"));
+		dialog.add_button (_("OK"), RESPONSE_ACCEPT);
 
-		Table*  table  = manage (new Table);
-		table->set_spacings (4);
-		table->set_border_width (8);
-		table->set_homogeneous (true);
-		dialog.get_vbox()->pack_start (*table);
-		dialog.get_vbox()->set_spacing (4);
-
-		/* copy to a slot on this track ? */
-		Gtk::CheckButton *to_slot = NULL;
-		if (!with_processing) {
-			to_slot = manage (new Gtk::CheckButton (_("Bounce to Trigger Slot:")));
-			Gtk::Alignment *slot_align = manage (new Gtk::Alignment (0, .5, 0, 0));
-			slot_align->add (*to_slot);
-
-			ArdourWidgets::ArdourDropdown *tslot = manage (new ArdourWidgets::ArdourDropdown ());
-
-			for (int c = 0; c < TriggerBox::default_triggers_per_box; ++c) {
-				std::string lbl = cue_marker_name (c);
-				tslot->add_menu_elem (Menu_Helpers::MenuElem (lbl, sigc::bind ([] (uint32_t* t, uint32_t v, ArdourWidgets::ArdourDropdown* s, std::string l) {*t = v; s->set_text (l);}, &trigger_slot, c, tslot, lbl)));
-			}
-			tslot->set_active ("A");
-
-			HBox *tbox = manage (new HBox());
-			tbox->pack_start(*slot_align, false, false);
-			tbox->pack_start(*tslot, false, false);
-			table->attach (*tbox,       0, 2, 0,1, Gtk::FILL, Gtk::SHRINK);
-			if (target==NewTrigger) {
-				to_slot->set_active(true);
-			}
-		}
-
-		/* copy to the user's Clip Library ? */
-		Gtk::CheckButton *cliplib = manage (new Gtk::CheckButton (_("Bounce to Clip Library")));
-		Gtk::Alignment *align = manage (new Gtk::Alignment (0, .5, 0, 0));
-		align->add (*cliplib);
-		align->show_all ();
-		table->attach (*align,      0, 2, 1,2, Gtk::FILL, Gtk::SHRINK);
-
-		/* in all cases, the selected Range will appear in the Source list */
-		Label* s_label = manage (new Label (_("Bounced Range will appear in the Source list")));
-		table->attach (*s_label,      0, 2, 2,3, Gtk::FILL, Gtk::SHRINK);
-
-		dialog.get_vbox()->show_all ();
-
-		dialog.show ();
-
-		switch (dialog.run ()) {
-		case RESPONSE_ACCEPT:
-			break;
-		default:
+		if (dialog.run () != RESPONSE_ACCEPT) {
 			return;
 		}
-		dialog.get_result(bounce_name);
-
-		if (to_slot && to_slot->get_active()) {
-			copy_to_trigger = true;
-		}
-		if (cliplib->get_active ()) {
-			copy_to_clip_library = true;
-		}
-	}
-
-	/* prevent user from accidentally overwriting a slot that they can't see */
-	bool overwriting = false;
-	if (copy_to_trigger) {
-		for (RegionSelection::iterator i = selection->regions.begin(); i != selection->regions.end(); ++i) {
-
-			std::shared_ptr<Region> region ((*i)->region());
-			RouteTimeAxisView* rtv = dynamic_cast<RouteTimeAxisView*>(&(*i)->get_time_axis_view());
-			std::shared_ptr<Track> track = std::dynamic_pointer_cast<Track> (rtv->route());
-			if (!track) {
-				continue;
-			}
-			if (track->triggerbox()->trigger(trigger_slot)->playable()) {
-				overwriting = true;
-			}
-		}
-		if (overwriting) {
-			ArdourMessageDialog msg (string_compose(_("Are you sure you want to overwrite the contents in slot %1?"),cue_marker_name(trigger_slot)), false, MESSAGE_QUESTION, BUTTONS_YES_NO, true);
-			msg.set_title (_("Overwriting slot"));
-			msg.set_secondary_text (_("One of your selected tracks has content in this slot."));
-			if (msg.run () != RESPONSE_YES) {
-				return;
-			}
-		}
+		dialog.get_result (bounce_name);
 	}
 
 	timepos_t start = selection->time.start_time();
@@ -5532,7 +5357,7 @@ Editor::normalize_region ()
 		return;
 	}
 
-	NormalizeDialog dialog (rs.size() > 1);
+	Logic::NormalizeForm dialog (rs.size() > 1);
 
 	if (dialog.run () != RESPONSE_ACCEPT) {
 		return;
@@ -5770,39 +5595,7 @@ Editor::reverse_region ()
 void
 Editor::strip_region_silence ()
 {
-	if (!_session) {
-		return;
-	}
-
-	RegionSelection rs = get_regions_from_selection_and_entered ();
-
-	if (rs.empty()) {
-		return;
-	}
-
-	std::list<RegionView*> audio_only;
-
-	for (RegionSelection::iterator i = rs.begin(); i != rs.end(); ++i) {
-		AudioRegionView* const arv = dynamic_cast<AudioRegionView*> (*i);
-		if (arv) {
-			audio_only.push_back (arv);
-		}
-	}
-
-	assert (!audio_only.empty());
-
-	StripSilenceDialog d (_session, audio_only);
-	int const r = d.run ();
-
-	d.drop_rects ();
-
-	if (r == Gtk::RESPONSE_OK) {
-		ARDOUR::AudioIntervalMap silences;
-		d.silences (silences);
-		StripSilence s (*_session, silences, d.fade_length());
-
-		apply_filter (s, _("strip silence"), &d);
-	}
+	logic_remove_silence ();
 }
 
 #include "ardour/midi_source.h" // MidiSource::name()
@@ -6398,16 +6191,6 @@ Editor::play_solo_selection (bool restart)
 		_session->request_cancel_play_range();
 		transition_to_rolling (true);
 
-	} else if (! selection->triggers.empty()) {  //a Trigger is selected, so we solo its parent Stripable
-		TriggerSelection ts = selection->triggers;
-		TriggerEntry* entry = *ts.begin();
-		TriggerPtr slot = entry->trigger();
-		ARDOUR::SessionObject *obj = slot->box().owner();
-		std::shared_ptr<Stripable> shared_strip = _session->stripable_by_id(obj->id());
-		StripableList sl;  sl.push_back(std::shared_ptr<Stripable>(shared_strip));
-		_session->solo_selection (sl, true);
-		_session->request_cancel_play_range();
-		slot->bang();  //ToDo:  how will this work with Gate+Repeat ?
 	} else if (! selection->regions.empty()) {  //solo any tracks with selected regions, and roll
 		StripableList sl = tracklist_to_stripables (get_tracks_for_range_action());
 		_session->solo_selection (sl, true);
@@ -7325,7 +7108,6 @@ Editor::split_region_at_transients ()
 void
 Editor::split_region_at_points (std::shared_ptr<Region> r, AnalysisFeatureList& positions, bool can_ferret, bool select_new)
 {
-	bool use_rhythmic_rodent = false;
 
 	std::shared_ptr<Playlist> pl = r->playlist();
 
@@ -7346,12 +7128,7 @@ Editor::split_region_at_points (std::shared_ptr<Region> r, AnalysisFeatureList& 
 		                         Gtk::MESSAGE_INFO,
 		                         Gtk::BUTTONS_OK_CANCEL);
 
-		if (can_ferret) {
-			msg.add_button (_("Call for the Ferret!"), RESPONSE_APPLY);
-			msg.set_secondary_text (_("Press OK to continue with this split operation\nor ask the Ferret dialog to tune the analysis"));
-		} else {
-			msg.set_secondary_text (_("Press OK to continue with this split operation"));
-		}
+		msg.set_secondary_text (_("Press OK to continue with this split operation"));
 
 		msg.set_title (_("Excessive split?"));
 		int response = msg.run();
@@ -7360,17 +7137,9 @@ Editor::split_region_at_points (std::shared_ptr<Region> r, AnalysisFeatureList& 
 		switch (response) {
 		case RESPONSE_OK:
 			break;
-		case RESPONSE_APPLY:
-			use_rhythmic_rodent = true;
-			break;
 		default:
 			return;
 		}
-	}
-
-	if (use_rhythmic_rodent) {
-		show_rhythm_ferret ();
-		return;
 	}
 
 	AnalysisFeatureList::const_iterator x;
@@ -8082,10 +7851,10 @@ Editor::do_insert_time ()
 		return;
 	}
 
-	InsertRemoveTimeDialog d (*this);
+	Logic::TimeForm d (*this, false);
 	int response = d.run ();
 
-	if (response != RESPONSE_OK) {
+	if (response != RESPONSE_ACCEPT) {
 		return;
 	}
 
@@ -8253,11 +8022,10 @@ Editor::do_remove_time ()
 		return;
 	}
 
-	InsertRemoveTimeDialog d (*this, true);
-
+	Logic::TimeForm d (*this, true);
 	int response = d.run ();
 
-	if (response != RESPONSE_OK) {
+	if (response != RESPONSE_ACCEPT) {
 		return;
 	}
 

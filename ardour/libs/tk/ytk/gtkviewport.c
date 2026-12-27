@@ -867,7 +867,7 @@ gtk_viewport_adjustment_value_changed (GtkAdjustment *adjustment,
       if (new_x != old_x || new_y != old_y)
 	{
 	  gdk_window_move (viewport->bin_window, new_x, new_y);
-	  gdk_window_process_updates (viewport->bin_window, TRUE);
+	  /* OpenLogic: painted with the rest of the frame, not on its own */
 	}
     }
 }

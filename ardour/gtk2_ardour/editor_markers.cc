@@ -42,7 +42,6 @@
 #include "canvas/item.h"
 #include "canvas/rectangle.h"
 
-#include "widgets/prompter.h"
 
 #include "editor.h"
 #include "marker.h"
@@ -53,6 +52,8 @@
 #include "editor_drag.h"
 #include "region_view.h"
 #include "tempo_map_change.h"
+
+#include "logic_forms.h"
 
 #include "pbd/i18n.h"
 
@@ -828,22 +829,6 @@ Editor::LocationMarkers::setup_lines ()
 }
 
 void
-Editor::mouse_add_new_loop (timepos_t where)
-{
-	if (!_session) {
-		return;
-	}
-
-	/* Make this marker 1/8th of the visible area of the session so that
-	   it's reasonably easy to manipulate after creation.
-	*/
-
-	timepos_t const end = where + timecnt_t (current_page_samples() / 8);
-
-	set_loop_range (where, timepos_t (end),  _("set loop range"));
-}
-
-void
 Editor::mouse_add_new_punch (timepos_t where)
 {
 	if (!_session) {
@@ -857,31 +842,6 @@ Editor::mouse_add_new_punch (timepos_t where)
 	timepos_t const end = where + timecnt_t (current_page_samples() / 8);
 
 	set_punch_range (where, end,  _("set punch range"));
-}
-
-void
-Editor::mouse_add_new_range (timepos_t where)
-{
-	if (!_session) {
-		return;
-	}
-
-	/* Make this marker 1/8th of the visible area of the session so that
-	   it's reasonably easy to manipulate after creation.
-	*/
-
-	timepos_t const end = where + timecnt_t (current_page_samples() / 8);
-
-	string name;
-	_session->locations()->next_available_name (name, _("range"));
-	Location* loc = new Location (*_session, where, end, name, Location::IsRangeMarker);
-
-	begin_reversible_command (_("new range marker"));
-	XMLNode& before = _session->locations()->get_state ();
-	_session->locations()->add (loc, true);
-	XMLNode& after = _session->locations()->get_state ();
-	_session->add_command (new MementoCommand<Locations> (*_session->locations(), &before, &after));
-	commit_reversible_command ();
 }
 
 void
@@ -1196,9 +1156,6 @@ Editor::build_range_marker_menu (Location* loc, bool loop_or_punch, bool session
 
 	items.push_back (MenuElem (_("Zoom to Range"), sigc::mem_fun (*this, &Editor::marker_menu_zoom_to_range)));
 
-	items.push_back (SeparatorElem());
-	items.push_back (MenuElem (_("Loudness Assistant..."), sigc::mem_fun(*this, &Editor::loudness_assistant_marker)));
-	items.push_back (MenuElem (_("Export Range..."), sigc::mem_fun(*this, &Editor::export_range)));
 	items.push_back (SeparatorElem());
 
 	items.push_back (MenuElem (_("Promote to Time Origin"), sigc::mem_fun(*this, &Editor::marker_menu_set_origin)));
@@ -1853,7 +1810,7 @@ Editor::edit_marker(ArdourMarker *marker, bool with_scene)
 bool
 Editor::edit_location (Location& loc, bool with_scene, bool with_command)
 {
-	ArdourWidgets::Prompter dialog (true);
+	Logic::Prompter dialog;
 	string txt;
 	string verb;
 
@@ -1873,94 +1830,27 @@ Editor::edit_location (Location& loc, bool with_scene, bool with_command)
 		dialog.set_title (string_compose (_("%1 Marker"), verb));
 	}
 
-	dialog.set_name ("MarkRenameWindow");
 	dialog.set_size_request (250, -1);
 	dialog.set_position (UIConfiguration::instance().get_default_window_position());
 
 	dialog.add_button (verb, RESPONSE_ACCEPT);
 	dialog.set_initial_text (loc.name());
 
-	Gtk::Adjustment* program_adjust (nullptr);
-	Gtk::Adjustment* bank_adjust (nullptr);
-	Gtk::Adjustment* channel_adjust (nullptr);
-	Gtk::CheckButton* use_scene_button (nullptr);
+	bool   scene   = false;
+	double program = 1, bank = 1, channel = 1;
 
 	if (with_scene) {
-		program_adjust = new Gtk::Adjustment (1, 1, 128, 1, 10);
-		bank_adjust = new Gtk::Adjustment (1, 1, 128, 1, 10);
-		channel_adjust = new Gtk::Adjustment (1, 1, 16, 1, 4);
-		Gtk::SpinButton* program = manage (new Gtk::SpinButton (*program_adjust));
-		Gtk::SpinButton* bank = manage (new Gtk::SpinButton (*bank_adjust));
-		Gtk::SpinButton* channel = manage (new Gtk::SpinButton (*channel_adjust));
-		Gtk::Label* l1 = manage (new Gtk::Label (_("Program Number")));
-		Gtk::Label* l2 = manage (new Gtk::Label (_("Bank Number")));
-		Gtk::Label* l3 = manage (new Gtk::Label (_("Channel")));
-
 		std::shared_ptr<MIDISceneChange> msc = std::dynamic_pointer_cast<MIDISceneChange> (loc.scene_change());
 		if (msc) {
-			program_adjust->set_value (msc->program() + 1);
-			bank_adjust->set_value (msc->bank() + 1);
-			channel_adjust->set_value (msc->channel() + 1);
+			scene   = true;
+			program = msc->program() + 1;
+			bank    = msc->bank() + 1;
+			channel = msc->channel() + 1;
 		}
-
-		program_adjust->signal_value_changed().connect (sigc::bind (sigc::mem_fun (dialog, &Gtk::Dialog::set_response_sensitive), Gtk::RESPONSE_ACCEPT, true));
-		bank_adjust->signal_value_changed().connect (sigc::bind (sigc::mem_fun (dialog, &Gtk::Dialog::set_response_sensitive), Gtk::RESPONSE_ACCEPT, true));
-		channel_adjust->signal_value_changed().connect (sigc::bind (sigc::mem_fun (dialog, &Gtk::Dialog::set_response_sensitive), Gtk::RESPONSE_ACCEPT, true));
-
-		Gtk::Label* scene_title = manage (new Gtk::Label (string_compose ("<span size=\"large\" weight=\"bold\">%1</span>", _("Scene Change"))));
-		scene_title->set_use_markup (true);
-
-		Gtk::HBox* b1 = manage (new Gtk::HBox);
-		b1->set_spacing (12);
-		b1->pack_start (*l1, true, true);
-		l1->set_alignment (1.0);
-		b1->pack_start (*program, true, false);
-
-		Gtk::HBox* b2 = manage (new Gtk::HBox);
-		b2->set_spacing (12);
-		b2->pack_start (*l2, true, true);
-		l2->set_alignment (1.0);
-		b2->pack_start (*bank, true, false);
-
-		Gtk::HBox* b3 = manage (new Gtk::HBox);
-		b3->set_spacing (12);
-		b3->pack_start (*l3, true, true);
-		l3->set_alignment (1.0);
-		b3->pack_start (*channel, true, false);
-
-		use_scene_button = manage (new Gtk::CheckButton (_("Use scene change")));
-		use_scene_button->signal_toggled().connect  ([use_scene_button,program,bank,channel]() {
-			bool s = use_scene_button->get_active();
-			program->set_sensitive (s);
-			bank->set_sensitive (s);
-			channel->set_sensitive (s);
-		});
-
-		if (!msc) {
-			/* toggle twice to be sure to trigger toggled callback */
-			use_scene_button->set_active (true);
-			use_scene_button->set_active (false);
-		} else {
-			/* toggle twice to be sure to trigger toggled callback */
-			use_scene_button->set_active (false);
-			use_scene_button->set_active (true);
-		}
-
-
-		Gtk::HBox* b4 = manage (new Gtk::HBox);
-		b4->pack_start (*use_scene_button, true, false);
-
-		Gtk::VBox* scene_box = manage (new Gtk::VBox);
-		scene_box->set_spacing (12);
-		scene_box->pack_start (*scene_title, false, false);
-		scene_box->pack_start (*b1, false, false);
-		scene_box->pack_start (*b2, false, false);
-		scene_box->pack_start (*b3, false, false);
-		scene_box->pack_start (*b4, true, true);
-
-		scene_box->show_all ();
-
-		dialog.get_vbox()->pack_end (*scene_box, false, false);
+		dialog.check (_("Program change"), &scene);
+		dialog.number (_("Program"), &program, 1, 128, 1, 0).enabled = [&scene] () { return scene; };
+		dialog.number (_("Bank"), &bank, 1, 128, 1, 0).enabled = [&scene] () { return scene; };
+		dialog.number (_("Channel"), &channel, 1, 16, 1, 0).enabled = [&scene] () { return scene; };
 	}
 
 	dialog.show ();
@@ -1983,13 +1873,13 @@ Editor::edit_location (Location& loc, bool with_scene, bool with_command)
 
 	if (with_scene) {
 
-		if (!use_scene_button->get_active()) {
+		if (!scene) {
 			loc.set_scene_change (nullptr);
 		} else {
 
-			int pc = program_adjust->get_value() - 1;
-			int b = bank_adjust->get_value() - 1;
-			int chn = channel_adjust->get_value() - 1;
+			int pc = program - 1;
+			int b = bank - 1;
+			int chn = channel - 1;
 
 			std::shared_ptr<MIDISceneChange> msc = std::dynamic_pointer_cast<MIDISceneChange> (loc.scene_change ());
 			if (!msc) {

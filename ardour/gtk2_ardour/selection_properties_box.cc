@@ -41,10 +41,7 @@
 #include "region_view.h"
 #include "route_properties_box.h"
 #include "selection_properties_box.h"
-#include "slot_properties_box.h"
 #include "time_info_box.h"
-#include "trigger_strip.h"
-#include "triggerbox_ui.h"
 #include "ui_config.h"
 
 #include "pbd/i18n.h"
@@ -64,16 +61,13 @@ SelectionPropertiesBox::SelectionPropertiesBox (DispositionMask mask)
 
 	_time_info_box  = new TimeInfoBox ("EditorTimeInfo", true);
 	_route_prop_box = new RoutePropertiesBox ();
-	_slot_prop_box = new SlotPropertiesBox ();
 
 	pack_start(*_time_info_box, false, false, 0);
 	pack_start(*_route_prop_box, true, true, 0);
-	pack_start(*_slot_prop_box, true, true, 0);
 	pack_start(_region_editor_box, true, true, 0);
 
 	_time_info_box->set_no_show_all ();
 	_route_prop_box->set_no_show_all ();
-	_slot_prop_box->set_no_show_all ();
 	_region_editor_box.set_no_show_all ();
 	_region_editor_box.set_spacing (4);
 
@@ -87,7 +81,6 @@ SelectionPropertiesBox::~SelectionPropertiesBox ()
 	delete _route_prop_box;
 	delete _region_editor;
 	delete _region_fx_box;
-	delete _slot_prop_box;
 	delete _pianoroll;
 }
 
@@ -105,7 +98,6 @@ SelectionPropertiesBox::init ()
 	selection.PointsChanged.connect (sigc::mem_fun (*this, &SelectionPropertiesBox::selection_changed));
 	selection.MarkersChanged.connect (sigc::mem_fun (*this, &SelectionPropertiesBox::selection_changed));
 	selection.MidiNotesChanged.connect (sigc::mem_fun (*this, &SelectionPropertiesBox::selection_changed));
-	selection.TriggersChanged.connect (sigc::mem_fun (*this, &SelectionPropertiesBox::selection_changed));
 
 	/* maybe we care about mouse mode?? */
 	Editor::instance().MouseModeChanged.connect (_editor_connection, invalidator(*this), std::bind (&SelectionPropertiesBox::track_mouse_mode, this), gui_context());
@@ -122,7 +114,6 @@ SelectionPropertiesBox::set_session (Session* s)
 
 	_time_info_box->set_session(s);
 	_route_prop_box->set_session(s);
-	_slot_prop_box->set_session(s);
 
 	if (_pianoroll) {
 		_pianoroll->set_session (_session);
@@ -178,22 +169,11 @@ SelectionPropertiesBox::selection_changed ()
 	if (!_session || _session->inital_connect_or_deletion_in_progress () || !get_mapped ()) {
 		_time_info_box->hide ();
 		_route_prop_box->hide ();
-		_slot_prop_box->hide ();
 		delete_region_editor ();
 		return;
 	}
 
 	Selection& selection (Editor::instance().get_selection());
-
-	bool show_slot_properties = false;
-	if (!selection.triggers.empty () && 0 != (_disposition & ShowTriggers)) {
-		TriggerSelection ts      = selection.triggers;
-		TriggerEntry*    entry   = *ts.begin ();
-		TriggerReference ref     = entry->trigger_reference ();
-
-		_slot_prop_box->set_slot(ref);
-		show_slot_properties = true;
-	}
 
 	bool show_route_properties = false;
 	if (!selection.tracks.empty () && 0 != (_disposition & ShowRoutes)) {
@@ -288,25 +268,18 @@ SelectionPropertiesBox::selection_changed ()
 		 * retain existing RegionEditor, when selecting another additional region, or
 		 * when switching tools (grab -> draw) to edit region-gain, or note entry.
 		 */
-		if (!selection.tracks.empty () || !selection.points.empty() || !selection.markers.empty () || !selection.playlists.empty () || !selection.triggers.empty ()) {
+		if (!selection.tracks.empty () || !selection.points.empty() || !selection.markers.empty () || !selection.playlists.empty ()) {
 			delete_region_editor ();
 		}
 	}
 
-	if (show_slot_properties) {
-		_slot_prop_box->show ();
-		_route_prop_box->hide ();
-		delete_region_editor ();
-	} else if (_region_editor || _pianoroll) {
-		_slot_prop_box->hide ();
+	if (_region_editor || _pianoroll) {
 		_route_prop_box->hide ();
 		_region_editor_box.show ();
 	} else if (show_route_properties) {
-		_slot_prop_box->hide ();
 		_route_prop_box->show ();
 		delete_region_editor ();
 	} else {
-		_slot_prop_box->hide ();
 		_route_prop_box->hide ();
 		delete_region_editor ();
 	}

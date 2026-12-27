@@ -67,7 +67,6 @@ public:
 private:
 	void on_parent_changed (Gtk::Widget*);
 
-	bool sync_button_clicked (GdkEventButton*);
 
 	void parameter_changed (std::string);
 	void ui_actions_ready ();

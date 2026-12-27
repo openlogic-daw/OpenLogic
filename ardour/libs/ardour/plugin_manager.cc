@@ -404,6 +404,8 @@ PluginManager::refresh (bool cache_only)
 
 	DEBUG_TRACE (DEBUG::PluginManager, "PluginManager::refresh\n");
 	reset_scan_cancel_state ();
+	/* OpenLogic: nobody is asked, so one that hangs can not stop the rest */
+	_enable_scan_timeout = !cache_only;
 
 	BootMessage (_("Scanning LADSPA Plugins"));
 	ladspa_refresh ();
@@ -1092,7 +1094,9 @@ PluginManager::run_vst2_scanner_app (std::string path, PSLEPtr psle) const
 			}
 			/* may be partially written */
 			g_unlink (vst2_cache_file (path).c_str ());
-			vst2_whitelist (path);
+			if (cancelled ()) { /* OpenLogic: otherwise each start would wait for it again */
+				vst2_whitelist (path);
+			}
 			return false;
 		}
 	}
@@ -1216,6 +1220,7 @@ PluginManager::vst2_discover (string path, ARDOUR::PluginType type, bool cache_o
 		/* re/generate cache file */
 		psle->reset ();
 		vst2_blacklist (path);
+		BootMessage (string_compose (_("Scanning \"%1\""), PBD::basename_nosuffix (path)));
 
 		if (!run_vst2_scanner_app (path, psle)) {
 			return -1;
@@ -1298,7 +1303,17 @@ PluginManager::windows_vst_refresh (bool cache_only)
 		_windows_vst_plugin_info = new ARDOUR::PluginInfoList();
 	}
 
-	windows_vst_discover_from_path (Config->get_plugin_path_vst(), cache_only);
+	/* OpenLogic: the folders that the installers use, besides the chosen ones */
+	std::string       path = Config->get_plugin_path_vst ();
+	std::string const prog = PBD::get_win_special_folder_path (CSIDL_PROGRAM_FILES);
+	if (!prog.empty ()) {
+		for (std::string const& d : { Glib::build_filename (prog, "VSTPlugins"), Glib::build_filename (prog, "Steinberg", "VSTPlugins"), Glib::build_filename (prog, "Common Files", "VST2"), Glib::build_filename (prog, "Common Files", "Steinberg", "VST2") }) {
+			if (Glib::file_test (d, Glib::FILE_TEST_IS_DIR) && (G_SEARCHPATH_SEPARATOR_S + path + G_SEARCHPATH_SEPARATOR_S).find (G_SEARCHPATH_SEPARATOR_S + d + G_SEARCHPATH_SEPARATOR_S) == std::string::npos) {
+				path += (path.empty () ? "" : G_SEARCHPATH_SEPARATOR_S) + d;
+			}
+		}
+	}
+	windows_vst_discover_from_path (path, cache_only);
 	if (!cache_only) {
 		/* ensure that VST path is flushed to disk */
 		Config->save_state();
@@ -1497,7 +1512,7 @@ PluginManager::vst3_plugin (string const& module_path, string const& bundle_path
 	info->index     = i.index;
 	info->unique_id = i.uid;
 	info->name      = i.name;
-	info->category  = i.category; // TODO process split at "|" -> tags
+	info->category  = i.category;
 	info->creator   = i.vendor;
 	info->n_inputs  = ChanCount();
 	info->n_outputs = ChanCount();
@@ -1513,7 +1528,10 @@ PluginManager::vst3_plugin (string const& module_path, string const& bundle_path
 	scan_log_entry (VST3, bundle_path)->add (info);
 
 	if (!info->category.empty ()) {
-		set_tags (info->type, info->unique_id, info->category, info->name, FromPlug);
+		/* OpenLogic: "Fx|Dynamics" is two */
+		std::string tags = info->category;
+		std::replace (tags.begin (), tags.end (), '|', ' ');
+		set_tags (info->type, info->unique_id, tags, info->name, FromPlug);
 	}
 }
 
@@ -1577,6 +1595,7 @@ PluginManager::vst3_discover (string const& path, bool cache_only)
 		psle->reset ();
 		vst3_blacklist (module_path);
 		psle->msg (PluginScanLogEntry::OK, string_compose ("VST3 module-path '%1'", module_path));
+		BootMessage (string_compose (_("Scanning \"%1\""), PBD::basename_nosuffix (path)));
 		if (!run_vst3_scanner_app (path, psle)) {
 			return -1;
 		}
@@ -1691,7 +1710,9 @@ PluginManager::run_vst3_scanner_app (std::string bundle_path, PSLEPtr psle) cons
 			if (!module_path.empty ()) {
 				g_unlink (vst3_cache_file (module_path).c_str ());
 			}
-			vst3_whitelist (module_path);
+			if (cancelled ()) {
+				vst3_whitelist (module_path);
+			}
 			return false;
 		}
 	}

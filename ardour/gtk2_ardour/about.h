@@ -23,7 +23,6 @@
 
 #include "ardour/session_handle.h"
 
-class ConfigInfoDialog;
 
 class About : public Gtk::AboutDialog, public ARDOUR::SessionHandlePtr
 {
@@ -32,8 +31,6 @@ public:
 	~About ();
 
 private:
-	ConfigInfoDialog* config_info;
-	void show_config_info ();
 
 	static void launch_homepage (AboutDialog& about, const Glib::ustring& website_url);
 };

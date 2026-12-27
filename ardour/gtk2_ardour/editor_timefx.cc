@@ -49,10 +49,11 @@
 #include "editor.h"
 #include "editor_regions.h"
 #include "region_selection.h"
-#include "time_fx_dialog.h"
 
 #include <rubberband/RubberBandStretcher.h>
 using namespace RubberBand;
+
+#include "logic_form_dialogs.h"
 
 #include "pbd/i18n.h"
 
@@ -166,24 +167,19 @@ int
 Editor::time_fx (RegionList& regions, Temporal::ratio_t ratio, bool pitching, bool fixed_end)
 {
 	delete current_timefx;
+	current_timefx = 0;
 
 	if (regions.empty()) {
-		current_timefx = 0;
 		return 0;
 	}
 
-	const timecnt_t oldlen = regions.front()->length();
-	const timecnt_t newlen = regions.front()->length().scale (ratio);
-	const timepos_t pos = regions.front()->position ();
-
-	current_timefx = new TimeFXDialog (*this, pitching, oldlen, newlen, ratio, pos, fixed_end);
+	current_timefx = new Logic::TimeFXForm (*this, pitching, ratio, regions.front()->position (), fixed_end);
 	current_timefx->regions = regions;
 
 	switch (current_timefx->run ()) {
 	case RESPONSE_ACCEPT:
 		break;
 	default:
-		current_timefx->hide ();
 		return -1;
 	}
 
@@ -194,7 +190,6 @@ Editor::time_fx (RegionList& regions, Temporal::ratio_t ratio, bool pitching, bo
 	if (current_timefx->request.time_fraction.to_double() == 1.0 &&
 	    current_timefx->request.pitch_fraction == 1.0) {
 		/* nothing to do */
-		current_timefx->hide ();
 		return 0;
 	}
 
@@ -208,7 +203,6 @@ Editor::time_fx (RegionList& regions, Temporal::ratio_t ratio, bool pitching, bo
 	bool longwin = false;
 	bool shortwin = false;
 	bool preserve_formants = false;
-	string txt;
 
 	enum {
 		NoTransients,
@@ -216,17 +210,9 @@ Editor::time_fx (RegionList& regions, Temporal::ratio_t ratio, bool pitching, bo
 		Transients
 	} transients = Transients;
 
-	precise = current_timefx->precise_button.get_active();
-	preserve_formants = current_timefx->preserve_formants_button.get_active();
-
-	txt = current_timefx->stretch_opts_selector.get_active_text ();
-
-	for (size_t i = 0; i < timefx_opt_strings.size(); i++) {
-		if (txt == timefx_opt_strings[i]) {
-			timefx_mode = i;
-			break;
-		}
-	}
+	precise = current_timefx->precise ();
+	preserve_formants = current_timefx->preserve_formants ();
+	timefx_mode = current_timefx->mode ();
 
 	int mode = timefx_mode;
 
@@ -315,32 +301,20 @@ Editor::time_fx (RegionList& regions, Temporal::ratio_t ratio, bool pitching, bo
 	current_timefx->request.done = false;
 	current_timefx->request.cancel = false;
 
-	/* re-connect the cancel button and delete events */
-
-	current_timefx->first_cancel.disconnect();
-	current_timefx->first_delete.disconnect();
-
-	current_timefx->first_cancel = current_timefx->cancel_button->signal_clicked().connect
-		(sigc::mem_fun (*current_timefx, &TimeFXDialog::cancel_in_progress));
-	current_timefx->first_delete = current_timefx->signal_delete_event().connect
-		(sigc::mem_fun (*current_timefx, &TimeFXDialog::delete_in_progress));
-
-
 	if (pthread_create_and_store ("timefx", &current_timefx->request.thread, timefx_thread, current_timefx)) {
-		current_timefx->hide ();
 		error << _("timefx cannot be started - thread creation error") << endmsg;
 		return -1;
 	}
 
-	current_timefx->start_updates ();
+	current_timefx->begin ();
 
 	while (!current_timefx->request.done && !current_timefx->request.cancel) {
 		gtk_main_iteration ();
 	}
 
 	pthread_join (current_timefx->request.thread, 0);
+	current_timefx->finish ();
 
-	current_timefx->hide ();
 
 	if (current_timefx->status < 0) {
 		/* processing was cancelled, some regions may have
@@ -442,7 +416,7 @@ Editor::timefx_thread (void *arg)
 	SessionEvent::create_per_thread_pool ("timefx events", 64);
 	Temporal::TempoMap::fetch ();
 
-	TimeFXDialog* tsd = static_cast<TimeFXDialog*>(arg);
+	Logic::TimeFXForm* tsd = static_cast<Logic::TimeFXForm*>(arg);
 
 	pthread_setcanceltype (PTHREAD_CANCEL_ASYNCHRONOUS, 0);
 

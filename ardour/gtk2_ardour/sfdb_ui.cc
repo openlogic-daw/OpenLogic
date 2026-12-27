@@ -85,6 +85,7 @@
 
 #include "sfdb_freesound_mootcher.h"
 
+#include "ardour_message.h"
 #include "pbd/i18n.h"
 
 using namespace ARDOUR;
@@ -1729,7 +1730,7 @@ SoundFileOmega::reset_options ()
 bool
 SoundFileOmega::bad_file_message()
 {
-	MessageDialog msg (*this,
+	ArdourMessageDialog msg (*this,
 			   string_compose (_("One or more of the selected files\ncannot be used by %1"), PROGRAM_NAME),
 			   true,
 			   Gtk::MESSAGE_INFO,

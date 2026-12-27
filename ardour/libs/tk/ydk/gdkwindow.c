@@ -2771,6 +2771,50 @@ gdk_window_get_state (GdkWindow *window)
 }
 
 
+/* OpenLogic: the pixmap of the last frame is used again. To make one of the
+ * size of the window and to throw it away in each frame takes longer than what
+ * is painted on it. */
+static GdkPixmap *
+implicit_pixmap (GdkWindow *window, gint width, gint height)
+{
+  static GdkPixmap *kept = NULL;
+  static gint kept_width = 0, kept_height = 0;
+
+  if (kept && G_OBJECT (kept)->ref_count == 1 &&
+      width <= kept_width && height <= kept_height &&
+      gdk_drawable_get_depth (kept) == gdk_drawable_get_depth (window) &&
+      gdk_drawable_get_colormap (kept) == gdk_drawable_get_colormap (window))
+    return g_object_ref (kept);
+
+  if (kept && G_OBJECT (kept)->ref_count > 1)
+    return gdk_pixmap_new (window, width, height, -1);
+
+  if (kept)
+    g_object_unref (kept);
+
+  kept_width = (MAX (width, kept_width) + 127) & ~127;
+  kept_height = (MAX (height, kept_height) + 127) & ~127;
+  kept = gdk_pixmap_new (window, kept_width, kept_height, -1);
+  return g_object_ref (kept);
+}
+
+/* Only the parts that have changed, not all that is around them.
+ * Takes the region */
+static void
+implicit_to_window (GdkWindowObject *private, GdkGC *gc, GdkWindowPaint *paint, GdkRegion *region)
+{
+  GdkRectangle *r;
+  gint n, i;
+
+  gdk_region_get_rectangles (region, &r, &n);
+  for (i = 0; i < n; ++i)
+    gdk_draw_drawable (private->impl, gc, paint->pixmap,
+		       r[i].x - paint->x_offset, r[i].y - paint->y_offset,
+		       r[i].x, r[i].y, r[i].width, r[i].height);
+  g_free (r);
+  gdk_region_destroy (region);
+}
+
 /* This creates an empty "implicit" paint region for the impl window.
  * By itself this does nothing, but real paints to this window
  * or children of it can use this pixmap as backing to avoid allocating
@@ -2818,9 +2862,7 @@ gdk_window_begin_implicit_paint (GdkWindow *window, GdkRectangle *rect)
   paint->uses_implicit = FALSE;
   paint->flushed = FALSE;
   paint->surface = NULL;
-  paint->pixmap =
-    gdk_pixmap_new (window,
-		    MAX (rect->width, 1), MAX (rect->height, 1), -1);
+  paint->pixmap = implicit_pixmap (window, MAX (rect->width, 1), MAX (rect->height, 1));
 
   private->implicit_paint = paint;
 
@@ -2867,11 +2909,7 @@ gdk_window_flush_implicit_paint (GdkWindow *window)
 
       /* Some regions are valid, push these to window now */
       tmp_gc = _gdk_drawable_get_scratch_gc ((GdkDrawable *)window, FALSE);
-      _gdk_gc_set_clip_region_internal (tmp_gc, region, TRUE);
-      gdk_draw_drawable (private->impl, tmp_gc, paint->pixmap,
-			 0, 0, paint->x_offset, paint->y_offset, -1, -1);
-      /* Reset clip region of the cached GdkGC */
-      gdk_gc_set_clip_region (tmp_gc, NULL);
+      implicit_to_window (private, tmp_gc, paint, region);
     }
   else
     gdk_region_destroy (region);
@@ -2897,11 +2935,7 @@ gdk_window_end_implicit_paint (GdkWindow *window)
     {
       /* Some regions are valid, push these to window now */
       tmp_gc = _gdk_drawable_get_scratch_gc ((GdkDrawable *)window, FALSE);
-      _gdk_gc_set_clip_region_internal (tmp_gc, paint->region, TRUE);
-      gdk_draw_drawable (private->impl, tmp_gc, paint->pixmap,
-			 0, 0, paint->x_offset, paint->y_offset, -1, -1);
-      /* Reset clip region of the cached GdkGC */
-      gdk_gc_set_clip_region (tmp_gc, NULL);
+      implicit_to_window (private, tmp_gc, paint, paint->region);
     }
   else
     gdk_region_destroy (paint->region);
@@ -4589,6 +4623,10 @@ gdk_window_clear_backing_region (GdkWindow *window,
 #endif
 
   if (GDK_WINDOW_DESTROYED (window))
+    return;
+
+  /* OpenLogic: it says that it paints all that is exposed */
+  if (g_object_get_data (G_OBJECT (window), "gdk-covered"))
     return;
 
 #if 0

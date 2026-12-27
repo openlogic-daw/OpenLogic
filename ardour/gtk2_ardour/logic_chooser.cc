@@ -57,6 +57,7 @@ static char const* const frame_rates[] = { "23.976", "24", "24.975", "25", "29.9
 class SessionDialog::Chooser : public Logic::Area
 {
 public:
+	Logic::Skin skin () const { return Logic::NoSkin; }
 	Chooser (SessionDialog& d)
 		: Logic::Area (840, 504) /* drawn as 700 x 420, 1.2 times larger */
 		, _d (d)
@@ -514,17 +515,13 @@ private:
 			case In:
 			case Out:
 			case Rate:
-				if (Glib::RefPtr<Gtk::ToggleAction> a = Glib::RefPtr<Gtk::ToggleAction>::cast_dynamic (ActionManager::get_action ("Window", "toggle-audio-midi-setup", false))) {
-					a->set_active (true);
-				}
+				Logic::settings_dialog (Logic::AudioSettings);
+				queue_draw ();
 				return;
 			case Place: {
-				Gtk::FileChooserDialog c (_d, _("Location"), FILE_CHOOSER_ACTION_SELECT_FOLDER);
-				c.add_button (Stock::CANCEL, RESPONSE_CANCEL);
-				c.add_button (Stock::OPEN, RESPONSE_ACCEPT);
-				c.set_current_folder (_d._logic_folder);
-				if (c.run () == RESPONSE_ACCEPT && !c.get_filename ().empty ()) {
-					_d._logic_folder = c.get_filename ();
+				const std::vector<std::string> f = Logic::ask_files (Logic::ChooseFolder, _("Location"), "", _d._logic_folder);
+				if (!f.empty ()) {
+					_d._logic_folder = f.front ();
 				}
 				break;
 			}
@@ -631,22 +628,11 @@ private:
 void
 SessionDialog::logic_open_file ()
 {
-	Gtk::FileChooserDialog d (*this, _("Open"), FILE_CHOOSER_ACTION_OPEN);
-	d.add_button (Stock::CANCEL, RESPONSE_CANCEL);
-	d.add_button (Stock::OPEN, RESPONSE_ACCEPT);
-	d.set_default_response (RESPONSE_ACCEPT);
-	d.set_current_folder (poor_mans_glob (Config->get_default_session_parent_dir ()));
-	Gtkmm2ext::add_volume_shortcuts (d);
-	FileFilter f;
-	f.add_pattern (string_compose (X_("*%1"), ARDOUR::statefile_suffix));
-	f.add_pattern (string_compose (X_("*%1"), ARDOUR::session_archive_suffix));
-	f.add_pattern (string_compose (X_("*%1"), ARDOUR::advanced_authoring_format_suffix));
-	f.set_name (_("Projects"));
-	d.add_filter (f);
-	const int r = d.run ();
-	d.hide ();
-	if (r == RESPONSE_ACCEPT && Glib::file_test (d.get_filename (), Glib::FILE_TEST_IS_REGULAR)) {
-		_logic_file = d.get_filename ();
+	const std::vector<std::string> f = Logic::ask_files (Logic::OpenFile, _("Projects"),
+	                                                     string_compose (X_("*%1;*%2;*%3"), ARDOUR::statefile_suffix, ARDOUR::session_archive_suffix, ARDOUR::advanced_authoring_format_suffix),
+	                                                     poor_mans_glob (Config->get_default_session_parent_dir ()));
+	if (!f.empty ()) {
+		_logic_file = f.front ();
 		Logic::set_project_start (Logic::StartNothing);
 		_tabs.set_current_page (2);
 		response (RESPONSE_ACCEPT);

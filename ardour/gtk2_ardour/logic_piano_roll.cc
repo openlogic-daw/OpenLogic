@@ -72,11 +72,18 @@ hsl (double h, double s, double l, int alpha = 255)
 struct Grid {
 	char const* name;
 	double      beats;
+	double      swing = 0; ///< where the second of two falls, in hundredths
+	double      other = 0; ///< a second grid: the nearest of both
 };
 static Grid const grids[] = {
 	{ N_("Off"), 0 },
 	{ "1/1 Note", 4 }, { "1/2 Note", 2 }, { "1/4 Note", 1 }, { "1/8 Note", .5 }, { "1/16 Note", .25 }, { "1/32 Note", .125 }, { "1/64 Note", .0625 },
-	{ "1/4 Triplet (1/6)", 2 / 3. }, { "1/8 Triplet (1/12)", 1 / 3. }, { "1/16 Triplet (1/24)", 1 / 6. }, { "1/32 Triplet (1/48)", 1 / 12. }
+	{ "1/4 Triplet (1/6)", 2 / 3. }, { "1/8 Triplet (1/12)", 1 / 3. }, { "1/16 Triplet (1/24)", 1 / 6. }, { "1/32 Triplet (1/48)", 1 / 12. },
+	/* the place in the list is saved: the new ones, at the end */
+	{ "1/16 Swing A", .25, 53 }, { "1/16 Swing B", .25, 56 }, { "1/16 Swing C", .25, 60 }, { "1/16 Swing D", .25, 64 }, { "1/16 Swing E", .25, 69 }, { "1/16 Swing F", .25, 75 },
+	{ "1/8 Swing A", .5, 53 }, { "1/8 Swing B", .5, 56 }, { "1/8 Swing C", .5, 60 }, { "1/8 Swing D", .5, 64 }, { "1/8 Swing E", .5, 69 }, { "1/8 Swing F", .5, 75 },
+	{ "5-Tuplet/4", 4 / 5. }, { "5-Tuplet/8", 2 / 5. }, { "7-Tuplet", 2 / 7. }, { "9-Tuplet", 2 / 9. },
+	{ "1/16 & 1/16 Triplet", .25, 0, 1 / 6. }, { "1/16 & 1/8 Triplet", .25, 0, 1 / 3. }, { "1/8 & 1/8 Triplet", .5, 0, 1 / 3. }
 };
 static const int n_grids = sizeof (grids) / sizeof (grids[0]), grid_16 = 5;
 
@@ -147,6 +154,7 @@ NoteGrid::NoteGrid (Editor& e)
 	, _new_pitch (60)
 	, _new_velocity (80)
 {
+	set_background (0x171717ff);
 }
 
 void
@@ -262,10 +270,16 @@ NoteGrid::quantized (double b) const
 	if (s <= 0) {
 		return b;
 	}
-	const double k = rint (b / s);
-	double       d = k * s;
-	if (((long) k) % 2) {
-		d += s * (_swing - 50) / 50;
+	/* with swing, the nearest of the places where the notes fall */
+	const double swing = (grids[_q].swing ? grids[_q].swing : _swing) / 50 - 1;
+	double       d     = 1e9;
+	for (double k = floor (b / s) - 1; k <= floor (b / s) + 2; ++k) {
+		const double p = k * s + (((long) k) % 2 ? s * swing : 0);
+		d              = fabs (p - b) < fabs (d - b) ? p : d;
+	}
+	if (grids[_q].other > 0) {
+		const double p = rint (b / grids[_q].other) * grids[_q].other;
+		d              = fabs (p - b) < fabs (d - b) ? p : d;
 	}
 	return std::max (0., b + (d - b) * _strength / 100);
 }
@@ -367,7 +381,7 @@ NoteGrid::view_w () const
 double
 NoteGrid::view_h () const
 {
-	return std::max (1., design_height () - grid_y ());
+	return std::max (1., bottom () - grid_y ());
 }
 
 void
@@ -399,11 +413,12 @@ void
 NoteGrid::follow ()
 {
 	const double step = rint (480 * _clock.lap () * scale ()) / scale ();
+	ins_w = _inspector ? 230 : 0;
 	if (_grab == Move || _grab == Rubber || _grab == Draw || _grab == Resize) {
 		/* scrolls while the pointer is out of the grid */
 		const double x = _sx, y = _sy;
 		_sx += _x > design_width () - 12 ? step : _x < grid_x () ? -step : 0;
-		_sy += _y > design_height () - 6 ? step : _y < grid_y () ? -step : 0;
+		_sy += _y > bottom () - 6 ? step : _y < grid_y () ? -step : 0;
 		clamp ();
 		if (_moved && (_sx != x || _sy != y)) {
 			_gx -= _sx - x;
@@ -412,6 +427,17 @@ NoteGrid::follow ()
 		} else {
 			_sx = x;
 			_sy = y;
+		}
+		return;
+	}
+	if (_grab == Locate) {
+		/* further than what is seen */
+		const double was = _sx;
+		_sx += _x > design_width () - 4 ? step : _x < grid_x () ? -step : 0;
+		clamp ();
+		if (_sx != was) {
+			_editor.logic_drag_playhead (timepos_t (Beats::from_double (std::max (0., region_position () + std::max (low (), beat_at (_x))))).samples (), false);
+			queue_draw ();
 		}
 		return;
 	}
@@ -456,7 +482,64 @@ NoteGrid::grid () const
 		case SnapDivision: return .25;
 		default: break;
 	}
-	return 0;
+	return snap_beats ();
+}
+
+/** what a note that starts at @p from moves: by steps, or to the lines of the grid */
+double
+NoteGrid::snapped_move (double from, double by) const
+{
+	return _absolute ? snap (from + by) - from : snap (by);
+}
+
+bool
+NoteGrid::drum_names () const
+{
+	if (_drums >= 0) {
+		return _drums;
+	}
+	std::shared_ptr<MidiTrack> t = _track.lock ();
+	return t && (route_icon (t) == "bateria" || route_icon (t) == "bombo");
+}
+
+/** the notes fill the editor */
+void
+NoteGrid::fit ()
+{
+	int    lo = 127, hi = 0;
+	double a = 1e9, b = 0;
+	for (auto const& n : notes ()) {
+		lo = std::min<int> (lo, n->note ());
+		hi = std::max<int> (hi, n->note ());
+		a  = std::min (a, at (n));
+		b  = std::max (b, at (n) + length_of (n));
+	}
+	if (hi < lo || design_height () < 80) {
+		return;
+	}
+	key_h   = rint (limit (view_h () / (hi - lo + 5), 8, 32));
+	_z      = limit (view_w () / std::max (1., b - a + .5), 24, 260);
+	_sx     = a * _z - 8;
+	_sy     = (127 - hi - 2) * key_h;
+	_center = false;
+	clamp ();
+	Changed ();
+	queue_draw ();
+}
+
+Color
+NoteGrid::note_color (Note const& n, int vel, bool sel, bool edge, double alpha) const
+{
+	const int a = (int) (alpha * 255);
+	double    hue = 215 - vel / 127. * 215;
+	if (_colors == ChannelColors) {
+		hue = (n ? n->channel () : 0) * 22.5;
+	} else if (_colors == RegionColors) {
+		const Color c = colors ().icon;
+		const double r = (c >> 24) / 255., g = (c >> 16 & 255) / 255., b = (c >> 8 & 255) / 255., hi = std::max (r, std::max (g, b)), d = hi - std::min (r, std::min (g, b));
+		hue = d <= 0 ? 215 : 60 * (hi == r ? fmod ((g - b) / d + 6, 6) : hi == g ? (b - r) / d + 2 : (r - g) / d + 4);
+	}
+	return sel ? (edge ? hsl (hue, .9, .92, a) : hsl (hue, .85, .82, a)) : edge ? hsl (hue, .45, .26, a) : hsl (hue, .52, .52, a);
 }
 
 int
@@ -556,15 +639,19 @@ void
 NoteGrid::paint_keys (cairo_t* cr, double h)
 {
 	std::set<int> on;
-	for (auto const& n : _selected) {
-		on.insert (n->note () + (_grab == Move ? _dn : 0));
+	if (_grab != Keys) {
+		for (auto const& n : _selected) {
+			on.insert (n->note () + (_grab == Move ? _dn : 0));
+		}
 	}
 	if (_sounding >= 0) {
 		on.insert (_sounding);
 	}
 	cairo_save (cr);
+	h = bottom ();
 	cairo_rectangle (cr, ins_w, grid_y (), 46, h - grid_y ());
 	cairo_clip (cr);
+	const bool drums = drum_names ();
 	fill_rect (cr, ins_w, grid_y (), 46, h, 0xe2e2e2ff);
 	const int top = pitch_at (grid_y ()), bottom = pitch_at (h);
 	for (int n = top; n >= bottom; --n) {
@@ -577,9 +664,14 @@ NoteGrid::paint_keys (cairo_t* cr, double h)
 				fill_rect (cr, ins_w, y, 46, key_h, 0x5f98e8ff);
 			}
 			fill_rect (cr, ins_w, y + key_h - 1, 46, 1, 0xbbbbbbff);
-			if (n % 12 == 0) {
+			if (n % 12 == 0 && !drums) {
 				text (cr, note_name (n), ins_w + 42, y + key_h / 2, 9.5, 0x333333ff, Right, 400);
 			}
+		}
+		if (drums && *drum_name (n) && key_h >= 11) {
+			/* over the keys, a list of pieces */
+			fill_rect (cr, ins_w, y, 46, key_h - 1, o ? 0x5f98e8ff : 0x2a2a2aff);
+			text (cr, _(drum_name (n)), ins_w + 3, y + key_h / 2, 8.5, o ? 0x111111ff : 0xccccccff, Left, 400, 42);
 		}
 	}
 	cairo_restore (cr);
@@ -590,6 +682,8 @@ NoteGrid::paint_ruler (cairo_t* cr, double w)
 {
 	const double x0 = grid_x (), len = region_length (), pos = region_position ();
 	const int    bpb = beats_per_bar ();
+	double       cl, cr_, ct, cb;
+	cairo_clip_extents (cr, &cl, &ct, &cr_, &cb);
 	fill_rect (cr, ins_w, 0, 46, grid_y (), 0x222222ff);
 	cairo_save (cr);
 	cairo_rectangle (cr, x0, 0, w - x0, grid_y ());
@@ -600,10 +694,16 @@ NoteGrid::paint_ruler (cairo_t* cr, double w)
 		const int    abs = std::max (0, (int) rint (pos) + i), bar = abs / bpb + 1, beat = abs % bpb;
 		const bool   out = len > 0 && (i < 0 || i >= len);
 		const double x   = x0 + i * _z - _sx;
-		if (beat % every) {
+		if (beat % every || x < cl - 120 || x > cr_ + 2) {
 			continue;
 		}
 		fill_rect (cr, x, 0, 1, 22, beat ? 0x444444ff : out ? 0x5a5a5aff : 0x777777ff);
+		if (_time_ruler && !beat && session ()) {
+			const double secs = timepos_t (Beats::from_double (abs)).samples () / (double) session ()->nominal_sample_rate ();
+			char         buf[32];
+			snprintf (buf, sizeof (buf), "%d:%04.1f", (int) (secs / 60), fmod (secs, 60));
+			text (cr, buf, x + 34, 10.5, 9.5, 0x8a8a8aff, Left, 300, 0, Tabular);
+		}
 		if (beat) {
 			text (cr, string_compose ("%1 %2", bar, beat + 1), x + 6, 10, 11, 0x888888ff);
 		} else {
@@ -655,7 +755,24 @@ NoteGrid::paint_bubble (cairo_t* cr, double w, double h)
 void
 NoteGrid::paint (cairo_t* cr, double w, double h)
 {
+	double left, top, right, bottom_;
+	cairo_clip_extents (cr, &left, &top, &right, &bottom_);
+	if (!_center && left >= ins_w && right <= grid_x ()) {
+		/* sliding over the keys: nothing else changes */
+		fill_rect (cr, left, bottom (), right - left, h - bottom (), 0x171717ff);
+		paint_ruler (cr, w);
+		paint_keys (cr, bottom ());
+		if (_lane) {
+			paint_velocities (cr, w, h);
+		}
+		return;
+	}
 	const std::vector<Note> all = notes ();
+	const double whole = h;
+	h                  = bottom ();
+	if (_center && _auto_zoom && h > 80) {
+		fit ();
+	}
 	if (_center && h > 80) {
 		double m = 0;
 		for (auto const& n : all) {
@@ -695,20 +812,24 @@ NoteGrid::paint (cairo_t* cr, double w, double h)
 		if (!beat && _z < 40) {
 			continue;
 		}
+		if (x0 + i * _z / 4 - _sx < left - 1 || x0 + i * _z / 4 - _sx > right) {
+			continue;
+		}
 		fill_rect (cr, x0 + i * _z / 4 - _sx, y0, 1, h - y0, bar ? 0xffffff30 : beat ? 0xffffff17 : 0xffffff0b);
 	}
 
+	Note like;
 	auto draw = [&] (double b, double l, int pitch, int vel, bool sel, double alpha) {
 		const double x = x0 + b * _z - _sx, y = y0 + (127 - pitch) * key_h - _sy, nw = std::max (4., l * _z - 1);
-		if (x > w || x + nw < x0 || y > h || y + key_h < y0) {
+		if (x > w || x + nw < x0 || y > h || y + key_h < y0 || x > right || x + nw < left) {
 			return;
 		}
-		const double hue = 215 - vel / 127. * 215;
-		const int    a   = (int) (alpha * 255);
-		fill_rounded (cr, x, y, nw, 15, 3, sel ? hsl (hue, .9, .92, a) : hsl (hue, .45, .26, a));
-		fill_rounded (cr, x + 1, y + 1, std::max (1., nw - 2), 13, 2, sel ? hsl (hue, .85, .82, a) : hsl (hue, .52, .52, a));
-		if (nw > 8) {
-			fill_rect (cr, x + 3, y + 7, (nw - 6) * vel / 127., 1.5, 0x00000099);
+		fill_rounded (cr, x, y, nw, key_h - 1, 3, note_color (like, vel, sel, true, alpha));
+		fill_rounded (cr, x + 1, y + 1, std::max (1., nw - 2), key_h - 3, 2, note_color (like, vel, sel, false, alpha));
+		if (_labels && nw > 22 && key_h >= 12) {
+			text (cr, note_name (pitch), x + 4, y + key_h / 2 - .5, 9.5, 0x000000cc, Left, 500, nw - 6);
+		} else if (nw > 8) {
+			fill_rect (cr, x + 3, y + key_h / 2 - 1, (nw - 6) * vel / 127., 1.5, 0x00000099);
 		}
 	};
 	const bool moving = _moved && (_grab == Move || _grab == Resize);
@@ -719,14 +840,19 @@ NoteGrid::paint (cairo_t* cr, double w, double h)
 				continue;
 			}
 			int v = n->velocity ();
-			if (_grab == VelocitySlider || _grab == VelocityTool) {
+			like  = n;
+			if (_grab == VelocitySlider || _grab == VelocityTool || _grab == VelocityLane) {
 				for (auto const& p : _velocities) {
 					if (p.first == n) {
 						v = (int) limit (p.second + _dn, 1, 127);
 					}
 				}
 			}
-			if (sel && moving) {
+			double ha, hb;
+			if (_moved && (_grab == HandleLeft || _grab == HandleRight) && (sel || _selected.empty ()) && handles_at (ha, hb)) {
+				const double na = ha + (_grab == HandleLeft ? _db : 0), k = (hb + (_grab == HandleRight ? _db : 0) - na) / (hb - ha);
+				draw (na + (at (n) - ha) * k, length_of (n) * k, n->note (), v, sel, 1);
+			} else if (sel && moving) {
 				if (_grab == Move) {
 					draw (at (n), length_of (n), n->note (), v, _copy, _copy ? 1 : .35);
 				}
@@ -736,13 +862,15 @@ NoteGrid::paint (cairo_t* cr, double w, double h)
 			}
 		}
 	}
+	like.reset ();
 	if (_grab == Draw) {
 		draw (_new_at, _new_len, _new_pitch, _new_velocity, true, 1);
 	}
 	for (auto const& p : _painted) {
 		draw (p.first, step (), p.second, _new_velocity, true, 1);
 	}
-	if (_grab == Rubber && _moved) {
+	paint_handles (cr, h);
+	if ((_grab == Rubber || _grab == ZoomBox) && _moved) {
 		const double a = std::min (_gx, _x), b = std::min (_gy, _y), rw = fabs (_x - _gx), rh = fabs (_y - _gy);
 		fill_rect (cr, a, b, rw, rh, 0xffffff22);
 		set_color (cr, 0xffffff88);
@@ -772,7 +900,12 @@ NoteGrid::paint (cairo_t* cr, double w, double h)
 	cairo_restore (cr);
 
 	paint_ruler (cr, w);
-	paint_keys (cr, h);
+	if (left < x0) {
+		paint_keys (cr, h);
+	}
+	if (_lane) {
+		paint_velocities (cr, w, whole);
+	}
 	_sx = keep_x;
 	_sy = keep_y;
 
@@ -785,10 +918,8 @@ NoteGrid::paint (cairo_t* cr, double w, double h)
 		fill_rounded (cr, w - 8, y0 + _sy / ch * view_h () + 3, 5, std::max (24., view_h () * view_h () / ch - 6), 2.5, _grab == VBar || _x > w - 11 ? 0xffffff60 : 0xffffff30);
 	}
 
-	double left, top, right, bottom;
-	cairo_clip_extents (cr, &left, &top, &right, &bottom);
 	if (left < ins_w) {
-		paint_inspector (cr, h);
+		paint_inspector (cr, whole);
 	}
 	paint_bubble (cr, w, h);
 }
@@ -798,7 +929,7 @@ NoteGrid::quantize_menu ()
 {
 	Gtk::Menu* m = fresh (_menu);
 	for (int i = 0; i < n_grids; ++i) {
-		if (i == 1 || i == 8) {
+		if (i == 1 || i == 8 || i == 12 || i == 18 || i == 24 || i == 28) {
 			separator (*m);
 		}
 		check_item (*m, _(grids[i].name), i == _q, [this, i] () {
@@ -822,13 +953,12 @@ NoteGrid::snap_to_scale ()
 	int  tonic;
 	bool minor;
 	read_key (_editor.logic_key (), tonic, minor);
-	static bool const           major_scale[] = { 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1 }, minor_scale[] = { 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0 };
-	bool const* const           degrees = minor ? minor_scale : major_scale;
 	MidiModel::NoteDiffCommand* c       = m->new_note_diff_command (_("scale quantize"));
 	bool                        any     = false;
 	for (auto const& n : _selected.empty () ? notes () : selected ()) {
-		if (!degrees[(n->note () - tonic + 12) % 12] && n->note () > 0) {
-			c->change (n, MidiModel::NoteDiffCommand::NoteNumber, (uint8_t) (n->note () - 1));
+		const int p = fit_scale (n->note (), tonic, minor ? 1 : 0);
+		if (p != n->note ()) {
+			c->change (n, MidiModel::NoteDiffCommand::NoteNumber, (uint8_t) p);
 			any = true;
 		}
 	}

@@ -2,7 +2,7 @@
 
 Investigación del 23-12-2026, actualizada con Logic Pro 13.0.1. Uso personal. Aspecto visual: [visual-logic13.md](visual-logic13.md). Base: Ardour 9.11 (diciembre de 2026).
 
-**Fuera de alcance:** bibliotecas de samples, loops y sonidos, y afinación (Flex Pitch).
+**Fuera de alcance:** bibliotecas de samples, loops y sonidos. Flex Pitch ya entra: [flex.md](flex.md).
 **Obligatorio:** conservar el soporte VST2/VST3 de Ardour.
 
 Cómo leer el origen de cada dato:

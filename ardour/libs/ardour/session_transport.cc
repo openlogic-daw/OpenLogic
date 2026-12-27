@@ -578,12 +578,11 @@ Session::start_transport (bool after_loop)
 			_count_in_samples = tempometric.samples_per_bar (_current_sample_rate);
 
 			double dt = _count_in_samples / num;
-			if (bar_fract == 0) {
-				/* at bar boundary, count-in 2 bars before start. */
-				_count_in_samples *= 2;
+			if (config.get_count_in_beats () > 0) {
+				_count_in_samples = tempometric.tempo ().samples_per_quarter_note (_current_sample_rate) * config.get_count_in_beats ();
 			} else {
-				/* beats left after full bar until roll position */
-				_count_in_samples *= 1. + bar_fract;
+				/* whole bars, and the beats left until the roll position */
+				_count_in_samples *= std::max (1, config.get_count_in_bars ()) + bar_fract;
 			}
 
 			if (_count_in_samples > _remaining_latency_preroll) {

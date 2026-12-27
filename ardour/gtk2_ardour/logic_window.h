@@ -26,6 +26,7 @@ bool is_maximized (Gtk::Window&);
 class Caption : public Area
 {
 public:
+	Skin skin () const { return NoSkin; }
 	enum What { Buttons, Title, Space };
 	Caption (What);
 	void set_title (std::string const&);
@@ -43,6 +44,7 @@ protected:
 private:
 	int light_at (double x, double y) const;
 	Gtk::Window* window ();
+	void look_changed (std::string const&);
 
 	What        _what;
 	std::string _title;
@@ -53,5 +55,7 @@ private:
 
 /** Remove the caption of the system; the borders keep working */
 void remove_caption (Gtk::Window&);
+/** its height, that is now part of the window */
+int removed_caption (Gtk::Window&);
 
 } // namespace Logic

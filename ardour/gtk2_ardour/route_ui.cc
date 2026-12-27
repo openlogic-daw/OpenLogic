@@ -66,7 +66,6 @@
 
 #include "widgets/ardour_button.h"
 #include "widgets/binding_proxy.h"
-#include "widgets/prompter.h"
 
 #include "ardour_ui.h"
 #include "editor.h"
@@ -83,11 +82,14 @@
 #include "rgb_macros.h"
 #include "route_time_axis.h"
 #include "route_ui.h"
-#include "rta_manager.h"
-#include "save_template_dialog.h"
 #include "timers.h"
 #include "ui_config.h"
 
+#include "logic_forms.h"
+
+#include "logic_dialogs.h"
+
+#include "ardour_message.h"
 #include "pbd/i18n.h"
 
 using namespace Gtk;
@@ -223,10 +225,6 @@ RouteUI::init ()
 	solo_button->set_name ("solo button");
 	solo_button->set_no_show_all (true);
 
-	rta_button = manage (new ArdourButton);
-	rta_button->set_name ("rta button");
-	rta_button->set_act_on_release (true);
-	rta_button->set_text (_("RTA"));
 
 	rec_enable_button = manage (new ArdourButton);
 	rec_enable_button->set_name ("record enable button");
@@ -270,8 +268,6 @@ RouteUI::init ()
 	rec_enable_button->signal_button_press_event().connect (sigc::mem_fun(*this, &RouteUI::rec_enable_press), false);
 	rec_enable_button->signal_button_release_event().connect (sigc::mem_fun(*this, &RouteUI::rec_enable_release), false);
 
-	rta_button->signal_button_press_event().connect (sigc::mem_fun(*this, &RouteUI::rta_press), false);
-	rta_button->signal_button_release_event().connect (sigc::mem_fun(*this, &RouteUI::rta_release), false);
 
 	show_sends_button->signal_button_press_event().connect (sigc::mem_fun(*this, &RouteUI::show_sends_press), false);
 	show_sends_button->signal_button_release_event().connect (sigc::mem_fun(*this, &RouteUI::show_sends_release), false);
@@ -407,7 +403,6 @@ RouteUI::set_route (std::shared_ptr<Route> rp)
 	_route->solo_isolate_control()->Changed.connect (route_connections, invalidator (*this), std::bind (&RouteUI::update_solo_display, this), gui_context());
 	_route->phase_control()->Changed.connect (route_connections, invalidator (*this), std::bind (&RouteUI::update_polarity_display, this), gui_context());
 
-	_route->gui_changed.connect (route_connections, invalidator (*this), std::bind (&RouteUI::handle_gui_changes, this, _1), gui_context());
 
 	if (is_track()) {
 		track()->FreezeChange.connect (*this, invalidator (*this), std::bind (&RouteUI::map_frozen, this), gui_context());
@@ -453,7 +448,6 @@ RouteUI::set_route (std::shared_ptr<Route> rp)
 
 	mute_button->set_can_focus (false);
 	solo_button->set_can_focus (false);
-	rta_button->set_can_focus (false);
 
 	mute_button->show();
 
@@ -473,7 +467,6 @@ RouteUI::set_route (std::shared_ptr<Route> rp)
 	update_mute_display ();
 	update_solo_display ();
 	update_solo_button ();
-	handle_gui_changes ("rta");
 
 	if (!UIConfiguration::instance().get_blink_rec_arm()) {
 		blink_rec_display(true); // set initial rec-en button state
@@ -1216,44 +1209,6 @@ RouteUI::send_blink (bool onoff)
 	}
 }
 
-bool
-RouteUI::rta_press (GdkEventButton*)
-{
-	return false;
-}
-
-bool
-RouteUI::rta_release (GdkEventButton* ev)
-{
-	if (ev->button == 3) {
-		Glib::RefPtr<ToggleAction> tact = ActionManager::get_toggle_action ("Window", "toggle-rtawindow");
-		tact->set_active (!tact->get_active ());
-		return true;
-	}
-
-	if (ev->button != 1) {
-		return false;
-	}
-
-	bool attached = RTAManager::instance ()->attached (_route);
-	if (attached) {
-		RTAManager::instance ()->remove (_route);
-	} else {
-		RTAManager::instance ()->attach (_route);
-		ARDOUR_UI::instance()->show_realtime_analyzer ();
-	}
-	return true;
-}
-
-void
-RouteUI::handle_gui_changes (std::string const& what)
-{
-	if (what == "rta") {
-		bool attached = RTAManager::instance ()->attached (_route);
-		rta_button->set_active_state (attached ? Gtkmm2ext::ExplicitActive : Gtkmm2ext::Off);
-	}
-}
-
 Gtkmm2ext::ActiveState
 RouteUI::solo_active_state (std::shared_ptr<Stripable> s)
 {
@@ -1758,7 +1713,7 @@ RouteUI::verify_new_route_name (const std::string& name)
 		return true;
 	}
 
-	MessageDialog (
+	ArdourMessageDialog (
 		_("The name includes special characters (<>:\"/\\|?*) which is discouraged in track and bus names, due to filename restrictions on some systems.\n"),
 		false, MESSAGE_INFO, BUTTONS_OK
 		).run ();
@@ -1769,7 +1724,7 @@ RouteUI::verify_new_route_name (const std::string& name)
 void
 RouteUI::route_rename ()
 {
-	ArdourWidgets::Prompter name_prompter (true);
+	Logic::Prompter name_prompter;
 	string result;
 	bool done = false;
 
@@ -1781,14 +1736,11 @@ RouteUI::route_rename ()
 	name_prompter.set_prompt (_("New name:"));
 	name_prompter.set_initial_text (_route->name());
 	name_prompter.add_button (_("Rename"), Gtk::RESPONSE_ACCEPT);
-	name_prompter.set_response_sensitive (Gtk::RESPONSE_ACCEPT, false);
-	name_prompter.show_all ();
 
 	while (!done) {
 		switch (name_prompter.run ()) {
 		case Gtk::RESPONSE_ACCEPT:
 			name_prompter.get_result (result);
-			name_prompter.hide ();
 			if (result.length()) {
 				if (verify_new_route_name (result)) {
 					_route->set_name (result);
@@ -1857,7 +1809,6 @@ RouteUI::set_route_active (bool a, bool apply_to_selection)
 void
 RouteUI::duplicate_selected_routes ()
 {
-	ARDOUR_UI::instance()->start_duplicate_routes();
 }
 
 void
@@ -1968,30 +1919,6 @@ RouteUI::map_frozen ()
 }
 
 void
-RouteUI::save_as_template_dialog_response (int response, SaveTemplateDialog* d)
-{
-	if (response == RESPONSE_ACCEPT) {
-		const string name = d->get_template_name ();
-		const string desc = d->get_description ();
-		const string path = Glib::build_filename(ARDOUR::user_route_template_directory (), legalize_for_universal_path (name) + ARDOUR::template_suffix);
-
-		if (Glib::file_test (path, Glib::FILE_TEST_EXISTS)) { /* file already exists. */
-			bool overwrite = overwrite_file_dialog (*d,
-								_("Confirm Template Overwrite"),
-								_("A template already exists with that name. Do you want to overwrite it?"));
-
-			if (!overwrite) {
-				d->show ();
-				return;
-			}
-		}
-		_route->save_as_template (path, name, desc);
-	}
-
-	delete d;
-}
-
-void
 RouteUI::save_as_template ()
 {
 	const std::string dir = ARDOUR::user_route_template_directory ();
@@ -2001,9 +1928,21 @@ RouteUI::save_as_template ()
 		return;
 	}
 
-	SaveTemplateDialog* d = new SaveTemplateDialog (_route->name(), _route->comment());
-	d->signal_response().connect (sigc::bind (sigc::mem_fun (*this, &RouteUI::save_as_template_dialog_response), d));
-	d->show ();
+	Logic::Prompter p;
+	p.set_title (_("Save Channel Strip Setting as"));
+	p.set_prompt (_("Save As"));
+	p.set_initial_text (_route->name ());
+	p.add_button (_("Save"), RESPONSE_ACCEPT);
+	while (p.run () == RESPONSE_ACCEPT) {
+		std::string name;
+		p.get_result (name);
+		const string path = Glib::build_filename (dir, legalize_for_universal_path (name) + ARDOUR::template_suffix);
+		if (!Glib::file_test (path, Glib::FILE_TEST_EXISTS)
+		    || !Logic::ask_buttons (string_compose (_("“%1” already exists. Do you want to replace it?"), name), _("Replacing it will overwrite its current contents."), { _("Replace"), _("Cancel") }, 1)) {
+			_route->save_as_template (path, name, _route->comment ());
+			break;
+		}
+	}
 }
 
 void
@@ -2826,7 +2765,7 @@ RouteUI::show_playlist_steal_selector ()
 void
 RouteUI::rename_current_playlist ()
 {
-	Prompter prompter (true);
+	Logic::Prompter prompter;
 	string name;
 
 	std::shared_ptr<Track> tr = track();
@@ -2843,7 +2782,6 @@ RouteUI::rename_current_playlist ()
 	prompter.set_prompt (_("New name for playlist:"));
 	prompter.add_button (_("Rename"), Gtk::RESPONSE_ACCEPT);
 	prompter.set_initial_text (pl->name());
-	prompter.set_response_sensitive (Gtk::RESPONSE_ACCEPT, false);
 
 	while (true) {
 		if (prompter.run () != Gtk::RESPONSE_ACCEPT) {

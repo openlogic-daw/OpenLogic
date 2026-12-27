@@ -34,6 +34,9 @@ public:
 	void press (std::shared_ptr<ARDOUR::Route>, GdkEventButton*, double x, double y, double size);
 	void drag (double x, double y, bool fine);
 	void release ();
+	/** Stereo Pan or Balance: only what is stereo can choose */
+	static bool can_choose (std::shared_ptr<ARDOUR::Route>);
+	static void kinds (Gtk::Menu&, std::shared_ptr<ARDOUR::Route>);
 	bool grabbed () const { return _control != 0; }
 
 private:

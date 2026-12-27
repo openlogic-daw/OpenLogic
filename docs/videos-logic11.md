@@ -1,5 +1,7 @@
 # Logic Pro 11 en un Mac real: tres videos
 
+> Esto es el resumen por temas. El registro minuto a minuto, sin resumir, está en [videos-logic11-completo.md](videos-logic11-completo.md).
+
 Fuente: tres grabaciones propias del 26-12-2026 (1920 × 1080 a 60 fotogramas por segundo) en las que un usuario con experiencia enseña Logic Pro 11 en un MacBook Pro.
 
 | Nombre | Duración | Contenido |
@@ -27,6 +29,9 @@ Cómo leerlo:
 | Ventana de plug-in | Sin animación, a criterio | **Confirmado**: 1 fotograma al abrir y al cerrar |
 | Ventanita de progreso en oscuro | Diseño propio | **Vista** (apartado 2) |
 | Arranque sin proyecto | Sin ver | **Medido** (apartado 2) |
+
+### Colores medidos en las 10 capturas del usuario (26-12-2026)
+Paneles gris medio, sin Liquid Glass en ninguna parte. Menús 0x323534 y elegido 0x1464cf. Tracks: carril 0x2e2e2e, el elegido 0x363636, compases 0x393939, separador 0x262626. Los editores siguen oscuros.
 
 ## 2. Arranque y carga
 
@@ -123,7 +128,7 @@ Las repeticiones enseñan las notas más apagadas que la original y una muesca e
 ## 6. Piano Roll
 
 ### Edit (`b-piano-roll-edit-trim`)
-Undo, Redo, Undo History…, Delete Undo History | Cut, Copy, Paste, Paste Replace, Paste at Original Position, Delete | Select ▸, Repeat ▸, Length ▸, Split ▸, Join Notes, «Sacar» ▸ (Bounce ?), Trim ▸, Transpose ▸ | Copy MIDI Events…, Delete MIDI Events ▸
+Undo, Redo, Undo History…, Delete Undo History | Cut, Copy, Paste, Paste Replace, Paste at Original Position, Delete | Select ▸, Repeat ▸, Length ▸, Split ▸, Join Notes, Move ▸, Trim ▸, Transpose ▸ | Copy MIDI Events…, Delete MIDI Events ▸
 
 - **Length:** Double, Halve, Change… (?)
 - **Trim:** quitar solapes con selección, adyacentes (`\`) o repetidas | inicio o final de la nota hasta el cabezal (`⌘[`, `⌘]`) | final hasta la nota seleccionada o la siguiente (*Force Legato*, `⇧\`), con o sin solape.
@@ -193,6 +198,8 @@ Botón `−+` naranja. El LCD añade la velocidad resultante en naranja junto al
 Es de lo que más valora quien enseña. En OpenLogic se cubre con VST.
 
 ## 9. Flex
+Completo en [flex.md](flex.md). Al soltar un marcador, lo comprimido se queda en blanco y lo estirado en gris.
+
 
 - Botón Flex en la pista. La primera vez, un aviso pregunta si activarlo para esa pista.
 - **Modos:** Flex Pitch | Flex Time: Automatic, Monophonic, Slicing, Rhythmic, Polyphonic, Speed (FX), Tempophone (FX).
@@ -258,11 +265,11 @@ Una ventana con 11 pestañas de icono y subpestañas en píldora. El alto se aju
 
 ## 14. Ideas para OpenLogic
 
-1. **Modo con el aspecto anterior.** El usuario dijo en la llamada que quiere un modo para volver a la interfaz de Logic 11: barra superior gris clara (cerca de `#a0a0a0`) con LCD oscuro. Es una idea, sin diseñar.
+1. **Modo con el aspecto anterior.** El usuario dijo en la llamada que quiere un modo para volver a la interfaz de Logic 11: barra superior gris clara (cerca de `#a0a0a0`) con LCD oscuro. Escrito: Settings ▸ View ▸ Appearance.
 2. Probar el recorte de No Overlap en sus cuatro casos.
-3. Valores medidos: `M`, `R`, botón Record, medidores y avisos están **escritos, sin compilar ni probar**. El LCD rojizo al grabar queda fuera, porque Logic 13 no lo tiñe.
+3. Valores medidos: `M`, `R`, botón Record, medidores y avisos están **compilados, sin comparar con los tiempos medidos**. El LCD rojizo al grabar queda fuera, porque Logic 13 no lo tiñe.
 4. Entrada y salida de audio en dispositivos separados, si el motor de Windows lo permite. Sin mirar.
-5. Flecha `⌄` en los menús que no caben.
+5. Flecha `⌄` en los menús que no caben: escrita (`logic_glass.cc`).
 
 ## 15. Los 22 puntos que se querían ver
 
@@ -270,4 +277,4 @@ Una ventana con 11 pestañas de icono y subpestañas en píldora. El alto se aju
 |---|---|
 | **Vistos** | Arrastrar una región, medidores, parpadeo de `M`, abrir desde cero, clic derecho en cabecera y en Piano Roll, abrir y cerrar plug-ins, Step Sequencer, Settings |
 | **A medias** | Grabar (sin mirar el metrónomo), Piano Roll (sin arrastrar velocidad), Mixer (sin mover fader ni crear envío), menús superiores (solo Logic Pro y File), efectos de botón, LCD (solo sus menús), Live Loops (sin lanzar escenas) |
-| **Sin ver** | Tomas y Quick Swipe, Smart Controls, `⇧P`, `⌘J` con regiones, ancla, puntos de automatización, soltar en Drum Machine Designer. Tampoco Project Settings ni el clic derecho en regiones |
+| **Sin ver** | Tomas y Quick Swipe, Smart Controls, `⇧P`, `⌘J` con regiones, ancla, puntos de automatización, soltar en Drum Machine Designer. Tampoco Project Settings. El clic derecho en regiones **sí** se ve (v1 6:28) |

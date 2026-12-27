@@ -39,7 +39,14 @@ public:
 
 	void ask_position ();
 
+	/** Varispeed: kept with the project */
+	static void load_varispeed (ARDOUR::Session*);
+	static void set_varispeed (ARDOUR::Session&, bool on, int mode, double ratio);
+
 private:
+	void        varispeed_menu (double x);
+	void        paint_varispeed (cairo_t*, double xc, double yc);
+	double      varispeed_shown () const { return _grab == 7 ? _grab_ratio : _s.ratio; }
 	struct Part {
 		std::string s;
 		bool        dim;
@@ -66,13 +73,15 @@ private:
 		bool        keep = true, solo = false, midi = false;
 		double      tempo = 120, cpu = 0, hd = 0, progress = 0;
 		Color       state = 0x3f7fd8ff;
-		auto        all () const { return std::tie (smpte, pos, left, right, meter, key, bar, beat, keep, solo, midi, tempo, cpu, hd, progress, state); }
+		bool        vari = false; double ratio = 1; int vari_mode = 1;
+		auto        all () const { return std::tie (vari, ratio, vari_mode, smpte, pos, left, right, meter, key, bar, beat, keep, solo, midi, tempo, cpu, hd, progress, state); }
 	};
 	Shown                       _s;
 	Every                       _tenth { .1 };
 	double                      _shown_tempo; ///< while it is dragged
 	double                      _hx, _hy;
-	int                         _grab; /* 1 tempo, 2 position */
+	int                         _grab; /* 1 tempo, 2 position, 7 varispeed */
+	double                      _grab_ratio = 1;
 	double                      _grab_y;
 	std::unique_ptr<Gtk::Menu>  _menu, _meter_menu, _key_menu;
 };
@@ -106,6 +115,8 @@ private:
 	bool    _have_actions;
 	Stopwatch _clock;
 	double  _level;
+	int     _look       = -1;
+	void    set_look ();
 	double  _beat_light = 0, _needle = 0;
 
 	sigc::connection           _timer;
@@ -113,5 +124,8 @@ private:
 };
 
 void activate (char const* group, char const* action);
+
+/** a window with the position alone, in figures as large as the window */
+void giant_display (bool time);
 
 } // namespace Logic

@@ -49,7 +49,6 @@
 #include "automation_time_axis.h"
 #include "public_editor.h"
 #include "control_point.h"
-#include "triggerbox_ui.h"
 #include "vca_time_axis.h"
 
 #include "pbd/i18n.h"
@@ -106,7 +105,6 @@ Selection::clear ()
 	clear_playlists ();
 	clear_midi_notes ();
 	clear_markers ();
-	clear_triggers ();
 	pending_midi_note_selection.clear();
 }
 
@@ -118,7 +116,6 @@ Selection::clear_objects (bool with_signal)
 	clear_lines(with_signal);
 	clear_playlists (with_signal);
 	clear_midi_notes (with_signal);
-	clear_triggers (with_signal);
 }
 
 void
@@ -214,29 +211,10 @@ Selection::clear_markers (bool with_signal)
 }
 
 void
-Selection::clear_triggers (bool with_signal)
-{
-	if (!triggers.empty()) {
-		triggers.clear ();
-		if (with_signal) {
-			TriggersChanged ();
-		}
-	}
-}
-
-RegionSelection
-Selection::trigger_regionview_proxy () const
-{
-	RegionSelection rs;
-	return rs;
-}
-
-void
 Selection::toggle (std::shared_ptr<Playlist> pl)
 {
 	clear_time(); // enforce object/range exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	PlaylistSelection::iterator i;
 
@@ -256,7 +234,6 @@ Selection::toggle (const MidiNoteSelection& midi_note_list)
 {
 	clear_time(); // enforce object/range exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	for (MidiNoteSelection::const_iterator i = midi_note_list.begin(); i != midi_note_list.end(); ++i) {
 		toggle ((*i));
@@ -285,7 +262,6 @@ Selection::toggle (RegionView* r)
 {
 	clear_time(); // enforce object/range exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	RegionSelection::iterator i;
 
@@ -303,7 +279,6 @@ Selection::toggle (vector<RegionView*>& r)
 {
 	clear_time(); // enforce object/range exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	RegionSelection::iterator i;
 
@@ -343,7 +318,6 @@ Selection::add (std::shared_ptr<Playlist> pl)
 	if (find (playlists.begin(), playlists.end(), pl) == playlists.end()) {
 		clear_time(); // enforce object/range exclusivity
 		clear_tracks(); // enforce object/track exclusivity
-		clear_triggers(); // enforce trigger exclusivity
 		pl->use ();
 		playlists.push_back(pl);
 		PlaylistsChanged ();
@@ -366,7 +340,6 @@ Selection::add (const list<std::shared_ptr<Playlist> >& pllist)
 	if (changed) {
 		clear_time(); // enforce object/range exclusivity
 		clear_tracks(); // enforce object/track exclusivity
-		clear_triggers(); // enforce trigger exclusivity
 		PlaylistsChanged ();
 	}
 }
@@ -380,7 +353,6 @@ Selection::add (const MidiNoteSelection& midi_list)
 	if (!midi_list.empty()) {
 		clear_time(); // enforce object/range exclusivity
 		clear_tracks(); // enforce object/track exclusivity
-		clear_triggers(); // enforce trigger exclusivity
 		midi_notes.insert (midi_notes.end(), b, e);
 		MidiNotesChanged ();
 	}
@@ -414,7 +386,6 @@ Selection::add (vector<RegionView*>& v)
 	if (changed) {
 		clear_time(); // enforce object/range exclusivity
 		clear_tracks(); // enforce object/track exclusivity
-		clear_triggers ();
 		RegionsChanged ();
 	}
 }
@@ -436,7 +407,6 @@ Selection::add (const RegionSelection& rs)
 	if (changed) {
 		clear_time(); // enforce object/range exclusivity
 		clear_tracks(); // enforce object/track exclusivity
-		clear_triggers ();
 		RegionsChanged ();
 	}
 }
@@ -449,7 +419,6 @@ Selection::add (RegionView* r)
 		if (changed) {
 			clear_time(); // enforce object/range exclusivity
 			clear_tracks(); // enforce object/track exclusivity
-			clear_triggers ();
 			RegionsChanged ();
 		}
 	}
@@ -523,7 +492,6 @@ Selection::add (std::shared_ptr<Evoral::ControlList> cl)
 	if (!cl->empty()) {
 		clear_time(); // enforce object/range exclusivity
 		clear_tracks(); // enforce object/track exclusivity
-		clear_triggers(); // enforce trigger exclusivity
 	}
 
 	/* The original may change so we must store a copy (not a pointer) here.
@@ -663,7 +631,6 @@ Selection::set (const MidiNoteSelection& midi_list)
 	if (!midi_list.empty()) {
 		clear_time (); // enforce region/object exclusivity
 		clear_tracks(); // enforce object/track exclusivity
-		clear_triggers(); // enforce trigger exclusivity
 	}
 	clear_objects ();
 	add (midi_list);
@@ -675,7 +642,6 @@ Selection::set (std::shared_ptr<Playlist> playlist)
 	if (playlist) {
 		clear_time (); // enforce region/object exclusivity
 		clear_tracks(); // enforce object/track exclusivity
-		clear_triggers(); // enforce trigger exclusivity
 	}
 	clear_objects ();
 	add (playlist);
@@ -828,8 +794,7 @@ Selection::empty (bool internal_selection)
 		playlists.empty () &&
 		lines.empty () &&
 		time.empty () &&
-		markers.empty() &&
-		triggers.empty()
+		markers.empty() 
 		;
 
 	if (!internal_selection) {
@@ -849,7 +814,6 @@ Selection::toggle (ControlPoint* cp, bool single)
 	if (single) {
 		clear_time(); // enforce region/object exclusivity
 		clear_tracks(); // enforce object/track exclusivity
-		clear_triggers(); // enforce trigger exclusivity
 	}
 
 	cp->set_selected (!cp->selected ());
@@ -870,7 +834,6 @@ Selection::toggle (vector<ControlPoint*> const & cps)
 {
 	clear_time(); // enforce region/object exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	for (vector<ControlPoint*>::const_iterator i = cps.begin(); i != cps.end(); ++i) {
 		toggle (*i, false);
@@ -884,7 +847,6 @@ Selection::toggle (list<Selectable*> const & selectables)
 {
 	clear_time(); // enforce region/object exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	RegionView* rv;
 	ControlPoint* cp;
@@ -928,7 +890,6 @@ Selection::add (PointSelection const & s)
 {
 	clear_time (); // enforce region/object exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	for (PointSelection::const_iterator i = s.begin(); i != s.end(); ++i) {
 		points.push_back (*i);
@@ -940,7 +901,6 @@ Selection::add (list<Selectable*> const & selectables)
 {
 	clear_time (); // enforce region/object exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	RegionView* rv;
 	ControlPoint* cp;
@@ -985,7 +945,6 @@ Selection::add (ControlPoint* cp)
 {
 	clear_time (); // enforce region/object exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	cp->set_selected (true);
 	points.push_back (cp);
@@ -997,7 +956,6 @@ Selection::add (vector<ControlPoint*> const & cps)
 {
 	clear_time (); // enforce region/object exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	for (vector<ControlPoint*>::const_iterator i = cps.begin(); i != cps.end(); ++i) {
 		(*i)->set_selected (true);
@@ -1011,7 +969,6 @@ Selection::set (ControlPoint* cp)
 {
 	clear_time (); // enforce region/object exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	if (cp->selected () && points.size () == 1) {
 		return;
@@ -1030,7 +987,6 @@ Selection::set (ArdourMarker* m)
 {
 	clear_time ();  // enforce region/object exclusivity
 	clear_tracks();  // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 	markers.clear ();
 
 	add (m);
@@ -1064,7 +1020,6 @@ Selection::add (ArdourMarker* m)
 {
 	clear_time (); //enforce region/object exclusivity
 	clear_tracks(); //enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	if (find (markers.begin(), markers.end(), m) == markers.end()) {
 		markers.push_back (m);
@@ -1077,7 +1032,6 @@ Selection::add (const list<ArdourMarker*>& m)
 {
 	clear_time (); // enforce region/object exclusivity
 	clear_tracks(); // enforce object/track exclusivity
-	clear_triggers(); // enforce trigger exclusivity
 
 	markers.insert (markers.end(), m.begin(), m.end());
 	markers.sort ();
@@ -1215,7 +1169,6 @@ Selection::set_state (XMLNode const & node, int)
 	clear_points ();
 	clear_time ();
 	clear_markers ();
-	clear_triggers();
 
 	/* NOTE: stripable/time-axis-view selection is saved/restored by
 	 * ARDOUR::CoreSelection, not this Selection object
@@ -1617,55 +1570,3 @@ Selection::midi_regions ()
 	return ms;
 }
 
-bool
-Selection::selected (TriggerEntry* te) const
-{
-	return find (triggers.begin(), triggers.end(), te) != triggers.end();
-}
-
-void
-Selection::set (TriggerEntry* te)
-{
-	clear_tracks ();
-	clear_regions ();
-	clear_points ();
-	clear_lines ();
-	clear_time ();
-	clear_playlists ();
-	clear_midi_notes ();
-	clear_markers ();
-	pending_midi_note_selection.clear();
-	clear_triggers (te ? false: true); /* Do not emit signal here, add() emits signal */
-	add (te);
-}
-
-void
-Selection::add (TriggerEntry* te)
-{
-	triggers.push_back (te);
-	TriggersChanged ();
-}
-
-void
-Selection::remove (TriggerEntry* te)
-{
-	TriggerSelection::iterator e = find (triggers.begin(), triggers.end(), te);
-
-	if (e != triggers.end()) {
-		triggers.erase (e);
-		TriggersChanged ();
-	}
-}
-
-void
-Selection::toggle (TriggerEntry* te)
-{
-	TriggerSelection::iterator e;
-
-	if ((e = find (triggers.begin(), triggers.end(), te)) != triggers.end()) {
-		add (te);
-	} else {
-		triggers.erase (e);
-	}
-	TriggersChanged ();
-}

@@ -74,10 +74,10 @@
 #include "widgets/ardour_dropdown.h"
 #include "widgets/ardour_spacer.h"
 
-#include "add_route_dialog.h"
 #include "ardour_dialog.h"
 #include "ardour_window.h"
 #include "editing.h"
+#include "route_dialogs.h"
 #include "enums.h"
 #include "region_ui_settings.h"
 #include "shuttle_control.h"
@@ -88,52 +88,21 @@
 #include "window_manager.h"
 
 class About;
-class AddRouteDialog;
 class AddVideoDialog;
-class BigClockWindow;
-class BigTransportWindow;
-class BundleManager;
 class EngineControl;
-class ExportVideoDialog;
-class KeyEditor;
-class LocationUIWindow;
-class LuaScriptManager;
-class LuaWindow;
-class RCOptionEditor;
-class RouteParams_UI;
-class SessionOptionEditor;
-class SpeakerDialog;
-class GlobalPortMatrixWindow;
-class IdleOMeter;
-class IOPluginWindow;
-class PluginDSPLoadWindow;
-class PluginManagerUI;
-class RTAWindow;
-class DspStatisticsWindow;
-class TransportMastersWindow;
 class VirtualKeyboardWindow;
-class LibraryDownloadDialog;
 
 class VideoTimeLine;
 class ArdourKeyboard;
 class AudioClock;
 class ConnectionEditor;
-class DuplicateRouteDialog;
 class MainClock;
 class Mixer_UI;
 class PublicEditor;
-class RecorderUI;
-class TriggerPage;
-class SaveAsDialog;
-class SaveTemplateDialog;
 class SessionDialog;
-class SessionOptionEditorWindow;
 class Splash;
 class TimeInfoBox;
 class ApplicationBar;
-class Meterbridge;
-class LuaWindow;
-class MidiTracer;
 class PianorollWindow;
 class NSM_Client;
 class LevelMeterHBox;
@@ -159,7 +128,6 @@ namespace Gtk {
 }
 
 namespace ArdourWidgets {
-	class Prompter;
 	class Tabbable;
 }
 
@@ -201,7 +169,6 @@ public:
 
 	bool get_smart_mode () const;
 
-	RCOptionEditor* get_rc_option_editor() { return rc_option_editor; }
 	void show_tabbable (ArdourWidgets::Tabbable*);
 	bool tabbable_visibility_button_press (GdkEventButton* ev, std::string const& tabbable_name);
 
@@ -247,17 +214,12 @@ public:
 
 	PublicEditor&	  the_editor() { return *editor;}
 	Mixer_UI* the_mixer() { return mixer; }
-	TriggerPage* the_trigger_page() { return trigger_page; }
 
 	Gtk::Menu* shared_popup_menu ();
 
-	void new_midi_tracer_window ();
 	void toggle_editing_space();
 	void toggle_mixer_space();
 	void toggle_keep_tearoffs();
-	void show_plugin_manager();
-	void show_lua_window();
-	void show_realtime_analyzer();
 
 	void reset_focus (Gtk::Widget*);
 
@@ -276,8 +238,6 @@ public:
 	XMLNode* editor_settings() const;
 	XMLNode* preferences_settings() const;
 	XMLNode* mixer_settings () const;
-	XMLNode* trigger_page_settings () const;
-	XMLNode* recorder_settings () const;
 	XMLNode* keyboard_settings () const;
 	XMLNode* clock_mode_settings () const;
 	XMLNode* tearoff_settings (const char*) const;
@@ -288,6 +248,8 @@ public:
 	void stop_cues (int c, bool immediately);
 
 	void save_ardour_state ();
+	void add_gui_state ();
+	PBD::ScopedConnection _gui_state_connection;
 	gboolean configure_handler (GdkEventConfigure* conf);
 
 	void halt_on_xrun_message ();
@@ -311,12 +273,8 @@ public:
 	void synchronize_sync_source_and_video_pullup ();
 
 	void add_route ();
-	void add_route_dialog_response (int);
 
-	void add_routes_part_two ();
-	void add_routes_thread ();
 
-	void start_duplicate_routes ();
 
 	void add_video (Gtk::Window* float_window);
 	void remove_video ();
@@ -324,7 +282,6 @@ public:
 	bool start_video_server (Gtk::Window* float_window, bool popup_msg);
 	void stop_video_server (bool ask_confirm=false);
 	void flush_videotimeline_cache (bool localcacheonly=false);
-	void export_video (bool range = false);
 
 	void session_add_audio_route (bool, int32_t, int32_t, ARDOUR::TrackMode, std::shared_ptr<ARDOUR::RouteGroup>,
 	                              uint32_t, std::string const &, bool, ARDOUR::PresentationInfo::order_t order, bool trigger_visibility);
@@ -345,8 +302,10 @@ public:
 	void maximise_editing_space ();
 	void restore_editing_space ();
 
-	void show_ui_prefs ();
 	void show_mixer_prefs ();
+	/** it knows the audio devices; its window is never shown */
+	EngineControl* logic_engine ();
+	void logic_menus_look ();
 	void show_plugin_prefs ();
 
 	bool check_audioengine(Gtk::Window&);
@@ -359,7 +318,6 @@ public:
 	void get_process_buffers ();
 	void drop_process_buffers ();
 
-	void show_library_download_window();
 
 	const std::string& announce_string() const { return _announce_string; }
 
@@ -380,6 +338,7 @@ public:
 
 	bool tabbed_window_state_event_handler (GdkEventWindowState*, void* object);
 	bool key_event_handler (GdkEventKey*, Gtk::Window* window);
+
 
 	ARDOUR::PresentationInfo::order_t translate_order (RouteDialogs::InsertAt);
 
@@ -404,8 +363,6 @@ protected:
 	void show_loop_punch_ruler_and_disallow_hide ();
 	void reenable_hide_loop_punch_ruler_if_appropriate ();
 	void toggle_session_auto_loop ();
-	void toggle_rc_options_window ();
-	void toggle_session_options_window ();
 
 	void punch_in_action_toggled ();
 	void punch_out_action_toggled ();
@@ -427,8 +384,6 @@ private:
 	Gtk::Notebook _tabs;
 	PublicEditor*  editor;
 	Mixer_UI*      mixer;
-	RecorderUI*    recorder;
-	TriggerPage*   trigger_page;
 	Gtk::Tooltips _tooltips;
 	NSM_Client*    nsm;
 	bool          _was_dirty;
@@ -446,7 +401,6 @@ private:
 
 	void tabbable_state_change (ArdourWidgets::Tabbable&);
 
-	void toggle_meterbridge ();
 
 	int  setup_windows ();
 	void apply_window_settings (bool);
@@ -500,7 +454,6 @@ private:
 	void update_transport_clocks (samplepos_t pos);
 	void record_state_changed ();
 
-	std::list<MidiTracer*> _midi_tracer_windows;
 
 	/* Transport Control */
 
@@ -580,15 +533,11 @@ private:
 
 	void open_session ();
 	void open_recent_session ();
-	void save_template_dialog_response (int response, SaveTemplateDialog* d);
 	void save_template ();
 	void manage_templates ();
 
 	void meta_session_setup (const std::string& script_path);
-	void meta_route_setup (const std::string& script_path);
 
-	void edit_metadata ();
-	void import_metadata ();
 
 	void set_punch_sensitivity ();
 
@@ -630,77 +579,38 @@ private:
 
 	guint32  last_key_press_time;
 
-	bool process_snapshot_session_prompter (ArdourWidgets::Prompter& prompter, bool switch_to_it);
+	bool process_snapshot (std::string const& name, bool switch_to_it);
 	void snapshot_session (bool switch_to_it);
 
 	void quick_snapshot_session (bool switch_to_it);  //does not prompt for name, just makes a timestamped file
 
-	SaveAsDialog* save_as_dialog;
 
-	bool save_as_progress_update (float fraction, int64_t cnt, int64_t total, Gtk::Label* label, Gtk::ProgressBar* bar);
 	void save_session_as ();
-	void archive_session ();
+	void save_a_copy_as ();
+	void save_project_as (bool copy);
 	void rename_session (bool for_unnamed);
 	void import_strips ();
-	void export_strips ();
 
 	int         create_mixer ();
 	int         create_editor ();
-	int         create_meterbridge ();
 	int         create_masters ();
-	int         create_recorder ();
-	int         create_trigger_page ();
 
-	Meterbridge  *meterbridge;
 
 	/* Dialogs that can be created via new<T> */
 
-	RCOptionEditor* rc_option_editor;
-	Gtk::HBox rc_option_editor_placeholder;
 
-	WM::Proxy<SpeakerDialog> speaker_config_window;
-	WM::Proxy<AddRouteDialog> add_route_dialog;
 	WM::Proxy<About> about;
-	WM::Proxy<LocationUIWindow> location_ui;
-	WM::Proxy<RouteParams_UI> route_params;
 	WM::Proxy<EngineControl> audio_midi_setup;
-	WM::Proxy<ExportVideoDialog> export_video_dialog;
-	WM::Proxy<LuaScriptManager> lua_script_window;
-	WM::Proxy<IdleOMeter> idleometer;
-	WM::Proxy<IOPluginWindow> io_plugin_window;
-	WM::Proxy<PluginManagerUI> plugin_manager_ui;
-	WM::Proxy<PluginDSPLoadWindow> plugin_dsp_load_window;
-	WM::Proxy<DspStatisticsWindow> dsp_statistics_window;
-	WM::Proxy<TransportMastersWindow> transport_masters_window;
 
 	/* Windows/Dialogs that require a creator method */
 
-	WM::ProxyWithConstructor<SessionOptionEditor> session_option_editor;
 	WM::ProxyWithConstructor<AddVideoDialog> add_video_dialog;
-	WM::ProxyWithConstructor<BundleManager> bundle_manager;
-	WM::ProxyWithConstructor<BigClockWindow> big_clock_window;
-	WM::ProxyWithConstructor<BigTransportWindow> big_transport_window;
 	WM::ProxyWithConstructor<VirtualKeyboardWindow> virtual_keyboard_window;
-	WM::ProxyWithConstructor<LibraryDownloadDialog> library_download_window;
-	WM::ProxyWithConstructor<GlobalPortMatrixWindow> audio_port_matrix;
-	WM::ProxyWithConstructor<GlobalPortMatrixWindow> midi_port_matrix;
-	WM::ProxyWithConstructor<KeyEditor> key_editor;
-	WM::ProxyWithConstructor<LuaWindow> luawindow;
-	WM::ProxyWithConstructor<RTAWindow> rtawindow;
 
 	/* creator methods */
 
-	SessionOptionEditor*    create_session_option_editor ();
-	BundleManager*          create_bundle_manager ();
 	AddVideoDialog*         create_add_video_dialog ();
-	BigClockWindow*         create_big_clock_window();
-	BigTransportWindow*     create_big_transport_window();
 	VirtualKeyboardWindow*  create_virtual_keyboard_window();
-	LibraryDownloadDialog*  create_library_download_window();
-	GlobalPortMatrixWindow* create_global_port_matrix (ARDOUR::DataType);
-	KeyEditor*              create_key_editor ();
-	LuaWindow*              create_luawindow ();
-	RTAWindow*              create_rtawindow ();
 
 	ARDOUR::SystemExec *video_server_process;
 
@@ -811,8 +721,6 @@ private:
 
 	bool path_button_press (GdkEventButton* ev);
 	bool audio_button_press (GdkEventButton* ev);
-	bool format_button_press (GdkEventButton* ev);
-	bool timecode_button_press (GdkEventButton* ev);
 	bool xrun_button_press (GdkEventButton* ev);
 	bool xrun_button_release (GdkEventButton* ev);
 
@@ -821,7 +729,6 @@ private:
 
 	void audioengine_became_silent ();
 
-	DuplicateRouteDialog* duplicate_routes_dialog;
 
 	void grab_focus_after_dialog ();
 
@@ -830,9 +737,6 @@ private:
 	void tabs_page_removed (Gtk::Widget*, guint);
 	ArdourWidgets::ArdourButton editor_visibility_button;
 	ArdourWidgets::ArdourButton mixer_visibility_button;
-	ArdourWidgets::ArdourButton prefs_visibility_button;
-	ArdourWidgets::ArdourButton recorder_visibility_button;
-	ArdourWidgets::ArdourButton trigger_page_visibility_button;
 
 	bool key_press_focus_accelerator_handler (Gtk::Window& window, GdkEventKey* ev, Gtkmm2ext::BindingSet*);
 	bool try_gtk_accel_binding (GtkWindow* win, GdkEventKey* ev, bool translate, GdkModifierType modifier);

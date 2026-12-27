@@ -56,7 +56,6 @@
 #include "ardour/session.h"
 #include "ardour/types.h"
 
-#include "widgets/prompter.h"
 
 #include "actions.h"
 #include "ardour_ui.h"
@@ -69,7 +68,6 @@
 #include "marker.h"
 #include "streamview.h"
 #include "region_gain_line.h"
-#include "rc_option_editor.h"
 #include "automation_time_axis.h"
 #include "control_point.h"
 #include "selection.h"
@@ -87,6 +85,8 @@
 #include "velocity_ghost_region.h"
 #include "verbose_cursor.h"
 #include "note.h"
+
+#include "logic_forms.h"
 
 #include "pbd/i18n.h"
 
@@ -1547,7 +1547,6 @@ Editor::button_release_handler (ArdourCanvas::Item* item, GdkEvent* event, ItemT
 			were_dragging = true;
 		}
 
-		update_region_layering_order_editor ();
 	}
 
 	/* edit events get handled here */
@@ -1862,6 +1861,12 @@ Editor::determine_mapping_grid_snap (timepos_t t)
 bool
 Editor::motion_handler (ArdourCanvas::Item* item, GdkEvent* event, bool from_autoscroll)
 {
+	/* the window is seen before the project is there: without it there is no
+	 * sample rate, and no time to divide by */
+	if (!_session) {
+		return true;
+	}
+
 	auto mouse_mode = current_mouse_mode ();
 
 	_last_motion_y = event->motion.y;
@@ -2109,13 +2114,11 @@ Editor::mouse_rename_region (ArdourCanvas::Item* /*item*/, GdkEvent* /*event*/)
 {
 	using namespace Gtkmm2ext;
 
-	ArdourWidgets::Prompter prompter (false);
+	Logic::Prompter prompter;
 
 	prompter.set_prompt (_("Name for region:"));
 	prompter.set_initial_text (clicked_regionview->region()->name());
 	prompter.add_button (_("Rename"), Gtk::RESPONSE_ACCEPT);
-	prompter.set_response_sensitive (Gtk::RESPONSE_ACCEPT, false);
-	prompter.show_all ();
 	switch (prompter.run ()) {
 	case Gtk::RESPONSE_ACCEPT:
 		string str;

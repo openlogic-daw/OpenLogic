@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include <ytkmm/filechooserdialog.h>
 #include <ytkmm/stock.h>
 
 #include "ardour/audioregion.h"
@@ -22,6 +21,7 @@
 #include "ardour/track.h"
 
 #include "editor.h"
+#include "logic_dialogs.h"
 #include "logic_editors.h"
 #include "logic_loops.h"
 #include "logic_menus.h"
@@ -429,11 +429,9 @@ LoopGrid::cell_menu (Row const& row, int col, GdkEventButton* ev)
 	Gtk::Menu* m = fresh (_menu);
 	item (*m, _("Add Selected Region"), [box, col, chosen] () { box->set_from_selection (col, chosen); }, chosen != 0);
 	item (*m, _("Add File\u2026"), [this, box, col] () {
-		Gtk::FileChooserDialog d (_("Add File"), Gtk::FILE_CHOOSER_ACTION_OPEN);
-		d.add_button (Gtk::Stock::CANCEL, Gtk::RESPONSE_CANCEL);
-		d.add_button (Gtk::Stock::OPEN, Gtk::RESPONSE_OK);
-		if (d.run () == Gtk::RESPONSE_OK) {
-			box->set_from_path (col, d.get_filename ());
+		const std::vector<std::string> f = ask_files (OpenFile, _("Add File"));
+		if (!f.empty ()) {
+			box->set_from_path (col, f.front ());
 		}
 	});
 	item (*m, _("Record into Cell"), [t] () { t->armed () ? t->disarm () : t->arm (); });

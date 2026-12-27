@@ -100,6 +100,8 @@ protected:
 	bool on_focus_in_event (GdkEventFocus*);
 
 private:
+	void on_show ();
+	void place ();
 	bool title_press (GdkEventButton*);
 	bool title_hover (bool);
 	void on_unmap ();

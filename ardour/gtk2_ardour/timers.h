@@ -22,6 +22,8 @@
 
 #include <sigc++/sigc++.h>
 
+#include <vector>
+
 namespace Timers
 {
 
@@ -48,6 +50,15 @@ sigc::connection smooth_connect(const sigc::slot<void>& slot);
 /** Waits until the system has put on the screen what it was given. Returns at
  * once where that is not possible. */
 void wait_for_screen ();
+
+/** What a frame has cost, in milliseconds */
+struct Frame {
+	double since_last;
+	double work; ///< what is done for it, with its painting
+};
+
+/** Where the frames are written while there is one (logic_measure.cc) */
+extern std::vector<Frame>* frame_log;
 
 class TimerSuspender {
 	public:

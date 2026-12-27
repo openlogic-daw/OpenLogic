@@ -41,6 +41,8 @@ CONFIG_VARIABLE (CueBehavior, cue_behavior, "cue-behavior", FollowCues)
 CONFIG_VARIABLE (bool, punch_in, "punch-in", false)
 CONFIG_VARIABLE (bool, punch_out, "punch-out", false)
 CONFIG_VARIABLE (bool, count_in, "count-in", false)
+CONFIG_VARIABLE (int32_t, count_in_bars, "count-in-bars", 1)
+CONFIG_VARIABLE (int32_t, count_in_beats, "count-in-beats", 0) /* quarter notes instead of bars, 0: bars */
 CONFIG_VARIABLE (MonitorChoice, session_monitoring, "session-monitoring", MonitorAuto)
 CONFIG_VARIABLE (RecordMode, record_mode, "record-mode", RecLayered)
 CONFIG_VARIABLE (bool, draw_opaque_midi_regions, "draw-opaque-midi-regions", false)

@@ -101,21 +101,58 @@ El resto está en `ardour/gtk2_ardour/ardour.keys.in`, bloque de OpenLogic.
 - **Ancla:** fila `Anchor` bajo la onda, en el editor de audio. Es la *sync position* de Ardour, y es lo que se ajusta a la rejilla. Doble clic la quita.
 - **Archivos nuevos:** `logic_bounce`, `logic_capture`, `logic_chooser`, `logic_pan`, `logic_project_settings`, `logic_sampler`, `logic_silence` y `editor_logic_edit`. Ningún archivo propio pasa de 1000 líneas.
 
-## Limpieza de Ardour (26-12-2026, sin compilar ni probar)
+## Limpieza de Ardour (26-12-2026, compilada)
 - **Fuera:** 1248 archivos, unas 405 000 líneas. Motores de audio de Linux y Mac, ventanas X11 y Quartz, programas de consola (`headless`, `luasession`, `session_utils`), pruebas, `doc`, `tools` salvo `autowaf.py` y `fmt-bindings`, proyectos de MSVC, temas e iconos de Ardour, guiones de Lua que no se instalaban, y código que nada usaba.
 - **Solo Windows:** en 407 archivos se quitaron las ramas de Mac, Linux y MSVC y los bloques `#if 0`. El preprocesador da el mismo resultado antes y después. Esta copia ya no compila en otros sistemas.
 - **Se queda:** superficies de control MIDI, traducciones, el motor `dummy` y las bibliotecas de terceros que se compilan.
 - **Recuperar un archivo:** `git checkout HEAD -- <ruta>`.
 - **Más ligeros:** List Editors, los Track Stacks cerrados y las tomas ya no rehacen su contenido en cada dibujo o consulta.
 
+## Lo que faltaba de los videos (26-12-2026)
+- **Library** (`logic_library`): tecla `⇧Y` (en Logic 13, `Y` es Smart Controls). Patches con los efectos de Ardour, instrumentos y sus presets, SoundFonts de `<config>/soundfonts` y patches guardados en `<config>/patches`. No trae sonidos de Apple.
+- **Settings** (`logic_settings`): las 11 pestañas. Solo hay opciones que hacen algo; Score no tiene ninguna. Ya no existe *More Settings…*. El modo de grabación al solapar se guarda en el proyecto, no en el programa.
+- **Varispeed**, **Step Sequencer** y herramientas del **Piano Roll** (`logic_note_tools`).
+- **Menú de región** en el orden de Logic, con las cinco últimas órdenes arriba. **Audio FX** empieza por los cinco últimos plug-ins.
+- **VST**: se buscan solos al arrancar (`discover-plugins-on-start` activo; solo se escanean los nuevos o cambiados, con límite de 60 s cada uno). Además de las carpetas elegidas se miran `VSTPlugins`, `Steinberg\VSTPlugins`, `Common Files\VST2` y `Common Files\Steinberg\VST2`. La ranura Instrument tiene su propio menú, por fabricante, y Audio FX ya no mezcla instrumentos. `Plug-in Manager…` (`logic_plugin_manager.cc`) sustituye en los menús a los dos gestores de Ardour.
+- **Importar** (`logic_import`): MusicXML (`.mxl` también) y Final Cut Pro XML, tanto `.fcpxml` como el antiguo `xmeml`. De los vídeos cuyo sonido no se puede leer, avisa. **AAF** abre un proyecto nuevo, con el lector de Ardour.
+- **Crear pistas:** Multi-timbral (un instrumento, un canal por pista) y panel *Creating tracks… 1 of 5*.
+- **Aspecto Logic 11:** *Settings ▸ View ▸ Appearance*. Barra gris clara con LCD oscuro, Library a la izquierda y Browser a la derecha. Desde el 26-12-2026 cambia toda la ventana; ver abajo.
+- **Compilación más rápida:** cabecera precompilada (`logic_pch.h` y `tools/logic_pch.py`). No editar cabeceras mientras compila: `#pragma once` deja de reconocerlas y salen cientos de errores falsos.
+
+## Sin ventanas de Ardour y aspecto Logic 11 completo (26-12-2026)
+- **Audio y MIDI** se cambian en *Settings*. La ventana Audio/MIDI Setup de Ardour sigue existiendo por dentro (`EngineControl::logic_*`), pero nunca se muestra: hace el trabajo de parar y arrancar.
+- **Key Commands** (`logic_key_commands.cc`): buscar, *Learn by Key Label* y *Delete Assignment*. Los nombres repetidos sin tecla salen una vez.
+- **Metronome y Sync** en Project Settings. Los avisos de Ardour (`ArdourMessageDialog`) salen como alertas de Logic.
+- **Abrir, guardar y elegir carpeta:** el Finder de WacOS en su modo de elegir (`WacOSFinder.exe --escolher`), que se abre como programa aparte desde `Logic::ask_files` (`logic_import.cc`). `compilar.ps1` lo copia a `OpenLogic\bin\Finder` desde la carpeta de WacOS (variable `WACOS` para otra ruta), con ajustes propios: inglés, oscuro, semáforo. No hay código de WacOS dentro de OpenLogic. Si falta, sale la ventana de Windows. Recuerda la última carpeta. Importar pone el archivo en la línea de reproducción, en la pista elegida si es de su tipo.
+- **Menú de entrada y salida** de un canal: `No Input`, `Input 1`, y `Stereo Input` o `Mono Input`. Sin puertos ni Routing Grid.
+- **Aspecto Logic 11** (`Skin` en `logic_draw.cc`): los dibujos piden su color de siempre y `skinned` lo traduce; cada `Widget` dice con `skin ()` si se traduce. Menús planos 0x323534 con elegido 0x1464cf, sin vidrio. Los colores del tema pasan por `logic_look_color` (`ui_config.cc`).
+- **Botón Tuner** quitado: abría el analizador de Ardour. Falta un afinador propio.
+
+## Ventanas de Ardour borradas y fluidez a 144 Hz (26-12-2026)
+- **Borradas del código, con sus acciones, menús y teclas:** Add Tracks/Busses, exportar (toda la familia), Preferences y Session Properties, Key Bindings, Plugin Manager, Locations, Recorder, Cue, Meterbridge, Audio/MIDI Connections, MIDI Tracer, analizadores, Lua, List Editor, Rhythm Ferret, Strip Silence, Normalize, Transpose, Transform, Time/Pitch FX, insertar y quitar tiempo, Save As, plantillas, metadatos, relojes y transporte grandes, colores, Varispeed e importar Pro Tools. Se recuperan con `git checkout HEAD -- <ruta>`.
+- **En su lugar:** hojas de `logic_forms` y `logic_form_dialogs`, exportación en `logic_bounce.cc` y `add_route()` abre Create New Track, la única ventana de pistas nuevas.
+- **Save As** cambia al proyecto nuevo sin preguntar si guardar antes.
+- **Menú de la regla** (`popup_ruler_menu`): Create Marker, Create Arrangement Marker, Create Autopunch Area, Marker List y borrar. Se quitaron Cue, CD, Scene y los filtros de marcadores de Ardour.
+- **Fluidez**, en fotogramas por segundo a 144 Hz con el proyecto de VST:
+
+| | Antes | Ahora |
+|---|---|---|
+| Reproducir | 121,0 | 143,8 |
+| Desplazar | 138,5 (solo 1 de cada 3 se movía) | 143,8 |
+| Desplazar en vertical | 63,2 | 142,0 |
+| Zoom | 52,5 | 143,5 |
+| Reproducir y desplazar | 126,6 | 144,0 |
+
+- **Qué lo arregló:** dibujo en memoria (`gtkmm2ext/painting`), textos guardados ya dibujados (`logic_draw.cc`), un solo búfer por fotograma del que se copia lo cambiado (`ydk/gdkwindow.c`), desplazamiento sin repintado inmediato (`gtkviewport.c`, `gtklayout.c`), capas transparentes del tamaño de su contenido (`canvas/container.cc`) y desplazamientos de menos de un píxel (`editing_context.cc`).
+- **Medirlo:** arrancar con la variable `OPENLOGIC_MEASURE` apuntando a un archivo de texto; ver `logic_measure.cc`.
+
 ## Diferencias con Logic
 - Choose a Project: sin `Sound Library` (no hay biblioteca); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.
-- Create New Track: sin `Load Default Patch`, por lo mismo.
+- Create New Track: `Load Default Patch` pone el patch propio *Natural Vocal*. Sin `Use External Instrument plug-in`.
 - Channel EQ tiene 6 bandas (las de a-EQ, el EQ de Ardour), no 8, y no muestra el espectro.
 - Bounce ofrece FLAC en lugar de AAC.
 - El botón `Track` de la automatización no cambia a automatización de región.
 - Los menús `More` no existen en Logic. Los elementos sin función están apagados (Page Setup, Print) o no aparecen (Undo History, Dolby Atmos).
 - Las esquinas de los diálogos las redondea Windows 11, a 8 px y no a 15.
 - Las ventanas propias de los VST se ven como las hizo cada fabricante; solo el marco es de OpenLogic.
-- Los diálogos menos usados de Ardour conservan su distribución, con los colores del tema.
 - Fuera de alcance: samples, loops, sonidos, afinación, el motor real de los Session Players y separación de pistas.

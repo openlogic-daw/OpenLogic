@@ -74,6 +74,7 @@
 #include "public_editor.h"
 #include "ui_config.h"
 #include "utils.h"
+#include "logic_dialogs.h"
 
 #include "pbd/i18n.h"
 
@@ -114,21 +115,8 @@ ARDOUR_UI_UTILS::just_hide_it (GdkEventAny* /*ev*/, Gtk::Window* win)
 static bool
 idle_notify_engine_stopped ()
 {
-	Glib::RefPtr<ToggleAction> tact = ActionManager::get_toggle_action ("Window", "toggle-audio-midi-setup");
-
-	MessageDialog msg (
-	    _("The audio engine needs to be running for this operation. See Menu > Window > Audio/MIDI Setup"),
-	    false, Gtk::MESSAGE_WARNING, Gtk::BUTTONS_NONE, true);
-
-	msg.add_button (_("Cancel"), Gtk::RESPONSE_CANCEL);
-
-	if (tact && !tact->get_active ()) {
-		msg.add_button (_("Configure Hardware"), Gtk::RESPONSE_OK);
-	}
-
-	if (msg.run () == Gtk::RESPONSE_OK) {
-		tact->set_active ();
-	}
+	Logic::notice (_("There is no audio device: choose one here"));
+	Logic::settings_dialog (Logic::AudioSettings);
 	return false; /* do not call again */
 }
 

@@ -57,6 +57,7 @@
 
 #include "streamview.h"
 #include "audio_region_view.h"
+#include "logic_flex.h"
 #include "logic_widgets.h"
 #include "audio_time_axis.h"
 #include "enums_convert.h"
@@ -290,6 +291,7 @@ AudioRegionView::init (bool wfd)
 	_fx_line->canvas_group().raise_to_top ();
 
 	/* XXX sync mark drag? */
+	logic_update_flex ();
 }
 
 AudioRegionView::~AudioRegionView ()
@@ -348,6 +350,7 @@ AudioRegionView::region_changed (const PropertyChange& what_changed)
 	if (what_changed.contains (ARDOUR::Properties::valid_transients)) {
 		transients_changed ();
 	}
+	logic_update_flex ();
 }
 
 void
@@ -395,6 +398,30 @@ AudioRegionView::logic_look (LogicLook& l) const
 {
 	RegionView::logic_look (l);
 	l.icon = _recregion ? 0 : _region->sources ().size () == 1 ? "mono" : "estereo";
+}
+
+void
+AudioRegionView::logic_update_flex ()
+{
+	if (_recregion || in_destructor || !_fx_line) {
+		return;
+	}
+	if (!_logic_flex) {
+		if (!Logic::flex_shown () && audio_region ()->flex ()->mode == FlexState::Off) {
+			return;
+		}
+		_logic_flex = new Logic::FlexItem (_logic_body, *this, trackview.editor ());
+		_logic_flex->raise_to_top ();
+		_fx_line->canvas_group ().raise_to_top ();
+	}
+	LogicLook look;
+	logic_look (look);
+	const uint32_t chans = std::max<uint32_t> (1, audio_region ()->n_channels ());
+	const bool     instead = _logic_flex->update (_pixel_width, _effective_height, samples_per_pixel, logic_wave_height (chans) >= _effective_height,
+	                                              look.muted ? 0xa5a5a5ff : Logic::tones (fill_color).content);
+	for (auto& w : waves) {
+		instead || !UIConfiguration::instance ().get_show_waveforms () ? w->hide () : w->show ();
+	}
 }
 
 /* as in Logic, the channels are on top of each other unless there is
@@ -543,6 +570,7 @@ AudioRegionView::reset_width_dependent_items (double pixel_width)
 	}
 
 	reset_fade_shapes ();
+	logic_update_flex ();
 
 	/* Update feature lines */
 	AnalysisFeatureList analysis_features;
@@ -650,6 +678,7 @@ AudioRegionView::set_height (gdouble height)
 	}
 
 	reset_fade_shapes ();
+	logic_update_flex ();
 
 	/* Update heights for any feature lines */
 	samplepos_t position = _region->position_sample();
@@ -1095,6 +1124,7 @@ AudioRegionView::set_samples_per_pixel (gdouble fpp)
 	}
 
 	reset_fade_shapes ();
+	logic_update_flex ();
 }
 
 void
@@ -1147,6 +1177,7 @@ AudioRegionView::setup_waveform_visibility ()
 			waves[n]->hide();
 		}
 	}
+	logic_update_flex ();
 }
 
 void
@@ -1505,6 +1536,11 @@ AudioRegionView::create_one_wave (uint32_t which, bool direct)
 	delete _data_ready_connections[which];
 	_data_ready_connections[which] = 0;
 
+	if (_logic_flex) {
+		_logic_flex->raise_to_top ();
+		_fx_line->canvas_group ().raise_to_top ();
+		logic_update_flex ();
+	}
 	maybe_raise_cue_markers ();
 }
 
@@ -1812,6 +1848,9 @@ AudioRegionView::set_frame_color ()
 	RegionView::set_frame_color ();
 
 	set_waveform_colors ();
+	if (_logic_flex) {
+		logic_update_flex ();
+	}
 }
 
 void
@@ -1990,7 +2029,14 @@ AudioRegionView::drag_end ()
 void
 AudioRegionView::parameter_changed (string const & p)
 {
+	if (p == "logic-flex") {
+		logic_update_flex ();
+		return;
+	}
 	if (p == "logic-wave-zoom") {
+		if (_logic_flex) {
+			_logic_flex->redraw ();
+		}
 		for (auto& w : waves) {
 			w->set_amplitude_above_axis (_amplitude_above_axis * logic_wave_zoom);
 		}

@@ -58,7 +58,22 @@ public:
 
 	void set_desired_sample_rate (uint32_t);
 
+	/* OpenLogic: this window is never seen. Settings ▸ Audio chooses here */
+	enum LogicItem { LogicDriver, LogicDevice, LogicInput, LogicOutput, LogicBuffer };
+	std::vector<std::string> logic_names (LogicItem) const;
+	std::string logic_now (LogicItem) const;
+	/** it is used at once; what there was comes back if it can not be. @return whether it can */
+	bool logic_set (LogicItem, std::string const&);
+	/** in and out are chosen apart */
+	bool logic_two_devices () const;
+	void logic_look_for_devices ();
+	std::vector<std::pair<std::string, bool> > logic_midi_devices () const;
+	void logic_enable_midi_device (std::string const&, bool);
+
 private:
+	bool logic_ask ();
+	void logic_put (LogicItem, std::string const&);
+
 	Gtk::Notebook notebook;
 
 	Gtk::Label engine_status;

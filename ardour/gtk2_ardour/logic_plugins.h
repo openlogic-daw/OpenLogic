@@ -32,6 +32,7 @@ namespace Logic {
 class PluginHeader : public Area
 {
 public:
+	Skin skin () const { return NoSkin; }
 	PluginHeader (Gtk::Window&, PlugUIBase&, std::shared_ptr<ARDOUR::PlugInsertBase>);
 	~PluginHeader ();
 
@@ -71,6 +72,7 @@ private:
 class PluginFooter : public Area
 {
 public:
+	Skin skin () const { return NoSkin; }
 	PluginFooter (Gtk::Window&, std::string const&, bool resizable);
 
 protected:

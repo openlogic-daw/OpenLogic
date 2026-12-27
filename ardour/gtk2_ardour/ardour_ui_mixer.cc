@@ -30,7 +30,6 @@
 
 #include "actions.h"
 #include "ardour_ui.h"
-#include "meterbridge.h"
 #include "mixer_ui.h"
 
 #include "pbd/i18n.h"
@@ -56,19 +55,4 @@ ARDOUR_UI::create_mixer ()
 	return 0;
 }
 
-
-int
-ARDOUR_UI::create_meterbridge ()
-
-{
-	try {
-		meterbridge = Meterbridge::instance ();
-	}
-
-	catch (failed_constructor& err) {
-		return -1;
-	}
-
-	return 0;
-}
 

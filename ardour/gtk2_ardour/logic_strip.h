@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -19,11 +20,13 @@
 
 #include "ardour/session_handle.h"
 
+#include "plugin_interest.h"
 #include "logic_pan.h"
 #include "logic_widgets.h"
 
 namespace ARDOUR {
 	class AutomationControl;
+	class AutomationList;
 	class GainControl;
 	class PluginInsert;
 	class Processor;
@@ -51,18 +54,26 @@ public:
 	std::shared_ptr<ARDOUR::Route> route () const { return _route.lock (); }
 	bool is_master_channel () const { return _master; }
 
-	void set_rows (int fx, int sends);
-	static void count (std::shared_ptr<ARDOUR::Route>, int& fx, int& sends);
-	static double height_for (Where, int fx, int sends);
+	/** how many slots there are of each kind, the same for all the strips of a row */
+	struct Count {
+		int fx    = 2;
+		int sends = 1;
+		int midi  = 1;
+		bool operator== (Count const& o) const { return fx == o.fx && sends == o.sends && midi == o.midi; }
+	};
+	void set_rows (Count const&);
+	static void count (std::shared_ptr<ARDOUR::Route>, Count&);
+	static double height_for (Where, Count const&);
 	static void reset_peaks ();
 	/** Open the Channel EQ of a channel strip, inserting it if there is none */
 	static void open_channel_eq (std::shared_ptr<ARDOUR::Route>);
 
 	/** vertical positions, shared with the labels of the Mixer */
 	struct Rows {
-		double setting, eq, input, fx, sends, output, group, mode, icon, pan, db, fader, rec, mute, name, end;
+		double device, setting, reduction, eq, midi, input, fx, sends, output, group, mode, icon, pan, db, fader, rec, mute, number, name, end;
 	};
-	static Rows rows (Where, int fx, int sends);
+	/** a part that is not shown is far above */
+	static Rows rows (Where, Count const&);
 	static constexpr double fader_h = 146, cap_h = 36;
 	/** height of a level in the meter, 0 to 1 */
 	static double meter_pos (double db);
@@ -76,7 +87,7 @@ protected:
 	bool on_scroll_event (GdkEventScroll*);
 
 private:
-	enum Part { Nothing, Setting, Eq, Input, Fx, FxEmpty, SendSlot, SendKnob, SendEmpty, Output, GroupSlot, Mode, Icon, Pan, Db, Peak, Fader, Rec, Monitor, Bounce, Mute, Solo, Stack, Name };
+	enum Part { Nothing, Device, Setting, Eq, MidiFx, MidiEmpty, Input, Fx, FxBetween, FxEmpty, SendSlot, SendKnob, SendEmpty, Output, GroupSlot, Mode, Icon, Pan, Db, Peak, Fader, Rec, Monitor, Bounce, Mute, Solo, Stack, Name };
 	struct Hit {
 		Part part;
 		int  index;
@@ -84,9 +95,11 @@ private:
 	};
 
 	Hit    at (double x, double y) const;
+	Rows   rows () const { return rows (_where, _count); }
+	double strip_width () const;
 	void   update ();
 	void   update_meter ();
-	void   draw_slot (cairo_t*, double y, double w, std::string const&, Color bg, Color top, Color fg, bool hover, bool strike = false);
+	void   draw_slot (cairo_t*, double y, double w, std::string const&, Color bg, Color top, Color fg, bool hover, bool strike = false, double dx = 0);
 	friend class MixerPanel;
 	void   draw_empty (cairo_t*, double y, double h, std::string const&, bool hover);
 	void   draw_fader (cairo_t*, double y);
@@ -96,8 +109,26 @@ private:
 	double inner () const;
 	double fader_left () const;
 	void   mode_menu ();
+	void   setting_menu ();
+	void   output_menu ();
+	void   aux_input_menu ();
+	void   strip_menu ();
+	void   group_menu ();
+	void   midi_menu (guint32 time, std::shared_ptr<ARDOUR::Processor> instead_of);
+	/** Trim: what the fader adds to the automation that there was */
+	void   start_trim ();
+	void   run_trim ();
+	void   stop_trim ();
 	void   fx_menu (std::shared_ptr<ARDOUR::Processor>);
-	void   plugin_menu (guint32 time);
+	void   plugin_menu (guint32 time, bool instruments = false);
+	/** @p at is where it goes, and @p instead_of what it takes the place of */
+	void   plugin_menu_at (guint32 time, std::shared_ptr<ARDOUR::Processor> at, bool instead_of);
+	/** which button of a slot is there: on and off, open, choose another one */
+	int    slot_zone (double x) const;
+	void   draw_slot_buttons (cairo_t*, double y, bool on, Color bg, Color fg);
+	void   drag_fx (double x, double y);
+	void   drop_fx ();
+	void   redraw_fx ();
 	void   send_menu (std::shared_ptr<ARDOUR::Processor>);
 	void   set_db (double);
 	MixerStrip* backend () const;
@@ -105,13 +136,26 @@ private:
 	std::vector<std::shared_ptr<ARDOUR::Processor> > effects () const;
 	std::vector<std::shared_ptr<ARDOUR::Processor> > sends () const;
 	std::shared_ptr<ARDOUR::Processor> equalizer () const;
+	std::vector<std::shared_ptr<ARDOUR::Processor> > midi_effects () const;
 	std::shared_ptr<ARDOUR::AutomationControl> send_level (int) const;
+	/** the fader and the Pan are those of a send: Sends on Faders */
+	bool send_mode () const;
+	std::shared_ptr<ARDOUR::Processor> fader_send () const;
+	std::shared_ptr<ARDOUR::AutomationControl> send_pan () const;
+	std::shared_ptr<ARDOUR::GainControl> trim_control () const;
+	std::string shown_name (std::string const&) const;
 
 	Where                         _where;
 	bool                          _divider, _master;
 	std::weak_ptr<ARDOUR::Route>  _route;
-	int                           _nfx, _nsends;
+	Count                         _count;
 	Hit                           _hover, _grab;
+	int                           _zone;       ///< the button of the slot below the pointer
+	bool                          _moving;     ///< an effect goes with the pointer
+	double                        _press_x, _move_x, _move_y;
+	int                           _drop;       ///< before which one, or over which one
+	bool                          _drop_over;
+	std::unique_ptr<PluginInterestedObject> _replacer;
 	PanKnob                       _pan;
 	double                        _grab_y, _grab_value;
 	std::vector<std::pair<std::weak_ptr<ARDOUR::Route>, double> > _grab_db;
@@ -119,10 +163,31 @@ private:
 	double                        _held[2];    ///< the mark of the peak in the meter
 	gint64                        _held_at[2]; ///< when it was reached
 	Stopwatch                     _clock;
-	size_t                        _state;
+	size_t                        _state, _size = 0;
 	std::unique_ptr<Gtk::Menu>    _menu;
-	sigc::connection              _timer, _meter_timer;
+	double                        _reduction;  ///< of the first plug-in that tells it, dB
+	std::unique_ptr<ARDOUR::AutomationList> _trim_list;
+	double                        _trim_by;    ///< dB
+	sigc::connection              _timer, _meter_timer, _trim_timer;
 };
+
+/** what the strips of the Mixer show: Channel Strip Components */
+struct StripParts
+{
+	enum Part {
+		Device = 1, Setting = 2, Reduction = 4, Eq = 8, MidiFx = 0x10, Input = 0x20, Fx = 0x40, Sends = 0x80,
+		Output = 0x100, Group = 0x200, Automation = 0x400, Icon = 0x800, Pan = 0x1000, Color = 0x2000, Number = 0x4000
+	};
+	static bool has (Part);
+	static void toggle (Part);
+	static bool wide ();
+	static void set_wide (bool);
+	/** entries to show and hide them */
+	static void menu (Gtk::Menu&);
+};
+
+/** Trim, chosen in the Automation slot. The mode of the engine is Touch or Latch */
+bool trim_mode (std::shared_ptr<ARDOUR::Route>);
 
 /** The Mixer at the bottom of the main window */
 class MixerPanel : public Gtk::VBox, public ARDOUR::SessionHandlePtr
@@ -141,11 +206,15 @@ private:
 	void edit_menu ();
 	void options_menu ();
 	void view_menu ();
+	void sends_menu ();
+	void select (std::function<bool (std::shared_ptr<ARDOUR::Route>)>, bool add = false);
+	void scroll_to (int kind);
+	std::vector<std::shared_ptr<ARDOUR::Route> > chosen () const;
 	void on_map ();
 	bool wheel (GdkEventScroll*);
 
 	Bar                        _bar;
-	Group *                    _menus, *_view_group, *_filters;
+	Group *                    _menus, *_view_group, *_filters, *_sends, *_widths;
 	Gtk::ScrolledWindow        _vscroll, _hscroll;
 	Gtk::HBox                  _row, _strips_box;
 	Painter                    _labels;
@@ -153,10 +222,11 @@ private:
 	class Overview;
 	Overview*                  _overview;
 	std::vector<Strip*>        _strips;
-	int                        _nfx, _nsends;
+	Strip::Count               _count;
 	View                       _view;
 	size_t                     _shape;
-	bool                       _bottom;
+	bool                       _bottom, _legend, _follow, _only_sends, _folders;
+	std::string                _seen; ///< the selected one, to scroll to it
 	std::unique_ptr<Gtk::Menu> _menu;
 	sigc::connection           _timer;
 };

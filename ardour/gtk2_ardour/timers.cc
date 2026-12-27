@@ -32,6 +32,8 @@
 
 #include "debug.h"
 
+namespace Timers { std::vector<Frame>* frame_log = 0; }
+
 namespace {
 
 class StandardTimer : public PBD::StandardTimer
@@ -126,6 +128,11 @@ private:
 	static gboolean tick (gpointer p)
 	{
 		FrameTimer* self = static_cast<FrameTimer*> (p);
+		if (Timers::frame_log) {
+			const gint64 now = g_get_monotonic_time ();
+			self->_gap   = now - self->_began;
+			self->_began = now;
+		}
 		g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, &FrameTimer::done, self, 0);
 		if (!self->_suspended) {
 			self->_signal ();
@@ -135,12 +142,18 @@ private:
 
 	static gboolean done (gpointer p)
 	{
-		static_cast<FrameTimer*> (p)->_busy = false;
+		FrameTimer* self = static_cast<FrameTimer*> (p);
+		if (Timers::frame_log) {
+			Timers::frame_log->push_back ({ self->_gap / 1000., (g_get_monotonic_time () - self->_began) / 1000. });
+		}
+		self->_busy = false;
 		return G_SOURCE_REMOVE;
 	}
 
 	sigc::signal<void> _signal;
 	std::atomic<bool>  _busy { false }; ///< a tick is on its way, or what it caused
+	gint64             _began = 0;
+	gint64             _gap   = 0;
 	bool               _running   = false;
 	bool               _suspended = false;
 };

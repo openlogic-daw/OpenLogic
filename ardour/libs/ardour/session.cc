@@ -62,6 +62,8 @@
 
 #include "ardour/amp.h"
 #include "ardour/analyser.h"
+#include "ardour/flex.h"
+#include "ardour/varispeed.h"
 #include "ardour/async_midi_port.h"
 #include "ardour/audio_buffer.h"
 #include "ardour/audio_port.h"
@@ -681,6 +683,8 @@ Session::destroy ()
 	remove_pending_capture_state ();
 
 	Analyser::flush ();
+	Flex::flush ();
+	Varispeed::drop ();
 
 	_state_of_the_state = StateOfTheState (CannotSave | Deletion);
 

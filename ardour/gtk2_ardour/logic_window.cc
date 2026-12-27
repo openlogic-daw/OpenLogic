@@ -15,12 +15,12 @@
 #include <ydk/gdkwin32.h>
 
 #include "logic_window.h"
+#include "ui_config.h"
 
 #include "pbd/i18n.h"
 
 namespace Logic {
 
-static const Color  bar       = 0x202425ff;
 static const double max_title = 420;
 
 bool
@@ -38,7 +38,16 @@ Caption::Caption (What w)
 	, _unsaved (false)
 	, _pressed (-1)
 {
-	set_background (bar);
+	set_background (bar_color ());
+	UIConfiguration::instance ().ParameterChanged.connect (sigc::mem_fun (*this, &Caption::look_changed));
+}
+
+void
+Caption::look_changed (std::string const& p)
+{
+	if (p == "logic-look") {
+		set_background (bar_color ());
+	}
 }
 
 Gtk::Window*
@@ -101,8 +110,8 @@ Caption::paint (cairo_t* cr, double, double)
 	}
 	if (_what == Title) {
 		if (!_title.empty ()) {
-			icon (cr, "documento", 0, 16 - 6.5, 13, active ? 0x868686ff : 0x5c5c5cff, bar);
-			text (cr, _title, 18, 16, 13, active ? 0x9d9d9dff : 0x686868ff, Left, 500, max_title);
+			icon (cr, "documento", 0, 16 - 6.5, 13, logic11 () ? 0x5a5a5aff : active ? 0x868686ff : 0x5c5c5cff, bar_color ());
+			text (cr, _title, 18, 16, 13, logic11 () ? (active ? 0x303030ff : 0x666666ff) : active ? 0x9d9d9dff : 0x686868ff, Left, 500, max_title);
 		}
 		return;
 	}
@@ -238,6 +247,20 @@ remove_caption (Gtk::Window& w)
 	}
 	old_proc = (WNDPROC) SetWindowLongPtrW (h, GWLP_WNDPROC, (LONG_PTR) caption_proc);
 	SetWindowPos (h, 0, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+int
+removed_caption (Gtk::Window& w)
+{
+	GdkWindow* g = gtk_widget_get_window (GTK_WIDGET (w.gobj ()));
+	if (!g || !old_proc || is_maximized (w)) {
+		return 0;
+	}
+	HWND h = (HWND) GDK_WINDOW_HWND (g);
+	RECT r = { 0, 0, 0, 0 };
+	/* as GDK does */
+	AdjustWindowRectEx (&r, GetWindowLong (h, GWL_STYLE), FALSE, GetWindowLong (h, GWL_EXSTYLE));
+	return -r.top;
 }
 
 } // namespace Logic

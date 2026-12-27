@@ -48,7 +48,7 @@ public:
 
 	template<typename T> void set_property (const std::string& id, const std::string& prop_name, const T& val) {
 		XMLNode* child = get_or_add_node (id);
-		child->set_property (prop_name.c_str(), val);
+		child->set_property (attribute (prop_name).c_str(), val);
 	}
 	void remove_property (const std::string & id, const std:: string & prop_name);
 
@@ -62,6 +62,16 @@ public:
 
 	static XMLNode* get_node (const XMLNode *, const std::string &);
 	static XMLNode* get_or_add_node (XMLNode *, const std::string &);
+
+	/** OpenLogic: a name with a space or a symbol makes a project file that cannot be opened */
+	static std::string attribute (std::string name) {
+		for (auto& c : name) {
+			if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.')) {
+				c = '-';
+			}
+		}
+		return name;
+	}
 
   private:
 	// no copy construction. object_map saves pointers to _state XMLNodes

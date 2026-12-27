@@ -49,7 +49,6 @@
 #include "gtkmm2ext/doi.h"
 #include "gtkmm2ext/utils.h"
 
-#include "widgets/prompter.h"
 
 #include "ardour/audioengine.h"
 #include "ardour/filename_extensions.h"
@@ -69,10 +68,8 @@
 #include "opts.h"
 #include "plugin_scan_dialog.h"
 #include "public_editor.h"
-#include "save_as_dialog.h"
 #include "logic_dialogs.h"
 #include "session_dialog.h"
-#include "session_archive_dialog.h"
 #include "splash.h"
 #include "timers.h"
 #include "ui_config.h"
@@ -81,6 +78,10 @@
 #ifdef WINDOWS_VST_SUPPORT
 #include <fst.h>
 #endif
+
+#include "logic_form_dialogs.h"
+
+#include "logic_forms.h"
 
 #include "pbd/i18n.h"
 
@@ -565,7 +566,7 @@ ARDOUR_UI::load_session_stage_two (const std::string& path, const std::string& s
 		}
 		if (!u.empty()) {
 			if (scan_now || UIConfiguration::instance().get_show_manager_if_plugins_are_missing ()) {
-				show_plugin_manager ();
+				Glib::signal_idle ().connect_once ([] () { Logic::plugin_manager (); });
 			}
 		}
 	}
@@ -837,15 +838,14 @@ If you still wish to proceed, please use the\n\n\
 		}
 	}
 
-	Prompter prompter (true);
-	prompter.set_name ("Prompter");
+	Logic::Prompter prompter;
 	prompter.add_button (Gtk::Stock::SAVE, Gtk::RESPONSE_ACCEPT);
 	if (switch_to_it) {
-		prompter.set_title (_("Snapshot and switch"));
+		prompter.set_title (_("New Alternative"));
 		prompter.set_prompt (_("Name:"));
 	} else {
-		prompter.set_title (_("Take Snapshot"));
-		prompter.set_prompt (_("Name of new snapshot"));
+		prompter.set_title (_("Duplicate Current Alternative"));
+		prompter.set_prompt (_("Name:"));
 	}
 
 	if (switch_to_it) {
@@ -860,7 +860,9 @@ If you still wish to proceed, please use the\n\n\
 		switch (prompter.run()) {
 		case RESPONSE_ACCEPT:
 		{
-			finished = process_snapshot_session_prompter (prompter, switch_to_it);
+			std::string name;
+			prompter.get_result (name);
+			finished = process_snapshot (name, switch_to_it);
 			break;
 		}
 
@@ -881,10 +883,9 @@ ARDOUR_UI::rename_session (bool for_unnamed)
 		return;
 	}
 
-	Prompter prompter (true, false);
+	Logic::Prompter prompter;
 	string name;
 
-	prompter.set_name ("Prompter");
 
 	prompter.add_button (Gtk::Stock::CANCEL, Gtk::RESPONSE_CANCEL);
 	prompter.add_button (Gtk::Stock::SAVE, Gtk::RESPONSE_ACCEPT);
@@ -940,27 +941,20 @@ ARDOUR_UI::rename_session (bool for_unnamed)
 	}
 }
 
-bool
-ARDOUR_UI::save_as_progress_update (float fraction, int64_t cnt, int64_t total, Gtk::Label* label, Gtk::ProgressBar* bar)
+void
+ARDOUR_UI::save_session_as ()
 {
-	char buf[256];
-
-	snprintf (buf, sizeof (buf), _("Copied %" PRId64 " of %" PRId64), cnt, total);
-
-	label->set_text (buf);
-	bar->set_fraction (fraction);
-
-	/* process events, redraws, etc. */
-
-	while (gtk_events_pending()) {
-		gtk_main_iteration ();
-	}
-
-	return true; /* continue with save-as */
+	save_project_as (false);
 }
 
 void
-ARDOUR_UI::save_session_as ()
+ARDOUR_UI::save_a_copy_as ()
+{
+	save_project_as (true);
+}
+
+void
+ARDOUR_UI::save_project_as (bool copy)
 {
 	if (!_session) {
 		return;
@@ -971,58 +965,24 @@ ARDOUR_UI::save_session_as ()
 		return;
 	}
 
-	if (_session->dirty()) {
-		vector<string> actions;
-		actions.push_back (_("Abort save-as"));
-		actions.push_back (_("Don't save now, just save-as"));
-		actions.push_back (_("Save it first"));
-		switch (ask_about_saving_session(actions)) {
-			case -1:
-				return;
-				break;
-			case 1:
-				if (save_state_canfail ("")) {
-					ArdourMessageDialog msg (_main_window,
-							string_compose (_("\
-%1 was unable to save your session.\n\n\
-If you still wish to proceed, please use the\n\n\
-\"Don't save now\" option."), PROGRAM_NAME));
-					msg.run ();
-					return;
-				}
-				[[fallthrough]];
-			case 0:
-				_session->remove_pending_capture_state ();
-				break;
-		}
+	/* as in Logic, without a question: what is not saved goes to the new
+	 * project, and the old one stays as it was saved */
+	_session->remove_pending_capture_state ();
+
+	Logic::SaveAsForm form (_session->name (), copy);
+
+	if (form.run () != RESPONSE_ACCEPT) {
+		return;
 	}
-
-	if (!save_as_dialog) {
-		save_as_dialog = new SaveAsDialog;
-	}
-
-	save_as_dialog->set_name (_session->name());
-
-	int response = save_as_dialog->run ();
-
-	save_as_dialog->hide ();
-
-	switch (response) {
-		case Gtk::RESPONSE_OK:
-			break;
-		default:
-			return;
-	}
-
 
 	Session::SaveAs sa;
 
-	sa.new_parent_folder = save_as_dialog->new_parent_folder ();
-	sa.new_name = save_as_dialog->new_name ();
-	sa.switch_to = save_as_dialog->switch_to();
-	sa.copy_media = save_as_dialog->copy_media();
-	sa.copy_external = save_as_dialog->copy_external();
-	sa.include_media = save_as_dialog->include_media ();
+	sa.new_parent_folder = form.new_parent_folder ();
+	sa.new_name = form.new_name ();
+	sa.switch_to = !copy;
+	sa.copy_media = form.copy_media ();
+	sa.copy_external = form.copy_external ();
+	sa.include_media = true;
 
 	/* Only bother with a progress dialog if we're going to copy
 	   media into the save-as target. Without that choice, this
@@ -1030,32 +990,26 @@ If you still wish to proceed, please use the\n\n\
 	   perhaps a couple of MB's of data.
 	*/
 
-	ArdourDialog progress_dialog (_("Save As"), true);
 	ScopedConnection c;
+	float            part = 0;
+	std::unique_ptr<Logic::ProgressSheet> bar;
 
-	if (sa.include_media && sa.copy_media) {
-
-		Gtk::Label* label = manage (new Gtk::Label());
-		Gtk::ProgressBar* progress_bar = manage (new Gtk::ProgressBar ());
-
-		progress_dialog.get_vbox()->pack_start (*label);
-		progress_dialog.get_vbox()->pack_start (*progress_bar);
-		label->show ();
-		progress_bar->show ();
-
-		/* this signal will be emitted from within this, the calling thread,
-		 * after every file is copied. It provides information on percentage
-		 * complete (in terms of total data to copy), the number of files
-		 * copied so far, and the total number to copy.
-		 */
-
-		sa.Progress.connect_same_thread (c, std::bind (&ARDOUR_UI::save_as_progress_update, this, _1, _2, _3, label, progress_bar));
-
-		progress_dialog.show_all ();
-		progress_dialog.present ();
+	if (sa.copy_media) {
+		bar.reset (new Logic::ProgressSheet (_("Saving…"), [&part] () { return part; }, [&part] () { part = -1; }));
+		bar->appear ();
+		sa.Progress.connect_same_thread (c, [&part, this] (float f, int64_t, int64_t) {
+			if (part < 0) {
+				return false;
+			}
+			part = f;
+			gui_idle_handler ();
+			return part >= 0;
+		});
 	}
 
-	if (_session->save_as (sa)) {
+	const bool failed = _session->save_as (sa);
+	bar.reset ();
+	if (failed && part >= 0) {
 		/* ERROR MESSAGE */
 		ArdourMessageDialog msg (string_compose (_("Save As failed: %1"), sa.failure_message));
 		msg.run ();
@@ -1076,52 +1030,6 @@ If you still wish to proceed, please use the\n\n\
 }
 
 void
-ARDOUR_UI::archive_session ()
-{
-	if (!_session) {
-		return;
-	}
-
-	Glib::DateTime gdt (Glib::DateTime::create_now_local ());
-
-	SessionArchiveDialog sad;
-	sad.set_name (_session->name() + gdt.format ("_%F_%H%M%S"));
-	int response = sad.run ();
-
-	if (response != Gtk::RESPONSE_OK) {
-		sad.hide ();
-		return;
-	}
-
-	std::string errmsg;
-	switch (_session->archive_session (sad.target_folder(), sad.name(), sad.encode_option (), sad.compression_level (), sad.only_used_sources (), &sad)) {
-		case 0:
-			break;
-
-		default:
-		case -1:
-			errmsg = _("Session Archiving failed. See Log window for further info.");
-			break;
-		case -2:
-			errmsg = _("Session Archiving failed.\nCannot create archive file in destination folder.");
-			break;
-		case -3:
-			errmsg = _("Session Archiving failed.\nCannot write archive. Disk full or file size exceeded.");
-			break;
-		case -4:
-			errmsg = _("Session Archiving failed.\nCannot setup LZMA compression.");
-			break;
-		case -5:
-			errmsg = _("Session Archiving failed.\nCannot setup initialze streaming archive.");
-			break;
-	}
-	if (!errmsg.empty ()) {
-		ArdourMessageDialog msg (errmsg);
-		msg.run ();
-	}
-}
-
-void
 ARDOUR_UI::quick_snapshot_session (bool switch_to_it)
 {
 	if (switch_to_it && _session->dirty ()) {
@@ -1133,12 +1041,8 @@ ARDOUR_UI::quick_snapshot_session (bool switch_to_it)
 
 
 bool
-ARDOUR_UI::process_snapshot_session_prompter (Prompter& prompter, bool switch_to_it)
+ARDOUR_UI::process_snapshot (std::string const& snapname, bool switch_to_it)
 {
-	string snapname;
-
-	prompter.get_result (snapname);
-
 	bool do_save = (snapname.length() != 0);
 
 	if (do_save && snapname == _session->snap_name ()) {
@@ -1161,9 +1065,7 @@ ARDOUR_UI::process_snapshot_session_prompter (Prompter& prompter, bool switch_to
 
 	if (find (n.begin(), n.end(), snapname) != n.end()) {
 
-		do_save = overwrite_file_dialog (prompter,
-						 _("Confirm Snapshot Overwrite"),
-						 _("A snapshot already exists with that name. Do you want to overwrite it?"));
+		do_save = !Logic::ask_buttons (string_compose (_("There is already an alternative called “%1”. Do you want to replace it?"), snapname), "", { _("Replace"), _("Cancel") }, 1);
 	}
 
 	if (do_save) {

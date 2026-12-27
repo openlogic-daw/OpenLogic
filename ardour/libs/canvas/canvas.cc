@@ -29,11 +29,13 @@
  */
 
 #include <list>
+#include <memory>
 #include <cassert>
 #include <ytkmm/adjustment.h>
 #include <ytkmm/label.h>
 #include <ytkmm/window.h>
 
+#include "gtkmm2ext/painting.h"
 #include "gtkmm2ext/persistent_tooltip.h"
 
 #include "pbd/compose.h"
@@ -983,6 +985,10 @@ void
 GtkCanvas::on_realize ()
 {
 	Gtk::EventBox::on_realize();
+	if (get_visible_window ()) {
+		/* OpenLogic: everything is painted here, no need to clear it before */
+		g_object_set_data (G_OBJECT (get_window ()->gobj ()), "gdk-covered", GINT_TO_POINTER (1));
+	}
 	_root.set_fill (false);
 	_root.set_outline (false);
 }
@@ -1023,14 +1029,18 @@ GtkCanvas::on_expose_event (GdkEventExpose* ev)
 #endif
 
 	Cairo::RefPtr<Cairo::Context> draw_context;
+	/* OpenLogic: in memory, and to the window at the end */
+	std::unique_ptr<Gtkmm2ext::Painting> painting;
 	if (_use_image_surface) {
 		if (!_canvas_image) {
 			_canvas_image = Cairo::ImageSurface::create (Cairo::FORMAT_ARGB32, get_width(), get_height());
 		}
 		draw_context = Cairo::Context::create (_canvas_image);
 	} else {
-		draw_context = get_window()->create_cairo_context ();
+		painting.reset (new Gtkmm2ext::Painting (get_window()->gobj (), ev->region));
+		draw_context = Cairo::RefPtr<Cairo::Context> (new Cairo::Context (painting->cr ()));
 	}
+	const Cairo::Matrix place = draw_context->get_matrix ();
 
 	draw_context->rectangle (ev->area.x, ev->area.y, ev->area.width, ev->area.height);
 	draw_context->clip();
@@ -1072,7 +1082,7 @@ GtkCanvas::on_expose_event (GdkEventExpose* ev)
 		gdk_region_get_rectangles (ev->region, &rects, &nrects);
 
 		for (gint n = 0; n < nrects; ++n) {
-			draw_context->set_identity_matrix();  //reset the cairo matrix, just in case someone left it transformed after drawing ( cough )
+			draw_context->set_matrix (place);  //reset the cairo matrix, just in case someone left it transformed after drawing ( cough )
 
 			/* draw background color */
 			draw_context->rectangle (rects[n].x, rects[n].y, rects[n].width, rects[n].height);

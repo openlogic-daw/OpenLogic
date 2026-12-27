@@ -78,7 +78,6 @@
 #include "gtkmm2ext/window_title.h"
 
 #include "widgets/fastmeter.h"
-#include "widgets/prompter.h"
 #include "widgets/tooltips.h"
 
 #include "ardour/ardour.h"
@@ -125,68 +124,43 @@
 
 #include "about.h"
 #include "actions.h"
-#include "add_route_dialog.h"
 #include "ardour_message.h"
 #include "ardour_ui.h"
 #include "audio_clock.h"
 #include "audio_region_view.h"
-#include "big_clock_window.h"
-#include "big_transport_window.h"
-#include "bundle_manager.h"
-#include "dsp_stats_window.h"
-#include "duplicate_routes_dialog.h"
 #include "debug.h"
 #include "engine_dialog.h"
-#include "export_video_dialog.h"
-#include "global_port_matrix.h"
 #include "gui_object.h"
 #include "gui_thread.h"
-#include "idleometer.h"
 #include "instrument_selector.h"
-#include "io_plugin_window.h"
 #include "keyboard.h"
 #include "logic_dialogs.h"
 #include "logic_glass.h"
-#include "keyeditor.h"
-#include "library_download_dialog.h"
-#include "location_ui.h"
-#include "lua_script_manager.h"
-#include "luawindow.h"
 #include "main_clock.h"
 #include "missing_plugin_dialog.h"
 #include "mixer_ui.h"
-#include "meterbridge.h"
 #include "mouse_cursors.h"
 #include "nsm.h"
 #include "opts.h"
-#include "plugin_dspload_window.h"
-#include "plugin_manager_ui.h"
 #include "processor_box.h"
 #include "public_editor.h"
-#include "rc_option_editor.h"
-#include "recorder_ui.h"
 #include "route_time_axis.h"
-#include "route_params_ui.h"
-#include "rta_window.h"
-#include "save_as_dialog.h"
-#include "save_template_dialog.h"
 #include "script_selector.h"
-#include "session_archive_dialog.h"
 #include "session_dialog.h"
-#include "session_metadata_dialog.h"
-#include "session_option_editor.h"
-#include "speaker_dialog.h"
 #include "splash.h"
 #include "template_dialog.h"
 #include "time_axis_view_item.h"
 #include "timers.h"
-#include "transport_masters_dialog.h"
-#include "trigger_page.h"
-#include "triggerbox_ui.h"
 #include "utils.h"
 #include "virtual_keyboard_window.h"
 #include "add_video_dialog.h"
 #include "plugin_selector.h"
+
+#include "logic_forms.h"
+
+#include "ardour/luabindings.h"
+#include "ardour/session_metadata.h"
+#include "luainstance.h"
 
 #include "pbd/i18n.h"
 
@@ -285,8 +259,6 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 	, main_window_visibility (0)
 	, editor (0)
 	, mixer (0)
-	, recorder (0)
-	, trigger_page (0)
 	, nsm (0)
 	, _was_dirty (false)
 	, _mixer_on_top (false)
@@ -297,35 +269,10 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 	, _numpad_locate_happening (false)
 	, _session_is_new (false)
 	, last_key_press_time (0)
-	, save_as_dialog (0)
-	, meterbridge (0)
-	, rc_option_editor (0)
-	, speaker_config_window (X_("speaker-config"), _("Speaker Configuration"))
-	, add_route_dialog (X_("add-routes"), _("Add Tracks/Busses"))
 	, about (X_("about"), _("About"))
-	, location_ui (X_("locations"), S_("Ranges|Locations"))
-	, route_params (X_("inspector"), _("Tracks and Busses"))
 	, audio_midi_setup (X_("audio-midi-setup"), _("Audio/MIDI Setup"))
-	, export_video_dialog (X_("video-export"), _("Video Export Dialog"))
-	, lua_script_window (X_("script-manager"), _("Script Manager"))
-	, idleometer (X_("idle-o-meter"), _("Idle'o'Meter"))
-	, io_plugin_window (X_("io-plugins"), _("I/O Plugins"))
-	, plugin_manager_ui (X_("plugin-manager"), _("Plugin Manager"))
-	, plugin_dsp_load_window (X_("plugin-dsp-load"), _("Plugin DSP Load"))
-	, dsp_statistics_window (X_("dsp-statistics"), _("Performance Meters"))
-	, transport_masters_window (X_("transport-masters"), _("Transport Masters"))
-	, session_option_editor (X_("session-options-editor"), _("Properties"), std::bind (&ARDOUR_UI::create_session_option_editor, this))
 	, add_video_dialog (X_("add-video"), _("Add Video"), std::bind (&ARDOUR_UI::create_add_video_dialog, this))
-	, bundle_manager (X_("bundle-manager"), _("Bundle Manager"), std::bind (&ARDOUR_UI::create_bundle_manager, this))
-	, big_clock_window (X_("big-clock"), _("Big Clock"), std::bind (&ARDOUR_UI::create_big_clock_window, this))
-	, big_transport_window (X_("big-transport"), _("Transport Controls"), std::bind (&ARDOUR_UI::create_big_transport_window, this))
 	, virtual_keyboard_window (X_("virtual-keyboard"), _("Virtual Keyboard"), std::bind (&ARDOUR_UI::create_virtual_keyboard_window, this))
-	, library_download_window (X_("library-downloader"), _("Library Downloader"), std::bind (&ARDOUR_UI::create_library_download_window, this))
-	, audio_port_matrix (X_("audio-connection-manager"), _("Audio Connections"), std::bind (&ARDOUR_UI::create_global_port_matrix, this, ARDOUR::DataType::AUDIO))
-	, midi_port_matrix (X_("midi-connection-manager"), _("MIDI Connections"), std::bind (&ARDOUR_UI::create_global_port_matrix, this, ARDOUR::DataType::MIDI))
-	, key_editor (X_("key-editor"), _("Keyboard Shortcuts"), std::bind (&ARDOUR_UI::create_key_editor, this))
-	, luawindow (X_("luawindow"), S_("Window|Scripting"), std::bind (&ARDOUR_UI::create_luawindow, this))
-	, rtawindow (X_("rtawindow"), S_("Window|Realtime Analyzer"), std::bind (&ARDOUR_UI::create_rtawindow, this))
 	, video_server_process (0)
 	, have_configure_timeout (false)
 	, last_configure_time (0)
@@ -334,12 +281,8 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 	, have_mmcss_error_dialog_displayed (false)
 	, _status_bar_visibility (X_("status-bar"))
 	, _log_not_acknowledged (LogLevelNone)
-	, duplicate_routes_dialog (0)
 	, editor_visibility_button (S_("Window|Edit"))
 	, mixer_visibility_button (S_("Window|Mix"))
-	, prefs_visibility_button (S_("Window|Prefs"))
-	, recorder_visibility_button (S_("Window|Rec"))
-	, trigger_page_visibility_button (S_("Window|Cue"))
 	, nsm_first_session_opened (false)
 	, _loading_session (false)
 {
@@ -472,30 +415,9 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 	const XMLNode* ui_xml = Config->extra_xml (X_("UI"));
 
 	if (ui_xml) {
-		key_editor.set_state (*ui_xml, 0);
-		session_option_editor.set_state (*ui_xml, 0);
-		speaker_config_window.set_state (*ui_xml, 0);
 		about.set_state (*ui_xml, 0);
-		add_route_dialog.set_state (*ui_xml, 0);
 		add_video_dialog.set_state (*ui_xml, 0);
-		route_params.set_state (*ui_xml, 0);
-		bundle_manager.set_state (*ui_xml, 0);
-		location_ui.set_state (*ui_xml, 0);
-		big_clock_window.set_state (*ui_xml, 0);
-		big_transport_window.set_state (*ui_xml, 0);
 		virtual_keyboard_window.set_state (*ui_xml, 0);
-		audio_port_matrix.set_state (*ui_xml, 0);
-		midi_port_matrix.set_state (*ui_xml, 0);
-		luawindow.set_state (*ui_xml, 0);
-		rtawindow.set_state (*ui_xml, 0);
-		export_video_dialog.set_state (*ui_xml, 0);
-		lua_script_window.set_state (*ui_xml, 0);
-		idleometer.set_state (*ui_xml, 0);
-		io_plugin_window.set_state (*ui_xml, 0);
-		plugin_manager_ui.set_state (*ui_xml, 0);
-		plugin_dsp_load_window.set_state (*ui_xml, 0);
-		dsp_statistics_window.set_state (*ui_xml, 0);
-		transport_masters_window.set_state (*ui_xml, 0);
 	}
 
 	/* set default parent for dialogs and windows */
@@ -503,39 +425,14 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 
 	/* Separate windows */
 
-	WM::Manager::instance().register_window (&key_editor);
-	WM::Manager::instance().register_window (&session_option_editor);
-	WM::Manager::instance().register_window (&speaker_config_window);
 	WM::Manager::instance().register_window (&about);
-	WM::Manager::instance().register_window (&add_route_dialog);
 	WM::Manager::instance().register_window (&add_video_dialog);
-	WM::Manager::instance().register_window (&route_params);
 	WM::Manager::instance().register_window (&audio_midi_setup);
-	WM::Manager::instance().register_window (&export_video_dialog);
-	WM::Manager::instance().register_window (&lua_script_window);
-	WM::Manager::instance().register_window (&bundle_manager);
-	WM::Manager::instance().register_window (&location_ui);
-	WM::Manager::instance().register_window (&big_clock_window);
-	WM::Manager::instance().register_window (&big_transport_window);
 	WM::Manager::instance().register_window (&virtual_keyboard_window);
-	WM::Manager::instance().register_window (&library_download_window);
-	WM::Manager::instance().register_window (&audio_port_matrix);
-	WM::Manager::instance().register_window (&midi_port_matrix);
-	WM::Manager::instance().register_window (&luawindow);
-	WM::Manager::instance().register_window (&rtawindow);
-	WM::Manager::instance().register_window (&idleometer);
-	WM::Manager::instance().register_window (&io_plugin_window);
-	WM::Manager::instance().register_window (&plugin_manager_ui);
-	WM::Manager::instance().register_window (&plugin_dsp_load_window);
-	WM::Manager::instance().register_window (&dsp_statistics_window);
-	WM::Manager::instance().register_window (&transport_masters_window);
 
 	/* session-sensitive windows */
-	ActionManager::session_sensitive_actions.push_back (ActionManager::get_action (X_("Window"), X_("toggle-session-options-editor")));
-	ActionManager::session_sensitive_actions.push_back (ActionManager::get_action (X_("Window"), X_("toggle-transport-masters")));
 
 	/* do not retain position for add route dialog */
-	add_route_dialog.set_state_mask (WindowProxy::Size);
 
 	/* Trigger setting up the color scheme and loading the GTK RC file */
 
@@ -544,15 +441,6 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 	_process_thread = new ProcessThread ();
 
 	ARDOUR::Port::set_connecting_blocked (ARDOUR_COMMAND_LINE::no_connect_ports);
-}
-
-GlobalPortMatrixWindow*
-ARDOUR_UI::create_global_port_matrix (ARDOUR::DataType type)
-{
-	if (!_session) {
-		return 0;
-	}
-	return new GlobalPortMatrixWindow (_session, type);
 }
 
 void
@@ -809,9 +697,6 @@ ARDOUR_UI::~ARDOUR_UI ()
 	stop_video_server();
 
 	/* unsubscribe from AudioEngine::Stopped */
-	if (recorder) {
-		recorder->cleanup ();
-	}
 
 	InstrumentSelector::DropPluginInfoPtr ();
 
@@ -821,14 +706,8 @@ ARDOUR_UI::~ARDOUR_UI ()
 		delete primary_clock; primary_clock = 0;
 		delete secondary_clock; secondary_clock = 0;
 		delete _process_thread; _process_thread = 0;
-		delete meterbridge; meterbridge = 0;
-		delete save_as_dialog; save_as_dialog = 0;
-		delete duplicate_routes_dialog; duplicate_routes_dialog = 0;
-		delete trigger_page; trigger_page = 0;
-		delete recorder; recorder = 0;
 		delete editor; editor = 0;
 		delete mixer; mixer = 0;
-		delete rc_option_editor; rc_option_editor = 0; // failed to wrap object warning
 		delete nsm; nsm = 0;
 		delete gui_object_state; gui_object_state = 0;
 		delete _shared_popup_menu ; _shared_popup_menu = 0;
@@ -1026,10 +905,6 @@ If you still wish to quit, please use the\n\n\
 	   saved.
 	*/
 	save_ardour_state ();
-
-	if (key_editor.get (false)) {
-		key_editor->disconnect ();
-	}
 
 	close_all_dialogs ();
 
@@ -2183,6 +2058,20 @@ ARDOUR_UI::stop_clocking ()
 	clock_signal_connection.disconnect ();
 }
 
+/** OpenLogic: before every save, also those of closing and the automatic ones;
+ * Ardour only did it with Save, and the rest lost icons, key, Flex of the tracks... */
+void
+ARDOUR_UI::add_gui_state ()
+{
+	if (!_session || !gui_object_state) {
+		return;
+	}
+	XMLNode* node = new XMLNode (X_("UI"));
+	WM::Manager::instance().add_state (*node);
+	node->add_child_nocopy (gui_object_state->get_state());
+	_session->add_extra_xml (*node);
+}
+
 void
 ARDOUR_UI::save_state (const string & name, bool switch_to_it)
 {
@@ -2192,18 +2081,6 @@ ARDOUR_UI::save_state (const string & name, bool switch_to_it)
 
 	if (_session->unnamed()) {
 		rename_session (true);
-	}
-
-	XMLNode* node = new XMLNode (X_("UI"));
-
-	WM::Manager::instance().add_state (*node);
-
-	node->add_child_nocopy (gui_object_state->get_state());
-
-	_session->add_extra_xml (*node);
-
-	if (export_video_dialog) {
-		_session->add_extra_xml (export_video_dialog->get_state());
 	}
 
 	save_state_canfail (name, switch_to_it);
@@ -2228,60 +2105,35 @@ ARDOUR_UI::save_state_canfail (string name, bool switch_to_it)
 }
 
 void
-ARDOUR_UI::save_template_dialog_response (int response, SaveTemplateDialog* d)
-{
-	if (response == RESPONSE_ACCEPT) {
-		const string name = legalize_for_universal_path (d->get_template_name ());
-		const string desc = d->get_description ();
-
-		int failed = _session->save_template (name, desc);
-
-		if (failed == -2) { /* file already exists. */
-			bool overwrite = overwrite_file_dialog (*d,
-								_("Confirm Template Overwrite"),
-								_("A template already exists with that name. Do you want to overwrite it?"));
-
-			if (overwrite) {
-				_session->save_template (name, desc, true);
-			}  else {
-				d->show ();
-				return;
-			}
-		}
-	}
-	delete d;
-}
-
-void
 ARDOUR_UI::save_template ()
 {
-	const std::string desc = SessionMetadata::Metadata()->description ();
-	SaveTemplateDialog* d = new SaveTemplateDialog (_session->name (), desc);
-	d->signal_response().connect (sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::save_template_dialog_response), d));
-	d->show ();
+	if (!_session) {
+		return;
+	}
+	Logic::Prompter p;
+	p.set_title (_("Save as Template"));
+	p.set_prompt (_("Save As"));
+	p.set_initial_text (_session->name ());
+	p.add_button (_("Save"), RESPONSE_ACCEPT);
+	while (p.run () == RESPONSE_ACCEPT) {
+		std::string name;
+		p.get_result (name);
+		name = legalize_for_universal_path (name);
+		const std::string desc = SessionMetadata::Metadata ()->description ();
+		if (_session->save_template (name, desc) != -2) {
+			break;
+		}
+		if (!Logic::ask_buttons (string_compose (_("“%1” already exists. Do you want to replace it?"), name), _("Replacing it will overwrite its current contents."), { _("Replace"), _("Cancel") }, 1)) {
+			_session->save_template (name, desc, true);
+			break;
+		}
+	}
 }
 
 void ARDOUR_UI::manage_templates ()
 {
 	TemplateDialog td;
 	td.run();
-}
-
-void
-ARDOUR_UI::edit_metadata ()
-{
-	SessionMetadataEditor dialog;
-	dialog.set_session (_session);
-	dialog.grab_focus ();
-	dialog.run ();
-}
-
-void
-ARDOUR_UI::import_metadata ()
-{
-	SessionMetadataImporter dialog;
-	dialog.set_session (_session);
-	dialog.run ();
 }
 
 static void _lua_print (std::string s) {
@@ -2340,57 +2192,6 @@ ARDOUR_UI::route_setup_info (const std::string& script_path)
 }
 
 void
-ARDOUR_UI::meta_route_setup (const std::string& script_path)
-{
-	if (!Glib::file_test (script_path, Glib::FILE_TEST_EXISTS | Glib::FILE_TEST_IS_REGULAR)) {
-		return;
-	}
-	assert (add_route_dialog);
-
-	int count;
-	if ((count = add_route_dialog->count()) <= 0) {
-		return;
-	}
-
-	LuaState lua (true, true);
-	lua.Print.connect (&_lua_print);
-
-	lua_State* L = lua.getState();
-	LuaInstance::register_classes (L, true);
-	LuaBindings::set_session (L, _session);
-	luabridge::push <PublicEditor *> (L, &PublicEditor::instance());
-	lua_setglobal (L, "Editor");
-
-	lua.do_command ("function ardour () end");
-	lua.do_file (script_path);
-
-	luabridge::LuaRef args (luabridge::newTable (L));
-
-	args["name"]       = add_route_dialog->name_template ();
-	args["insert_at"]  = translate_order (add_route_dialog->insert_at());
-	args["group"]      = add_route_dialog->route_group ();
-	args["strict_io"]  = add_route_dialog->use_strict_io ();
-	args["instrument"] = add_route_dialog->requested_instrument ();
-	args["track_mode"] = add_route_dialog->mode ();
-	args["channels"]   = add_route_dialog->channel_count ();
-	args["how_many"]   = count;
-
-	try {
-		luabridge::LuaRef fn = luabridge::getGlobal (L, "factory");
-		if (fn.isFunction()) {
-			fn (args)();
-		}
-	} catch (luabridge::LuaException const& e) {
-#ifndef NDEBUG
-		cerr << "LuaException:" << e.what () << endl;
-#endif
-		PBD::warning << "LuaException: " << e.what () << endmsg;
-	} catch (...) {
-		display_insufficient_ports_message ();
-	}
-}
-
-void
 ARDOUR_UI::meta_session_setup (const std::string& script_path)
 {
 	if (!Glib::file_test (script_path, Glib::FILE_TEST_EXISTS | Glib::FILE_TEST_IS_REGULAR)) {
@@ -2427,145 +2228,23 @@ ARDOUR_UI::meta_session_setup (const std::string& script_path)
 }
 
 void
-ARDOUR_UI::display_cleanup_results (ARDOUR::CleanupReport const& rep, const gchar* list_title, const bool msg_delete)
+ARDOUR_UI::display_cleanup_results (ARDOUR::CleanupReport const& rep, const gchar*, const bool msg_delete)
 {
-	size_t removed;
-
-	removed = rep.paths.size();
-
-	if (removed == 0) {
-		ArdourMessageDialog msgd (_main_window,
-		                          _("No files were ready for clean-up"),
-		                          true,
-		                          Gtk::MESSAGE_INFO,
-		                          Gtk::BUTTONS_OK);
-		msgd.set_title (_("Clean-up"));
-		msgd.set_secondary_text (_("If this seems surprising, \n\
-check for any existing snapshots.\n\
-These may still include regions that\n\
-require some unused files to continue to exist."));
-
-		msgd.run ();
+	const size_t n = rep.paths.size ();
+	if (!n) {
+		Logic::ask_buttons (_("There are no unused files."), _("An alternative of the project may still need some that are not in this one."), { _("OK") }, 0);
 		return;
 	}
-
-	ArdourDialog results (_("Clean-up"), true, false);
-
-	struct CleanupResultsModelColumns : public Gtk::TreeModel::ColumnRecord {
-		CleanupResultsModelColumns() {
-			add (visible_name);
-			add (fullpath);
-		}
-		Gtk::TreeModelColumn<std::string> visible_name;
-		Gtk::TreeModelColumn<std::string> fullpath;
-	};
-
-
-	CleanupResultsModelColumns results_columns;
-	Glib::RefPtr<Gtk::ListStore> results_model;
-	Gtk::TreeView results_display;
-
-	results_model = ListStore::create (results_columns);
-	results_display.set_model (results_model);
-	results_display.append_column (list_title, results_columns.visible_name);
-
-	results_display.set_name ("CleanupResultsList");
-	results_display.set_headers_visible (true);
-	results_display.set_headers_clickable (false);
-	results_display.set_reorderable (false);
-
-	Gtk::ScrolledWindow list_scroller;
-	Gtk::Label txt;
-	Gtk::VBox dvbox;
-	Gtk::HBox dhbox;  // the hbox for the image and text
-	Gtk::HBox ddhbox; // the hbox we eventually pack into the dialog's vbox
-	Gtk::Image* dimage = manage (new Gtk::Image(Stock::DIALOG_INFO,  Gtk::ICON_SIZE_DIALOG));
-
-	dimage->set_alignment(ALIGN_START, ALIGN_START);
-
-	const string dead_directory = _session->session_directory().dead_path();
-
-	/* subst:
-	   %1 - number of files removed
-	   %2 - location of "dead"
-	   %3 - size of files affected
-	   %4 - prefix for "bytes" to produce sensible results (e.g. mega, kilo, giga)
-	*/
-
-	const char* bprefix;
-	double space_adjusted = 0;
-
-	if (rep.space < 1000) {
-		bprefix = X_("");
-		space_adjusted = rep.space;
-	} else if (rep.space < 1000000) {
-		bprefix = _("kilo");
-		space_adjusted = floorf((float)rep.space / 1000.0);
-	} else if (rep.space < 1000000 * 1000) {
-		bprefix = _("mega");
-		space_adjusted = floorf((float)rep.space / (1000.0 * 1000.0));
-	} else {
-		bprefix = _("giga");
-		space_adjusted = floorf((float)rep.space / (1000.0 * 1000 * 1000.0));
+	char size[32];
+	snprintf (size, sizeof (size), "%.1f MB", rep.space / 1e6);
+	std::string names;
+	for (size_t i = 0; i < n && i < 8; ++i) {
+		names += "\n" + Glib::path_get_basename (rep.paths[i]);
 	}
-
-	if (msg_delete) {
-		txt.set_markup (string_compose (P_("\
-The following file was deleted from %2,\n\
-releasing %3 %4bytes of disk space", "\
-The following %1 files were deleted from %2,\n\
-releasing %3 %4bytes of disk space", removed),
-					removed, Gtkmm2ext::markup_escape_text (dead_directory), space_adjusted, bprefix, PROGRAM_NAME));
-	} else {
-		txt.set_markup (string_compose (P_("\
-The following file was not in use and \n\
-has been moved to: %2\n\n\
-After a restart of %5\n\n\
-<span face=\"mono\">Session -> Clean-up -> Flush Wastebasket</span>\n\n\
-will release an additional %3 %4bytes of disk space.\n", "\
-The following %1 files were not in use and \n\
-have been moved to: %2\n\n\
-After a restart of %5\n\n\
-<span face=\"mono\">Session -> Clean-up -> Flush Wastebasket</span>\n\n\
-will release an additional %3 %4bytes of disk space.\n", removed),
-					removed, Gtkmm2ext::markup_escape_text (dead_directory), space_adjusted, bprefix, PROGRAM_NAME));
+	if (n > 8) {
+		names += "\n" + string_compose (_("and %1 more"), n - 8);
 	}
-
-	dhbox.pack_start (*dimage, true, false, 5);
-	dhbox.pack_start (txt, true, false, 5);
-
-	for (vector<string>::const_iterator i = rep.paths.begin(); i != rep.paths.end(); ++i) {
-		TreeModel::Row row = *(results_model->append());
-		row[results_columns.visible_name] = *i;
-		row[results_columns.fullpath] = *i;
-	}
-
-	list_scroller.add (results_display);
-	list_scroller.set_size_request (-1, 150);
-	list_scroller.set_policy (Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
-
-	dvbox.pack_start (dhbox, true, false, 5);
-	dvbox.pack_start (list_scroller, true, false, 5);
-	ddhbox.pack_start (dvbox, true, false, 5);
-
-	results.get_vbox()->pack_start (ddhbox, true, false, 5);
-	results.add_button (Stock::CLOSE, RESPONSE_CLOSE);
-	results.set_default_response (RESPONSE_CLOSE);
-	results.set_position (UIConfiguration::instance().get_default_window_position());
-
-	results_display.show();
-	list_scroller.show();
-	txt.show();
-	dvbox.show();
-	dhbox.show();
-	ddhbox.show();
-	dimage->show();
-
-	//results.get_vbox()->show();
-	results.set_resizable (false);
-
-	results.run ();
-
+	Logic::ask_buttons (string_compose (msg_delete ? _("%1 files were deleted (%2).") : _("%1 unused files were set aside (%2)."), n, size), names, { _("OK") }, 0);
 }
 
 void
@@ -2577,32 +2256,9 @@ ARDOUR_UI::cleanup ()
 	}
 
 
-	ArdourMessageDialog checker (_("Are you sure you want to clean-up?"),
-	                             true,
-	                             Gtk::MESSAGE_QUESTION,
-	                             Gtk::BUTTONS_NONE);
-
-	checker.set_title (_("Clean-up"));
-
-	checker.set_secondary_text(_("Clean-up is a destructive operation.\n\
-ALL undo/redo information will be lost if you clean-up.\n\
-Clean-up will move all unused files to a \"dead\" location."));
-
-	checker.add_button (Stock::CANCEL, RESPONSE_CANCEL);
-	checker.add_button (_("Clean-up"), RESPONSE_ACCEPT);
-	checker.set_default_response (RESPONSE_CANCEL);
-
-	checker.set_name (_("CleanupDialog"));
-	checker.set_wmclass (X_("ardour_cleanup"), PROGRAM_NAME);
-	checker.set_position (UIConfiguration::instance().get_default_window_position());
-
-	switch (checker.run()) {
-	case RESPONSE_ACCEPT:
-		break;
-	default:
+	if (Logic::ask_buttons (_("Do you want to clean up the project?"), _("The files that are not used are moved out of it. This cannot be undone."), { _("Clean Up"), _("Cancel") }, 1)) {
 		return;
 	}
-	checker.hide();
 
 	ARDOUR::CleanupReport rep;
 
@@ -2716,165 +2372,9 @@ ARDOUR_UI::translate_order (RouteDialogs::InsertAt place)
 }
 
 void
-ARDOUR_UI::start_duplicate_routes ()
-{
-	if (!duplicate_routes_dialog) {
-		duplicate_routes_dialog = new DuplicateRouteDialog;
-	}
-
-	if (duplicate_routes_dialog->restart (_session)) {
-		return;
-	}
-
-	duplicate_routes_dialog->present ();
-}
-
-void
 ARDOUR_UI::add_route ()
 {
-	if (!_session || !_session->writable() || _session->actively_recording()) {
-		return;
-	}
-
-	if (!add_route_dialog.get (false)) {
-		add_route_dialog->signal_response().connect (sigc::mem_fun (*this, &ARDOUR_UI::add_route_dialog_response));
-	}
-
-	if (add_route_dialog->get_visible()) {
-		/* we're already doing this */
-		return;
-	}
-
-	add_route_dialog->set_position (UIConfiguration::instance().get_default_window_position());
-	add_route_dialog->present();
-}
-
-void
-ARDOUR_UI::add_route_dialog_response (int r)
-{
-	if (!_session) {
-		warning << _("You cannot add tracks or busses without a session already loaded.") << endmsg;
-		return;
-	}
-
-	if (!AudioEngine::instance()->running ()) {
-		switch (r) {
-			case AddRouteDialog::Add:
-			case AddRouteDialog::AddAndClose:
-				break;
-			default:
-				return;
-		}
-		add_route_dialog->ArdourDialog::on_response (r);
-		ARDOUR_UI_UTILS::engine_is_running ();
-		return;
-	}
-
-	int count;
-
-	switch (r) {
-	case AddRouteDialog::Add:
-		add_route_dialog->reset_name_edited ();
-		break;
-	case AddRouteDialog::AddAndClose:
-		add_route_dialog->ArdourDialog::on_response (r);
-		break;
-	default:
-		add_route_dialog->ArdourDialog::on_response (r);
-		return;
-	}
-
-	std::string template_path = add_route_dialog->get_template_path();
-	if (!template_path.empty() && template_path.substr (0, 11) == "urn:ardour:") {
-		meta_route_setup (template_path.substr (11));
-		return;
-	}
-
-	if ((count = add_route_dialog->count()) <= 0) {
-		return;
-	}
-
-	PresentationInfo::order_t order = translate_order (add_route_dialog->insert_at());
-	const string name_template = add_route_dialog->name_template ();
-	DisplaySuspender ds;
-
-	if (!template_path.empty ()) {
-		if (add_route_dialog->name_template_is_default ()) {
-			_session->new_route_from_template (count, order, template_path, string ());
-		} else {
-			_session->new_route_from_template (count, order, template_path, name_template);
-		}
-		return;
-	}
-
-	ChanCount input_chan= add_route_dialog->channels ();
-	ChanCount output_chan;
-	PluginInfoPtr instrument = add_route_dialog->requested_instrument ();
-	std::shared_ptr<RouteGroup> route_group = add_route_dialog->route_group ();
-	AutoConnectOption oac = Config->get_output_auto_connect();
-	bool strict_io = add_route_dialog->use_strict_io ();
-	bool trigger_visibility = add_route_dialog->show_on_cue_page ();
-
-	AddRouteDialog::TypeWanted type = add_route_dialog->type_wanted ();
-
-	if (input_chan.n_total () == 0 && type != AddRouteDialog::VCAMaster) {
-		/* Custom */
-		Gtk::HBox h;
-		Gtk::Label*      l = manage (new Label (add_route_dialog->type_wanted() == AddRouteDialog::AudioTrack ? _("Audio Channels for new track:") : _("Audio Channels for new bus:")));
-		Gtk::Adjustment* a = manage (new Gtk::Adjustment (2, 0, 121, 1)); // arbitrary max 11^2 for 10th order amb)
-		Gtk::SpinButton* s = manage (new Gtk::SpinButton (*a, 1, 0));
-
-		h.set_spacing (6);
-		h.pack_start (*l, false, false);
-		h.pack_start (*s, true, true);
-
-		ArdourDialog d (_("Custom Channel"), true, false);
-		d.get_vbox()->set_border_width (12);
-		d.get_vbox()->pack_start (h, false, false);
-
-		d.add_button(Stock::CANCEL, RESPONSE_CANCEL);
-		d.add_button(Stock::OK, RESPONSE_OK);
-		d.set_default_response (RESPONSE_OK);
-		d.set_position (UIConfiguration::instance().get_default_window_position());
-		d.show_all ();
-
-		if (d.run () == RESPONSE_OK) {
-			input_chan.set (DataType::AUDIO, a->get_value ());
-		}
-	}
-
-	if (oac & AutoConnectMaster) {
-		output_chan.set (DataType::AUDIO, (_session->master_out() ? _session->master_out()->n_inputs().n_audio() : input_chan.n_audio()));
-		output_chan.set (DataType::MIDI, 0);
-	} else {
-		output_chan = input_chan;
-	}
-
-	/* XXX do something with name template */
-
-	Session::ProcessorChangeBlocker pcb (_session);
-
-	switch (add_route_dialog->type_wanted()) {
-	case AddRouteDialog::AudioTrack:
-		session_add_audio_route (true, input_chan.n_audio(), output_chan.n_audio(), add_route_dialog->mode(), route_group, count, name_template, strict_io, order, trigger_visibility);
-		break;
-	case AddRouteDialog::AudioBus:
-		session_add_audio_route (false, input_chan.n_audio(), output_chan.n_audio(), ARDOUR::Normal, route_group, count, name_template, strict_io, order, false);
-		break;
-	case AddRouteDialog::MidiTrack:
-		session_add_midi_route (true, route_group, count, name_template, strict_io, instrument, 0, order, trigger_visibility);
-		break;
-	case AddRouteDialog::MidiBus:
-		session_add_midi_route (false, route_group, count, name_template, strict_io, instrument, 0, order, false);
-		break;
-	case AddRouteDialog::VCAMaster:
-		_session->vca_manager().create_vca (count, name_template);
-		break;
-	case AddRouteDialog::FoldbackBus:
-		session_add_foldback_bus (input_chan.n_audio(), count, name_template);
-		ActionManager::get_toggle_action (X_("Mixer"), X_("ToggleFoldbackStrip"))->set_active (true);
-		break;
-	}
+	editor->logic_new_tracks ();
 }
 
 void

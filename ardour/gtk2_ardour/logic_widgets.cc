@@ -24,10 +24,12 @@
 
 #include "ardour/filesystem_paths.h"
 #include "gtkmm2ext/keyboard.h"
+#include "gtkmm2ext/painting.h"
 #include "pbd/file_utils.h"
 #include "pbd/search_path.h"
 #include "pbd/strsplit.h"
 
+#include "logic_forms.h"
 #include "logic_widgets.h"
 #include "timers.h"
 #include "ui_config.h"
@@ -35,6 +37,30 @@
 #include "pbd/i18n.h"
 
 namespace Logic {
+
+bool
+logic11 ()
+{
+	return UIConfiguration::instance ().get_logic_look () == 1;
+}
+
+Color
+bar_color ()
+{
+	return logic11 () ? 0xa0a0a0ff : 0x202425ff;
+}
+
+double
+meter_fall ()
+{
+	return UIConfiguration::instance ().get_logic_meter_fall ();
+}
+
+double
+meter_hold ()
+{
+	return UIConfiguration::instance ().get_logic_meter_hold ();
+}
 
 /* ---- area ---- */
 
@@ -90,15 +116,21 @@ bool
 Area::on_expose_event (GdkEventExpose* ev)
 {
 	const Gtk::Allocation a  = get_allocation ();
-	cairo_t*              cr = gdk_cairo_create (get_window ()->gobj ());
+	/* without a colour of its own, what is under it stays */
+	std::unique_ptr<Gtkmm2ext::Painting> memory (_bg ? new Gtkmm2ext::Painting (get_window ()->gobj (), ev->region) : 0);
+	cairo_t*                             cr = memory ? cairo_reference (memory->cr ()) : gdk_cairo_create (get_window ()->gobj ());
 
-	gdk_cairo_region (cr, ev->region);
-	cairo_clip (cr);
+	if (!memory) {
+		gdk_cairo_region (cr, ev->region);
+		cairo_clip (cr);
+	}
 	if (!get_visible_window ()) {
 		cairo_translate (cr, a.get_x (), a.get_y ());
 	}
 	cairo_rectangle (cr, 0, 0, a.get_width (), a.get_height ());
 	cairo_clip (cr);
+	/* the control bar has its own colours already */
+	const Skin before = set_skin (logic11 () && _bg != bar_color () ? skin () : NoSkin);
 	if (_bg) {
 		set_color (cr, _bg);
 		cairo_paint (cr);
@@ -106,7 +138,9 @@ Area::on_expose_event (GdkEventExpose* ev)
 	const double s = scale ();
 	cairo_scale (cr, s, s);
 	paint (cr, a.get_width () / s, a.get_height () / s);
+	set_skin (before);
 	cairo_destroy (cr);
+	memory.reset ();
 	return Gtk::EventBox::on_expose_event (ev);
 }
 
@@ -166,8 +200,12 @@ public:
 		set_title (title);
 		set_type_hint (Gdk::WINDOW_TYPE_HINT_DIALOG);
 		set_resizable (false);
-		set_border_width (12);
-		_box.set_spacing (10);
+		plain_window (*this);
+		modify_bg (Gtk::STATE_NORMAL, Gdk::Color ("#2a2a2a"));
+		_label.modify_fg (Gtk::STATE_NORMAL, Gdk::Color ("#bbbbbb"));
+		style_entry (_entry);
+		set_border_width (px (12));
+		_box.set_spacing (px (10));
 		_label.set_text (title);
 		_box.pack_start (_label, false, false);
 		_box.pack_start (_entry, true, true);
@@ -217,7 +255,19 @@ ask (Gtk::Widget& w, std::string const& title, std::string const& value, std::fu
 	int x, y;
 	Gtk::Allocation a = w.get_allocation ();
 	w.get_window ()->get_origin (x, y);
-	asker->move (x + a.get_x (), y + a.get_y () + a.get_height ());
+	x += a.get_x ();
+	y += a.get_y ();
+	/* in a large one, beside what was clicked */
+	int px_, py_;
+	gdk_display_get_pointer (gdk_display_get_default (), 0, &px_, &py_, 0);
+	if (a.get_width () > px (240) && px_ >= x && px_ < x + a.get_width () && py_ >= y && py_ < y + a.get_height ()) {
+		const Gtk::Requisition r = asker->size_request ();
+		x = std::max (x, std::min (px_ - r.width / 2, x + a.get_width () - r.width));
+		y = std::min (py_ + px (14), y + a.get_height ());
+	} else {
+		y += a.get_height ();
+	}
+	asker->move (x, y);
 	asker->present ();
 }
 

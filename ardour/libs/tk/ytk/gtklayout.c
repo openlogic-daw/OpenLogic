@@ -1111,7 +1111,7 @@ gtk_layout_adjustment_changed (GtkAdjustment *adjustment,
 		       - layout->hadjustment->value,
 		       - layout->vadjustment->value);
       
-      gdk_window_process_updates (layout->bin_window, TRUE);
+      /* OpenLogic: painted with the rest of the frame, not on its own */
     }
 }
 

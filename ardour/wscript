@@ -1435,6 +1435,8 @@ def build(bld):
 
     autowaf.set_recursive()
 
+    bld.load ('logic_pch', tooldir = 'tools')
+
     for i in children:
         bld.recurse(i)
 

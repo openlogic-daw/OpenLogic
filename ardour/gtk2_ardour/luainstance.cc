@@ -64,6 +64,7 @@
 #include "ui_config.h"
 #include "utils_videotl.h"
 
+#include "ardour_message.h"
 #include "pbd/i18n.h"
 
 static const char* ui_scripts_file_name = "ui_scripts";
@@ -987,11 +988,7 @@ LuaInstance::register_classes (lua_State* L, bool sandbox)
 		.addRefFunction ("do_import", &PublicEditor::do_import)
 		.addRefFunction ("do_embed", &PublicEditor::do_embed)
 
-		.addFunction ("export_audio", &PublicEditor::export_audio)
 		.addFunction ("stem_export", &PublicEditor::stem_export)
-		.addFunction ("export_selection", &PublicEditor::export_selection)
-		.addFunction ("export_range", &PublicEditor::export_range)
-		.addFunction ("quick_export", &PublicEditor::quick_export)
 
 		.addFunction ("clear_playlist", &PublicEditor::clear_playlist)
 		.addFunction ("clear_grouped_playlists", &PublicEditor::clear_grouped_playlists)
@@ -1649,7 +1646,7 @@ LuaInstance::interactive_add (Gtk::Window& parent, LuaScriptInfo::ScriptType typ
 		script = Glib::file_get_contents (spi->path);
 	} catch (Glib::FileError const& e) {
 		string msg = string_compose (_("Cannot read script '%1': %2"), spi->path, e.what());
-		Gtk::MessageDialog am (msg);
+		ArdourMessageDialog am (msg);
 		am.run ();
 		return false;
 	}
@@ -1691,15 +1688,15 @@ LuaInstance::interactive_add (Gtk::Window& parent, LuaScriptInfo::ScriptType typ
 				_session->register_lua_function (spd.name(), script, lsp);
 			} catch (luabridge::LuaException const& e) {
 				string msg = string_compose (_("Session script '%1' instantiation failed: %2"), spd.name(), e.what ());
-				Gtk::MessageDialog am (msg);
+				ArdourMessageDialog am (msg);
 				am.run ();
 			} catch (SessionException const& e) {
 				string msg = string_compose (_("Loading Session script '%1' failed: %2"), spd.name(), e.what ());
-				Gtk::MessageDialog am (msg);
+				ArdourMessageDialog am (msg);
 				am.run ();
 			} catch (...) {
 				string msg = string_compose (_("Loading Session script '%1' failed: %2"), spd.name(), "Unknown Exception");
-				Gtk::MessageDialog am (msg);
+				ArdourMessageDialog am (msg);
 				am.run ();
 			}
 		default:

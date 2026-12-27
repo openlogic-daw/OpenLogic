@@ -71,7 +71,6 @@ class GhostRegion;
 class AutomationTimeAxisView;
 class AutomationRegionView;
 class MidiCutBuffer;
-class MidiListEditor;
 class EditNoteDialog;
 class PatchChange;
 class ItemCounts;
@@ -317,7 +316,6 @@ class MidiView : public virtual sigc::trackable, public LineMerger
 	void channel_edit ();
 	void velocity_edit ();
 
-	void show_list_editor ();
 
 	bool set_note_range (uint8_t low, uint8_t high);
 	bool maybe_set_note_range (uint8_t low, uint8_t high);
@@ -590,7 +588,6 @@ class MidiView : public virtual sigc::trackable, public LineMerger
 	void create_ghost_note (double, double, uint32_t state);
 	void update_ghost_note (double, double, uint32_t state);
 
-	MidiListEditor* _list_editor;
 	bool _no_sound_notes;
 
 	void snap_changed ();

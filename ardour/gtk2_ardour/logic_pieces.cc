@@ -99,6 +99,9 @@ Group::item_width (size_t n) const
 {
 	Item const&  i = _items[n];
 	const double d = (_look == Segments && n > 0) ? 1 : 0; /* divider */
+	if (i.hidden) {
+		return 0;
+	}
 	if (i.width > 0) {
 		return i.width;
 	}
@@ -252,6 +255,15 @@ Group::set_arrow (int n, bool yn)
 }
 
 void
+Group::set_visible (int n, bool yn)
+{
+	if (_items[n].hidden == yn) {
+		_items[n].hidden = !yn;
+		redraw ();
+	}
+}
+
+void
 Group::set_context (int n, std::function<void ()> f)
 {
 	_items[n].context = f;
@@ -282,7 +294,11 @@ Group::paint (cairo_t* cr, double w, double h)
 {
 	Color hole = 0x2f2f2fff;
 
-	if (_look == Capsule) {
+	const bool old = _look == Capsule && logic11 ();
+	if (old) {
+		/* no capsules: dark icons over the grey, darker where one is on */
+		hole = bar_color ();
+	} else if (_look == Capsule) {
 		hole = 0x262a2bff;
 		fill_rounded (cr, -1, -1, w + 2, h + 2, h * .5 + 1, 0x131516ff);
 		/* inset 1 px edges: lighter above and below, darker at the sides */
@@ -309,6 +325,9 @@ Group::paint (cairo_t* cr, double w, double h)
 	for (size_t n = 0; n < _items.size (); ++n) {
 		Item const& i   = _items[n];
 		double      iw  = item_width (n);
+		if (i.hidden) {
+			continue;
+		}
 		const double next = l + iw;
 		const bool  dim = !i.enabled || (i.action && !i.action->get_sensitive ());
 		const bool  hov = _hover == (int) n && !dim;
@@ -317,7 +336,18 @@ Group::paint (cairo_t* cr, double w, double h)
 		Color       fg  = i.active ? i.fg_on : i.fg;
 		double      isize = 16;
 
-		if (_look == Capsule) {
+		if (old) {
+			l += 3;
+			iw -= 6;
+			if (!i.active) {
+				/* those that have a colour of their own keep it: Record */
+				fg = i.fg == Color (0xff3b3bff) ? Color (0xb4141aff) : Color (0x363636ff);
+			}
+			if (i.active || hov) {
+				bg = i.active ? (i.on ? i.on : 0x5a5a5aff) : 0x909090ff;
+				fill_rounded (cr, l, 6, iw, 24, 5, bg);
+			}
+		} else if (_look == Capsule) {
 			isize = 19;
 			l += 1;
 			iw -= 2;
@@ -355,7 +385,7 @@ Group::paint (cairo_t* cr, double w, double h)
 		}
 
 		if (dim) {
-			fg = 0x666666ff;
+			fg = old ? 0x7c7c7cff : 0x666666ff;
 		}
 		const double yc = h * .5;
 
@@ -773,8 +803,11 @@ Bar::paint (cairo_t* cr, double w, double h)
 	if (_bottom) {
 		fill_rect (cr, 0, h - 1, w, 1, _bottom);
 	}
+	/* while it plays only the display changes */
+	double x0, y0, x1, y1;
+	cairo_clip_extents (cr, &x0, &y0, &x1, &y1);
 	for (auto p : _pieces) {
-		if (p && p->_shown && p->_w > 0) {
+		if (p && p->_shown && p->_w > 0 && p->_x - 8 < x1 && p->_x + p->_w + 8 > x0) {
 			cairo_save (cr);
 			cairo_translate (cr, p->_x, top_of (p));
 			p->paint (cr, p->_w, p->height ());

@@ -713,6 +713,25 @@ UIConfiguration::color_mod (const Gtkmm2ext::Color& color, std::string const & m
 	return HSV (color).mod (modifier (modifiername)).color ();
 }
 
+/** OpenLogic: the greys of Logic Pro 11, for the look with its name.
+ * Measured in captures of it */
+static Gtkmm2ext::Color
+logic_look_color (int look, std::string const& name, Gtkmm2ext::Color c)
+{
+	static const std::map<std::string, Gtkmm2ext::Color> eleven = {
+		{ "theme:bg", 0x575757ff }, { "theme:bg1", 0x575757ff }, { "theme:bg2", 0x262628ff },
+		{ "widget:bg", 0x676767ff }, { "widget:gray", 0x707070ff },
+		{ "neutral:background2", 0x474747ff },
+		{ "logic:arrange", 0x2d2d2dff }, { "logic:ruler", 0x262628ff }, { "logic:globals", 0x2d2d2dff },
+		{ "logic:grid major", 0x484848ff }, { "logic:grid minor", 0x3a3a3aff }, { "logic:grid micro", 0x343434ff },
+	};
+	if (look != 1) {
+		return c;
+	}
+	std::map<std::string, Gtkmm2ext::Color>::const_iterator i = eleven.find (name);
+	return i == eleven.end () ? c : i->second;
+}
+
 Gtkmm2ext::Color
 UIConfiguration::color (const std::string& name, bool* failed) const
 {
@@ -725,13 +744,13 @@ UIConfiguration::color (const std::string& name, bool* failed) const
 	if (e != color_aliases.end ()) {
 		Colors::const_iterator rc = colors.find (e->second);
 		if (rc != colors.end()) {
-			return rc->second;
+			return logic_look_color (get_logic_look (), rc->first, rc->second);
 		}
 	} else {
 		/* not an alias, try directly */
 		Colors::const_iterator rc = colors.find (name);
 		if (rc != colors.end()) {
-			return rc->second;
+			return logic_look_color (get_logic_look (), rc->first, rc->second);
 		}
 	}
 

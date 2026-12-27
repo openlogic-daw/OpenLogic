@@ -23,6 +23,7 @@
 #include "temporal/timeline.h"
 
 #include "logic_editors.h"
+#include "logic_flex.h"
 #include "logic_strip.h"
 #include "logic_widgets.h"
 
@@ -69,6 +70,8 @@ private:
 		std::function<void ()>       click;     ///< check boxes and menus
 		double                       lo, hi, v; ///< numbers
 		std::function<void (double)> set;
+		bool                         track = false; ///< of the track: no region is needed
+		double                       step  = 1;
 	};
 	struct Box {
 		double y, h;
@@ -78,6 +81,7 @@ private:
 	Row const*  row_at (double y) const;
 	void        quantize_menu ();
 	void        color_menu ();
+	void        flex_rows (std::shared_ptr<ARDOUR::Route>, std::function<Row& (Kind, double, std::string const&, std::string const&)>);
 	void        quantize ();
 	void        for_audio (std::string const&, std::function<void (std::shared_ptr<ARDOUR::AudioRegion>)>);
 	void        toggle_loop ();
@@ -180,6 +184,7 @@ private:
 	Editor&                               _editor;
 	Tabs                                  _tabs;
 	Painter                               _info, _wave, _empty;
+	FlexEditor                            _flex;
 	PianoRoll                             _roll;
 	StepSequencer                         _steps;
 	Score                                 _score;

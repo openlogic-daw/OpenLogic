@@ -73,21 +73,15 @@
 #include "gui_object.h"
 #include "gui_thread.h"
 #include "keyboard.h"
-#include "keyeditor.h"
 #include "luainstance.h"
 #include "main_clock.h"
 #include "meter_patterns.h"
 #include "mixer_ui.h"
 #include "public_editor.h"
-#include "rc_option_editor.h"
-#include "recorder_ui.h"
 #include "session_dialog.h"
-#include "session_option_editor.h"
 #include "splash.h"
 #include "time_info_box.h"
 #include "timers.h"
-#include "trigger_page.h"
-#include "triggerbox_ui.h"
 #include "utils.h"
 
 #include "pbd/i18n.h"
@@ -152,7 +146,6 @@ ApplicationBar::on_parent_changed (Gtk::Widget*)
 	_transport_ctrl.map_actions ();
 
 	/* sync_button */
-	_sync_button.signal_button_press_event().connect (sigc::mem_fun (*this, &ApplicationBar::sync_button_clicked), false);
 	_sync_button.set_sizing_text (S_("LogestSync|M-Clk"));
 
 	/* sub-layout for Sync | Shuttle (grow) */
@@ -762,7 +755,6 @@ ApplicationBar::action_script_changed (int i, const std::string& n)
 		act->set_tooltip (string_compose (_("%1\n\nClick to run\nRight-click to re-assign\nShift+right-click to unassign"), n));
 		act->set_sensitive (true);
 	}
-	KeyEditor::UpdateBindings ();
 }
 
 void
@@ -855,7 +847,6 @@ ApplicationBar::set_session (Session *s)
 		ArdourMeter::ResetRoutePeakDisplays.connect (sigc::mem_fun(*this, &ApplicationBar::reset_route_peak_display));
 		ArdourMeter::ResetGroupPeakDisplays.connect (sigc::mem_fun(*this, &ApplicationBar::reset_group_peak_display));
 
-		_editor_meter_peak_display.set_name ("meterbridge peakindicator");
 		_editor_meter_peak_display.set_can_focus (false);
 		_editor_meter_peak_display.set_size_request (-1, std::max (5.f, std::min (12.f, rintf (8.f * UIConfiguration::instance().get_ui_scale()))) );
 		_editor_meter_peak_display.set_corner_radius (1.0);
@@ -1014,19 +1005,6 @@ ApplicationBar::parameter_changed (std::string p)
 		assert (m < _record_mode_strings.size ());
 		_record_mode_selector.set_active (_record_mode_strings[m]);
 	}
-}
-
-bool
-ApplicationBar::sync_button_clicked (GdkEventButton* ev)
-{
-	if (ev->button != 3) {
-		/* this handler is just for button-3 clicks */
-		return false;
-	}
-
-	Glib::RefPtr<ToggleAction> tact = ActionManager::get_toggle_action ("Window", "toggle-transport-masters");
-	tact->set_active();
-	return true;
 }
 
 void

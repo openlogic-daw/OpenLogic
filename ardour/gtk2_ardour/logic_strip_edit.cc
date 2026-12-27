@@ -7,6 +7,7 @@
  * (at your option) any later version.
  */
 
+#include <functional>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -34,6 +35,7 @@
 #include "ardour/track.h"
 
 #include "logic_bar.h"
+#include "logic_buses.h"
 #include "editor.h"
 #include "logic_dialogs.h"
 #include "logic_menus.h"
@@ -64,7 +66,7 @@ Strip::at (double px, double y) const
 	if (!r) {
 		return none;
 	}
-	const Rows   rw = rows (_where, _nfx, _nsends);
+	const Rows   rw = rows ();
 	const double x  = px - left (), in = inner ();
 	const bool   trk = is_strip_track (r), out = r->is_master ();
 
@@ -81,25 +83,40 @@ Strip::at (double px, double y) const
 	}
 
 	if (!_master) {
+		if (row (rw.device, 20) && x >= in - 20 && trim_control ()) { return { Device, 0 }; }
 		if (row (rw.setting, 20)) { return { Setting, 0 }; }
 		if (row (rw.eq, 30)) { return { Eq, 0 }; }
+		if (row (rw.midi, _count.midi * 21) && (r->presentation_info ().flags () & PresentationInfo::MidiTrack)) {
+			const int i = (y - rw.midi) / 21, n = midi_effects ().size ();
+			return i < n ? Hit { MidiFx, i } : i == n ? Hit { MidiEmpty, 0 } : none;
+		}
 		if (row (rw.input, 20)) { return { Input, 0 }; }
-		if (row (rw.fx, _nfx * 21)) {
+		if (row (rw.fx, _count.fx * 21)) {
 			const int i = (y - rw.fx) / 21, n = effects ().size ();
+			if (i < n && y - rw.fx - 21 * i < 2) {
+				return { FxBetween, i };
+			}
 			return i < n ? Hit { Fx, i } : i == n || (n == 0 && i == 1) ? Hit { FxEmpty, 0 } : none;
 		}
-		if (row (rw.sends, _nsends * 21) && !out) {
-			const int i = (y - rw.sends) / 21, n = sends ().size ();
-			return i < n ? Hit { x >= in - 18 ? SendKnob : SendSlot, i } : i == n && trk ? Hit { SendEmpty, 0 } : none;
+		const int all = std::max (1, _count.sends - 1);
+		if (row (rw.sends, all * 21 + 10) && !out) {
+			const int  i = (y - rw.sends) / 21;
+			const auto v = sends ();
+			const int  n = v.size ();
+			if (i < n) {
+				const bool pre = Buses::mode (v[i]) == Buses::PreFader;
+				return { (pre ? x < 18 : x >= in - 18) ? SendKnob : SendSlot, i };
+			}
+			return i == n || i == all ? Hit { SendEmpty, i } : none;
 		}
 		if (row (rw.output, 20) && !out) { return { Output, 0 }; }
 		if (row (rw.group, 20)) { return { GroupSlot, 0 }; }
 		if (row (rw.mode, 20)) { return { Mode, 0 }; }
 		if (_where == Mixer && row (rw.icon, 28)) { return { Icon, 0 }; }
-		if (row (rw.pan, 42) && fabs (x - in / 2) < 18 && r->pan_azimuth_control ()) { return { Pan, 0 }; }
+		if (row (rw.pan, 42) && fabs (x - in / 2) < 18 && (send_mode () ? send_pan () : r->pan_azimuth_control ())) { return { Pan, 0 }; }
 	}
 	if (row (rw.db, 21)) { return { x < in / 2 ? Db : Peak, 0 }; }
-	if (row (rw.fader, fader_h) && px >= fader_left () - 3 && px < fader_left () + 26) { return { Fader, 0 }; }
+	if (gain () && row (rw.fader, fader_h) && px >= fader_left () - 3 && px < fader_left () + 26) { return { Fader, 0 }; }
 	if (row (rw.rec, 21)) {
 		if (trk && fabs (x - in / 2) < 24) { return { x < in / 2 ? Rec : Monitor, 0 }; }
 		if (out && !_master && x >= in - 34) { return { Bounce, 0 }; }
@@ -113,14 +130,18 @@ Strip::help (Hit const& h) const
 {
 	char const* s = "";
 	switch (h.part) {
+		case Device: s = _("Audio Device Controls\nDrag up or down to change the gain of the input. Double-click to reset it."); break;
+		case MidiFx: s = _("MIDI Effect slot\nClick the power button to turn it on or off, the middle to open its window and the arrows to choose another plug-in."); break;
+		case MidiEmpty: s = _("MIDI Effect slot\nClick to insert a plug-in that changes the notes before the instrument."); break;
 		case Setting: s = _("Setting\nChoose, copy or save the settings of the channel strip."); break;
 		case Eq: s = _("Channel EQ\nClick to open it."); break;
 		case Input: s = _("Input slot\nClick to choose the input or the instrument."); break;
-		case Fx: s = _("Audio Effect slot\nClick to open the plug-in window. Alt-click to bypass it. Right-click for more options."); break;
+		case Fx: s = _("Audio Effect slot\nClick the power button to turn it on or off, the middle to open its window and the arrows to choose another plug-in. Drag it to change the order. Right-click for more options."); break;
+		case FxBetween: s = _("Audio Effect slot\nClick to insert a plug-in between these two."); break;
 		case FxEmpty: s = _("Audio Effect slot\nClick to insert a plug-in."); break;
-		case SendSlot: s = _("Send slot\nClick to choose where the send goes."); break;
+		case SendSlot: s = _("Send slot\nClick the power button to turn it on or off, or the name to choose the bus and the mode of the send."); break;
 		case SendKnob: s = _("Send Level\nDrag up or down to change the level sent to the bus."); break;
-		case SendEmpty: s = _("Send slot\nClick to send the signal to a bus."); break;
+		case SendEmpty: s = _("Send slot\nClick to send the signal to a bus. A bus that nobody uses gets its auxiliary channel strip."); break;
 		case Output: s = _("Output slot\nClick to choose the output."); break;
 		case GroupSlot: s = _("Group slot\nClick to assign the channel strip to a group."); break;
 		case Mode: s = _("Automation Mode\nClick to choose how automation is read or written."); break;
@@ -158,14 +179,17 @@ Strip::set_db (double db)
 		if (!r) {
 			continue;
 		}
-		std::shared_ptr<GainControl> c = r == _route.lock () ? gain () : r->gain_control ();
+		std::shared_ptr<GainControl> c = r == _route.lock () ? gain () : send_mode () ? Buses::level (Buses::fader_send (r)) : r->gain_control ();
+		if (!c) {
+			continue;
+		}
 		const double                 v = std::min (6., (std::isfinite (g.second) ? g.second : -60.) + (std::isfinite (d) ? d : db + 60));
 		c->set_value (v <= -60 ? 0 : dB_to_coefficient (v), _grab_db.size () > 1 ? Controllable::NoGroup : Controllable::UseGroup);
 	}
 }
 
 void
-Strip::plugin_menu (guint32 time)
+Strip::plugin_menu (guint32 time, bool instruments)
 {
 	MixerStrip* b = backend ();
 	if (!b) {
@@ -175,11 +199,154 @@ Strip::plugin_menu (guint32 time)
 	ProcessorBox&   pb = b->processor_box;
 	pb._placement      = -1;
 	ps->set_interested_object (pb);
+	if (instruments) {
+		_menu.reset (ps->instrument_menu ());
+		_menu->popup (1, time);
+		return;
+	}
 	Gtk::Menu* m = ps->plugin_menu ();
 	if (m->get_attach_widget ()) {
 		m->detach ();
 	}
 	m->popup (1, time);
+}
+
+namespace {
+/** a plug-in that has been chosen, for the slot that asked for it */
+class SlotPlugin : public PluginInterestedObject
+{
+public:
+	SlotPlugin (std::function<bool (SelectedPlugins const&)> f) : _f (f) {}
+	bool use_plugins (const SelectedPlugins& p) { return _f (p); }
+
+private:
+	std::function<bool (SelectedPlugins const&)> _f;
+};
+
+/** the effects go in the places where there were effects */
+void
+put_in_order (std::shared_ptr<Route> r, std::vector<std::shared_ptr<Processor> > const& fx)
+{
+	Route::ProcessorList order;
+	size_t               n = 0;
+	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
+		std::shared_ptr<Processor> q = w.lock ();
+		if (!q || !q->display_to_user ()) {
+			return;
+		}
+		order.push_back (n < fx.size () && std::find (fx.begin (), fx.end (), q) != fx.end () ? fx[n++] : q);
+	});
+	r->reorder_processors (order);
+}
+} // namespace
+
+void
+Strip::plugin_menu_at (guint32 time, std::shared_ptr<Processor> at, bool instead_of)
+{
+	MixerStrip*            b = backend ();
+	std::shared_ptr<Route> r = _route.lock ();
+	if (!b || !r) {
+		return;
+	}
+	PluginSelector*          ps = Mixer_UI::instance ()->plugin_selector ();
+	std::weak_ptr<Route>     wr (r);
+	std::weak_ptr<Processor> wp (at);
+	_replacer.reset (new SlotPlugin ([this, wr, wp, instead_of] (SelectedPlugins const& v) {
+		std::shared_ptr<Route>     r = wr.lock ();
+		std::shared_ptr<Processor> p = wp.lock ();
+		MixerStrip*                b = backend ();
+		if (!r || !b || r != _route.lock ()) {
+			return true;
+		}
+		int  place = -1, n = 0;
+		auto count = [&] () {
+			n = 0;
+			r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
+				std::shared_ptr<Processor> q = w.lock ();
+				if (q && q->display_to_user ()) {
+					if (q == p) {
+						place = n;
+					}
+					++n;
+				}
+			});
+			return n;
+		};
+		const int before = count ();
+		ProcessorBox& pb = b->processor_box;
+		pb._placement    = place;
+		const bool bad   = static_cast<PluginInterestedObject&> (pb).use_plugins (v);
+		if (instead_of && p && count () > before) {
+			r->remove_processor (p);
+		}
+		return bad;
+	}));
+	ps->set_interested_object (*_replacer);
+	Gtk::Menu* m = ps->plugin_menu ();
+	if (instead_of) {
+		m->items ().push_front (Gtk::Menu_Helpers::SeparatorElem ());
+		(*m->items ().begin ()).set_data (Glib::Quark ("logic-slot"), this);
+		m->items ().push_front (Gtk::Menu_Helpers::MenuElem (_("No Plug-in"), [wr, wp] () {
+			std::shared_ptr<Route>     r = wr.lock ();
+			std::shared_ptr<Processor> p = wp.lock ();
+			if (r && p) {
+				r->remove_processor (p);
+			}
+		}));
+		(*m->items ().begin ()).set_data (Glib::Quark ("logic-slot"), this);
+		m->show_all ();
+	}
+	m->popup (1, time);
+}
+
+void
+Strip::redraw_fx ()
+{
+	/* what is dragged may be a little beyond the slots */
+	const Rows   rw = rows ();
+	const double z  = scale ();
+	const Gtk::Allocation a = get_allocation ();
+	queue_draw_area (a.get_x (), a.get_y () + floor ((rw.fx - 24) * z), a.get_width (), ceil ((_count.fx * 21 + 48) * z));
+}
+
+void
+Strip::drag_fx (double x, double y)
+{
+	const int n = effects ().size ();
+	if (_grab.index >= n) {
+		return;
+	}
+	const Rows   rw = rows ();
+	const double f  = (y - rw.fx) / 21, i = floor (f);
+	_moving         = true;
+	_move_x         = x;
+	_move_y         = std::max (rw.fx - 12, std::min (rw.fx + n * 21 + 12, y));
+	_drop_over      = i >= 0 && i < n && f - i > .28 && f - i < .72;
+	_drop           = std::max (0, std::min (n, (int) (_drop_over ? i : rint (f))));
+	redraw_fx ();
+}
+
+void
+Strip::drop_fx ()
+{
+	std::shared_ptr<Route> r  = _route.lock ();
+	auto                   fx = effects ();
+	const int              a  = _grab.index;
+	_moving                   = false;
+	if (!r || a >= (int) fx.size ()) {
+		return;
+	}
+	auto order = fx;
+	if (_drop_over) {
+		std::swap (order[a], order[std::min<int> (_drop, fx.size () - 1)]);
+	} else {
+		std::shared_ptr<Processor> p = order[a];
+		order.erase (order.begin () + a);
+		order.insert (order.begin () + (_drop > a ? _drop - 1 : _drop), p);
+	}
+	if (order != fx) {
+		put_in_order (r, order);
+	}
 }
 
 void
@@ -195,18 +362,19 @@ Strip::fx_menu (std::shared_ptr<Processor> p)
 	item (*m, _("Controls"), [b, p] () { b->processor_box.generic_edit_processor (p); });
 	item (*m, p->enabled () ? _("Bypass") : _("Turn On"), [p] () { p->enable (!p->enabled ()); });
 	separator (*m);
+	if (r->the_instrument () == p) {
+		/* at once: this menu is still being closed */
+		item (*m, _("Change Instrument…"), [this] () { Glib::signal_idle ().connect_once (sigc::bind (sigc::mem_fun (*this, &Strip::plugin_menu), 0, true)); });
+	}
 	auto fx = effects ();
 	for (size_t i = 0; i < fx.size (); ++i) {
 		if (fx[i] != p) {
 			continue;
 		}
 		auto swap = [r, fx] (size_t a, size_t c) {
-			Route::ProcessorList order;
-			r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
-				std::shared_ptr<Processor> q = w.lock ();
-				order.push_back (q == fx[a] ? fx[c] : q == fx[c] ? fx[a] : q);
-			});
-			r->reorder_processors (order);
+			auto order = fx;
+			std::swap (order[a], order[c]);
+			put_in_order (r, order);
 		};
 		item (*m, _("Move Up"), [swap, i] () { swap (i - 1, i); }, i > 0);
 		item (*m, _("Move Down"), [swap, i] () { swap (i, i + 1); }, i + 1 < fx.size ());
@@ -215,81 +383,6 @@ Strip::fx_menu (std::shared_ptr<Processor> p)
 	separator (*m);
 	item (*m, _("No Plug-in"), [r, p] () { r->remove_processor (p); });
 	m->popup (3, gtk_get_current_event_time ());
-}
-
-void
-Strip::send_menu (std::shared_ptr<Processor> p)
-{
-	MixerStrip*            b = backend ();
-	std::shared_ptr<Route> r = _route.lock ();
-	if (!b || !r) {
-		return;
-	}
-	Gtk::Menu* m = fresh (_menu);
-	check_item (*m, _("No Send"), !p, [r, p] () { if (p) { r->remove_processor (p); } });
-	if (p) {
-		item (*m, p->enabled () ? _("Bypass") : _("Turn On"), [p] () { p->enable (!p->enabled ()); });
-	}
-	separator (*m);
-	Gtk::Menu* sub = Gtk::manage (new Gtk::Menu);
-	sub->set_name ("ArdourContextMenu");
-	std::shared_ptr<RouteList const> all = r->session ().get_routes ();
-	for (auto const& o : *all) {
-		if (is_strip_track (o) || o->is_singleton () || o == r || o->feeds (r)) {
-			continue;
-		}
-		check_item (*sub, o->name (), p && p->display_name () == o->name (), [b, r, p, o] () {
-			if (p) {
-				r->remove_processor (p);
-			}
-			r->session ().add_internal_send (o, std::shared_ptr<Processor> (), r);
-		});
-	}
-	if (sub->items ().empty ()) {
-		item (*sub, _("Create a bus first"), [] () {}, false);
-	}
-	m->items ().push_back (Gtk::Menu_Helpers::MenuElem (_("Bus"), *sub));
-	item (*m, _("New Auxiliary Channel Strip…"), [] () { create_tracks (static_cast<Editor&> (PublicEditor::instance ()), Busses, 1); });
-	item (*m, _("External Send…"), [b] () { b->processor_box.choose_send (); });
-	m->popup (1, gtk_get_current_event_time ());
-}
-
-void
-Strip::mode_menu ()
-{
-	std::shared_ptr<Route> r = _route.lock ();
-	if (!r) {
-		return;
-	}
-	Gtk::Menu*      m   = fresh (_menu);
-	const AutoState now = r->gain_control ()->automation_state ();
-	struct {
-		char const* n;
-		AutoState   s;
-	} const modes[] = { { _("Off"), ARDOUR::Off }, { _("Read"), Play }, { _("Touch"), Touch }, { _("Latch"), Latch }, { _("Write"), Write } };
-	for (auto const& k : modes) {
-		const AutoState s = k.s;
-		check_item (*m, k.n, s == now, [r, s] () {
-			for (std::shared_ptr<AutomationControl> c : { std::shared_ptr<AutomationControl> (r->gain_control ()), r->pan_azimuth_control (), std::shared_ptr<AutomationControl> (r->mute_control ()) }) {
-				if (c) {
-					c->set_automation_state (s);
-				}
-			}
-			r->foreach_processor ([s] (std::weak_ptr<Processor> w) {
-				std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (w.lock ());
-				if (!pi) {
-					return;
-				}
-				for (auto const& p : pi->what_can_be_automated ()) {
-					std::shared_ptr<AutomationControl> c = pi->automation_control (p);
-					if (c && c->alist () && !c->alist ()->empty ()) {
-						c->set_automation_state (s);
-					}
-				}
-			});
-		});
-	}
-	popup_below (*m, *this, left (), rows (_where, _nfx, _nsends).mode + 20);
 }
 
 bool
@@ -318,10 +411,48 @@ Strip::on_button_press_event (GdkEventButton* ev)
 		return true;
 	case Setting:
 		if (!twice) {
-			b->list_route_operations ();
-			b->route_ops_menu->popup (ev->button, ev->time);
+			right ? strip_menu () : setting_menu ();
 		}
 		return true;
+	case MidiFx: {
+		auto fx = midi_effects ();
+		if (twice || h.index >= (int) fx.size ()) {
+			return true;
+		}
+		std::shared_ptr<Processor> p = fx[h.index];
+		if (right) {
+			fx_menu (p);
+		} else if (alt || slot_zone (x) == 0) {
+			p->enable (!p->enabled ());
+			queue_draw ();
+		} else if (slot_zone (x) == 2) {
+			midi_menu (ev->time, p);
+		} else {
+			b->processor_box.edit_processor (p);
+		}
+		return true;
+	}
+	case MidiEmpty:
+		if (!twice) {
+			midi_menu (ev->time, std::shared_ptr<Processor> ());
+		}
+		return true;
+	case Device: {
+		std::shared_ptr<GainControl> g = trim_control ();
+		if (!g || ev->button != 1) {
+			return true;
+		}
+		if (twice || alt) {
+			_grab = { Nothing, 0 };
+			g->set_value (1, Controllable::NoGroup);
+			return true;
+		}
+		_grab       = h;
+		_grab_y     = y;
+		_grab_value = control_db (g);
+		queue_draw ();
+		return true;
+	}
 	case Eq:
 		if (!twice) {
 			if (std::shared_ptr<Processor> p = equalizer ()) {
@@ -339,11 +470,18 @@ Strip::on_button_press_event (GdkEventButton* ev)
 			std::shared_ptr<Processor> i = r->the_instrument ();
 			if (i && right) {
 				fx_menu (i);
+			} else if (i && (alt || slot_zone (x) == 0)) {
+				i->enable (!i->enabled ());
+				queue_draw ();
+			} else if (i && slot_zone (x) == 2) {
+				plugin_menu (ev->time, true);
 			} else if (i) {
 				b->processor_box.edit_processor (i);
 			} else {
-				plugin_menu (ev->time);
+				plugin_menu (ev->time, true);
 			}
+		} else if (Buses::number (r)) {
+			aux_input_menu ();
 		} else {
 			b->input_button.button_press (ev);
 		}
@@ -358,8 +496,18 @@ Strip::on_button_press_event (GdkEventButton* ev)
 			fx_menu (p);
 		} else if (alt) {
 			p->enable (!p->enabled ());
-		} else {
-			b->processor_box.edit_processor (p);
+		} else if (ev->button == 1) {
+			/* it is a click if it is not dragged: see the release */
+			_grab    = h;
+			_press_x = x;
+			_grab_y  = y;
+		}
+		return true;
+	}
+	case FxBetween: {
+		auto fx = effects ();
+		if (!twice && h.index < (int) fx.size ()) {
+			plugin_menu_at (ev->time, fx[h.index], false);
 		}
 		return true;
 	}
@@ -375,21 +523,25 @@ Strip::on_button_press_event (GdkEventButton* ev)
 		}
 		auto                       v = sends ();
 		std::shared_ptr<Processor> p = h.part == SendSlot && h.index < (int) v.size () ? v[h.index] : std::shared_ptr<Processor> ();
-		if (p && alt) {
+		const bool on_off = x - left () - (p && Buses::mode (p) == Buses::PreFader ? 21 : 0) < 17;
+		if (p && (alt || (!right && on_off))) {
 			p->enable (!p->enabled ());
+			queue_draw ();
 		} else {
 			send_menu (p);
 		}
 		return true;
 	}
 	case Output:
-		if (!twice) {
+		if (!twice && r->n_outputs ().n_audio ()) {
+			output_menu ();
+		} else if (!twice) {
 			b->output_button.button_press (ev);
 		}
 		return true;
 	case GroupSlot:
 		if (!twice) {
-			b->select_route_group (ev);
+			group_menu ();
 		}
 		return true;
 	case Mode:
@@ -408,7 +560,7 @@ Strip::on_button_press_event (GdkEventButton* ev)
 		queue_draw ();
 		return true;
 	case Db:
-		if (twice) {
+		if (twice && gain ()) {
 			ask (*this, _("Gain (dB)"), db_text (control_db (gain ())), [this] (std::string const& s) {
 				double v;
 				if (sscanf (s.c_str (), "%lf", &v) == 1) {
@@ -441,7 +593,23 @@ Strip::on_button_press_event (GdkEventButton* ev)
 		}
 		return twice || r->is_master () ? true : (b->solo_press (ev), true);
 	case Pan:
-		_pan.press (r, ev, x - left () - inner () / 2, y - rows (_where, _nfx, _nsends).pan - 21, 33);
+		if (send_mode ()) {
+			std::shared_ptr<AutomationControl> c = send_pan ();
+			if (!c || ev->button != 1) {
+				return true;
+			}
+			if (twice || alt) {
+				_grab = { Nothing, 0 };
+				c->set_value (.5, Controllable::NoGroup);
+			} else {
+				_grab       = h;
+				_grab_y     = y;
+				_grab_value = c->get_value ();
+			}
+			queue_draw ();
+			return true;
+		}
+		_pan.press (r, ev, x - left () - inner () / 2, y - rows ().pan - 21, 33);
 		queue_draw ();
 		return true;
 	case SendKnob:
@@ -466,13 +634,21 @@ Strip::on_button_press_event (GdkEventButton* ev)
 			if (r->is_selected () && !_master) {
 				std::shared_ptr<RouteList const> all = r->session ().get_routes ();
 				for (auto const& o : *all) {
-					if (o->is_selected ()) {
+					if (!o->is_selected ()) {
+						continue;
+					}
+					if (!send_mode ()) {
 						_grab_db.push_back (std::make_pair (std::weak_ptr<Route> (o), control_db (o->gain_control ())));
+					} else if (std::shared_ptr<Processor> p = Buses::fader_send (o)) {
+						_grab_db.push_back (std::make_pair (std::weak_ptr<Route> (o), control_db (Buses::level (p))));
 					}
 				}
 			} else {
 				_grab_db.push_back (std::make_pair (_route, control_db (gain ())));
 			}
+		}
+		if (h.part == Fader && trim_mode (r) && !send_mode ()) {
+			start_trim ();
 		}
 		c->start_touch (timepos_t (r->session ().transport_sample ()));
 		queue_draw ();
@@ -484,8 +660,7 @@ Strip::on_button_press_event (GdkEventButton* ev)
 
 	/* name or background */
 	if (right) {
-		b->list_route_operations ();
-		b->route_ops_menu->popup (ev->button, ev->time);
+		strip_menu ();
 		return true;
 	}
 	if (twice && h.part == Name && !_master) {
@@ -512,7 +687,33 @@ Strip::on_button_release_event (GdkEventButton* ev)
 		queue_draw ();
 		return true;
 	}
+	if (_grab.part == Fx) {
+		const Hit h     = _grab;
+		auto      fx    = effects ();
+		if (_moving) {
+			drop_fx ();
+		} else if (h.index < (int) fx.size ()) {
+			std::shared_ptr<Processor> p = fx[h.index];
+			switch (slot_zone (_press_x)) {
+				case 0: p->enable (!p->enabled ()); break;
+				case 1: b->processor_box.edit_processor (p); break;
+				default: plugin_menu_at (ev->time, p, true); break;
+			}
+		}
+		_grab  = { Nothing, 0 };
+		_hover = at (ev->x / scale (), ev->y / scale ());
+		queue_draw ();
+		return true;
+	}
+	if (_grab.part == Device || _grab.part == Pan) {
+		_grab = { Nothing, 0 };
+		queue_draw ();
+		return true;
+	}
 	if (_grab.part != Nothing) {
+		if (_trim_list && r->gain_control ()->automation_state () != Latch) {
+			stop_trim ();
+		}
 		std::shared_ptr<AutomationControl> c = _grab.part == Fader ? std::shared_ptr<AutomationControl> (gain ()) : send_level (_grab.index);
 		if (c) {
 			c->stop_touch (timepos_t (r->session ().transport_sample ()));
@@ -541,15 +742,34 @@ Strip::on_motion_notify_event (GdkEventMotion* ev)
 	const double fine = ev->state & GDK_SHIFT_MASK ? .15 : 1;
 	gdk_event_request_motions (ev);
 	if (_pan.grabbed ()) {
-		_pan.drag (x - left () - inner () / 2, y - rows (_where, _nfx, _nsends).pan - 21, ev->state & GDK_SHIFT_MASK);
+		_pan.drag (x - left () - inner () / 2, y - rows ().pan - 21, ev->state & GDK_SHIFT_MASK);
 		return true;
 	}
 	switch (_grab.part) {
+	case Fx:
+		if (_moving || hypot (x - _press_x, y - _grab_y) > 4) {
+			drag_fx (x, y);
+		}
+		return true;
 	case Fader: {
 		const double v = _grab_value + (_grab_y - y) / (fader_h - cap_h) * fine;
+		if (_trim_list) {
+			_trim_by = pos_to_db (std::min (1., std::max (.001, v))) - pos_to_db (_grab_value);
+			return true;
+		}
 		set_db (v <= 0 ? -60 : pos_to_db (std::min (1., v)));
 		return true;
 	}
+	case Device:
+		if (std::shared_ptr<GainControl> g = trim_control ()) {
+			g->set_value (dB_to_coefficient (rint (std::max (-20., std::min (20., _grab_value + (_grab_y - y) / 4 * fine)))), Controllable::NoGroup);
+		}
+		return true;
+	case Pan:
+		if (std::shared_ptr<AutomationControl> c = send_pan ()) {
+			c->set_value (std::min (1., std::max (0., _grab_value + (_grab_y - y) / 160 * fine)), Controllable::NoGroup);
+		}
+		return true;
 	case SendKnob:
 		if (std::shared_ptr<AutomationControl> c = send_level (_grab.index)) {
 			const double v = std::min (1., std::max (0., _grab_value + (_grab_y - y) * .8 / 127 * fine));
@@ -559,9 +779,17 @@ Strip::on_motion_notify_event (GdkEventMotion* ev)
 	default:
 		break;
 	}
-	const Hit h = at (x, y);
-	if (!(h == _hover)) {
+	const Hit h    = at (x, y);
+	int       zone = h.part == Fx || h.part == Input || h.part == MidiFx ? slot_zone (x) : 0;
+	if (h.part == SendSlot) {
+		/* on and off at the left, the menu in the rest */
+		const auto v   = sends ();
+		const bool pre = h.index < (int) v.size () && Buses::mode (v[h.index]) == Buses::PreFader;
+		zone           = x - left () - (pre ? 21 : 0) < 17 ? 0 : 1;
+	}
+	if (!(h == _hover) || zone != _zone) {
 		_hover = h;
+		_zone  = zone;
 		help (h);
 		queue_draw ();
 	}
@@ -571,7 +799,7 @@ Strip::on_motion_notify_event (GdkEventMotion* ev)
 bool
 Strip::on_leave_notify_event (GdkEventCrossing*)
 {
-	if (_hover.part != Nothing) {
+	if (_hover.part != Nothing && !_moving) {
 		_hover = { Nothing, 0 };
 		queue_draw ();
 	}
@@ -587,7 +815,7 @@ Strip::on_scroll_event (GdkEventScroll* ev)
 	}
 	const Hit    h = at (ev->x / scale (), ev->y / scale ());
 	const double d = (ev->direction == GDK_SCROLL_UP ? 1 : -1) * (ev->state & GDK_SHIFT_MASK ? .1 : 1);
-	if (h.part == Fader) {
+	if (h.part == Fader && gain ()) {
 		_grab_db.assign (1, std::make_pair (_route, control_db (gain ())));
 		const double now = control_db (gain ());
 		std::shared_ptr<GainControl> g = gain ();
@@ -596,7 +824,10 @@ Strip::on_scroll_event (GdkEventScroll* ev)
 		return true;
 	}
 	if (h.part == Pan) {
-		std::shared_ptr<AutomationControl> c = r->pan_azimuth_control ();
+		std::shared_ptr<AutomationControl> c = send_mode () ? send_pan () : r->pan_azimuth_control ();
+		if (!c) {
+			return true;
+		}
 		c->set_value (std::min (1., std::max (0., c->get_value () + d / 64)), Controllable::UseGroup);
 		return true;
 	}

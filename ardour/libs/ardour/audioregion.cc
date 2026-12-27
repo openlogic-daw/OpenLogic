@@ -49,6 +49,7 @@
 #include "ardour/dB.h"
 #include "ardour/debug.h"
 #include "ardour/event_type_map.h"
+#include "ardour/flex.h"
 #include "ardour/playlist.h"
 #include "ardour/audiofilesource.h"
 #include "ardour/region_factory.h"
@@ -81,6 +82,7 @@ namespace ARDOUR {
 		PBD::PropertyDescriptor<bool> fade_out_active;
 		PBD::PropertyDescriptor<bool> fade_before_fx;
 		PBD::PropertyDescriptor<float> scale_amplitude;
+		PBD::PropertyDescriptor<std::string> flex;
 		PBD::PropertyDescriptor<std::shared_ptr<AutomationList> > fade_in;
 		PBD::PropertyDescriptor<std::shared_ptr<AutomationList> > inverse_fade_in;
 		PBD::PropertyDescriptor<std::shared_ptr<AutomationList> > fade_out;
@@ -178,6 +180,7 @@ AudioRegion::make_property_quarks ()
 	DEBUG_TRACE (DEBUG::Properties, string_compose ("quark for fade-before-fx = %1\n", Properties::fade_before_fx.property_id));
 	Properties::scale_amplitude.property_id = g_quark_from_static_string (X_("scale-amplitude"));
 	DEBUG_TRACE (DEBUG::Properties, string_compose ("quark for scale-amplitude = %1\n", Properties::scale_amplitude.property_id));
+	Properties::flex.property_id = g_quark_from_static_string (X_("flex"));
 	Properties::fade_in.property_id = g_quark_from_static_string (X_("FadeIn"));
 	DEBUG_TRACE (DEBUG::Properties, string_compose ("quark for FadeIn = %1\n", Properties::fade_in.property_id));
 	Properties::inverse_fade_in.property_id = g_quark_from_static_string (X_("InverseFadeIn"));
@@ -202,6 +205,7 @@ AudioRegion::register_properties ()
 	add_property (_fade_out_active);
 	add_property (_fade_before_fx);
 	add_property (_scale_amplitude);
+	add_property (_flex);
 	add_property (_fade_in);
 	add_property (_inverse_fade_in);
 	add_property (_fade_out);
@@ -217,6 +221,7 @@ AudioRegion::register_properties ()
 	, _fade_out_active (Properties::fade_out_active, true) \
 	, _fade_before_fx (Properties::fade_before_fx, false) \
 	, _scale_amplitude (Properties::scale_amplitude, 1.0) \
+	, _flex (Properties::flex, std::string ()) \
 	, _fade_in (Properties::fade_in, std::shared_ptr<AutomationList> (new AutomationList (Evoral::Parameter (FadeInAutomation), tdp))) \
 	, _inverse_fade_in (Properties::inverse_fade_in, std::shared_ptr<AutomationList> (new AutomationList (Evoral::Parameter (FadeInAutomation), tdp))) \
 	, _fade_out (Properties::fade_out, std::shared_ptr<AutomationList> (new AutomationList (Evoral::Parameter (FadeOutAutomation), tdp))) \
@@ -230,6 +235,7 @@ AudioRegion::register_properties ()
 	, _fade_out_active (Properties::fade_out_active, other->_fade_out_active) \
 	, _fade_before_fx (Properties::fade_before_fx, other->_fade_before_fx) \
 	, _scale_amplitude (Properties::scale_amplitude, other->_scale_amplitude) \
+	, _flex (Properties::flex, other->_flex.val ()) \
 	, _fade_in (Properties::fade_in, std::shared_ptr<AutomationList> (new AutomationList (*other->_fade_in.val()))) \
 	, _inverse_fade_in (Properties::inverse_fade_in, std::shared_ptr<AutomationList> (new AutomationList (*other->_inverse_fade_in.val()))) \
 	, _fade_out (Properties::fade_out, std::shared_ptr<AutomationList> (new AutomationList (*other->_fade_out.val()))) \
@@ -272,6 +278,7 @@ AudioRegion::send_change (const PropertyChange& what_changed)
 	our_interests.add (Properties::fade_in);
 	our_interests.add (Properties::fade_out);
 	our_interests.add (Properties::start);
+	our_interests.add (Properties::contents);
 
 	if (what_changed.contains (our_interests)) {
 		_invalidated.exchange (true);
@@ -360,6 +367,7 @@ AudioRegion::AudioRegion (std::shared_ptr<const AudioRegion> other)
 	_fx_latent_read = false;
 
 	copy_plugin_state (other);
+	copy_flex (other);
 
 	assert(_type == DataType::AUDIO);
 	assert (_sources.size() == _master_sources.size());
@@ -392,6 +400,7 @@ AudioRegion::AudioRegion (std::shared_ptr<const AudioRegion> other, timecnt_t co
 	_fx_latent_read = false;
 
 	copy_plugin_state (other);
+	copy_flex (other);
 
 	assert(_type == DataType::AUDIO);
 	assert (_sources.size() == _master_sources.size());
@@ -422,6 +431,7 @@ AudioRegion::AudioRegion (std::shared_ptr<const AudioRegion> other, const Source
 	_fx_latent_read = false;
 
 	copy_plugin_state (other);
+	copy_flex (other);
 
 	assert (_sources.size() == _master_sources.size());
 }
@@ -453,6 +463,7 @@ void
 AudioRegion::post_set (const PropertyChange& /*ignored*/)
 {
 	ensure_length_sanity ();
+	flex_changed ();
 
 	if (!_sync_marked) {
 		_sync_position = _start;
@@ -1204,10 +1215,114 @@ AudioRegion::read_from_sources (SourceList const & srcs, samplecnt_t limit, Samp
 
 			/* use silence */
 			memset (buf, 0, sizeof (Sample) * to_read);
+			return to_read;
+		}
+	}
+
+	if (&srcs == &_sources) {
+		std::string                      text;
+		std::shared_ptr<FlexSound const> sound;
+		std::shared_ptr<FlexState const> state = flex (text, sound);
+		if (!text.empty () && (!sound || sound->state != text)) {
+			AudioRegion* me = const_cast<AudioRegion*> (this);
+			if (_session.exporting ()) {
+				/* here it can wait, and it has to be right */
+				sound = Flex::make (flex_sources (), *state, text, sound);
+				PBD::Mutex::Lock lm (_flex_lock);
+				if (text == _flex_text) {
+					me->_flex_sound = sound;
+				}
+			} else if (std::shared_ptr<AudioRegion> r = std::dynamic_pointer_cast<AudioRegion> (me->weak_from_this ().lock ())) {
+				Flex::request (r);
+			}
+		}
+		if (sound) {
+			sound->lay (buf, _start.val().samples() + internal_offset, to_read, chan_n % n_channels ());
 		}
 	}
 
 	return to_read;
+}
+
+/* ---- OpenLogic: Flex ---- */
+
+std::shared_ptr<FlexState const>
+AudioRegion::flex () const
+{
+	PBD::Mutex::Lock lm (_flex_lock);
+	return _flex_state ? _flex_state : std::shared_ptr<FlexState const> (new FlexState);
+}
+
+std::shared_ptr<FlexState const>
+AudioRegion::flex (std::string& text, std::shared_ptr<FlexSound const>& sound) const
+{
+	PBD::Mutex::Lock lm (_flex_lock);
+	text  = _flex_text;
+	sound = _flex_sound;
+	return _flex_state ? _flex_state : std::shared_ptr<FlexState const> (new FlexState);
+}
+
+void
+AudioRegion::set_flex (FlexState const& f)
+{
+	const std::string s = f.to_string ();
+	if (s == _flex.val ()) {
+		return;
+	}
+	_flex = s;
+	flex_changed ();
+	send_change (PropertyChange (Properties::flex));
+}
+
+/** The property is another one: here, by Undo, or because the project is being read.
+ * What sounds now goes on until the new sound is ready */
+void
+AudioRegion::flex_changed ()
+{
+	{
+		PBD::Mutex::Lock lm (_flex_lock);
+		if (_flex.val () == _flex_text) {
+			return;
+		}
+		_flex_text = _flex.val ();
+		_flex_state.reset (new FlexState (FlexState::parse (_flex_text)));
+	}
+	/* there is none in a constructor; then it is asked for when it is read */
+	if (std::shared_ptr<AudioRegion> r = std::dynamic_pointer_cast<AudioRegion> (weak_from_this ().lock ())) {
+		Flex::request (r);
+	}
+}
+
+void
+AudioRegion::copy_flex (std::shared_ptr<const AudioRegion> other)
+{
+	std::string                      text;
+	std::shared_ptr<FlexSound const> sound;
+	std::shared_ptr<FlexState const> state = other->flex (text, sound);
+	PBD::Mutex::Lock                 lm (_flex_lock);
+	_flex_text  = text;
+	_flex_state = state;
+	_flex_sound = sound;
+}
+
+void
+AudioRegion::set_flex_sound (std::shared_ptr<FlexSound const> s)
+{
+	{
+		PBD::Mutex::Lock lm (_flex_lock);
+		_flex_sound = s; /* if it has changed meanwhile, another one is on its way */
+	}
+	send_change (PropertyChange (Properties::contents));
+}
+
+std::vector<std::shared_ptr<AudioSource> >
+AudioRegion::flex_sources () const
+{
+	std::vector<std::shared_ptr<AudioSource> > v;
+	for (uint32_t n = 0; n < n_channels (); ++n) {
+		v.push_back (audio_source (n));
+	}
+	return v;
 }
 
 XMLNode&
@@ -2274,23 +2389,7 @@ AudioRegion::build_transients ()
 
 	/* no existing/complete transient info */
 
-	static bool analyse_dialog_shown = false; /* global per instance of Ardour */
-
-	if (!Config->get_auto_analyse_audio()) {
-		if (!analyse_dialog_shown) {
-			pl->session().Dialog (string_compose (_("\
-You have requested an operation that requires audio analysis.\n\n\
-You currently have \"auto-analyse-audio\" disabled, which means \
-that transient data must be generated every time it is required.\n\n\
-If you are doing work that will require transient data on a \
-regular basis, you should probably enable \"auto-analyse-audio\" \
-in Preferences > Metering, then quit %1 and restart.\n\n\
-This dialog will not display again.  But you may notice a slight delay \
-in this and future transient-detection operations.\n\
-"), PROGRAM_NAME));
-			analyse_dialog_shown = true;
-		}
-	}
+	/* OpenLogic: it is analysed without asking */
 
 	try {
 		TransientDetector t (pl->session().sample_rate());

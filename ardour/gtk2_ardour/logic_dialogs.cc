@@ -60,6 +60,9 @@ plain_window (Gtk::Window& w)
 			if (Set f = (Set) (void*) GetProcAddress (m, "DwmSetWindowAttribute")) {
 				const DWORD round = 2;
 				f (h, 33, &round, sizeof (round));
+				/* DWMWA_TRANSITIONS_FORCEDISABLED: it is there at once, Windows does not make it grow */
+				const BOOL still = TRUE;
+				f (h, 3, &still, sizeof (still));
 			}
 		}
 	});
@@ -83,7 +86,7 @@ lines (cairo_t* cr, std::string const& s, double x, double y, double max, double
 		line.clear ();
 	};
 	for (size_t i = 0; i <= s.size (); ++i) {
-		if (i < s.size () && s[i] != ' ') {
+		if (i < s.size () && s[i] != ' ' && s[i] != '\n') {
 			word += s[i];
 			continue;
 		}
@@ -92,6 +95,9 @@ lines (cairo_t* cr, std::string const& s, double x, double y, double max, double
 		}
 		line += (line.empty () ? "" : " ") + word;
 		word.clear ();
+		if (i < s.size () && s[i] == '\n') {
+			flush ();
+		}
 	}
 	flush ();
 	return h;
@@ -195,6 +201,51 @@ notice (std::string const& s)
 		n = new Notice;
 	}
 	n->say (s);
+}
+
+Progress::Progress (std::string const& what)
+	: _what (what)
+	, _part (0)
+{
+}
+
+Progress::~Progress ()
+{
+}
+
+void
+Progress::at (uint32_t n, uint32_t of)
+{
+	if (of < 2) {
+		return;
+	}
+	_count = string_compose (_("%1 of %2"), n, of);
+	_part  = (n - 1) / (double) of;
+	if (!_window) {
+		Gtk::Window& main = ARDOUR_UI::instance ()->main_window ();
+		_window.reset (new Gtk::Window (Gtk::WINDOW_POPUP));
+		plain_window (*_window);
+		Painter* p = Gtk::manage (new Painter (420, 96, [this] (cairo_t* cr, double w, double h) {
+			fill_rect (cr, 0, 0, w, h, 0x2c2c2cff);
+			text (cr, _what, 24, 28, 13, 0xffffffff, Left, 600);
+			text (cr, _count, w - 24, 28, 13, 0xaaaaaaff, Right, 300, 0, Tabular);
+			fill_rounded (cr, 24, 54, w - 48, 5, 2.5, 0x4a4a4aff);
+			fill_rounded (cr, 24, 54, std::max (5., (w - 48) * _part), 5, 2.5, 0x3b7cf5ff);
+		}));
+		_window->add (*p);
+		p->show ();
+		int x, y, w, h;
+		main.get_position (x, y);
+		main.get_size (w, h);
+		_window->set_transient_for (main);
+		_window->resize (px (420), px (96));
+		_window->move (x + (w - px (420)) / 2, y + (h - px (96)) / 2);
+		_window->show ();
+	}
+	/* now: nothing else is painted until it is done */
+	_window->get_child ()->queue_draw ();
+	gdk_window_process_all_updates ();
+	gdk_flush ();
 }
 
 /* ---- sheet ---- */
@@ -631,7 +682,9 @@ create_tracks (Editor& e, TrackKind kind, uint32_t n, PluginInfoPtr const* instr
 		const ChanCount in (DataType::MIDI, 1), out (DataType::MIDI, 1);
 		InstrumentSelector sel (InstrumentSelector::ForTrackDefault);
 		PluginInfoPtr      pi = kind == MidiTracks ? PluginInfoPtr () : instrument ? *instrument : sel.selected_instrument ();
+		Progress           progress (_("Creating tracks…"));
 		for (uint32_t i = 0; i < n; ++i) {
+			progress.at (i + 1, n);
 			auto made = s->new_midi_track (in, out, true, pi, 0, std::shared_ptr<RouteGroup> (), 1, named (string_compose (kind == MidiTracks ? _("MIDI %1") : _("Inst %1"), inst + i + 1), i), order == PresentationInfo::max_order ? order : order + i, Normal, true);
 			if (made.empty ()) {
 				break;

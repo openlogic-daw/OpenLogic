@@ -31,7 +31,6 @@
 #include "editing.h"
 #include "audio_time_axis.h"
 #include "video_image_frame.h"
-#include "export_video_dialog.h"
 #include "interthread_progress_window.h"
 
 #include "pbd/openuri.h"

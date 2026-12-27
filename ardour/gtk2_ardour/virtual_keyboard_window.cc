@@ -240,7 +240,25 @@ VirtualKeyboardWindow::VirtualKeyboardWindow ()
 	set_keep_above (true);
 	vbox->show_all ();
 
-	/* at the bottom, not over the tracks; a place that was saved comes later */
+	place ();
+}
+
+void
+VirtualKeyboardWindow::on_show ()
+{
+	/* the corner where it used to open was saved */
+	int x, y;
+	get_position (x, y);
+	if (x <= 0) {
+		place ();
+	}
+	ArdourWindow::on_show ();
+}
+
+/** at the bottom, not over the tracks; a place that was saved comes later */
+void
+VirtualKeyboardWindow::place ()
+{
 	Gtk::Window&     main = ARDOUR_UI::instance ()->main_window ();
 	Gtk::Requisition own  = size_request ();
 	int              x, y, w, h;

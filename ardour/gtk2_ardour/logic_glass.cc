@@ -27,6 +27,7 @@
 #include <shlobj.h>
 
 #include "logic_glass.h"
+#include "ui_config.h"
 #include "logic_lens.h"
 #include "logic_widgets.h"
 #include "timers.h"
@@ -40,6 +41,9 @@ static const int         TopWeight = 300;
 static bool
 is_light (GtkWidget* menu)
 {
+	if (logic11 ()) {
+		return false;
+	}
 	while (menu && GTK_IS_MENU (menu)) {
 		GtkWidget* a = gtk_menu_get_attach_widget (GTK_MENU (menu));
 		if (!a || !GTK_IS_MENU_ITEM (a)) {
@@ -68,7 +72,7 @@ prepare_window (GdkWindow* w)
 	static Set     set = lib ? (Set) (void*) GetProcAddress (lib, "DwmSetWindowAttribute") : 0;
 	if (set) {
 		const DWORD    round  = 2;
-		const COLORREF border = 0xfffffffe; /* DWMWA_COLOR_NONE: Logic has no line around */
+		const COLORREF border = logic11 () ? 0x5c5a58 : 0xfffffffe; /* DWMWA_COLOR_NONE: Logic 13 has no line around */
 		set (h, 33, &round, sizeof (round));
 		set (h, 34, &border, sizeof (border));
 	}
@@ -136,7 +140,7 @@ mark_paint (GtkWidget* menu, cairo_t* cr, bool light)
 	gtk_widget_get_allocation (i, &a);
 	cairo_save (cr);
 	cairo_scale (cr, s, s);
-	fill_rounded (cr, a.x / s, a.y / s, a.width / s, a.height / s, 6, on_the_way (i) ? (light ? 0x00000033 : 0xffffff2b) : 0x2b64f9ff);
+	fill_rounded (cr, a.x / s, a.y / s, a.width / s, a.height / s, 6, on_the_way (i) ? (light ? 0x00000033 : 0xffffff2b) : logic11 () ? 0x1464cfff : 0x2b64f9ff);
 	cairo_restore (cr);
 }
 
@@ -320,7 +324,7 @@ animations ()
 {
 	BOOL yn = TRUE;
 	SystemParametersInfo (0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, &yn, 0);
-	return yn;
+	return yn && UIConfiguration::instance ().get_logic_animations ();
 }
 
 /** the corners that the system cuts */
@@ -572,7 +576,10 @@ menu_map (GtkWidget* w)
 	if (win && top && a.width > 8 && a.height > 8) {
 		int x = 0, y = 0;
 		gdk_window_get_origin (win, &x, &y);
-		if (Glass* g = make_glass (x + GetSystemMetrics (SM_XVIRTUALSCREEN), y + GetSystemMetrics (SM_YVIRTUALSCREEN), a.width, a.height, is_light (w))) {
+		/* there is no glass in Logic Pro 11 */
+		if (logic11 ()) {
+			g_object_set_data (G_OBJECT (w), Key, 0);
+		} else if (Glass* g = make_glass (x + GetSystemMetrics (SM_XVIRTUALSCREEN), y + GetSystemMetrics (SM_YVIRTUALSCREEN), a.width, a.height, is_light (w))) {
 			g_object_set_data_full (G_OBJECT (w), Key, g, delete_glass);
 		}
 		prepare_window (gtk_widget_get_window (top));
@@ -611,7 +618,7 @@ menu_expose (GtkWidget* w, GdkEventExpose* ev)
 		cairo_set_source_surface (cr, g->s, ox - x, oy - y);
 		cairo_paint (cr);
 	} else {
-		set_color (cr, light ? 0x909090ff : 0x3b3b3bff);
+		set_color (cr, light ? 0x909090ff : logic11 () ? 0x323534ff : 0x3b3b3bff);
 		cairo_paint (cr);
 	}
 	if (ev->window == m->bin_window) {
@@ -773,9 +780,9 @@ item_expose (GtkWidget* w, GdkEventExpose* ev, gboolean (*orig) (GtkWidget*, Gdk
 		cairo_scale (cr, s, s);
 		const double W = a.width / s, H = a.height / s;
 		if (gtk_widget_get_state (w) == GTK_STATE_PRELIGHT) {
-			fill_rounded (cr, 0, H / 2 - 12, W, 24, 6, 0xffffff24);
+			fill_rounded (cr, 0, H / 2 - 12, W, 24, 6, logic11 () ? 0x00000024 : 0xffffff24);
 		}
-		text (cr, gtk_label_get_text (GTK_LABEL (l)), W / 2, H / 2, 13, 0xecececff, Center, TopWeight);
+		text (cr, gtk_label_get_text (GTK_LABEL (l)), W / 2, H / 2, 13, logic11 () ? 0x1c1c1cff : 0xecececff, Center, TopWeight);
 		cairo_destroy (cr);
 		return FALSE;
 	}
@@ -854,12 +861,37 @@ toggle_size (GtkMenuItem* i, gint* q)
 	}
 }
 
+/** every window: no growing nor fading of Windows, and a title as dark as the program */
+static gboolean
+window_realized (GSignalInvocationHint*, guint, const GValue* v, gpointer)
+{
+	GtkWidget* w = GTK_WIDGET (g_value_get_object (v));
+	if (!GTK_IS_WINDOW (w) || !gtk_widget_get_window (w)) {
+		return TRUE;
+	}
+	typedef HRESULT (WINAPI * Set) (HWND, DWORD, LPCVOID, DWORD);
+	static HMODULE lib = LoadLibraryA ("dwmapi.dll");
+	static Set     set = lib ? (Set) (void*) GetProcAddress (lib, "DwmSetWindowAttribute") : 0;
+	HWND           h   = (HWND) GDK_WINDOW_HWND (gtk_widget_get_window (w));
+	if (set && h) {
+		const BOOL     yes     = TRUE;
+		const COLORREF caption = logic11 () ? 0x474747 : 0x212121, ink = 0xe6e6e6;
+		set (h, 3, &yes, sizeof (yes));          /* DWMWA_TRANSITIONS_FORCEDISABLED */
+		set (h, 20, &yes, sizeof (yes));         /* DWMWA_USE_IMMERSIVE_DARK_MODE */
+		set (h, 35, &caption, sizeof (caption)); /* DWMWA_CAPTION_COLOR */
+		set (h, 36, &ink, sizeof (ink));         /* DWMWA_TEXT_COLOR */
+	}
+	return TRUE;
+}
+
 void
 install_menus ()
 {
 	if (menu_map_0) {
 		return;
 	}
+	g_type_class_ref (GTK_TYPE_WINDOW);
+	g_signal_add_emission_hook (g_signal_lookup ("realize", GTK_TYPE_WIDGET), 0, window_realized, 0, 0);
 	auto klass = [] (GType t) { return GTK_WIDGET_CLASS (g_type_class_ref (t)); };
 
 	GtkWidgetClass* m = klass (GTK_TYPE_MENU);

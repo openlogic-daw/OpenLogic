@@ -66,6 +66,8 @@
 #include "editor_cursors.h"
 #include "utils.h"
 
+#include "logic_dialogs.h"
+
 #include "pbd/i18n.h"
 
 using namespace std;
@@ -78,6 +80,41 @@ using namespace Temporal;
 
 using std::string;
 
+/** OpenLogic: files at the playhead, on the selected track if it is of their
+ * kind and there is only one, and otherwise each on a new one, as in Logic */
+void
+Editor::logic_import_files (ImportMode const* mode)
+{
+	const vector<string> paths = Logic::ask_files (Logic::OpenFiles, _("Audio and MIDI Files"), "*.wav;*.aif;*.aiff;*.caf;*.flac;*.mp3;*.ogg;*.opus;*.w64;*.au;*.mid;*.midi;*.smf");
+	if (paths.empty () || !_session) {
+		return;
+	}
+	vector<string> files[2];
+	for (string const& p : paths) {
+		files[SMFSource::safe_midi_file_extension (p) ? 1 : 0].push_back (p);
+	}
+	std::shared_ptr<Track> chosen;
+	if (selection->tracks.size () == 1) {
+		if (RouteTimeAxisView* r = dynamic_cast<RouteTimeAxisView*> (selection->tracks.front ())) {
+			chosen = r->track ();
+		}
+	}
+	for (int midi = 0; midi < 2; ++midi) {
+		if (files[midi].empty ()) {
+			continue;
+		}
+		timepos_t               at (_session->transport_sample ());
+		const bool              here = !mode && paths.size () == 1 && chosen && chosen->data_type () == (midi ? DataType::MIDI : DataType::AUDIO);
+		const ImportMode        m    = mode ? *mode : here ? ImportToTrack : ImportAsTrack;
+		std::shared_ptr<PluginInfo> instrument;
+		if (midi && !here) {
+			InstrumentSelector is (InstrumentSelector::ForTrackDefault);
+			instrument = is.selected_instrument ();
+		}
+		do_import (files[midi], Editing::ImportDistinctFiles, m, SrcBest, SMFFileAndTrackName, SMFTempoIgnore, at, instrument, here ? chosen : std::shared_ptr<Track> ());
+	}
+}
+
 /* Functions supporting the incorporation of external (non-captured) audio material into ardour */
 
 void
@@ -89,57 +126,19 @@ Editor::add_external_audio_action (ImportMode mode_hint)
 		return;
 	}
 
-	if (sfbrowser == 0) {
-		sfbrowser = new SoundFileOmega (_("Add Existing Media"), _session, 0, 0, true, mode_hint);
-	} else {
-		sfbrowser->set_mode (mode_hint);
-	}
-
-	external_audio_dialog ();
+	logic_import_files (&mode_hint);
 }
 
 void
 Editor::external_audio_dialog ()
 {
-	vector<string> paths;
-	uint32_t audio_track_cnt;
-	uint32_t midi_track_cnt;
-
 	if (_session == 0) {
 		ArdourMessageDialog msg (_("You can't import or embed an audiofile until you have a session loaded."));
 		msg.run ();
 		return;
 	}
 
-	audio_track_cnt = 0;
-	midi_track_cnt = 0;
-
-	for (TrackSelection::iterator x = selection->tracks.begin(); x != selection->tracks.end(); ++x) {
-		AudioTimeAxisView* atv = dynamic_cast<AudioTimeAxisView*>(*x);
-
-		if (atv) {
-			if (atv->is_audio_track()) {
-				audio_track_cnt++;
-			}
-
-		} else {
-			MidiTimeAxisView* mtv = dynamic_cast<MidiTimeAxisView*>(*x);
-
-			if (mtv) {
-				if (mtv->is_midi_track()) {
-					midi_track_cnt++;
-				}
-			}
-		}
-	}
-
-	if (sfbrowser == 0) {
-		sfbrowser = new SoundFileOmega (_("Add Existing Media"), _session, audio_track_cnt, midi_track_cnt, true);
-	} else {
-		sfbrowser->reset (audio_track_cnt, midi_track_cnt);
-	}
-
-	sfbrowser->show_all ();
+	logic_import_files (0);
 }
 
 typedef std::map<PBD::ID,std::shared_ptr<ARDOUR::Source> > SourceMap;

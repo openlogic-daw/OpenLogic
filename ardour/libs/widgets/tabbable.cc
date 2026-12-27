@@ -101,13 +101,8 @@ Tabbable::default_layout ()
 	content_header_hbox.pack_start (content_attachments, false, false);
 	content_header_hbox.pack_start (content_tabbables, false, false);
 
-	/* wrap the header eboxes in a themeable frame */
-	Gtk::Frame *toolbar_frame = manage (new Gtk::Frame);
-	toolbar_frame->set_shadow_type (Gtk::SHADOW_NONE);
-	toolbar_frame->set_name ("TransportFrame");
-	toolbar_frame->add (content_header_hbox);
-
-	_content_vbox.pack_start (*toolbar_frame, false, false);
+	/* OpenLogic: without a frame, whose border was a line around the control bar */
+	_content_vbox.pack_start (content_header_hbox, false, false);
 
 	if (_panelayout & PaneLeft) {
 		_content_vbox.pack_start (content_left_pane, true, true);

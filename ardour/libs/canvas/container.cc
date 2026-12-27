@@ -17,6 +17,8 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
+#include <cmath>
+
 #include "canvas/container.h"
 
 using namespace ArdourCanvas;
@@ -52,6 +54,16 @@ Container::render (Rect const & area, Cairo::RefPtr<Cairo::Context> context) con
 	if (_render_with_alpha == 0) {
 		return;
 	} else if (_render_with_alpha > 0) {
+		/* OpenLogic: the layer only as large as what is in it, not as the
+		 * whole canvas */
+		const Rect d = item_to_window (bounding_box (), false).intersection (area);
+		if (!d) {
+			return;
+		}
+		const double x = floor (d.x0) - 1, y = floor (d.y0) - 1;
+		context->save ();
+		context->rectangle (x, y, ceil (d.x1) + 1 - x, ceil (d.y1) + 1 - y);
+		context->clip ();
 		context->push_group ();
 	}
 
@@ -60,9 +72,11 @@ Container::render (Rect const & area, Cairo::RefPtr<Cairo::Context> context) con
 	if (_render_with_alpha >= 1.0) {
 		context->pop_group_to_source ();
 		context->paint ();
+		context->restore ();
 	} else if (_render_with_alpha > 0) {
 		context->pop_group_to_source ();
 		context->paint_with_alpha (_render_with_alpha);
+		context->restore ();
 	}
 }
 

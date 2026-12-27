@@ -48,7 +48,6 @@
 #include "ardour/utils.h"
 
 #include "ardour_dialog.h"
-#include "option_editor.h"
 
 class EngineControl;
 

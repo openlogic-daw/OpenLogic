@@ -1532,7 +1532,6 @@ Editor::sensitize_the_right_region_actions (bool because_canvas_crossing)
 	_region_actions->get_action("split-region-at-transients")->set_sensitive (have_transients);
 
 	if (rs.size() > 1) {
-		_region_actions->get_action("show-region-list-editor")->set_sensitive (false);
 		_region_actions->get_action("rename-region")->set_sensitive (false);
 		/* XXX need to check whether there is than 1 per
 		   playlist, because otherwise this makes no sense.
@@ -1550,7 +1549,6 @@ Editor::sensitize_the_right_region_actions (bool because_canvas_crossing)
 
 	if (!have_midi) {
 		editor_menu_actions->get_action("RegionMenuMIDI")->set_sensitive (false);
-		_region_actions->get_action("show-region-list-editor")->set_sensitive (false);
 		_region_actions->get_action("quantize-region")->set_sensitive (false);
 		_region_actions->get_action("legatize-region")->set_sensitive (false);
 		_region_actions->get_action("remove-overlap")->set_sensitive (false);
@@ -1591,13 +1589,10 @@ Editor::sensitize_the_right_region_actions (bool because_canvas_crossing)
 
 	} else {
 
-		_region_actions->get_action("loudness-analyze-region")->set_sensitive (false);
-		_region_actions->get_action("spectral-analyze-region")->set_sensitive (false);
 		_region_actions->get_action("reset-region-gain-envelopes")->set_sensitive (false);
 		_region_actions->get_action("toggle-region-gain-envelope-active")->set_sensitive (false);
 		_region_actions->get_action("pitch-shift-region")->set_sensitive (false);
 		_region_actions->get_action("strip-region-silence")->set_sensitive (false);
-		_region_actions->get_action("show-rhythm-ferret")->set_sensitive (false);
 		_region_actions->get_action("toggle-region-polarity")->set_sensitive (false);
 
 	}
@@ -1821,13 +1816,8 @@ Editor::select_all_objects (SelectionOperation op)
 		return;  // Selected notes
 	}
 
-	TrackViewList ts;
-
-	if (selection->tracks.empty()) {
-		ts = track_views;
-	} else {
-		ts = selection->tracks;
-	}
+	/* OpenLogic: All is all the regions of the project, whatever the selected track is */
+	TrackViewList ts = track_views;
 
 	for (TrackViewList::iterator iter = ts.begin(); iter != ts.end(); ++iter) {
 		if ((*iter)->hidden()) {
@@ -1946,7 +1936,6 @@ Editor::select_all_within (timepos_t const & start, timepos_t const & end, doubl
 			selection->clear_lines ();
 			selection->clear_playlists ();
 			selection->clear_midi_notes ();
-			selection->clear_triggers ();
 		} else {
 			selection->clear_objects ();
 		}

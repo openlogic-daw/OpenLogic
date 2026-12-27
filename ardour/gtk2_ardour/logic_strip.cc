@@ -34,6 +34,7 @@
 #include "ardour/track.h"
 
 #include "logic_bar.h"
+#include "logic_buses.h"
 #include "editor.h"
 #include "logic_dialogs.h"
 #include "logic_menus.h"
@@ -46,6 +47,7 @@
 #include "public_editor.h"
 #include "route_group_menu.h"
 #include "timers.h"
+#include "ui_config.h"
 
 #include "pbd/i18n.h"
 
@@ -58,7 +60,7 @@ namespace Logic {
 
 static const int    marks[]   = { 0, 3, 6, 9, 12, 15, 18, 21, 24, 30, 35, 40, 45, 50, 60 };
 static const int    n_marks   = 15;
-static const double channel_w = 75;
+static const double narrow_w = 75, wide_w = 104, inspector_w = 118;
 
 static sigc::signal<void> ResetPeaks;
 
@@ -80,47 +82,119 @@ Strip::meter_pos (double db)
 	return 1 - (i + (d - marks[i]) / (marks[i + 1] - marks[i])) / (n_marks - 1);
 }
 
+/** the slots in use, and below them half a slot for one more */
+static int
+send_rows (Strip::Count const& n)
+{
+	return std::max (1, n.sends - 1);
+}
+
 /* ---- */
 
 Strip::Rows
-Strip::rows (Where w, int fx, int sends)
+Strip::rows (Where w, Count const& n)
 {
 	Rows   r;
-	double y  = w == Mixer ? 10 : 0;
-	r.setting = y;
-	r.eq      = y + 33;
-	r.input   = y + 66;
-	r.fx      = y + 89;
-	r.sends   = r.fx + fx * 21 + 3;
-	r.output  = r.sends + sends * 21 + 3;
-	r.group   = r.output + 23;
-	r.mode    = r.group + 23;
-	r.icon    = r.mode + 23;
-	r.pan     = w == Mixer ? r.icon + 31 : r.icon;
-	r.db      = r.pan + 45;
-	r.fader   = r.db + 27;
-	r.rec     = r.fader + fader_h + 6;
-	r.mute    = r.rec + 24;
-	r.name    = r.mute + (w == Mixer ? 47 : 26);
-	r.end     = r.name + 26;
+	double y   = w == Mixer ? 10 : 0;
+	auto   row = [&] (StripParts::Part p, double h) {
+		/* the inspector has them all but these two */
+		const bool shown = w == Mixer ? StripParts::has (p) : p != StripParts::Device && p != StripParts::Icon && p != StripParts::Number;
+		const double at  = shown ? y : -5000;
+		y += shown ? h : 0;
+		return at;
+	};
+	r.device    = row (StripParts::Device, 23);
+	r.setting   = row (StripParts::Setting, 22);
+	r.reduction = row (StripParts::Reduction, 11) + 2;
+	r.eq        = row (StripParts::Eq, 33);
+	r.midi      = row (StripParts::MidiFx, n.midi * 21 + 2);
+	r.input     = row (StripParts::Input, 23);
+	r.fx        = row (StripParts::Fx, n.fx * 21 + 3);
+	r.sends     = row (StripParts::Sends, send_rows (n) * 21 + 13);
+	r.output    = row (StripParts::Output, 23);
+	r.group     = row (StripParts::Group, 23);
+	r.mode      = row (StripParts::Automation, 23);
+	r.icon      = row (StripParts::Icon, 31);
+	r.pan       = row (StripParts::Pan, 45);
+	r.db        = y;
+	r.fader     = r.db + 27;
+	r.rec       = r.fader + fader_h + 6;
+	r.mute      = r.rec + 24;
+	y           = r.mute + (w == Mixer ? 47 : 26);
+	r.number    = row (StripParts::Number, 18);
+	r.name      = y;
+	r.end       = r.name + 26;
 	return r;
 }
 
-double
-Strip::height_for (Where w, int fx, int sends)
+/* ---- what is shown ---- */
+
+bool
+StripParts::has (Part p)
 {
-	return rows (w, fx, sends).end;
+	return UIConfiguration::instance ().get_logic_strip_parts () & p;
+}
+
+void
+StripParts::toggle (Part p)
+{
+	UIConfiguration::instance ().set_logic_strip_parts (UIConfiguration::instance ().get_logic_strip_parts () ^ p);
+}
+
+bool
+StripParts::wide ()
+{
+	return UIConfiguration::instance ().get_logic_wide_strips ();
+}
+
+void
+StripParts::set_wide (bool yn)
+{
+	UIConfiguration::instance ().set_logic_wide_strips (yn);
+}
+
+void
+StripParts::menu (Gtk::Menu& m)
+{
+	static struct {
+		char const* name; ///< 0: a line
+		Part        part;
+	} const all[] = {
+		{ N_("Audio Device Controls"), Device }, { N_("Setting Menu"), Setting }, { N_("Gain Reduction Meter"), Reduction }, { N_("EQ Thumbnail"), Eq }, { 0, Eq },
+		{ N_("MIDI Effects"), MidiFx }, { N_("Input/Instrument"), Input }, { N_("Audio Effects"), Fx }, { N_("Sends"), Sends }, { N_("Output"), Output }, { 0, Eq },
+		{ N_("Group"), Group }, { N_("Automation"), Automation }, { N_("Track Icon"), Icon }, { N_("Pan Knob"), Pan }, { 0, Eq },
+		{ N_("Track Color"), Color }, { N_("Track Number"), Number },
+	};
+	for (auto const& i : all) {
+		if (!i.name) {
+			separator (m);
+			continue;
+		}
+		const Part p = i.part;
+		check_item (m, _(i.name), has (p), [p] () { toggle (p); });
+	}
+}
+
+double
+Strip::height_for (Where w, Count const& n)
+{
+	return rows (w, n).end;
 }
 
 Strip::Strip (Where w, bool divider)
-	: Area (w == Mixer ? channel_w : 118, height_for (w, 2, 1))
+	: Area (w == Mixer ? narrow_w : inspector_w, height_for (w, Count ()))
 	, _where (w)
 	, _divider (divider)
 	, _master (false)
-	, _nfx (2)
-	, _nsends (1)
 	, _hover ({ Nothing, 0 })
 	, _grab ({ Nothing, 0 })
+	, _zone (0)
+	, _moving (false)
+	, _press_x (0)
+	, _move_x (0)
+	, _move_y (0)
+	, _drop (0)
+	, _drop_over (false)
 	, _grab_y (0)
 	, _grab_value (0)
 	, _level { -200, -200 }
@@ -128,6 +202,8 @@ Strip::Strip (Where w, bool divider)
 	, _held { -200, -200 }
 	, _held_at { 0, 0 }
 	, _state (0)
+	, _reduction (0)
+	, _trim_by (0)
 {
 	set_background (w == Mixer ? 0x262626ff : 0x222222ff);
 	_timer       = Timers::super_rapid_connect (sigc::mem_fun (*this, &Strip::update));
@@ -139,6 +215,7 @@ Strip::~Strip ()
 {
 	_timer.disconnect ();
 	_meter_timer.disconnect ();
+	_trim_timer.disconnect ();
 }
 
 void
@@ -159,26 +236,42 @@ Strip::set_route (std::shared_ptr<Route> r, bool master)
 	_level[0] = _level[1] = -200;
 	_held[0] = _held[1] = -200;
 	_grab     = { Nothing, 0 };
+	_moving   = false;
 	_state    = 0;
+	_reduction = 0;
+	stop_trim ();
 	queue_draw ();
 }
 
 void
-Strip::set_rows (int fx, int sends)
+Strip::set_rows (Count const& n)
 {
-	if (fx == _nfx && sends == _nsends) {
+	/* what is shown and the width change it too */
+	size_t h = 0;
+	mix (h, n.fx);
+	mix (h, n.sends);
+	mix (h, n.midi);
+	mix (h, strip_width ());
+	mix (h, height_for (_where, n));
+	if (h == _size) {
 		return;
 	}
-	_nfx    = fx;
-	_nsends = sends;
-	set_design_size (_where == Mixer ? channel_w : 118, height_for (_where, fx, sends));
+	_size  = h;
+	_count = n;
+	set_design_size (strip_width (), height_for (_where, n));
 	queue_draw ();
+}
+
+double
+Strip::strip_width () const
+{
+	return _where == Inspector ? inspector_w : StripParts::wide () ? wide_w : narrow_w;
 }
 
 double
 Strip::inner () const
 {
-	return _where == Mixer ? 64 : _divider ? 71 : 72;
+	return _where == Mixer ? strip_width () - 11 : _divider ? 71 : 72;
 }
 
 double
@@ -201,37 +294,123 @@ Strip::gain () const
 	if (!r) {
 		return std::shared_ptr<GainControl> ();
 	}
+	if (send_mode ()) {
+		return Buses::level (fader_send ());
+	}
 	return _master && r->volume_control () ? r->volume_control () : r->gain_control ();
 }
 
+bool
+Strip::send_mode () const
+{
+	return _where == Mixer && !_master && Buses::shows_send (_route.lock ());
+}
+
+std::shared_ptr<Processor>
+Strip::fader_send () const
+{
+	return Buses::fader_send (_route.lock ());
+}
+
+std::shared_ptr<AutomationControl>
+Strip::send_pan () const
+{
+	std::shared_ptr<Processor> p = fader_send ();
+	return p ? Buses::pan (p) : std::shared_ptr<AutomationControl> ();
+}
+
+/** the gain of the input */
+std::shared_ptr<GainControl>
+Strip::trim_control () const
+{
+	std::shared_ptr<Route> r = _route.lock ();
+	if (!r || _where != Mixer || _master || !(r->presentation_info ().flags () & PresentationInfo::AudioTrack)) {
+		return std::shared_ptr<GainControl> ();
+	}
+	return r->trim_control ();
+}
+
+/** a narrow strip has short names */
+std::string
+Strip::shown_name (std::string const& n) const
+{
+	static struct {
+		char const *all, *brief;
+	} const names[] = {
+		{ "Channel EQ", "Chan EQ" }, { "Compressor", "Compr" }, { "Multipressor", "Multipr" }, { "Limiter", "Limit" }, { "Adaptive Limiter", "AdLimit" },
+		{ "Single Band EQ", "Single EQ" }, { "Expander", "Expand" }, { "Reverb", "Reverb" }, { "Arpeggiator", "Arp" }, { "Fluid Synth", "Fluid" },
+	};
+	const std::string e = effect_name (n);
+	if (_where == Mixer && !StripParts::wide ()) {
+		for (auto const& k : names) {
+			if (e == k.all) {
+				return k.brief;
+			}
+		}
+	}
+	return e;
+}
+
+/** An effect on the notes: it is before the instrument. Without one, it gives
+ * notes and no sound */
+static bool
+is_midi_effect (std::shared_ptr<Route> r, std::shared_ptr<PluginInsert> pi)
+{
+	if (!pi || pi->is_instrument () || !(r->presentation_info ().flags () & PresentationInfo::MidiTrack)) {
+		return false;
+	}
+	std::shared_ptr<Processor> i = r->the_instrument ();
+	if (!i) {
+		return pi->output_streams ().n_midi () > 0 && pi->output_streams ().n_audio () == 0;
+	}
+	bool before = false, done = false;
+	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
+		std::shared_ptr<Processor> p = w.lock ();
+		if (!done && (p == i || p == pi)) {
+			before = p == pi;
+			done   = true;
+		}
+	});
+	return before;
+}
+
+/** @p midi: those of the notes, or those of the sound */
 static std::vector<std::shared_ptr<Processor> >
-route_effects (std::shared_ptr<Route> r)
+route_effects (std::shared_ptr<Route> r, bool midi = false)
 {
 	std::vector<std::shared_ptr<Processor> > v;
+	/* no locks inside of the loop below: this is asked first */
+	std::vector<std::shared_ptr<Processor> > notes;
+	if (r->presentation_info ().flags () & PresentationInfo::MidiTrack) {
+		std::vector<std::shared_ptr<PluginInsert> > all;
+		r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
+			std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (w.lock ());
+			if (pi && pi->display_to_user ()) {
+				all.push_back (pi);
+			}
+		});
+		for (auto const& pi : all) {
+			if (is_midi_effect (r, pi)) {
+				notes.push_back (pi);
+			}
+		}
+	}
+	if (midi) {
+		return notes;
+	}
 	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
 		std::shared_ptr<Processor> p = w.lock ();
 		if (!p || !p->display_to_user ()) {
 			return;
 		}
 		std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (p);
+		if (std::find (notes.begin (), notes.end (), p) != notes.end ()) {
+			return;
+		}
 		if ((pi && !pi->is_instrument ()) || std::dynamic_pointer_cast<PortInsert> (p)) {
 			v.push_back (p);
 		}
 	});
-	return v;
-}
-
-static std::vector<std::shared_ptr<Processor> >
-route_sends (std::shared_ptr<Route> r)
-{
-	std::vector<std::shared_ptr<Processor> > v;
-	for (uint32_t n = 0;; ++n) {
-		std::shared_ptr<Processor> p = r->nth_send (n);
-		if (!p) {
-			break;
-		}
-		v.push_back (p);
-	}
 	return v;
 }
 
@@ -246,14 +425,23 @@ std::vector<std::shared_ptr<Processor> >
 Strip::sends () const
 {
 	std::shared_ptr<Route> r = _route.lock ();
-	return r && !_master ? route_sends (r) : std::vector<std::shared_ptr<Processor> > ();
+	return r && !_master ? Buses::sends (r) : std::vector<std::shared_ptr<Processor> > ();
+}
+
+std::vector<std::shared_ptr<Processor> >
+Strip::midi_effects () const
+{
+	std::shared_ptr<Route> r = _route.lock ();
+	return r && !_master ? route_effects (r, true) : std::vector<std::shared_ptr<Processor> > ();
 }
 
 void
-Strip::count (std::shared_ptr<Route> r, int& fx, int& sends)
+Strip::count (std::shared_ptr<Route> r, Count& n)
 {
-	fx    = std::max<int> (fx, route_effects (r).size () + 1);
-	sends = std::max<int> (sends, route_sends (r).size () + 1);
+	const int notes = route_effects (r, true).size ();
+	n.fx            = std::max<int> (n.fx, route_effects (r).size () + 1);
+	n.sends         = std::max<int> (n.sends, Buses::sends (r).size () + 1);
+	n.midi          = std::max<int> (n.midi, notes ? notes + 1 : 1);
 }
 
 static std::shared_ptr<Processor>
@@ -307,8 +495,8 @@ Strip::open_channel_eq (std::shared_ptr<Route> r)
 std::shared_ptr<AutomationControl>
 Strip::send_level (int n) const
 {
-	std::shared_ptr<Route> r = _route.lock ();
-	return r ? r->send_level_controllable (n) : std::shared_ptr<AutomationControl> ();
+	auto v = sends ();
+	return n >= 0 && n < (int) v.size () ? Buses::level (v[n]) : std::shared_ptr<GainControl> ();
 }
 
 double
@@ -316,6 +504,40 @@ control_db (std::shared_ptr<AutomationControl> c)
 {
 	const double g = c ? c->get_value () : 0;
 	return g > 0 ? accurate_coefficient_to_dB (g) : -INFINITY;
+}
+
+/** the output that lowers the most, from the plug-ins that say it */
+static double
+gain_reduction (std::vector<std::shared_ptr<Processor> > const& fx)
+{
+	double most = 0;
+	for (auto const& p : fx) {
+		std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (p);
+		if (!pi || !pi->enabled ()) {
+			continue;
+		}
+		std::shared_ptr<Plugin> g = pi->plugin ();
+		if (g->get_info ()->type != ARDOUR::LV2 && g->get_info ()->type != ARDOUR::Lua) {
+			continue; /* to ask a VST for all its parameters is slow */
+		}
+		for (uint32_t i = 0; i < g->parameter_count (); ++i) {
+			ParameterDescriptor d;
+			if (!g->parameter_is_output (i) || !g->parameter_is_control (i) || g->get_parameter_descriptor (i, d) || d.label != "Gain Reduction") {
+				continue;
+			}
+			const double v = fabs (g->get_parameter (i));
+			most           = std::isfinite (v) ? std::max (most, v) : most;
+		}
+	}
+	return most;
+}
+
+/** what the output goes to: a bus says its number, not its name */
+static std::string
+bus_label (Session& s, std::string const& name)
+{
+	std::shared_ptr<Route> r = s.route_by_name (name);
+	return Buses::number (r) ? Buses::label (r) : name;
 }
 
 static std::string
@@ -355,6 +577,9 @@ has_automation (std::shared_ptr<Route> r)
 static char const*
 mode_name (std::shared_ptr<Route> r)
 {
+	if (trim_mode (r)) {
+		return _("Trim");
+	}
 	switch (r->gain_control ()->automation_state ()) {
 		case Write: return _("Write");
 		case Touch: return _("Touch");
@@ -390,7 +615,7 @@ Strip::update_meter ()
 		now[1] += v;
 	}
 
-	const Rows            rw   = rows (_where, _nfx, _nsends);
+	const Rows            rw   = rows ();
 	const double          s    = scale ();
 	const Gtk::Allocation a    = get_allocation ();
 	auto                  part = [&] (double x, double y, double w, double h) {
@@ -401,7 +626,7 @@ Strip::update_meter ()
 	const double loudest = std::max (now[0], now[1]);
 
 	/* up at once, down slowly, and the mark of the peak waits */
-	const double fall  = meter_fall * _clock.lap ();
+	const double fall  = meter_fall () * _clock.lap ();
 	const gint64 t     = g_get_monotonic_time ();
 	bool         paint = false;
 	for (int c = 0; c < 2; ++c) {
@@ -410,7 +635,7 @@ Strip::update_meter ()
 		if (level >= held) {
 			held        = level;
 			_held_at[c] = t;
-		} else if (t - _held_at[c] > meter_hold * 1e6) {
+		} else if (t - _held_at[c] > meter_hold () * 1e6) {
 			held = level;
 		}
 		paint     = paint || height (level) != height (_level[c]) || height (held) != height (_held[c]);
@@ -419,6 +644,14 @@ Strip::update_meter ()
 	}
 	if (paint) {
 		part (fader_left () + 51, rw.fader, 12, fader_h);
+	}
+
+	if (rw.reduction > 0 && !_master) {
+		const double g = gain_reduction (effects ()), was = _reduction;
+		if (rint (std::min (20., g) / 20 * inner ()) != rint (std::min (20., was) / 20 * inner ())) {
+			_reduction = g;
+			part (left (), rw.reduction, inner (), 5);
+		}
 	}
 
 	if (loudest > _peak && loudest > -60 && r->session ().transport_rolling ()) {
@@ -457,10 +690,30 @@ Strip::update ()
 	}
 	int k = 0;
 	for (auto const& p : sends ()) {
+		mix (h, Buses::name (p));
+		mix (h, p->enabled ());
+		mix (h, (int) Buses::mode (p));
+		mix (h, Buses::independent (p));
+		mix (h, rint (control_db (Buses::level (p)) * 100));
+		++k;
+	}
+	mix (h, k);
+	for (auto const& p : midi_effects ()) {
 		mix (h, p->display_name ());
 		mix (h, p->enabled ());
-		mix (h, rint (control_db (send_level (k++)) * 100));
 	}
+	mix (h, send_mode () ? Buses::on_faders () : 0);
+	if (send_mode () && send_pan ()) {
+		mix (h, send_pan ()->get_value ());
+	}
+	if (trim_control ()) {
+		mix (h, trim_control ()->get_value ());
+	}
+	if (_where == Mixer) {
+		mix (h, UIConfiguration::instance ().get_logic_strip_parts ());
+		mix (h, r->presentation_info ().order ());
+	}
+	mix (h, Buses::number (r));
 	if (r->the_instrument ()) {
 		mix (h, r->the_instrument ()->display_name ());
 	}
@@ -489,9 +742,9 @@ brighten (cairo_t* cr, double x, double y, double w, double h)
 }
 
 void
-Strip::draw_slot (cairo_t* cr, double y, double w, std::string const& s, Color bg, Color top, Color fg, bool hover, bool strike)
+Strip::draw_slot (cairo_t* cr, double y, double w, std::string const& s, Color bg, Color top, Color fg, bool hover, bool strike, double dx)
 {
-	const double x = left ();
+	const double x = left () + dx;
 	cairo_save (cr);
 	rounded (cr, x, y, w, 20, 4.5);
 	cairo_clip (cr);
@@ -504,6 +757,29 @@ Strip::draw_slot (cairo_t* cr, double y, double w, std::string const& s, Color b
 		brighten (cr, x, y, w, 20);
 	}
 	text (cr, s, x + w / 2, y + 10, 11, fg, Center, 300, w - 4, strike ? Strike : 0);
+}
+
+int
+Strip::slot_zone (double px) const
+{
+	const double x = px - left (), in = inner (), arrows = 17;
+	return x >= in - arrows ? 2 : x >= (in - arrows) / 2 ? 1 : 0;
+}
+
+void
+Strip::draw_slot_buttons (cairo_t* cr, double y, bool on, Color bg, Color fg)
+{
+	const double x = left (), w = inner (), arrows = 17, half = (w - arrows) / 2;
+	auto         c = [&] (int z) { return _zone == z ? 0xffffffff : (fg & 0xffffff00) | 0xc0; };
+	if (_zone == 2) {
+		fill_rounded (cr, x + w - arrows, y, arrows, 20, 4.5, 0xffffff18);
+	} else {
+		fill_rounded (cr, x + _zone * half, y, half, 20, 4.5, 0xffffff18);
+	}
+	icon (cr, "encendido", x + half / 2 - 6.5, y + 3.5, 13, on || _zone == 0 ? c (0) : (fg & 0xffffff00) | 0x90);
+	icon (cr, "faders", x + half * 1.5 - 6.5, y + 3.5, 13, c (1), bg, 0, 90);
+	fill_rect (cr, x + w - arrows, y + 2, 1, 16, 0x00000060);
+	icon (cr, "sube_baja", x + w - arrows / 2 - 6, y + 4, 12, c (2));
 }
 
 void
@@ -520,6 +796,16 @@ void
 Strip::draw_fader (cairo_t* cr, double y)
 {
 	const double x = fader_left ();
+
+	/* scale */
+	for (int i = 0; i < n_marks; ++i) {
+		char buf[8];
+		snprintf (buf, sizeof (buf), "%d", marks[i]);
+		text (cr, buf, x + 45, y + i * (fader_h / (n_marks - 1)), 8.5, 0x999999ff, Right);
+	}
+	if (!gain ()) {
+		return; /* Sends on Faders, and it does not send there */
+	}
 
 	/* slot and ticks */
 	fill_rounded (cr, x + 11, y, 3, fader_h, 1.5, 0x0c0c0cff);
@@ -540,8 +826,14 @@ Strip::draw_fader (cairo_t* cr, double y)
 	cairo_pattern_t* g = cairo_pattern_create_linear (0, cy, 0, cy + cap_h);
 	const bool       h = _hover.part == Fader || _grab.part == Fader;
 	const double     k = h ? 1.12 : 1;
-	cairo_pattern_add_color_stop_rgb (g, 0, 0xa2 / 255. * k, 0xa2 / 255. * k, 0xa2 / 255. * k);
-	cairo_pattern_add_color_stop_rgb (g, 1, 0x6d / 255. * k, 0x6d / 255. * k, 0x6d / 255. * k);
+	const bool       send = send_mode ();
+	if (send) {
+		cairo_pattern_add_color_stop_rgba (g, 0, 0xc8 / 255. * k, 0xb0 / 255. * k, 0x50 / 255. * k, .72);
+		cairo_pattern_add_color_stop_rgba (g, 1, 0x8c / 255. * k, 0x78 / 255. * k, 0x28 / 255. * k, .72);
+	} else {
+		cairo_pattern_add_color_stop_rgb (g, 0, 0xa2 / 255. * k, 0xa2 / 255. * k, 0xa2 / 255. * k);
+		cairo_pattern_add_color_stop_rgb (g, 1, 0x6d / 255. * k, 0x6d / 255. * k, 0x6d / 255. * k);
+	}
 	cairo_set_source (cr, g);
 	cairo_paint (cr);
 	cairo_pattern_destroy (g);
@@ -550,15 +842,7 @@ Strip::draw_fader (cairo_t* cr, double y)
 	}
 	fill_rect (cr, cx, cy, 17, 1, 0xffffff50);
 	cairo_restore (cr);
-	fill_rect (cr, cx - 2, cy + 17, 21, 2, 0xffffffff);
-
-	/* scale */
-	for (int i = 0; i < n_marks; ++i) {
-		char buf[8];
-		snprintf (buf, sizeof (buf), "%d", marks[i]);
-		text (cr, buf, x + 45, y + i * (fader_h / (n_marks - 1)), 8.5, 0x999999ff, Right);
-	}
-
+	fill_rect (cr, cx - 2, cy + 17, 21, 2, send ? 0xf5e3a0ff : 0xffffffff);
 }
 
 void
@@ -682,7 +966,7 @@ Strip::paint (cairo_t* cr, double w, double h)
 	if (!r) {
 		return;
 	}
-	const Rows  rw   = rows (_where, _nfx, _nsends);
+	const Rows  rw   = rows ();
 	const bool  mix  = _where == Mixer;
 	const bool  sel  = mix && r->is_selected () && !_master;
 	const Color bg   = sel ? 0x414141ff : mix ? 0x262626ff : 0x222222ff;
@@ -711,10 +995,24 @@ Strip::paint (cairo_t* cr, double w, double h)
 		draw_fader (cr, rw.fader);
 	}
 
-	if (!_master && seen (0, rw.pan)) {
+	if (!_master && seen (0, rw.db)) {
 		MixerStrip* b = backend ();
 		draw_slot (cr, rw.setting, in, _("Setting"), 0x323232ff, 0x393939ff, 0x858585ff, _hover.part == Setting);
-		fill_rounded (cr, x, rw.setting + 24, in, 5, 2, 0x1b1b1bff);
+		if (std::shared_ptr<GainControl> g = trim_control ()) {
+			/* the gain of the input: value and knob */
+			const double d = std::max (-20., std::min (20., control_db (g)));
+			char         buf[16];
+			snprintf (buf, sizeof (buf), "%.0f", rint (d) == 0 ? 0. : d);
+			fill_rounded (cr, x, rw.device, in - 22, 20, 4, 0x141414ff);
+			text (cr, buf, x + (in - 22) / 2, rw.device + 10, 11.5, fg, Center, 300, 0, Tabular);
+			dial (cr, x + in - 18, rw.device + 1, 18, .5 + d / 40, std::min (.5, .5 + d / 40), std::max (.5, .5 + d / 40), 0x3b9dffff, _hover.part == Device || _grab.part == Device);
+		}
+
+		/* it goes from right to left, 20 dB are all of it */
+		fill_rounded (cr, x, rw.reduction, in, 5, 2, 0x1b1b1bff);
+		if (const double g = rint (std::min (20., _reduction) / 20 * in)) {
+			fill_rounded (cr, x + in - g, rw.reduction, g, 5, 2, 0xe3a63cff);
+		}
 
 		fill_rounded (cr, x, rw.eq, in, 30, 4, _hover.part == Eq ? 0x2b2b2bff : 0x1b1b1bff);
 		if (std::shared_ptr<Processor> eq = equalizer ()) {
@@ -725,16 +1023,32 @@ Strip::paint (cairo_t* cr, double w, double h)
 
 		const bool midi = r->presentation_info ().flags () & PresentationInfo::MidiTrack;
 		if (midi) {
+			int k = 0;
+			for (auto const& p : midi_effects ()) {
+				const bool hv = _hover == Hit { MidiFx, k };
+				const Color c = p->enabled () ? 0x007118ff : 0x2c3540ff;
+				draw_slot (cr, rw.midi + 21 * k, in, hv ? "" : shown_name (p->display_name ()), c, 0, p->enabled () ? fg : 0x7c8894ff, hv, !p->enabled ());
+				if (hv) {
+					draw_slot_buttons (cr, rw.midi + 21 * k, p->enabled (), c, fg);
+				}
+				++k;
+			}
+			if (k < _count.midi) {
+				draw_empty (cr, rw.midi + 21 * k, 20, mix || k ? "" : _("MIDI FX"), _hover.part == MidiEmpty);
+			}
 			std::shared_ptr<Processor> i = r->the_instrument ();
 			if (i) {
-				draw_slot (cr, rw.input, in, effect_name (i->display_name ()), 0x007118ff, 0, fg, _hover.part == Input);
+				draw_slot (cr, rw.input, in, _hover.part == Input ? "" : shown_name (i->display_name ()), i->enabled () ? 0x007118ff : 0x2c3540ff, 0, i->enabled () ? fg : 0x7c8894ff, _hover.part == Input, !i->enabled ());
+				if (_hover.part == Input) {
+					draw_slot_buttons (cr, rw.input, i->enabled (), 0x007118ff, fg);
+				}
 			} else {
 				fill_rounded (cr, x, rw.input, in, 20, 4.5, _hover.part == Input ? 0x333333ff : 0x1c1c1cff);
 				text (cr, mix ? "" : _("Instrument"), x + in / 2, rw.input + 10, 11, 0x5e5e5eff, Center);
 			}
 		} else {
 			draw_slot (cr, rw.input, in, "", 0x323232ff, 0x393939ff, fg, _hover.part == Input);
-			const std::string s  = trk || b ? io_label (b ? b->input_button.get_text () : "", true, false) : "";
+			const std::string s  = Buses::number (r) && !r->input ()->physically_connected () ? Buses::label (r) : trk || b ? io_label (b ? b->input_button.get_text () : "", true, false) : "";
 			const double      tw = std::min (in - 4 - 18, text_width (s, 11));
 			const bool        bare = out || s == _("No Input");
 			const double      ix = bare ? x + (in - 13) / 2 : x + (in - 18 - tw) / 2;
@@ -747,31 +1061,73 @@ Strip::paint (cairo_t* cr, double w, double h)
 		int  i  = 0;
 		auto fx = effects ();
 		for (auto const& p : fx) {
-			const bool hv = _hover == Hit { Fx, i };
+			const bool   hv = !_moving && _hover == Hit { Fx, i };
+			const double sy = rw.fx + 21 * i;
+			/* with the pointer over it, its buttons are there instead of the name */
+			const std::string name = hv ? std::string () : shown_name (p->display_name ());
 			if (p->enabled ()) {
-				draw_slot (cr, rw.fx + 21 * i, in, effect_name (p->display_name ()), 0x0d5295ff, 0x2a69a6ff, fg, hv);
+				draw_slot (cr, sy, in, name, 0x0d5295ff, 0x2a69a6ff, fg, hv);
 			} else {
-				draw_slot (cr, rw.fx + 21 * i, in, effect_name (p->display_name ()), 0x2c3540ff, 0, 0x7c8894ff, hv, true);
+				draw_slot (cr, sy, in, name, 0x2c3540ff, 0, 0x7c8894ff, hv, true);
+			}
+			if (hv) {
+				draw_slot_buttons (cr, sy, p->enabled (), p->enabled () ? 0x0d5295ff : 0x2c3540ff, p->enabled () ? fg : 0xb4bcc4ff);
 			}
 			++i;
 		}
-		draw_empty (cr, rw.fx + 21 * i, fx.empty () ? std::min (_nfx, 2) * 20 : 20, fx.empty () && !mix ? _("Audio FX") : "", _hover.part == FxEmpty);
+		draw_empty (cr, rw.fx + 21 * i, fx.empty () ? std::min (_count.fx, 2) * 20 : 20, fx.empty () && !mix ? _("Audio FX") : "", _hover.part == FxEmpty);
+		if (_moving && _drop_over) {
+			rounded (cr, x + .75, rw.fx + 21 * _drop + .75, in - 1.5, 18.5, 4);
+			set_color (cr, 0xffffffff);
+			cairo_set_line_width (cr, 1.5);
+			cairo_stroke (cr);
+		} else if (_moving || _hover.part == FxBetween) {
+			fill_rect (cr, x - 2, rw.fx + 21 * (_moving ? _drop : _hover.index) - 2, in + 4, 3, 0x000000ff);
+		}
+		if (_moving && _grab.index < (int) fx.size ()) {
+			std::shared_ptr<Processor> p = fx[_grab.index];
+			cairo_save (cr);
+			cairo_translate (cr, _move_x - _press_x, _move_y - _grab_y);
+			cairo_push_group (cr);
+			draw_slot (cr, rw.fx + 21 * _grab.index, in, shown_name (p->display_name ()), p->enabled () ? 0x0d5295ff : 0x2c3540ff, p->enabled () ? 0x2a69a6ff : 0, fg, false);
+			cairo_pop_group_to_source (cr);
+			cairo_paint_with_alpha (cr, .7);
+			cairo_restore (cr);
+		}
 
 		if (!out) {
 			i = 0;
 			for (auto const& p : sends ()) {
-				const double y = rw.sends + 21 * i;
-				draw_slot (cr, y, in - 21, p->display_name (), p->enabled () ? 0x0d5295ff : 0x2c3540ff, p->enabled () ? 0x2a69a6ff : 0, p->enabled () ? fg : 0x7c8894ff, _hover == Hit { SendSlot, i }, !p->enabled ());
-				knob (cr, x + in - 18, y + 1, 18, db_to_pos (control_db (send_level (i))), false, _hover == Hit { SendKnob, i });
+				const double      y    = rw.sends + 21 * i, v = db_to_pos (control_db (Buses::level (p)));
+				const Buses::Mode md   = Buses::mode (p);
+				const bool        pre  = md == Buses::PreFader, hv = _hover == Hit { SendSlot, i }, held = _grab == Hit { SendKnob, i };
+				const bool        lit  = mix && send_mode () && p == fader_send ();
+				const Color       c    = !p->enabled () ? 0x3a3a3aff : lit ? 0x9c8408ff : 0x0d5295ff;
+				const double      dx   = pre ? 21 : 0, sw = in - 21;
+				/* while its knob moves the slot says the value */
+				draw_slot (cr, y, sw, held ? db_text (control_db (Buses::level (p))) : hv ? std::string () : Buses::name (p), c, !p->enabled () ? 0 : lit ? 0xb69d2aff : 0x2a69a6ff, p->enabled () ? fg : 0x8a8a8aff, hv, false, dx);
+				if (hv) {
+					icon (cr, "encendido", x + dx + 3, y + 3.5, 13, _zone == 0 ? 0xffffffff : 0xffffffb0);
+					icon (cr, "sube_baja", x + dx + sw - 15, y + 4, 12, _zone == 1 ? 0xffffffff : 0xffffffb0);
+				}
+				const Color arc = !p->enabled () ? 0x6a6a6aff : Buses::independent (p) ? 0xf2c31dff : md == Buses::PostPan ? 0x45c868ff : 0x3b9dffff;
+				dial (cr, pre ? x : x + in - 18, y + 1, 18, v, 0, v, arc, held || _hover == Hit { SendKnob, i });
 				++i;
 			}
-			if (trk) {
-				draw_empty (cr, rw.sends + 21 * i, 20, mix ? "" : _("Sends"), _hover.part == SendEmpty);
+			/* a whole slot if there is room, and always half of one below */
+			const int all = send_rows (_count);
+			if (i < all) {
+				const bool hv = _hover == Hit { SendEmpty, i };
+				const double y = rw.sends + 21 * i;
+				fill_rounded (cr, x, y, in - 21, 20, 4.5, hv ? 0x333333ff : 0x1c1c1cff);
+				text (cr, mix || i ? "" : _("Sends"), x + (in - 21) / 2, y + 10, 11, hv ? 0xbbbbbbff : 0x5e5e5eff, Center, 300, in - 23);
+				fill_rounded (cr, x + in - 18, y + 1, 18, 18, 9, 0x1c1c1cff);
 			}
+			fill_rounded (cr, x, rw.sends + 21 * all, in - 21, 9, 3, _hover == Hit { SendEmpty, all } ? 0x333333ff : 0x1c1c1cff);
 		}
 
 		if (!out) {
-			draw_slot (cr, rw.output, in, io_label (b ? b->output_button.get_text () : "", false, midi), 0x323232ff, 0x393939ff, fg, _hover.part == Output);
+			draw_slot (cr, rw.output, in, io_label (b ? bus_label (r->session (), b->output_button.get_text ()) : "", false, midi), 0x323232ff, 0x393939ff, fg, _hover.part == Output);
 		}
 		if (std::shared_ptr<RouteGroup> g = r->route_group ()) {
 			draw_slot (cr, rw.group, in, g->name (), 0x323232ff, 0x393939ff, fg, _hover.part == GroupSlot);
@@ -781,13 +1137,21 @@ Strip::paint (cairo_t* cr, double w, double h)
 		}
 	}
 
-	if (seen (rw.mode, rw.fader - rw.mode)) {
+	if (seen (0, rw.fader)) {
 		const bool on = has_automation (r) && !_master;
 		draw_slot (cr, rw.mode, in, _master ? _("Read") : mode_name (r), on ? 0x007136ff : 0x323232ff, on ? 0 : 0x393939ff, on ? 0xffffffff : 0x41c96bff, _hover.part == Mode);
 		if (mix) {
 			icon (cr, _master ? "audio" : route_icon (r).c_str (), x + in / 2 - 11.5, rw.icon + 2.5, 23, t.icon, bg);
 		}
-		if (!_master && r->pan_azimuth_control ()) {
+		if (send_mode ()) {
+			if (std::shared_ptr<AutomationControl> c = send_pan ()) {
+				const double v = c->get_value ();
+				const int    n = (int) rint ((v - .5) * 128);
+				char         buf[8];
+				snprintf (buf, sizeof (buf), n ? "%+d" : "", n);
+				dial (cr, x + in / 2 - 16.5, rw.pan + 4.5, 33, v, std::min (.5, v), std::max (.5, v), 0xf2c31dff, _hover.part == Pan || _grab.part == Pan, buf);
+			}
+		} else if (!_master && r->pan_azimuth_control ()) {
 			const double v = r->pan_azimuth_control ()->get_value ();
 			const int    n = (int) rint ((v - .5) * 128);
 			char         buf[8];
@@ -796,8 +1160,8 @@ Strip::paint (cairo_t* cr, double w, double h)
 		}
 
 		const double bw = (in - 3) / 2;
-		fill_rounded (cr, x, rw.db + .5, bw, 20, 4, 0x141414ff);
-		text (cr, db_text (control_db (gain ())), x + bw / 2, rw.db + 10.5, 11.5, fg, Center, 300, bw, Tabular);
+		fill_rounded (cr, x, rw.db + .5, bw, 20, 4, send_mode () && gain () ? 0x7d6a0cff : 0x141414ff);
+		text (cr, gain () ? db_text (control_db (gain ())) : std::string (), x + bw / 2, rw.db + 10.5, 11.5, fg, Center, 300, bw, Tabular);
 		Color pb = 0x141414ff, pc = 0x46d068ff;
 		if (_peak > 0) {
 			pb = out ? 0xc3272bff : 0xc4661bff;
@@ -855,11 +1219,72 @@ Strip::paint (cairo_t* cr, double w, double h)
 	}
 
 	const double nw = w - (mix || _divider ? 1 : 0);
-	fill_rect (cr, 0, rw.name, nw, 26, t.body);
+	if (mix && !_master && !out && rw.number > 0) {
+		text (cr, string_compose ("%1", r->presentation_info ().order () + 1), nw / 2, rw.number + 8, 11, 0x9b9b9bff, Center, 300, 0, Tabular);
+	}
+	const bool tinted = !mix || StripParts::has (StripParts::Color);
+	fill_rect (cr, 0, rw.name, nw, 26, tinted ? t.body : 0x323232ff);
 	if (sel) {
 		fill_rect (cr, 0, rw.name + 22, nw, 4, 0xffffff50);
 	}
 	text (cr, _master ? _("Master") : route_name (r), nw / 2, rw.name + 13, 12, fg, Center, 300, nw - 6);
+}
+
+/* ---- Trim ---- */
+
+static std::string
+trim_key (std::shared_ptr<Route> r)
+{
+	return string_compose ("logic %1", r->id ());
+}
+
+bool
+trim_mode (std::shared_ptr<Route> r)
+{
+	const AutoState s = r->gain_control ()->automation_state ();
+	return (s == Touch || s == Latch) && ARDOUR_UI::instance ()->gui_object_state->get_string (trim_key (r), X_("trim")) == "1";
+}
+
+/** While the fader is held the engine writes what there was plus what has been
+ * moved: the mode of the engine is Touch */
+void
+Strip::start_trim ()
+{
+	std::shared_ptr<Route>       r = _route.lock ();
+	std::shared_ptr<GainControl> g = gain ();
+	if (!r || !g || !g->alist () || g->alist ()->empty () || !r->session ().transport_rolling ()) {
+		return;
+	}
+	_trim_list.reset (new AutomationList (*g->alist ()));
+	_trim_by    = 0;
+	_trim_timer = Glib::signal_timeout ().connect ([this] () {
+		run_trim ();
+		return (bool) _trim_list;
+	}, 15);
+}
+
+void
+Strip::run_trim ()
+{
+	std::shared_ptr<Route>       r = _route.lock ();
+	std::shared_ptr<GainControl> g = gain ();
+	if (!r || !g || !_trim_list) {
+		return;
+	}
+	if (!r->session ().transport_rolling ()) {
+		stop_trim ();
+		return;
+	}
+	const double was = _trim_list->eval (timepos_t (r->session ().transport_sample ()));
+	const double db  = was > 0 ? std::min (6., accurate_coefficient_to_dB (was) + _trim_by) : -INFINITY;
+	g->set_value (db <= -60 ? 0 : dB_to_coefficient (db), Controllable::NoGroup);
+}
+
+void
+Strip::stop_trim ()
+{
+	_trim_timer.disconnect ();
+	_trim_list.reset ();
 }
 
 } // namespace Logic

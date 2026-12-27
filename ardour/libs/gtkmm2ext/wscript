@@ -36,6 +36,7 @@ gtkmm2ext_sources = [
         'gtkapplication.c',
         'keyboard.cc',
         'menu_elems.cc',
+        'painting.cc',
         'persistent_tooltip.cc',
         'string_completion.cc',
         'textviewer.cc',
@@ -71,6 +72,7 @@ def build(bld):
     obj.name         = 'libgtkmm2ext'
     obj.target       = 'gtkmm2ext'
     obj.uselib       = 'XML CAIROMM PANGOMM GLIBMM GIOMM'
+    obj.lib          = [ 'gdi32' ]
     obj.use          = [ 'libpbd', 'libydk', 'libydkmm', 'libytkmm' ]
     obj.vnum         = GTKMM2EXT_LIB_VERSION
     obj.install_path = bld.env['LIBDIR']

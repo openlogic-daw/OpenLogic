@@ -123,7 +123,6 @@ public:
 protected:
 
 	friend class MixerStrip;
-	friend class MeterStrip;
 	friend class RouteTimeAxisView;
 	friend class VCAMasterStrip;
 	std::shared_ptr<ARDOUR::Stripable> _stripable;

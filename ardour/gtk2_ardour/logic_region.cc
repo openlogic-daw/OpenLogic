@@ -210,15 +210,16 @@ Lane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx)
 	cairo_save (cr);
 	cairo_rectangle (cr, d.x0, d.y0, d.width (), d.height ());
 	cairo_clip (cr);
-	set_color (cr, sel ? 0x303030ff : 0x2a2a2aff);
+	const bool old = logic11 ();
+	set_color (cr, old ? (sel ? 0x363636ff : 0x2e2e2eff) : sel ? 0x303030ff : 0x2a2a2aff);
 	cairo_paint (cr);
 	for (double b : bars) {
 		const double x = b + self.x0;
 		if (x >= d.x0 - 1 && x < d.x1) {
-			fill_rect (cr, x, d.y0, 1, d.height (), 0x0a0a0aff);
+			fill_rect (cr, x, d.y0, 1, d.height (), old ? 0x393939ff : 0x0a0a0aff);
 		}
 	}
-	fill_rect (cr, d.x0, self.y1 - 1, d.width (), 1, 0x1d1d1dff);
+	fill_rect (cr, d.x0, self.y1 - 1, d.width (), 1, old ? 0x262626ff : 0x1d1d1dff);
 	cairo_restore (cr);
 	render_children (area, ctx);
 }

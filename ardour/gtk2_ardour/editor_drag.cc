@@ -4165,21 +4165,8 @@ CursorDrag::fake_locate (samplepos_t t)
 
 	editing_context.playhead_cursor ()->set_position (t);
 
-	Session* s = editing_context.session ();
-	if (s->timecode_transmission_suspended ()) {
-		samplepos_t const f = editing_context.playhead_cursor ()->current_sample ();
-		/* This is asynchronous so it will be sent "now"
-		 */
-		s->send_mmc_locate (f);
-		/* These are synchronous and will be sent during the next
-		   process cycle
-		*/
-		s->queue_full_time_code ();
-		s->queue_song_position_pointer ();
-	}
-
-	show_verbose_cursor_time (timepos_t (t));
-	_editor.UpdateAllTransportClocks (t);
+	/* OpenLogic: only the line moves, so that it goes with the pointer at the
+	 * rate of the screen. What follows other machines is told where it ends. */
 }
 
 void
@@ -4193,8 +4180,7 @@ CursorDrag::start_grab (GdkEvent* event, Gdk::Cursor* c)
 
 	timepos_t where (timepos_t (editing_context.canvas_event_sample (event)) + snap_delta (event->button.state));
 
-	editing_context.snap_to_with_modifier (where, event);
-
+	/* OpenLogic: it does not jump from line to line of the grid */
 	_editor._dragging_playhead     = true;
 	_editor._control_scroll_target = where.samples ();
 
@@ -4211,20 +4197,6 @@ CursorDrag::start_grab (GdkEvent* event, Gdk::Cursor* c)
 
 		if (s->is_auditioning ()) {
 			s->cancel_audition ();
-		}
-
-		if (AudioEngine::instance ()->running ()) {
-			/* do this only if we're the engine is connected
-			 * because otherwise this request will never be
-			 * serviced and we'll busy wait forever. likewise,
-			 * notice if we are disconnected while waiting for the
-			 * request to be serviced.
-			 */
-
-			s->request_suspend_timecode_transmission ();
-			while (AudioEngine::instance ()->running () && !s->timecode_transmission_suspended ()) {
-				/* twiddle our thumbs */
-			}
 		}
 	}
 
@@ -4243,8 +4215,6 @@ void
 CursorDrag::motion (GdkEvent* event, bool)
 {
 	timepos_t where (timepos_t (editing_context.canvas_event_sample (event)) + snap_delta (event->button.state));
-
-	editing_context.snap_to_with_modifier (where, event);
 
 	if (where != last_pointer_time ()) {
 		fake_locate (where.earlier (snap_delta (event->button.state)).samples ());
@@ -4301,7 +4271,6 @@ CursorDrag::finished (GdkEvent* event, bool movement_occurred)
 	if (s) {
 		_editor._pending_locate_request = true;
 		s->request_locate (editing_context.playhead_cursor ()->current_sample (), false, _was_rolling ? MustRoll : RollIfAppropriate);
-		s->request_resume_timecode_transmission ();
 	}
 
 	editing_context.playhead_cursor ()->set_sensitive (UIConfiguration::instance ().get_sensitize_playhead ());
@@ -4313,7 +4282,6 @@ CursorDrag::aborted (bool)
 	_cursor.canvas_item ().ungrab ();
 
 	if (_editor._dragging_playhead) {
-		editing_context.session ()->request_resume_timecode_transmission ();
 		_editor._dragging_playhead = false;
 	}
 
