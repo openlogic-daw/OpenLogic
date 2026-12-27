@@ -88,6 +88,7 @@ class VSTPluginUI;
 
 namespace Logic {
 	class PluginHeader;
+	class PluginHeader;
 }
 
 class PlugUIBase : public virtual sigc::trackable, public PBD::ScopedConnectionList
@@ -407,4 +408,6 @@ private:
 
 	Gtk::VBox _logic_box;  ///< between header and footer
 	Gtk::VBox _logic_all;
+	void logic_keep_on_screen ();
+	Logic::PluginHeader* _logic_head = 0;
 };

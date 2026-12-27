@@ -118,6 +118,8 @@ namespace Logic {
 	class FlexView;
 	class Inspector;
 	class LoopGrid;
+	class TrackDrop;
+	class FileView;
 	class Menus;
 	class MidiEditor;
 	class MixerPanel;
@@ -549,6 +551,8 @@ private:
 	Logic::MixerPanel*           _logic_mixer_panel = 0;
 	std::unique_ptr<Gtk::Menu>   _logic_icon_menu;
 	bool                         _logic_drop_guide = false; ///< a file is over the tracks
+	std::unique_ptr<Logic::TrackDrop> _logic_drop;
+	void logic_files_to_sampler (std::vector<std::string> const&, int kind);
 	void logic_drop_guide (int x, int y);
 	void logic_drop_leave (Glib::RefPtr<Gdk::DragContext> const&, guint);
 	uint32_t                     _logic_playhead_tint = 0;
@@ -563,6 +567,8 @@ private:
 	Editing::MouseMode           _logic_second_tool = Editing::MouseRange;
 	bool                         _logic_held_tool = false; ///< Ctrl is down: the pointer is the second tool
 	bool logic_hold_tool (guint state);
+	bool                         _logic_loop_edge = false; ///< the press was on the part of the edge that repeats
+	bool logic_over_loop_edge (RegionView*, double canvas_y) const;
 	bool logic_marquee_points (double y);
 	void logic_select (std::function<bool (std::shared_ptr<ARDOUR::Region>)> const&, std::string const& name);
 	void logic_section (ARDOUR::SectionOperation);
@@ -573,13 +579,17 @@ private:
 	void logic_piano_roll ();
 	void logic_remove_silence ();
 	void logic_capture ();
+	void logic_undo_history ();
+	void logic_delete_undo_history ();
 	void logic_audio_to_midi ();
+	void logic_flex_to_midi ();
 	void logic_to_sampler ();
 	std::shared_ptr<ARDOUR::AudioRegion> logic_audio_region ();
 	MidiTimeAxisView* logic_track_from (ARDOUR::AudioRegion const&, Logic::Capture::Pass const&, ARDOUR::PluginInfoPtr const* instrument, std::string const& command, std::function<void ()> also = std::function<void ()> ());
 	enum { LogicEditors, LogicMixer, LogicSmart };
 	int                          _logic_bottom = LogicEditors;
 
+	friend class Logic::TrackDrop;
 	friend class Logic::TracksBar;
 	friend class Logic::RulerCorner;
 	friend class Logic::GlobalHeads;
@@ -589,6 +599,7 @@ private:
 	friend class Logic::Sections;
 	friend class Logic::EditorsPanel;
 	friend class Logic::FlexView;
+	friend class Logic::FileView;
 	friend class Logic::SmartControls;
 	friend class Logic::Browser;
 	friend class Logic::LoopGrid;
@@ -1488,7 +1499,6 @@ private:
 	void logic_note_pad ();
 	void logic_metronome_settings ();
 	void logic_set_tempo (double);
-	void logic_set_tempo_at (Temporal::timepos_t const&, double);
 	void logic_set_meter (int, int);
 	void logic_choose_icon (std::shared_ptr<ARDOUR::Route>, Gtk::Widget&);
 	std::string logic_key () const;
@@ -1498,6 +1508,8 @@ private:
 	void logic_playhead_color (uint32_t);
 	/** the playhead goes with the pointer; the engine goes there when it is @p done */
 	void logic_drag_playhead (samplepos_t, bool done);
+	void logic_hush ();
+	void logic_unhush (bool roll);
 	void logic_ruler_cursor (bool);
 	void logic_signature_dialog ();
 	int  logic_drag_mode () const;
@@ -1531,6 +1543,7 @@ public:
 	void logic_recorded (std::shared_ptr<ARDOUR::Region> last, std::set<PBD::ID> const& made);
 	bool logic_tempo_adapts () const;
 	void logic_set_tempo_adapts (bool);
+	void logic_set_tempo_at (Temporal::timepos_t const&, double);
 	void logic_fit_tempo (std::shared_ptr<ARDOUR::Region>, double bpm);
 	void logic_align_downbeat (std::shared_ptr<ARDOUR::Region>, double first);
 	void logic_bounce ();

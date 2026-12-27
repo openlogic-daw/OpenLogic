@@ -64,6 +64,10 @@ namespace PBD {
 	class StatefulDiffCommand;
 }
 
+namespace Logic {
+	class LoopGhost;
+}
+
 class CueEditor;
 class PatchChange;
 class EditingContext;
@@ -588,6 +592,30 @@ public:
 	void motion (GdkEvent*, bool);
 	void finished (GdkEvent*, bool);
 	void aborted (bool);
+};
+
+/** Repeats a region by the upper part of its right edge, or by that of its copies */
+class RegionLoopDrag : public EditorDrag
+{
+public:
+	RegionLoopDrag (Editor&, ArdourCanvas::Item*, RegionView*);
+	~RegionLoopDrag ();
+
+	void start_grab (GdkEvent *, Gdk::Cursor* c = 0);
+	void motion (GdkEvent*, bool);
+	void finished (GdkEvent*, bool);
+	void aborted (bool);
+
+	bool allow_vertical_autoscroll () const { return false; }
+	bool y_movement_matters () const { return false; }
+	void setup_pointer_offset ();
+
+private:
+	RegionView*                      _rv;
+	std::shared_ptr<ARDOUR::Region>  _head;
+	Logic::LoopGhost*                _ghost;
+	Temporal::timepos_t              _there, _end, _limit;
+	bool                             _limited;
 };
 
 /** Drags to create regions */

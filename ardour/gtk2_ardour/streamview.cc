@@ -430,6 +430,7 @@ StreamView::create_rec_box(samplepos_t sample_pos, double width)
 	rec_rect->set_outline_color(fill_color);
 	rec_rect->set_fill_color(fill_color);
 	rec_rect->lower_to_bottom();
+	canvas_rect->lower_to_bottom (); /* it would cover the box */
 
 	RecBoxInfo recbox;
 	recbox.rectangle = rec_rect;
@@ -444,7 +445,7 @@ StreamView::create_rec_box(samplepos_t sample_pos, double width)
 	rec_rects.push_back (recbox);
 
 	screen_update_connection.disconnect();
-	screen_update_connection = Timers::rapid_connect (sigc::mem_fun(*this, &StreamView::update_rec_box));
+	screen_update_connection = Timers::smooth_connect (sigc::mem_fun(*this, &StreamView::update_rec_box));
 
 	rec_updating = true;
 	rec_active = true;

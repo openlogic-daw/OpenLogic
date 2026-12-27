@@ -129,6 +129,7 @@
 #include "logic_menu.h"
 #include "luainstance.h"
 #include "logic_browser.h"
+#include "logic_track_drop.h"
 #include "logic_region.h"
 #include "marker.h"
 #include "midi_inspector.h"
@@ -1193,6 +1194,11 @@ Editor::map_position_change (samplepos_t sample)
 	ENSURE_GUI_THREAD (*this, &Editor::map_position_change, sample)
 
 	if (_session == 0) {
+		return;
+	}
+
+	if (_dragging_playhead) {
+		/* OpenLogic: it goes with the pointer */
 		return;
 	}
 
@@ -3200,7 +3206,9 @@ Editor::edit_controls_button_event (GdkEventButton* ev)
 		return true;
 	}
 
-	if ((ev->type == GDK_2BUTTON_PRESS && ev->button == 1) || (ev->type == GDK_BUTTON_RELEASE && Keyboard::is_context_menu_event (ev))) {
+	if (ev->type == GDK_BUTTON_RELEASE && Keyboard::is_context_menu_event (ev)) {
+		Logic::Menus::below_headers (*this);
+	} else if (ev->type == GDK_2BUTTON_PRESS && ev->button == 1) {
 		ARDOUR_UI::instance()->add_route ();
 	} else if (ev->button == 1 && ev->type == GDK_BUTTON_PRESS) {
 		selection->clear_tracks ();

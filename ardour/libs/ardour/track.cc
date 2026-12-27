@@ -685,6 +685,12 @@ Track::get_captured_samples (uint32_t n) const
 	return _disk_writer->get_captured_samples (n);
 }
 
+float
+Track::logic_live_peak ()
+{
+	return _disk_writer->logic_live_peak ();
+}
+
 void
 Track::transport_looped (samplepos_t p)
 {
@@ -1148,7 +1154,8 @@ Track::use_captured_midi_sources (SourceList& srcs, CaptureInfos const & capture
 
 		string region_name;
 
-		RegionFactory::region_name (region_name, mfs->name(), false);
+		/* as in Logic, and not "Take6_Inst 1-4.1" */
+		region_name = name ();
 
 		DEBUG_TRACE (DEBUG::CaptureAlignment, string_compose ("%1 capture start @ %2 length %3 add new region %4\n",
 		                                                      _name, (*ci)->start, (*ci)->samples, region_name));
@@ -1298,7 +1305,8 @@ Track::use_captured_audio_sources (SourceList& srcs, CaptureInfos const & captur
 
 		string region_name;
 
-		RegionFactory::region_name (region_name, whole_file_region_name, false);
+		/* as in Logic, and not "Take6_Audio 1-1.1" */
+		region_name = name ();
 
 		DEBUG_TRACE (DEBUG::CaptureAlignment, string_compose ("%1 capture bufpos %5 start @ %2 length %3 add new region %4\n",
 		                                                      _name, (*ci)->start, (*ci)->samples, region_name, buffer_position));

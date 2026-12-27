@@ -14,6 +14,8 @@
 #include <cstring>
 #include <unordered_map>
 
+#include <windows.h>
+#undef Rectangle
 #include <pango/pangocairo.h>
 
 #include <ytkmm/entry.h>
@@ -161,6 +163,13 @@ position_menu (GtkMenu* menu, gint* x, gint* y, gboolean* push_in, gpointer data
 	GdkScreen*   scr = gtk_widget_get_screen (GTK_WIDGET (menu));
 	GdkRectangle m;
 	gdk_screen_get_monitor_geometry (scr, gdk_screen_get_monitor_at_point (scr, p->x, p->y), &m);
+	/* not under the taskbar */
+	MONITORINFO info;
+	info.cbSize       = sizeof (info);
+	const POINT middle = { m.x + m.width / 2 + GetSystemMetrics (SM_XVIRTUALSCREEN), m.y + m.height / 2 + GetSystemMetrics (SM_YVIRTUALSCREEN) };
+	if (GetMonitorInfoW (MonitorFromPoint (middle, MONITOR_DEFAULTTONEAREST), &info)) {
+		m.height = info.rcWork.bottom - info.rcMonitor.top;
+	}
 	if (*y + r.height > m.y + m.height) {
 		*y = std::max (m.y, m.y + m.height - r.height);
 	}

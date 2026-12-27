@@ -130,7 +130,18 @@ Menus::separate_events (int by)
 {
 	Editor&  e = ed ();
 	Session* s = e.session ();
+	/* now: the new tracks take the selection */
+	std::vector<std::pair<std::shared_ptr<MidiRegion>, RouteP>> chosen;
 	for (auto const& r : chosen_midi ()) {
+		for (auto const& i : e.get_selection ().regions) {
+			MidiTimeAxisView* v = i->region () == r ? dynamic_cast<MidiTimeAxisView*> (&i->get_time_axis_view ()) : 0;
+			if (v) {
+				chosen.push_back ({ r, v->route () });
+			}
+		}
+	}
+	for (auto const& c : chosen) {
+		std::shared_ptr<MidiRegion> const& r = c.first;
 		auto key = [by] (std::shared_ptr<Evoral::Note<Beats>> const& n) { return by == 0 ? (int) n->note () : (int) n->channel (); };
 		std::set<int> all;
 		{
@@ -139,20 +150,30 @@ Menus::separate_events (int by)
 				all.insert (key (n));
 			}
 		}
-		MidiTimeAxisView* v = 0;
-		for (auto const& i : e.get_selection ().regions) {
-			if (i->region () == r) {
-				v = dynamic_cast<MidiTimeAxisView*> (&i->get_time_axis_view ());
-			}
-		}
-		if (all.size () < 2 || !v) {
+		if (all.size () < 2) {
 			notice (by == 0 ? _("There is only one pitch in the region") : _("There is only one MIDI channel in the region"));
 			continue;
 		}
-		RouteP    from = v->route ();
+		RouteP    from = c.second;
 		XMLNode&  state (from->get_state ());
-		RouteList made = s->new_route_from_template (all.size (), from->presentation_info ().order () + 1, state, std::string (), NewPlaylist);
+		/* one by one: each has its own instrument, and a big one takes seconds */
+		RouteList made;
+		{
+			Progress wait (_("Separating MIDI events…"));
+			for (size_t i = 0; i < all.size (); ++i) {
+				wait.at (i + 1, all.size ());
+				const RouteList one = s->new_route_from_template (1, from->presentation_info ().order () + 1 + i, state, std::string (), NewPlaylist);
+				if (one.empty ()) {
+					break;
+				}
+				made.push_back (one.front ());
+			}
+		}
 		delete &state;
+		if (made.size () < all.size ()) {
+			notice (_("Some tracks could not be created"));
+			continue;
+		}
 		auto to = made.begin ();
 		e.begin_reversible_command (_("separate MIDI events"));
 		for (int k : all) {
@@ -226,6 +247,8 @@ Menus::edit (Gtk::Menu& m)
 	auto       only   = [&] (Gtk::Menu& k, bool on) { k.items ().back ().set_sensitive (on); };
 	action_item (m, "Editing", "undo", _("Undo"));
 	action_item (m, "Editing", "redo", _("Redo"));
+	action_item (m, "Editor", "logic-undo-history", _("Undo History\u2026"));
+	action_item (m, "Editor", "logic-delete-undo-history", _("Delete Undo History"));
 	separator (m);
 	action_item (m, "Editing", "editor-cut", _("Cut"));
 	only (m, !sel.empty ());
@@ -436,8 +459,8 @@ Menus::edit (Gtk::Menu& m)
 		});
 	});
 	Gtk::Menu& p = part (m, _("Separate MIDI Events"), notes);
-	item (p, _("by Note Pitch"), [] () { separate_events (0); });
-	item (p, _("by MIDI Channel"), [] () { separate_events (1); });
+	item (p, _("by Note Pitch"), [] () { Glib::signal_idle ().connect_once ([] () { separate_events (0); }); });
+	item (p, _("by MIDI Channel"), [] () { Glib::signal_idle ().connect_once ([] () { separate_events (1); }); });
 	Gtk::Menu& x = part (m, _("Cut/Insert Time"), cycle);
 	action_item (x, "Editor", "logic-cut-section", _("Cut Section Between Locators"));
 	action_item (x, "Editor", "logic-insert-silence", _("Insert Silence at Locators"));
@@ -741,7 +764,7 @@ Menus::record (Gtk::Menu& m)
 {
 	Session* s = ed ().session ();
 	action_item (m, "Transport", "record-roll", _("Record"));
-	action_item (m, "Editor", "logic-capture", _("Capture as Recording"));
+	action_item (m, "Editor", "logic-capture", _("Flashback Capture"));
 	separator (m);
 	count_in_items (part (m, _("Count-in"), s != 0));
 	check_item (m, _("Metronome Click"), Config->get_clicking (), [] () { activate ("Transport", "ToggleClick"); });

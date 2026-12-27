@@ -185,68 +185,50 @@ NoteGrid::on_button_press_event (GdkEventButton* ev)
 	if (x < grid_x ()) {
 		if (ev->button == 1) {
 			_grab = Keys;
-			const int p = pitch_at (y);
-			audition (p, 100);
-			/* a key selects its notes, as in Logic */
+			/* a key selects its notes, as in Logic, and none if it has none */
 			if (!(ev->state & GDK_SHIFT_MASK)) {
 				_selected.clear ();
 			}
-			for (auto const& n : notes ()) {
-				if (n->note () == p) {
-					_selected.insert (n);
-				}
-			}
-			Changed ();
-			queue_draw ();
+			_key = pitch_at (y);
+			add_keys (_key, _key);
 		}
 		return true;
 	}
 
 	bool       edge = false;
 	const Note n    = note_at (x, y, &edge);
-	if (ev->button == 3) {
-		if (n && !_selected.count (n)) {
+	if (ev->button == 3 && n) {
+		if (!_selected.count (n)) {
 			_selected.clear ();
 			_selected.insert (n);
+			Changed ();
 			queue_draw ();
 		}
-		Gtk::Menu* m = fresh (_menu);
-		if (!n) {
-			/* where there is no note */
-			const double b = floor (beat_at (x) / step ()) * step ();
-			const int    p = pitch_at (y);
-			item (*m, _("Create Note"), [this, b, p] () {
-				_grab      = Draw;
-				_new_at    = std::max (0., b);
-				_new_pitch = p;
-				commit ();
-				_grab = Nothing;
-			}, b >= 0 && _track.lock () != 0);
-			separator (*m);
-			item (*m, _("Paste"), [this] () { paste (); }, can_paste () && model ());
-			separator (*m);
-			item (*m, _("Select All"), [this] () { select_all (); });
-			item (*m, _("Select Overlapped Notes"), [this] () { select_overlapped (); });
-			item (*m, _("Deselect All"), [this] () { deselect (); }, any_selected ());
-			separator (*m);
-			color_items (*m);
-			separator (*m);
-			check_item (*m, _("Scroll in Play"), _scroll, [this] () { _scroll = !_scroll; });
-			m->popup (3, ev->time);
-			return true;
-		}
-		item (*m, _("Select All"), [this] () { select_all (); });
+		note_menu (n, ev->time);
+		return true;
+	}
+	if (ev->button == 3) {
+		/* where there is no note */
+		Gtk::Menu*   m = fresh (_menu);
+		const double b = floor (beat_at (x) / step ()) * step ();
+		const int    p = pitch_at (y);
+		item (*m, _("Create Note"), [this, b, p] () {
+			_grab      = Draw;
+			_new_at    = std::max (0., b);
+			_new_pitch = p;
+			commit ();
+			_grab = Nothing;
+		}, b >= 0 && _track.lock () != 0);
 		separator (*m);
-		item (*m, _("Cut"), [this] () { cut_selected (); }, any_selected ());
-		item (*m, _("Copy"), [this] () { copy_selected (); }, any_selected ());
 		item (*m, _("Paste"), [this] () { paste (); }, can_paste () && model ());
 		separator (*m);
-		item (*m, _("Quantize"), [this] () { quantize (); });
-		item (*m, _("Humanize"), [this] () { humanize (); });
-		item (*m, _("Transpose Up 1 Octave"), [this] () { transpose (12); }, any_selected ());
-		item (*m, _("Transpose Down 1 Octave"), [this] () { transpose (-12); }, any_selected ());
+		item (*m, _("Select All"), [this] () { select_all (); });
+		item (*m, _("Select Overlapped Notes"), [this] () { select_overlapped (); });
+		item (*m, _("Deselect All"), [this] () { deselect (); }, any_selected ());
 		separator (*m);
-		item (*m, _("Delete"), [this] () { remove_selected (); }, any_selected ());
+		color_items (*m);
+		separator (*m);
+		check_item (*m, _("Scroll in Play"), _scroll, [this] () { _scroll = !_scroll; });
 		m->popup (3, ev->time);
 		return true;
 	}
@@ -482,9 +464,11 @@ NoteGrid::drag ()
 			_sy    = _sy0 + (y - _gy) * 128 * key_h / view_h ();
 			break;
 		case Keys:
-			if (pitch_at (y) != _sounding) {
-				audition (pitch_at (y), 100);
-				draw_part (ins_w, 46);
+			if (pitch_at (y) != _key) {
+				/* a quick pointer jumps over some keys */
+				const int was = _key;
+				_key          = pitch_at (y);
+				add_keys (was < _key ? was + 1 : _key, was < _key ? _key : was - 1);
 			}
 			return;
 		case Erase:
@@ -680,6 +664,99 @@ NoteGrid::make_room (double at, double end, bool& created)
 	return r;
 }
 
+/** the notes of these keys are added to the selection, and the last key sounds */
+void
+NoteGrid::add_keys (int low, int high)
+{
+	_key_dot = 1;
+	audition (_key, 100);
+	for (auto const& n : notes ()) {
+		if (n->note () >= low && n->note () <= high) {
+			_selected.insert (n);
+		}
+	}
+	Changed ();
+	queue_draw ();
+}
+
+/* ---- the menu of a note ---- */
+
+void
+NoteGrid::nudge_items (Gtk::Menu& m)
+{
+	static struct { char const* name; double beats; } const all[] = { { "1/1 Note", 4 }, { "1/2 Note", 2 }, { "1/4 Note", 1 }, { "1/8 Note", .5 }, { "1/16 Note", .25 }, { "1/32 Note", .125 }, { "1/64 Note", .0625 } };
+	check_item (m, _("Tick"), _nudge < .01, [this] () { set_nudge (1 / 960.); });
+	for (auto const& i : all) {
+		const double b = i.beats;
+		check_item (m, _(i.name), _nudge == b, [this, b] () { set_nudge (b); });
+	}
+}
+
+void
+NoteGrid::note_menu (Note const& n, guint32 time)
+{
+	Gtk::Menu* m = fresh (_menu);
+	item (*m, _("Define as Default Note"), [this, n] () {
+		_new_len      = length_of (n);
+		_new_velocity = n->velocity ();
+		queue_draw ();
+	});
+	separator (*m);
+	item (*m, _("Cut"), [this] () { cut_selected (); });
+	item (*m, _("Copy"), [this] () { copy_selected (); });
+	item (*m, _("Paste"), [this] () { paste (); }, can_paste ());
+	item (*m, _("Paste and Replace"), [this] () { paste (true); }, can_paste ());
+	item (*m, _("Delete"), [this] () { remove_selected (); });
+	separator (*m);
+	item (*m, _("Invert Selection"), [this] () { invert_selection (); });
+	item (*m, _("Select All Following"), [this] () { select_like (Following); });
+	item (*m, _("Select All Following of Same Pitch"), [this] () { select_like (FollowingPitch); });
+	item (*m, _("Select Equal Subpositions"), [this] () { select_same_position (); });
+	item (*m, _("Select Same Pitch"), [this] () { select_like (SamePitch); });
+	item (*m, _("Select Same Note Name"), [this] () { select_like (SameName); });
+	item (*m, _("Select Same Color"), [this] () { select_same_color (); });
+	separator (*m);
+	item (*m, _("Trim Note Overlaps to Selected"), [this] () { remove_overlaps (0); });
+	item (*m, _("Trim Note Overlaps to Following Notes"), [this] () { remove_overlaps (1); });
+	item (*m, _("Trim Note Overlaps to Repeated Notes"), [this] () { remove_overlaps (2); });
+	item (*m, _("Trim Note End to Selected (Force Legato)"), [this] () { force_legato (true, false); });
+	item (*m, _("Trim Note End to Following Notes (Force Legato)"), [this] () { force_legato (false, false); });
+	item (*m, _("Trim Note End to Following Notes (Keep Overlap)"), [this] () { force_legato (false, true); });
+	separator (*m);
+	item (*m, _("Nudge Position Left"), [this] () { nudge_notes (-_nudge); });
+	item (*m, _("Nudge Position Right"), [this] () { nudge_notes (_nudge); });
+	item (*m, _("Nudge Length Left"), [this] () { nudge_length (-_nudge); });
+	item (*m, _("Nudge Length Right"), [this] () { nudge_length (_nudge); });
+	nudge_items (*submenu (*m, _("Set Nudge Value To")));
+	separator (*m);
+	static struct { char const* name; int by; } const steps[] = { { N_("Transpose +12 Semitones"), 12 }, { N_("Transpose +1 Semitone"), 1 }, { N_("Transpose -1 Semitone"), -1 }, { N_("Transpose -12 Semitones"), -12 } };
+	for (auto const& i : steps) {
+		const int by = i.by;
+		item (*m, _(i.name), [this, by] () { transpose (by); });
+	}
+	item (*m, _("Quantize Notes"), [this] () { quantize (); });
+	item (*m, _("Humanize"), [this] () { humanize (); });
+	separator (*m);
+	color_items (*m);
+	m->popup (3, time);
+}
+
+/** those that are painted like the selected ones */
+void
+NoteGrid::select_same_color ()
+{
+	if (_colors == RegionColors) {
+		select_all ();
+		return;
+	}
+	auto          of = [this] (Note const& n) { return _colors == ChannelColors ? (int) n->channel () : (int) n->velocity (); };
+	std::set<int> all;
+	for (auto const& n : selected ()) {
+		all.insert (of (n));
+	}
+	select ([&] (Note const& n) { return all.count (of (n)) > 0; });
+}
+
 /* ---- clipboard ---- */
 
 std::vector<NoteGrid::Copied> NoteGrid::_clipboard;
@@ -711,9 +788,9 @@ NoteGrid::cut_selected ()
 	remove_selected ();
 }
 
-/** at the playhead */
+/** at the playhead. @p replace: the notes that begin where it goes are deleted */
 void
-NoteGrid::paste ()
+NoteGrid::paste (bool replace)
 {
 	std::shared_ptr<MidiModel> m = model ();
 	if (!m || _clipboard.empty () || !session ()) {
@@ -738,6 +815,13 @@ NoteGrid::paste ()
 
 	MidiModel::NoteDiffCommand* c = m->new_note_diff_command (_("paste"));
 	std::set<Note>              s;
+	if (replace) {
+		for (auto const& n : notes ()) {
+			if (at (n) > b - 1e-4 && at (n) < end - 1e-4) {
+				c->remove (n);
+			}
+		}
+	}
 	for (auto const& k : _clipboard) {
 		Note n (new Evoral::Note<Beats> (k.channel, source_beats (b + k.at), Beats::from_double (k.length), k.pitch, k.velocity));
 		c->add (n);
@@ -891,13 +975,29 @@ PianoRoll::PianoRoll (Editor& e)
 	}, c_on);
 	_snap = _bar.add (new Group (Group::Segments));
 	_snap->add_text (_("Smart"), _("Snap Mode"), sigc::mem_fun (*this, &PianoRoll::snap_menu), true, 110);
+	_snap->set_yield (1);
+	_more = _bar.add (new Group (Group::Segments));
+	_more->add ("", _("Snap Mode"), [this] () {
+		Gtk::Menu* m = fresh (_menu);
+		snap_items (*submenu (*m, _("Snap")));
+		_more->menu_below (*m);
+	});
+	_more->set_painter (0, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+		set_color (cr, fg);
+		for (int i = 0; i < 3; ++i) {
+			cairo_new_path (cr);
+			cairo_arc (cr, x + size * (.2 + .3 * i), y + size / 2, 1.6, 0, 2 * M_PI);
+			cairo_fill (cr);
+		}
+	});
 	_vzoom = _bar.add (new Slider (Slider::Zoom, _("Vertical Zoom"), "flechasv"));
 	_vzoom->set_value ((_grid.key_height () - 8) / 24);
 	_vzoom->Moved.connect ([this] (double v) { _grid.set_key_height (8 + rint (24 * v)); });
-	_vzoom->set_min_bar (820);
+	_vzoom->set_yield (2);
 	_zoom = _bar.add (new Slider (Slider::Zoom, _("Horizontal Zoom"), "flechash"));
 	_zoom->set_value ((_grid.zoom () - 24) / 236);
 	_zoom->Moved.connect ([this] (double v) { _grid.set_zoom (24 + 236 * v); });
+	_bar.set_overflow (_more);
 	_grid.Changed.connect (sigc::track_obj ([this] () { _zoom->set_value ((_grid.zoom () - 24) / 236); _vzoom->set_value ((_grid.key_height () - 8) / 24); }, *this));
 	pack_start (_bar, false, false);
 	pack_start (_grid, true, true);
@@ -927,12 +1027,15 @@ PianoRoll::edit_menu ()
 	item (*m, _("Cut"), [this] () { _grid.cut_selected (); }, _grid.any_selected ());
 	item (*m, _("Copy"), [this] () { _grid.copy_selected (); }, _grid.any_selected ());
 	item (*m, _("Paste"), [this] () { _grid.paste (); }, NoteGrid::can_paste ());
+	item (*m, _("Paste and Replace"), [this] () { _grid.paste (true); }, NoteGrid::can_paste ());
 	const bool some = _grid.any_selected ();
 	item (*m, _("Delete"), [this] () { _grid.remove_selected (); }, some);
 	separator (*m);
 	Gtk::Menu* s = submenu (*m, _("Select"));
 	item (*s, _("All"), [this] () { _grid.select_all (); });
 	item (*s, _("Invert Selection"), [this] () { _grid.invert_selection (); });
+	item (*s, _("All Following"), [this] () { _grid.select_like (MidiEditor::Following); }, some);
+	item (*s, _("All Following of Same Pitch"), [this] () { _grid.select_like (MidiEditor::FollowingPitch); }, some);
 	item (*s, _("Equal Subpositions"), [this] () { _grid.select_same_position (); }, some);
 	item (*s, _("Overlapped Notes"), [this] () { _grid.select_overlapped (); });
 	separator (*s);
@@ -973,11 +1076,7 @@ PianoRoll::edit_menu ()
 	item (*v, _("Rotate Left"), [this] () { _grid.rotate_notes (-_grid.nudge ()); });
 	item (*v, _("Rotate Right"), [this] () { _grid.rotate_notes (_grid.nudge ()); });
 	Gtk::Menu* u = submenu (*v, _("Set Nudge Value To"));
-	check_item (*u, _("Tick"), _grid.nudge () < .01, [this] () { _grid.set_nudge (1 / 960.); });
-	for (auto const& i : lengths) {
-		const double b = i.beats;
-		check_item (*u, _(i.name), _grid.nudge () == b, [this, b] () { _grid.set_nudge (b); });
-	}
+	_grid.nudge_items (*u);
 	Gtk::Menu* t = submenu (*m, _("Trim"));
 	item (*t, _("Note Overlaps to Selected"), [this] () { _grid.remove_overlaps (0); }, some);
 	item (*t, _("Note Overlaps to Following Notes"), [this] () { _grid.remove_overlaps (1); });
@@ -1061,8 +1160,15 @@ void
 PianoRoll::snap_menu ()
 {
 	Gtk::Menu* m = fresh (_menu);
+	snap_items (*m);
+	_snap->menu_below (*m);
+}
+
+void
+PianoRoll::snap_items (Gtk::Menu& m)
+{
 	auto add = [&] (char const* name, NoteGrid::Snap s, double v = 0) {
-		check_item (*m, _(name), _grid.snap_to () == s && _grid.snap_value () == v, [this, name, s, v] () {
+		check_item (m, _(name), _grid.snap_to () == s && _grid.snap_value () == v, [this, name, s, v] () {
 			_grid.set_snap (s, v);
 			_snap->set_text (0, _(name));
 		});
@@ -1072,7 +1178,7 @@ PianoRoll::snap_menu ()
 	}
 	add (N_("Ticks"), NoteGrid::SnapTicks);
 	add (N_("Frames"), NoteGrid::SnapFrames);
-	separator (*m);
+	separator (m);
 	static struct { char const* name; double beats; } const values[] = {
 		{ "1/1 Note", 4 }, { "1/2 Note", 2 }, { "1/4 Note", 1 }, { "1/8 Note", .5 }, { "1/16 Note", .25 }, { "1/32 Note", .125 }, { "1/64 Note", .0625 },
 		{ "1/4 Triplet", 2 / 3. }, { "1/8 Triplet", 1 / 3. }, { "1/16 Triplet", 1 / 6. }, { "1/32 Triplet", 1 / 12. }
@@ -1080,13 +1186,12 @@ PianoRoll::snap_menu ()
 	for (auto const& v : values) {
 		add (v.name, NoteGrid::SnapValue, v.beats);
 	}
-	separator (*m);
+	separator (m);
 	add (N_("Same as Time Quantize"), NoteGrid::SnapQuantize);
 	add (snaps[4], NoteGrid::SnapNone);
-	separator (*m);
-	check_item (*m, _("Snap to Absolute Value"), _grid.absolute (), [this] () { _grid.set_absolute (true); });
-	check_item (*m, _("Snap to Relative Value"), !_grid.absolute (), [this] () { _grid.set_absolute (false); });
-	_snap->menu_below (*m);
+	separator (m);
+	check_item (m, _("Snap to Absolute Value"), _grid.absolute (), [this] () { _grid.set_absolute (true); });
+	check_item (m, _("Snap to Relative Value"), !_grid.absolute (), [this] () { _grid.set_absolute (false); });
 }
 
 void

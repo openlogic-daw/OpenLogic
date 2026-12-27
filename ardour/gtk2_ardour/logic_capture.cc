@@ -17,6 +17,7 @@
 
 #include "ardour/audioanalyser.h"
 #include "ardour/audioregion.h"
+#include "ardour/flex.h"
 #include "ardour/location.h"
 #include "ardour/midi_model.h"
 #include "ardour/midi_playlist.h"
@@ -198,6 +199,18 @@ Logic::Capture::poll (Session* s)
 	}
 }
 
+bool
+Logic::Capture::any ()
+{
+	for (auto const& t : PublicEditor::instance ().get_selection ().tracks) {
+		MidiTimeAxisView* m = dynamic_cast<MidiTimeAxisView*> (t);
+		if (m && heard.count (m->route ()->id ())) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void
 Editor::logic_capture ()
 {
@@ -274,6 +287,68 @@ Editor::logic_track_from (AudioRegion const& a, Pass const& p, PluginInfoPtr con
 		logic_piano_roll ();
 	}
 	return v;
+}
+
+/** The notes as they are in the editor, with what was changed in them. The
+ * region has the place and the name of the audio */
+void
+Editor::logic_flex_to_midi ()
+{
+	std::shared_ptr<AudioRegion> a = logic_audio_region ();
+	if (!a) {
+		return;
+	}
+	std::shared_ptr<FlexAnalysis const> k = Flex::analysis (a);
+	std::shared_ptr<FlexState const>    f = a->flex ();
+	if (!k) {
+		Logic::notice (_("The region is still being analyzed"));
+		return;
+	}
+	const samplepos_t start = a->start ().samples (), length = a->length_samples ();
+	Pass              p;
+	std::vector<float> loud;
+	for (FlexState::Note const& n : f->notes.empty () ? k->notes : f->notes) {
+		const samplepos_t from = std::max<samplepos_t> (0, n.at - start), to = std::min<samplepos_t> (length, n.end - start);
+		if (to <= from) {
+			continue;
+		}
+		/* its loudness, with the gain it was given */
+		double sum = 0;
+		int    count = 0;
+		for (samplepos_t s = n.from - k->from; s < n.until - k->from; s += k->track.hop) {
+			const size_t i = std::max<samplepos_t> (0, s) / k->track.hop;
+			if (i < k->track.level.size ()) {
+				sum += pow (10, k->track.level[i] / 10);
+				++count;
+			}
+		}
+		loud.push_back (10 * log10 (count ? sum / count + 1e-12 : 1e-12) + n.gain);
+		p.notes.push_back ({ a->position_sample () + from, a->position_sample () + to, 0, (uint8_t) n.key, 100 });
+	}
+	if (p.notes.empty ()) {
+		Logic::notice (_("No notes were found in this region"));
+		return;
+	}
+	/* measured in Logic: the loudest one has 127, and 36 dB less is 1 */
+	const float top = *std::max_element (loud.begin (), loud.end ());
+	for (size_t i = 0; i < loud.size (); ++i) {
+		p.notes[i].velocity = (uint8_t) std::max (1., std::min (127., rint (127 + (loud[i] - top) * 3.5)));
+	}
+	auto              made = Logic::create_tracks (*this, Logic::InstrumentTracks, 1, 0, a->name ().c_str ());
+	MidiTimeAxisView* v    = made.empty () ? 0 : dynamic_cast<MidiTimeAxisView*> (time_axis_view_from_stripable (made.front ()));
+	if (!v) {
+		return;
+	}
+	begin_reversible_command (_("create MIDI track from Flex Pitch data"));
+	MidiPtr r = make_region (*_session, *v, beats_at (a->position_sample ()), beats_at (a->position_sample () + length), p);
+	if (r) {
+		std::static_pointer_cast<Region> (r)->set_name (a->name ());
+	}
+	commit_reversible_command ();
+	logic_select ([&] (std::shared_ptr<Region> x) { return x == r; }, _("select region"));
+	if (!logic_editors_shown () || !_logic_editors->in_piano_roll ()) {
+		logic_piano_roll ();
+	}
 }
 
 void

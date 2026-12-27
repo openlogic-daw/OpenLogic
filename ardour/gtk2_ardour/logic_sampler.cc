@@ -22,20 +22,25 @@
 
 #include "pbd/stateful_diff_command.h"
 
+#include "ardour/audiofilesource.h"
 #include "ardour/audioregion.h"
 #include "ardour/automation_control.h"
 #include "ardour/filename_extensions.h"
+#include "ardour/flex_dsp.h"
 #include "ardour/lv2_plugin.h"
 #include "ardour/plugin_insert.h"
 #include "ardour/plugin_manager.h"
 #include "ardour/route.h"
 #include "ardour/session.h"
 #include "ardour/session_directory.h"
+#include "ardour/source_factory.h"
+#include "ardour/srcfilesource.h"
 #include "ardour/utils.h"
 
 #include "editor.h"
 #include "logic_capture.h"
 #include "logic_dialogs.h"
+#include "logic_track_drop.h"
 #include "midi_time_axis.h"
 #include "mouse_cursors.h"
 
@@ -64,8 +69,14 @@ public:
 	{
 	}
 
-	/** @p channels one or two, of the same length */
+	/** @p channels one or two, of the same length. From @p low to @p high it is
+	 * played at other speeds; @p root is where it sounds as it is, and @p cents
+	 * what it lacks to be in tune */
 	void add (int key, std::vector<std::vector<Sample> > const& channels)
+	{
+		add (key, key, key, 0, true, channels);
+	}
+	void add (int root, int low, int high, int cents, bool one_shot, std::vector<std::vector<Sample> > const& channels)
 	{
 		const bool stereo = channels.size () > 1;
 		for (size_t c = 0; c < channels.size (); ++c) {
@@ -80,20 +91,26 @@ public:
 			for (uint32_t v : { start, end, start, end, _rate }) {
 				u32 (_shdr, v);
 			}
-			_shdr += (char) key;
+			_shdr += (char) root;
 			_shdr += '\0';
 			u16 (_shdr, stereo ? (c ? own - 1 : own + 1) : 0);
 			u16 (_shdr, stereo ? (c ? 2 : 4) : 1); /* right, left, mono */
 
 			bag (_ibag, _igen);
-			gen (_igen, 43, key | key << 8); /* only this key: it goes first */
+			gen (_igen, 43, low | high << 8); /* the keys go first */
 			gen (_igen, 17, stereo ? (c ? 500 : -500) : 0);
-			gen (_igen, 38, 6000); /* one shot: a short note does not cut it */
-			gen (_igen, 58, key);
+			/* one shot: a short note does not cut it. If not, a fifth of a second */
+			gen (_igen, 38, one_shot ? 6000 : -2786);
+			if (cents) {
+				gen (_igen, 52, cents);
+			}
+			gen (_igen, 58, root);
 			gen (_igen, 53, own); /* the sample goes last */
 			++_samples;
 		}
 	}
+
+	bool empty () const { return !_samples; }
 
 	std::string file () const
 	{
@@ -284,6 +301,215 @@ Editor::logic_to_sampler ()
 	if (v) {
 		if (std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (v->route ()->the_instrument ())) {
 			::load (pi, path);
+		}
+	}
+}
+
+/* ---- files left over the headers ---- */
+
+namespace {
+
+typedef std::vector<std::vector<Sample> > Channels;
+
+const samplecnt_t longest = 120; /* seconds: more does not belong in a sampler */
+
+/** one or two channels at the rate of the project. Empty if it can not be read */
+Channels
+read_file (Session& s, std::string const& path)
+{
+	Channels      all;
+	SoundFileInfo info;
+	std::string   err;
+	if (!AudioFileSource::get_soundfile_info (path, info, err)) {
+		return all;
+	}
+	const bool old = AudioSource::get_build_peakfiles ();
+	AudioSource::set_build_peakfiles (false);
+	try {
+		for (int c = 0; c < std::min<int> (2, info.channels); ++c) {
+			std::shared_ptr<AudioFileSource> f = std::dynamic_pointer_cast<AudioFileSource> (SourceFactory::createExternal (DataType::AUDIO, s, path, c, Source::Flag (AudioFileSource::NoPeakFile), false));
+			std::shared_ptr<AudioSource>     a = f;
+			if (f->sample_rate () != s.nominal_sample_rate ()) {
+				a.reset (new SrcFileSource (s, f, SrcBest));
+			}
+			const samplecnt_t   n = std::min<samplecnt_t> (a->length ().samples (), longest * s.nominal_sample_rate ());
+			std::vector<Sample> v (n);
+			samplecnt_t         got = 0;
+			while (got < n) {
+				const samplecnt_t k = a->read (&v[got], got, std::min<samplecnt_t> (65536, n - got));
+				if (k <= 0) {
+					break;
+				}
+				got += k;
+			}
+			v.resize (got);
+			all.push_back (v);
+		}
+	} catch (failed_constructor&) {
+		all.clear ();
+	}
+	AudioSource::set_build_peakfiles (old);
+	if (all.size () == 2) {
+		const size_t n = std::min (all[0].size (), all[1].size ());
+		all[0].resize (n);
+		all[1].resize (n);
+	}
+	if (all.empty () || all[0].empty ()) {
+		all.clear ();
+	}
+	return all;
+}
+
+/** without the silence of the ends, and as loud as it can be */
+void
+optimize (Channels& all, samplecnt_t rate)
+{
+	float top = 0;
+	for (auto const& c : all) {
+		for (Sample s : c) {
+			top = std::max (top, fabsf (s));
+		}
+	}
+	if (top < 1e-5) {
+		return;
+	}
+	const float quiet = top * .003f; /* 50 dB below */
+	size_t      a = all[0].size (), b = 0;
+	for (auto const& c : all) {
+		for (size_t i = 0; i < c.size (); ++i) {
+			if (fabsf (c[i]) > quiet) {
+				a = std::min (a, i);
+				b = std::max (b, i + 1);
+			}
+		}
+	}
+	a = a > (size_t) rate / 1000 ? a - rate / 1000 : 0;
+	b = std::min (all[0].size (), b + rate / 100);
+	for (auto& c : all) {
+		c.assign (c.begin () + a, c.begin () + b);
+		for (Sample& s : c) {
+			s *= .98f / top;
+		}
+	}
+}
+
+/** the note that sounds for longer, with decimals; 0 if there is none */
+float
+note_of (Channels const& all, samplecnt_t rate)
+{
+	std::vector<float> mono (std::min<size_t> (all[0].size (), rate * 20));
+	for (auto const& c : all) {
+		for (size_t i = 0; i < mono.size (); ++i) {
+			mono[i] += c[i] / all.size ();
+		}
+	}
+	const FlexDSP::Track t = FlexDSP::follow (mono.data (), mono.size (), rate);
+	std::vector<float>   heard;
+	for (float p : t.pitch) {
+		if (p > 0) {
+			heard.push_back (p);
+		}
+	}
+	/* a drum has moments with a pitch too */
+	if (heard.size () < 8 || heard.size () * 4 < t.pitch.size ()) {
+		return 0;
+	}
+	std::nth_element (heard.begin (), heard.begin () + heard.size () / 2, heard.end ());
+	return heard[heard.size () / 2];
+}
+
+} // namespace
+
+/** @p kind is one of Logic::TrackDrop::Kind */
+void
+Editor::logic_files_to_sampler (std::vector<std::string> const& paths, int kind)
+{
+	const PluginInfoPtr synth = fluid_synth ();
+	if (!synth) {
+		Logic::notice (_("ACE Fluid Synth is not installed"));
+		return;
+	}
+	if (!_session || paths.empty ()) {
+		return;
+	}
+	const samplecnt_t rate = _session->nominal_sample_rate ();
+	const std::string dir  = Glib::build_filename (_session->session_directory ().root_path (), "samplers");
+
+	/* a track for each one, or one for all of them */
+	const bool                             kit = kind == Logic::TrackDrop::DrumMachine || kind == Logic::TrackDrop::ZonePerNote;
+	std::vector<std::vector<std::string> > tracks;
+	for (auto const& p : paths) {
+		if (tracks.empty () || !kit) {
+			tracks.push_back (std::vector<std::string> ());
+		}
+		tracks.back ().push_back (p);
+	}
+	for (auto const& files : tracks) {
+		std::string name = Glib::path_get_basename (files.front ());
+		if (name.rfind ('.') != std::string::npos && name.rfind ('.') > 0) {
+			name.resize (name.rfind ('.'));
+		}
+		std::string path;
+		{
+			CursorRAII wait (*this, _cursors->wait);
+			SoundFont  font (name, rate);
+			int        key = first_key;
+			for (auto const& f : files) {
+				Channels all = read_file (*_session, f);
+				if (all.empty () || key > 127) {
+					continue;
+				}
+				if (kind == Logic::TrackDrop::QuickOriginal) {
+					font.add (60, 0, 127, 0, false, all);
+				} else if (kind == Logic::TrackDrop::QuickOptimized) {
+					optimize (all, rate);
+					const float note = note_of (all, rate);
+					const int   root = note > 0 ? std::min (127, std::max (0, (int) rintf (note))) : 60;
+					font.add (root, 0, 127, note > 0 ? (int) rintf ((root - note) * 100) : 0, false, all);
+				} else if (kind == Logic::TrackDrop::DrumMachine) {
+					font.add (key++, all);
+				} else {
+					/* the notes of the file, each one on its key */
+					std::vector<float> mono (all[0].size ());
+					for (auto const& c : all) {
+						for (size_t i = 0; i < mono.size (); ++i) {
+							mono[i] += c[i] / all.size ();
+						}
+					}
+					std::vector<int64_t> cuts (1, 0);
+					for (int64_t t : FlexDSP::onsets (mono.data (), mono.size (), rate)) {
+						if (t - cuts.back () >= rate / 20 && (int64_t) mono.size () - t >= rate / 20 && (int) cuts.size () < max_pieces) {
+							cuts.push_back (t);
+						}
+					}
+					cuts.push_back (mono.size ());
+					for (size_t i = 0; i + 1 < cuts.size () && key < 128; ++i) {
+						Channels part;
+						for (auto const& c : all) {
+							part.push_back (std::vector<Sample> (c.begin () + cuts[i], c.begin () + cuts[i + 1]));
+						}
+						font.add (key++, part);
+					}
+				}
+			}
+			if (font.empty ()) {
+				Logic::notice (_("This file could not be read"));
+				continue;
+			}
+			for (int n = 1; path.empty () || Glib::file_test (path, Glib::FILE_TEST_EXISTS); ++n) {
+				path = Glib::build_filename (dir, legalize_for_path (name) + "-" + std::to_string (n) + ".sf2");
+			}
+			g_mkdir_with_parents (dir.c_str (), 0755);
+			const std::string file = font.file ();
+			if (!g_file_set_contents (path.c_str (), file.data (), file.size (), 0)) {
+				Logic::notice (_("The samples could not be written"));
+				return;
+			}
+		}
+		for (auto const& r : Logic::create_tracks (*this, Logic::InstrumentTracks, 1, &synth, name.c_str ())) {
+			if (std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (r->the_instrument ())) {
+				::load (pi, path);
+			}
 		}
 	}
 }

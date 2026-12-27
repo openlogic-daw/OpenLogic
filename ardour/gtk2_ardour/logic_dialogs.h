@@ -20,6 +20,8 @@
 
 #include "ardour/plugin.h"
 
+#include "temporal/timeline.h"
+
 #include "logic_widgets.h"
 
 namespace ARDOUR {
@@ -36,7 +38,7 @@ namespace Logic {
 void notice (std::string const&);
 
 enum FileWindow { OpenFile, OpenFiles, SaveFile, ChooseFolder };
-/** the Finder, to choose files. Empty: cancelled. @p patterns as "*.wav;*.mp3" */
+/** the file window of Windows, to choose files. Empty: cancelled. @p patterns as "*.wav;*.mp3" */
 std::vector<std::string> ask_files (FileWindow, std::string const& title, std::string const& patterns = "", std::string const& folder = "", std::string const& name = "");
 
 /** "Creating tracks…  1 of 5", while something long is done */
@@ -47,6 +49,8 @@ public:
 	~Progress ();
 	/** it is seen from the second one on, or when the first takes long */
 	void at (uint32_t n, uint32_t of);
+	/** at once, with the part that is done and what is said at the right */
+	void show (double part, std::string const& count);
 
 private:
 	std::string                  _what, _count;
@@ -71,6 +75,8 @@ public:
 	~Sheet ();
 
 	int run ();
+	/** as a window of its own: nothing is darkened, and the rest can be used */
+	void open_window ();
 
 protected:
 	static constexpr double title_h = 40;
@@ -192,7 +198,7 @@ void set_project_setup (ProjectSetup const&);
 char const* key_name (int); /* "Cmaj" to "Bmin", 0 when there are no more */
 
 /** Question of the system. @return the number of the button; the first is the usual one */
-int ask_buttons (std::string const& title, std::string const& text, std::vector<std::string> const& buttons, int cancel);
+int ask_buttons (std::string const& title, std::string const& text, std::vector<std::string> const& buttons, int cancel, bool* dont_ask = 0);
 
 enum ProjectPage { GeneralPage, AudioPage, RecordingPage, SmartTempoPage, MidiPage, MetronomePage, SyncPage };
 void project_settings (Editor&, ProjectPage = GeneralPage);
@@ -222,5 +228,11 @@ void bounce_in_place (Editor&);
 void toggle_region_loop (Editor&);
 /** the copies that follow a region without a gap: its loop */
 std::vector<std::shared_ptr<ARDOUR::Region> > copies_after (std::shared_ptr<ARDOUR::Region>);
+/** the region that is repeated, if this is one of its copies */
+std::shared_ptr<ARDOUR::Region> loop_head (std::shared_ptr<ARDOUR::Region>);
+/** it repeats the region that ends where it starts */
+bool is_loop_copy (std::shared_ptr<ARDOUR::Region>);
+/** the copies of a region end there. The last one can be cut */
+void loop_until (Editor&, std::shared_ptr<ARDOUR::Region>, Temporal::timepos_t const&);
 
 } // namespace Logic

@@ -159,6 +159,7 @@ public:
 	void non_realtime_locate (samplepos_t);
 	bool overwrite_existing_buffers ();
 	samplecnt_t get_captured_samples (uint32_t n = 0) const;
+	float logic_live_peak ();
 	void transport_looped (samplepos_t);
 	void transport_stopped_wallclock (struct tm &, time_t, bool);
 	void mark_capture_xrun ();

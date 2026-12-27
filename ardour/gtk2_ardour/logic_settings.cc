@@ -114,6 +114,7 @@ public:
 						Config->set_saved_history_depth (v);
 					}),
 					check (N_("Select Regions on Track Selection"), UI (logic_track_selects_regions)),
+					check (N_("Pointer Tool in Tracks: Marquee Tool Click Zones"), UI (logic_marquee_zones)),
 					check (N_("Play Notes When They Are Edited"), UI (sound_midi_notes)),
 					check (N_("Record Enable Buttons Work During Playback"), [] () { return !Config->get_disable_disarm_during_roll (); }, [] (int v) { Config->set_disable_disarm_during_roll (!v); }),
 					choice (N_("Fades:"), { _("Linear"), _("Constant Power"), _("Symmetric"), _("Slow"), _("Fast") }, [] () {

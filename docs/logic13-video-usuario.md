@@ -4,6 +4,8 @@ Siete minutos de pantalla con Logic Pro 13 (emulado, en español) y OpenLogic, u
 
 Los nombres en inglés marcados con (?) son traducción mía: comprobarlos antes de usarlos.
 
+> **27-12-2026, después:** los nueve puntos del resumen están compilados y vistos funcionar en una copia del proyecto. Lo que dice la columna «OpenLogic hoy» es de antes. Qué falta de cada uno, en `pendientes.md`.
+
 ## Resumen
 
 | # | Qué | OpenLogic hoy | Seguridad |

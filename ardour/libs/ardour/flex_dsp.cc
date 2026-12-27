@@ -237,11 +237,12 @@ notes (Track const& t, int64_t n)
 {
 	struct Part {
 		int64_t a, b;
-		float   pitch;
+		int64_t core; ///< where the glide to it ends
 	};
 	std::vector<Found> out;
 	const int64_t      frames = t.pitch.size ();
-	const float        change = 12; /* what it costs to go to another note: 60 ms at a semitone */
+	const float        change = 12, most = 1.5f; /* what it costs to go to another note, and what a frame costs at most out of it */
+	const float        top    = t.level.empty () ? -120 : *std::max_element (t.level.begin (), t.level.end ());
 
 	for (int64_t a = 0; a < frames;) {
 		if (t.pitch[a] <= 0) {
@@ -265,7 +266,7 @@ notes (Track const& t, int64_t n)
 			const float jump = cost[best] + (f > a ? change : 0);
 			for (int s = 0; s < states; ++s) {
 				from[f - a][s] = cost[s] <= jump ? s : best;
-				cost[s]        = std::min (cost[s], jump) + std::min (1.5f, fabsf (t.pitch[f] - base - s));
+				cost[s]        = std::min (cost[s], jump) + std::min (most, fabsf (t.pitch[f] - base - s));
 			}
 		}
 		std::vector<Part> parts;
@@ -274,8 +275,40 @@ notes (Track const& t, int64_t n)
 		for (int64_t f = b - 1; f >= a; --f) {
 			const int p = from[f - a][s];
 			if (p != s || f == a) {
-				parts.push_back ({ f, end, 0 });
-				end = f;
+				/* as in Logic, the glide belongs to the note it goes to */
+				int64_t e = f;
+				if (f > a) {
+					while (e > a + 1 && f - e < 12 && fabsf (t.pitch[e - 1] - base - p) > .6f) {
+						--e;
+					}
+				}
+				/* a peak of 70 ms far from the note is another one, however short */
+				int64_t until = end;
+				for (int64_t g = end - 1; g > f; --g) {
+					const bool up   = t.pitch[g] > base + s;
+					int64_t    from = g;
+					while (from > f && fabsf (t.pitch[from] - base - s) > 1.5f && up == (t.pitch[from] > base + s)) {
+						--from;
+					}
+					if (g - from >= 14) {
+						if (until - g > 1) {
+							parts.push_back ({ g + 1, until, g + 1 });
+						}
+						/* what is before it is only the way up, unless it stays */
+						const int64_t core = from + 1;
+						int           stay = 0;
+						for (int64_t i = f; i < core; ++i) {
+							stay += fabsf (t.pitch[i] - base - s) < .6f;
+						}
+						until = stay < 10 ? e : core;
+						parts.push_back ({ until, g + 1, core });
+					}
+					g = std::min (g, from + 1);
+				}
+				if (until > e) {
+					parts.push_back ({ e, until, std::min (f, until) });
+				}
+				end = e;
 			}
 			s = p;
 		}
@@ -291,8 +324,8 @@ notes (Track const& t, int64_t n)
 				const float before = *std::max_element (t.level.begin () + p.a, t.level.begin () + f);
 				const float after  = *std::max_element (t.level.begin () + f, t.level.begin () + std::min (p.b, f + 30));
 				if (std::min (before, after) - t.level[f] > 9) {
-					all.push_back ({ p.a, f, 0 });
-					p.a = f;
+					all.push_back ({ p.a, f, p.core });
+					p.a = p.core = f;
 					f += 8;
 				}
 			}
@@ -307,18 +340,37 @@ notes (Track const& t, int64_t n)
 				all[i - 1].b = all[i].b;
 				all.erase (all.begin () + i);
 			} else {
-				all[1].a = all[0].a;
+				all[1].a = all[1].core = all[0].a;
 				all.erase (all.begin ());
 			}
 		}
 		for (Part const& p : all) {
-			const int64_t edge = (p.b - p.a) / 6;
-			const float   m    = middle (std::vector<float> (t.pitch.begin () + p.a + edge, t.pitch.begin () + p.b - edge));
-			if (p.b - p.a >= 8 && m > 0) {
+			const int64_t core = p.b - p.core >= 8 ? p.core : p.a, edge = (p.b - core) / 6;
+			const float   m    = middle (std::vector<float> (t.pitch.begin () + core + edge, t.pitch.begin () + p.b - edge));
+			/* a short tone in the noise between two phrases is not a note */
+			const float loud = *std::max_element (t.level.begin () + p.a, t.level.begin () + p.b);
+			if (p.b - p.a >= 8 && m > 0 && (p.b - p.a >= 24 || loud > top - 28)) {
 				out.push_back ({ p.a * t.hop, std::min (n, p.b * t.hop), m });
 			}
 		}
 		a = b;
+	}
+
+	/* a note begins with its consonant, and lasts until the next one if
+	 * there is only a short silence between them */
+	int64_t before = 0;
+	for (size_t i = 0; i < out.size (); ++i) {
+		Found&      o    = out[i];
+		int64_t     f    = o.from / t.hop;
+		const float loud = *std::max_element (t.level.begin () + f, t.level.begin () + std::min (frames, f + 20));
+		for (int k = 0; k < 16 && f > 0 && (f - 1) * t.hop >= before && t.level[f - 1] > loud - 20; ++k) {
+			--f;
+		}
+		o.from = std::max (before, f * t.hop);
+		if (i && o.from - out[i - 1].to < t.rate * .2) {
+			out[i - 1].to = o.from;
+		}
+		before = o.to;
 	}
 	return out;
 }
@@ -427,6 +479,189 @@ epochs (float const* x, int64_t n, Track const& t)
 	return out;
 }
 
+Vibrato::Vibrato (Track const& t, double from, double to)
+	: _hop (t.hop)
+	, _first (std::max<int64_t> (0, (int64_t) floor (from / t.hop)))
+{
+	const int64_t end = std::min<int64_t> (t.pitch.size (), (int64_t) ceil (to / t.hop) + 1);
+	if (end - _first < 12) {
+		return;
+	}
+	_wave.assign (end - _first, 0.f);
+	const double frame = t.hop / t.rate;
+	/* a consonant or a creak does not cut the wave in two */
+	std::vector<float> pitch (t.pitch.begin (), t.pitch.begin () + end);
+	for (int64_t i = _first + 1; i < end; ++i) {
+		if (pitch[i] > 0 || pitch[i - 1] <= 0) {
+			continue;
+		}
+		int64_t j = i;
+		while (j < end && pitch[j] <= 0) {
+			++j;
+		}
+		if (j < end && (j - i) * frame < .06) {
+			for (int64_t k = i; k < j; ++k) {
+				pitch[k] = pitch[i - 1] + (pitch[j] - pitch[i - 1]) * (k - i + 1) / (j - i + 1);
+			}
+		}
+		i = j;
+	}
+	for (int64_t a = _first; a < end;) {
+		if (pitch[a] <= 0) {
+			++a;
+			continue;
+		}
+		int64_t b = a;
+		while (b < end && pitch[b] > 0) {
+			++b;
+		}
+		/* where it turns, if it is more than the noise of the pitch */
+		std::vector<int64_t> turns;
+		int64_t              low = a, high = a;
+		int                  way = 0;
+		for (int64_t i = a + 1; i < b; ++i) {
+			const float p = pitch[i];
+			low  = p < pitch[low] ? i : low;
+			high = p > pitch[high] ? i : high;
+			if (way >= 0 && p < pitch[high] - .08f) {
+				if (way > 0) {
+					turns.push_back (high);
+				}
+				way = -1;
+				low = i;
+			} else if (way <= 0 && p > pitch[low] + .08f) {
+				if (way < 0) {
+					turns.push_back (low);
+				}
+				way  = 1;
+				high = i;
+			}
+		}
+		auto swing = [&] (size_t i) {
+			const double s = (turns[i + 1] - turns[i]) * frame;
+			return s > .03 && s < .17 && fabsf (pitch[turns[i + 1]] - pitch[turns[i]]) < 3;
+		};
+		for (size_t i = 0; i + 2 < turns.size ();) {
+			size_t j = i;
+			while (j + 1 < turns.size () && swing (j)) {
+				++j;
+			}
+			if (j - i < 2) {
+				i = std::max (i + 1, j);
+				continue;
+			}
+			/* the slow line goes through the middle of every swing */
+			auto mid  = [&] (size_t k) { return std::make_pair ((turns[k] + turns[k + 1]) / 2., (pitch[turns[k]] + pitch[turns[k + 1]]) / 2.); };
+			size_t k  = i;
+			for (int64_t q = turns[i]; q <= turns[j]; ++q) {
+				while (k + 2 < j && q > mid (k + 1).first) {
+					++k;
+				}
+				auto const   u = mid (k), v = mid (k + 1);
+				const double x = std::max (0., std::min (1., (q - u.first) / (v.first - u.first)));
+				_wave[q - _first] = (float) (pitch[q] - (u.second + x * (v.second - u.second)));
+			}
+			/* and the glides at the sides are left as they are */
+			const int64_t l = (turns[i + 1] - turns[i]) / 2, r = (turns[j] - turns[j - 1]) / 2;
+			for (int64_t q = 1; q < l && turns[i] - q >= a; ++q) {
+				_wave[turns[i] - q - _first] = _wave[turns[i] - _first] * (float) (.5 + .5 * cos (pi * q / l));
+			}
+			for (int64_t q = 1; q < r && turns[j] + q < b; ++q) {
+				_wave[turns[j] + q - _first] = _wave[turns[j] - _first] * (float) (.5 + .5 * cos (pi * q / r));
+			}
+			i = j;
+		}
+		a = b;
+	}
+}
+
+float
+Vibrato::at (double sample) const
+{
+	const double  x = sample / _hop - _first;
+	const int64_t i = (int64_t) floor (x);
+	if (i < 0 || i + 1 >= (int64_t) _wave.size ()) {
+		return 0;
+	}
+	return (float) (_wave[i] + (x - i) * (_wave[i + 1] - _wave[i]));
+}
+
+void
+loop_slices (std::vector<float const*> const& in, int64_t n, std::vector<std::pair<int64_t, int64_t> > const& cuts, double rate,
+             double length, double decay, int64_t offset, int64_t out_n, std::vector<std::vector<float> >& out)
+{
+	out.assign (in.size (), std::vector<float> (out_n, 0.f));
+	const int64_t soft = std::max<int64_t> (1, (int64_t) (rate * .003));
+	auto          put  = [&] (int64_t to, int64_t from, double g) {
+		if (to >= 0 && to < out_n && from >= 0 && from < n) {
+			for (size_t c = 0; c < in.size (); ++c) {
+				out[c][to] += (float) (g * in[c][from]);
+			}
+		}
+	};
+	for (size_t k = 1; k < cuts.size (); ++k) {
+		const int64_t src = cuts[k - 1].first, dst = cuts[k - 1].second, own = cuts[k].first - src, room = cuts[k].second - dst;
+		if (own <= 0 || room <= 0) {
+			continue;
+		}
+		if (room <= own || own < 256) {
+			for (int64_t o = 0; o < std::min (own, room); ++o) {
+				put (dst + o, src + o, room < own && room - o < soft ? (double) (room - o) / soft : 1);
+			}
+			continue;
+		}
+		const int64_t least = std::min<int64_t> (own, (int64_t) (rate * .02));
+		const int64_t end   = std::max (least, own - std::max<int64_t> (0, offset));
+		int64_t       loop  = std::max (std::min (least, end), (int64_t) (std::min (own * length / 100, (double) end)));
+		const int64_t melt  = std::max<int64_t> (1, std::min<int64_t> (loop / 2, (int64_t) (rate * .03)));
+		/* it begins where the wave is most like its end */
+		double  like = 0;
+		int64_t from = end - loop;
+		{
+			const int64_t reach = std::min<int64_t> ((int64_t) (rate * .012), std::max<int64_t> (0, loop - 2 * melt));
+			const int     step  = std::max<int> (1, (int) (melt / 200));
+			double        best  = -2;
+			for (int64_t d = 0; d <= reach; d += 2) {
+				double xy = 0, xx = 1e-12, yy = 1e-12;
+				for (int64_t i = 0; i < melt; i += step) {
+					const int64_t p = src + end - loop + d + i, q = src + end - melt + i;
+					if (p < 0 || p >= n || q < 0 || q >= n) {
+						continue;
+					}
+					for (auto const& c : in) {
+						xy += c[p] * c[q];
+						xx += c[p] * c[p];
+						yy += c[q] * c[q];
+					}
+				}
+				const double l = xy / sqrt (xx * yy);
+				if (l > best) {
+					best = l;
+					from = end - loop + d;
+				}
+			}
+			loop = end - from;
+			like = std::max (0., best);
+		}
+		/* one that goes and one that comes, as loud as each of them alone */
+		auto pass = [&] (int64_t i, bool comes) {
+			const double x = (i + .5) / melt, g = comes ? x : 1 - x;
+			return g / sqrt (x * x + (1 - x) * (1 - x) + 2 * x * (1 - x) * like);
+		};
+		auto fall = [&] (int64_t o) {
+			return (decay > 0 && o > end ? exp (-6.9 * (o - end) / (decay * rate)) : 1.) * (room - o < soft ? (double) (room - o) / soft : 1.);
+		};
+		for (int64_t o = 0; o < std::min (end, room); ++o) {
+			put (dst + o, src + o, (o >= end - melt ? pass (o - end + melt, false) : 1) * fall (o));
+		}
+		for (int64_t at = end - melt; at < room; at += loop - melt) {
+			for (int64_t i = 0; i < loop && at + i < room; ++i) {
+				put (dst + at + i, src + from + i, (i < melt ? pass (i, true) : i >= loop - melt ? pass (i - loop + melt, false) : 1) * fall (at + i));
+			}
+		}
+	}
+}
+
 void
 psola (std::vector<float const*> const& in, int64_t n, Epochs const& e, std::function<double (double)> const& warp,
        std::function<Shape (double)> const& shape, int64_t out_n, std::vector<std::vector<float> >& out)
@@ -448,22 +683,33 @@ psola (std::vector<float const*> const& in, int64_t n, Epochs const& e, std::fun
 	int64_t      k     = nearest (begin), last = -1;
 	double       s     = a[k] - begin;
 	int          times = 0;
+	uint32_t     seed  = 1;
 	while (s < out_n + .1 * out_n + 4096) {
 		const double t = warp (s);
 		k              = nearest (t);
 		times          = k == last ? times + 1 : 0;
 		last           = k;
+		/* the same period again and again buzzes: every other time, the next one */
+		if (times & 1 && e.voiced[k] && k + 2 < count && e.voiced[k + 1] && e.voiced[k + 2]) {
+			++k;
+		}
 		const double L = k ? a[k] - a[k - 1] : a[1] - a[0], R = k + 1 < count ? a[k + 1] - a[k] : L;
 		const Shape  g = shape (a[k]);
 		const double f = std::max (.4f, std::min (2.5f, g.formant)), ratio = e.voiced[k] ? std::max (.2f, std::min (5.f, g.ratio)) : 1;
 		/* noise that is repeated as it is would sound like a tone */
 		const bool    back = !e.voiced[k] && (times & 1);
+		/* and it is not taken twice from the same place */
+		double        from = a[k];
+		if (times && !e.voiced[k]) {
+			seed = seed * 1103515245u + 12345u;
+			from += ((seed >> 16 & 0x7fff) / 16383.5 - 1) * std::min (L, R);
+		}
 		const double  l = (back ? R : L) / f, r = (back ? L : R) / f;
 		const int64_t i0 = std::max<int64_t> (0, (int64_t) ceil (s - l)), i1 = std::min<int64_t> (out_n - 1, (int64_t) floor (s + r));
 		for (int64_t i = i0; i <= i1; ++i) {
 			const double d = i - s;
 			const float  w = (float) (.5 + .5 * cos (pi * d / (d < 0 ? l : r)));
-			const double p = a[k] + (back ? -d : d) * f;
+			const double p = from + (back ? -d : d) * f;
 			for (size_t c = 0; c < in.size (); ++c) {
 				out[c][i] += w * between (in[c], n, p);
 			}

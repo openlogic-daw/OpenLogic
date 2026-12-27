@@ -108,14 +108,16 @@ const double ask_w = 280;
 class Question : public Sheet
 {
 public:
-	Question (std::string const& title, std::string const& text, std::vector<std::string> const& buttons)
-		: Sheet ("", ask_w, 78 + text_height (title, text) + 14 + buttons.size () * 34 + 10, true)
+	Question (std::string const& title, std::string const& text, std::vector<std::string> const& buttons, bool* dont_ask)
+		: Sheet ("", ask_w, 78 + text_height (title, text) + 14 + buttons.size () * 34 + 10 + (dont_ask ? 26 : 0), true)
+		, _dont_ask (dont_ask)
 		, _title (title)
 		, _text (text)
 	{
 		_veiled  = false;
 		_grows   = true;
 		double y = sheet_height () - 10 - buttons.size () * 34;
+		_check   = y - 18;
 		for (size_t i = 0; i < buttons.size (); ++i, y += 34) {
 			_buttons.push_back ({ buttons[i], 16, y, ask_w - 32, i == 0, [this, i] () { response (i + 1); }, 28 });
 		}
@@ -127,6 +129,25 @@ protected:
 		app_icon (cr, 18, 18, 48);
 		const double h = lines (cr, _title, 18, 78, ask_w - 36, 13, 17, 0xffffffff, 600);
 		lines (cr, _text, 18, 78 + h + 5, ask_w - 36, 12, 15.5, 0xd8d8d8ff, 400);
+		if (_dont_ask) {
+			fill_rounded (cr, 18, _check - 7, 14, 14, 3.5, *_dont_ask ? 0x2b64f9ff : 0x4a4a4aff);
+			if (*_dont_ask) {
+				set_color (cr, 0xffffffff);
+				cairo_set_line_width (cr, 1.8);
+				cairo_move_to (cr, 21.5, _check);
+				cairo_line_to (cr, 24, _check + 3);
+				cairo_line_to (cr, 28.5, _check - 3.5);
+				cairo_stroke (cr);
+			}
+			text (cr, _("Don't ask again"), 39, _check, 12, 0xd8d8d8ff);
+		}
+	}
+	void body_press (double x, double y)
+	{
+		if (_dont_ask && fabs (y - _check) < 11 && x > 14 && x < 180) {
+			*_dont_ask = !*_dont_ask;
+			redraw ();
+		}
 	}
 
 private:
@@ -135,14 +156,16 @@ private:
 		return lines (0, a, 0, 0, ask_w - 36, 13, 17, 0, 600) + 5 + lines (0, b, 0, 0, ask_w - 36, 12, 15.5, 0, 400);
 	}
 	std::string _title, _text;
+	bool*       _dont_ask;
+	double      _check;
 };
 
 } // namespace
 
 int
-ask_buttons (std::string const& title, std::string const& text, std::vector<std::string> const& buttons, int cancel)
+ask_buttons (std::string const& title, std::string const& text, std::vector<std::string> const& buttons, int cancel, bool* dont_ask)
 {
-	Question  q (title, text, buttons);
+	Question  q (title, text, buttons, dont_ask);
 	const int r = q.run ();
 	return r > 0 ? r - 1 : cancel;
 }
@@ -219,8 +242,14 @@ Progress::at (uint32_t n, uint32_t of)
 	if (of < 2) {
 		return;
 	}
-	_count = string_compose (_("%1 of %2"), n, of);
-	_part  = (n - 1) / (double) of;
+	show ((n - 1) / (double) of, string_compose (_("%1 of %2"), n, of));
+}
+
+void
+Progress::show (double part, std::string const& count)
+{
+	_count = count;
+	_part  = part;
 	if (!_window) {
 		Gtk::Window& main = ARDOUR_UI::instance ()->main_window ();
 		_window.reset (new Gtk::Window (Gtk::WINDOW_POPUP));
@@ -274,6 +303,9 @@ Sheet::Face::paint (cairo_t* cr, double w, double h)
 	for (size_t i = 0; i < _s._buttons.size (); ++i) {
 		Button const& b   = _s._buttons[i];
 		const bool    hot = _hover == (int) i;
+		if (b.label.empty ()) {
+			continue; /* the body has painted it */
+		}
 		if (_s._flat) {
 			const bool round = b.label == "?";
 			fill_rounded (cr, b.x, b.y, b.w, b.h, round ? b.w / 2 : 5, b.primary ? (hot ? 0x4a89ffff : 0x3077feff) : hot ? 0x444444ff : 0x383838ff);
@@ -391,6 +423,30 @@ veil_below (Gtk::Window& veil, Gtk::Window& sheet)
 	SetWindowPos (v, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
 	SetWindowPos (s, HWND_TOP, 0, 0, 0, 0, flags);
 	SetWindowPos (v, s, 0, 0, 0, 0, flags | SWP_NOOWNERZORDER);
+}
+
+void
+Sheet::open_window ()
+{
+	if (is_visible ()) {
+		present ();
+		return;
+	}
+	Gtk::Window& main = ARDOUR_UI::instance ()->main_window ();
+	int          x = 0, y = 0, w = px (_w), h = px (_h);
+	if (main.get_mapped ()) {
+		main.get_window ()->get_origin (x, y);
+		main.get_size (w, h);
+	}
+	set_modal (false);
+	set_transient_for (main);
+	set_position (Gtk::WIN_POS_NONE);
+	x += (w - px (_w)) / 2;
+	y += (h - px (_h)) / 2;
+	move (x, y);
+	show ();
+	move (x, y);
+	set_opacity (1);
 }
 
 int
@@ -711,7 +767,7 @@ create_tracks (Editor& e, TrackKind kind, uint32_t n, PluginInfoPtr const* instr
 	} else if (kind == AudioTracks) {
 		auto made = s->new_audio_track (inputs, 2, std::shared_ptr<RouteGroup> (), n, n == 1 ? named (string_compose (_("Audio %1"), audio + 1), 0) : std::string (name ? name : _("Audio")), order);
 		for (auto const& t : made) {
-			t->presentation_info ().set_color (color ? color : 0x3063e8ff);
+			t->presentation_info ().set_color (color ? color : 0x366eabff);
 			all.push_back (t);
 		}
 	} else {

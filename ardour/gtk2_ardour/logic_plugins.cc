@@ -93,6 +93,68 @@ PluginHeader::right (Part p) const
 	}
 }
 
+bool
+PluginHeader::arrows () const
+{
+	return right (Compare) >= 193 + 8 + 46 + 8;
+}
+
+std::vector<Plugin::PresetRecord>
+PluginHeader::settings () const
+{
+	std::vector<Plugin::PresetRecord> v;
+	const std::vector<Plugin::PresetRecord> all = _pib->plugin ()->get_presets ();
+	for (int user = 1; user >= 0; --user) {
+		for (auto const& r : all) {
+			if (r.valid && r.user == (user == 1)) {
+				v.push_back (r);
+			}
+		}
+	}
+	return v;
+}
+
+void
+PluginHeader::step (int d)
+{
+	const std::vector<Plugin::PresetRecord> all = settings ();
+	const std::string                       now = _pib->plugin ()->last_preset ().uri;
+	if (all.empty ()) {
+		notice (_("This plug-in has no settings"));
+		return;
+	}
+	const int n = all.size ();
+	int       i = d > 0 ? -1 : n;
+	for (int k = 0; k < n && !now.empty (); ++k) {
+		if (all[k].uri == now) {
+			i = k;
+		}
+	}
+	i = (i + d + n) % n;
+	_pib->load_preset (all[i]);
+	_original  = values ();
+	_comparing = false;
+	queue_draw ();
+}
+
+void
+PluginHeader::copy ()
+{
+	_clipboard    = values ();
+	_clipboard_id = _pib->plugin ()->unique_id ();
+	notice (_("Setting copied"));
+}
+
+void
+PluginHeader::paste ()
+{
+	if (_clipboard_id == _pib->plugin ()->unique_id ()) {
+		apply (_clipboard);
+	} else {
+		notice (_("The copied setting belongs to another plug-in"));
+	}
+}
+
 PluginHeader::Part
 PluginHeader::part_at (double x, double y) const
 {
@@ -102,6 +164,9 @@ PluginHeader::part_at (double x, double y) const
 	y -= top_h;
 	if (y < 7 || y > 31) {
 		return Nothing;
+	}
+	if (arrows () && x >= 201 && x < 247) {
+		return x < 224 ? Before : After;
 	}
 	return x >= 11 && x < 35 ? Power : x >= 43 && x < 193 ? Setting : x >= right (More) ? (x < design_width () - 11 ? More : Nothing) : x >= right (Paste) ? (x < right (More) - 8 ? Paste : Nothing) : x >= right (Copy) ? Copy : x >= right (Compare) && x < right (Copy) - 8 ? Compare : Nothing;
 }
@@ -152,6 +217,10 @@ PluginHeader::paint (cairo_t* cr, double w, double)
 		}
 		text (cr, s, x + bw / 2, y + 12, 13, 0xecececff, Center);
 	};
+	if (arrows ()) {
+		button (Before, "\u2039", 201, 23, true, false, false);
+		button (After, "\u203a", 224, 23, false, true, false);
+	}
 	button (Compare, _("Compare"), right (Compare), 72, true, true, _comparing);
 	button (Copy, _("Copy"), right (Copy), 46, true, false, false);
 	button (Paste, _("Paste"), right (Paste), 48, false, true, false);
@@ -189,32 +258,31 @@ void
 PluginHeader::settings_menu ()
 {
 	Gtk::Menu*                              m    = fresh (_menu);
-	std::shared_ptr<Plugin>                 p    = _pib->plugin ();
-	const Plugin::PresetRecord              last = p->last_preset ();
-	const std::vector<Plugin::PresetRecord> all  = p->get_presets ();
+	const Plugin::PresetRecord              last = _pib->plugin ()->last_preset ();
+	const std::vector<Plugin::PresetRecord> all  = settings ();
 	const bool                              own  = last.user && !last.uri.empty ();
 
+	item (*m, _("Next"), [this] () { step (1); }, !all.empty ());
+	item (*m, _("Previous"), [this] () { step (-1); }, !all.empty ());
+	separator (*m);
+	item (*m, _("Copy"), [this] () { copy (); });
+	item (*m, _("Paste"), [this] () { paste (); }, _clipboard_id == _pib->plugin ()->unique_id ());
+	separator (*m);
 	item (*m, _("Save Setting"), [this] () { _ui.save_plugin_setting (); }, own);
 	item (*m, _("Save Setting As\u2026"), [this] () { _ui.add_plugin_setting (); });
 	item (*m, _("Delete Setting"), [this] () { _ui.delete_plugin_setting (); }, own);
 	separator (*m);
 	item (*m, _("Reset Setting"), [this] () { _ui.reset_plugin_parameters (); }, _pib->can_reset_all_parameters ());
-	for (int user = 1; user >= 0; --user) {
-		bool first = true;
-		for (auto const& r : all) {
-			if (r.user != (user == 1) || !r.valid) {
-				continue;
-			}
-			if (first) {
-				separator (*m);
-				first = false;
-			}
-			check_item (*m, r.label, r.uri == last.uri, [this, r] () {
-				_pib->load_preset (r);
-				_original  = values ();
-				_comparing = false;
-			});
+	for (size_t i = 0; i < all.size (); ++i) {
+		Plugin::PresetRecord const& r = all[i];
+		if (!i || all[i - 1].user != r.user) {
+			separator (*m);
 		}
+		check_item (*m, r.label, r.uri == last.uri, [this, r] () {
+			_pib->load_preset (r);
+			_original  = values ();
+			_comparing = false;
+		});
 	}
 	popup_below (*m, *this, 43, top_h + 31);
 }
@@ -269,16 +337,16 @@ PluginHeader::on_button_press_event (GdkEventButton* ev)
 			_comparing = !_comparing;
 			break;
 		case Copy:
-			_clipboard    = values ();
-			_clipboard_id = _pib->plugin ()->unique_id ();
-			notice (_("Setting copied"));
+			copy ();
 			break;
 		case Paste:
-			if (_clipboard_id == _pib->plugin ()->unique_id ()) {
-				apply (_clipboard);
-			} else {
-				notice (_("The copied setting belongs to another plug-in"));
-			}
+			paste ();
+			break;
+		case Before:
+			step (-1);
+			break;
+		case After:
+			step (1);
 			break;
 		case More:
 			more_menu ();

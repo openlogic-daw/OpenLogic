@@ -45,12 +45,19 @@ struct FlexTrack {
 
 	bool        pitch () const { return on && mode == ARDOUR::FlexState::Pitch; }
 	std::string name () const;
+	std::string long_name () const; ///< as in the editor
+	std::string header_name () const; ///< while it is off, the mode is seen all the same
 };
 
 FlexTrack flex_track (std::shared_ptr<ARDOUR::Route>);
+/** Freeze Mode: "Source Only", or "Pre Fader". Flex chooses the first one */
+bool freeze_source_only (std::shared_ptr<ARDOUR::Route>);
+void set_freeze_source_only (std::shared_ptr<ARDOUR::Route>, bool);
 /** also gives it to the new regions, that have none yet */
 void set_flex_track (PublicEditor&, std::shared_ptr<ARDOUR::Route>, FlexTrack);
-void flex_menu (Gtk::Menu&, PublicEditor&, std::shared_ptr<ARDOUR::Route>);
+void flex_menu (Gtk::Menu&, PublicEditor&, std::shared_ptr<ARDOUR::Route>, bool in_editor = false);
+/** what the menu of a region has for Flex. @return false if there is nothing */
+bool flex_region_items (Gtk::Menu&, PublicEditor&);
 /** Changes a parameter in all the regions of a track, with Undo */
 void flex_change (PublicEditor&, std::shared_ptr<ARDOUR::Route>, std::string const& name, std::function<void (ARDOUR::FlexState&)>);
 /** asks before it turns on the track. @return true if it is on */
@@ -192,6 +199,13 @@ public:
 	void select_all ();
 	bool any_selected () const { return !_selected.empty (); }
 	sigc::signal<void> Zoomed;
+	void set_height_zoom (double); ///< 0 to 1
+	void zoom_to_fit ();
+	/** Flex Pitch is on */
+	bool pitch () const;
+	void quantize ();
+	void scale_quantize ();
+	void correct (double);
 
 protected:
 	void paint (cairo_t*, double, double);
@@ -218,7 +232,6 @@ private:
 	typedef std::function<bool (ARDOUR::FlexState&, std::vector<int> const&, RegionPtr)> Change;
 
 	ARDOUR::Session* session () const;
-	bool   pitch () const;
 	double left () const;           ///< x of the start of the timeline
 	double body_y () const { return 39; }
 	double x_of (double sample) const { return left () + (sample - _left) / _spp; }
@@ -238,9 +251,6 @@ private:
 	void   begin_notes ();
 	void   change (Change const&);
 	void   apply (std::string const&, Change const&);
-	void   quantize ();
-	void   scale_quantize ();
-	void   correct (double);
 	void   gain (double);
 	void   preview (RegionPtr, Note const&);
 	void   follow ();
@@ -248,6 +258,8 @@ private:
 	void   grid_menu ();
 	void   root_menu ();
 	void   scale_menu ();
+	void   note_menu (Hit const&);
+	void   put_back ();
 	bool   side_press (double, double, GdkEventButton*);
 	void   side_drag (double);
 
@@ -261,6 +273,7 @@ private:
 
 	Editor&                      _editor;
 	std::weak_ptr<ARDOUR::Track> _track;
+	double                       _tall = 1; ///< of the waveform
 	double                       _left = 0, _spp = 400, _top = 72; ///< the key at the top
 	bool                         _catch = true, _placed = false, _found = false; ///< at its region, and at its notes
 	std::weak_ptr<ARDOUR::Region> _focus;
@@ -286,27 +299,26 @@ private:
 	sigc::connection             _timer;
 };
 
-/** With its bar. The view is only seen while Flex is on */
+/** With its bar. Without Flex, the waveform of the regions */
 class FlexEditor : public Gtk::VBox
 {
 public:
 	FlexEditor (Editor&);
 	void set_track (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Region>);
 	void poll ();
-	bool showing () const { return _showing; }
-	/** the view takes the place of the waveform, or leaves it */
-	sigc::signal<void> Switched;
 
 private:
 	void flex_clicked ();
+	void edit_menu ();
+	void functions_menu ();
+	void view_menu ();
 
 	Editor&                      _editor;
 	std::weak_ptr<ARDOUR::Track> _track;
 	Bar                          _bar;
-	Group *                      _flex, *_mode, *_catch;
-	Slider*                      _zoom;
+	Group *                      _menus, *_flex, *_mode, *_catch, *_fit;
+	Slider *                     _height, *_zoom;
 	FlexView                     _view;
-	bool                         _wanted = true, _showing = false;
 	std::unique_ptr<Gtk::Menu>   _menu;
 };
 

@@ -154,7 +154,7 @@ protected:
 	void rec_enable_changed();
 	void sess_rec_enable_changed();
 	void create_rec_box(samplepos_t sample_pos, double width);
-	void cleanup_rec_box ();
+	virtual void cleanup_rec_box ();
 
 	virtual void setup_rec_box () = 0;
 	virtual void update_rec_box ();

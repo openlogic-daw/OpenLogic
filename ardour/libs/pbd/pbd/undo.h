@@ -25,6 +25,7 @@
 #include <list>
 #include <map>
 #include <string>
+#include <vector>
 
 #include <glibmm/datetime.h>
 
@@ -112,6 +113,17 @@ public:
 	std::string next_redo () const
 	{
 		return (RedoList.empty () ? std::string () : RedoList.back ()->name ());
+	}
+
+	/** from the nearest step to the farthest one */
+	std::vector<std::string> names (bool redo) const
+	{
+		std::vector<std::string> v;
+		std::list<UndoTransaction*> const& l = redo ? RedoList : UndoList;
+		for (std::list<UndoTransaction*>::const_reverse_iterator i = l.rbegin (); i != l.rend (); ++i) {
+			v.push_back ((*i)->name ());
+		}
+		return v;
 	}
 
 	void clear ();

@@ -525,6 +525,8 @@ class EditingContext : public ARDOUR::SessionHandlePtr, public AxisViewProvider,
 	bool stationary_playhead() const;
 
 	bool dragging_playhead () const { return _dragging_playhead; }
+	/** OpenLogic: it is silent only because the playhead is dragged, and will play on */
+	bool logic_hushed () const { return _logic_hushed; }
 
 	struct AutomationRecord {
 		AutomationRecord () : state (0) , line (nullptr) {}
@@ -909,6 +911,7 @@ class EditingContext : public ARDOUR::SessionHandlePtr, public AxisViewProvider,
 
 	bool temporary_zoom_focus_change;
 	bool _dragging_playhead;
+	bool _logic_hushed = false;
 	static std::vector<std::string> _chord_name_list;
 	std::string _draw_chord_name;
 

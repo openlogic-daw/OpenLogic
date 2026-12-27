@@ -34,6 +34,7 @@
 #include "ardour/midi_track.h"
 #include "ardour/port.h"
 #include "ardour/region_factory.h"
+#include "ardour/runtime_functions.h"
 #include "ardour/session.h"
 #include "ardour/smf_source.h"
 
@@ -354,6 +355,12 @@ DiskWriter::current_capture_start () const
 	return _capture_start_sample.value ();
 }
 
+float
+DiskWriter::logic_live_peak ()
+{
+	return _logic_live_peak.exchange (0);
+}
+
 samplepos_t
 DiskWriter::current_capture_end () const
 {
@@ -604,10 +611,12 @@ DiskWriter::run (BufferSet& bufs, samplepos_t start_sample, samplepos_t end_samp
 
 		const size_t n_buffers = bufs.count().n_audio();
 		uint32_t n = 0;
+		float live_peak = _logic_live_peak.load ();
 
 		for (auto const& chaninfo : *c) {
 			AudioBuffer& buf (bufs.get_audio (n%n_buffers));
 			++n;
+			live_peak = compute_peak (buf.data (rec_offset), rec_nframes, live_peak);
 
 			chaninfo->wbuf->get_write_vector (&chaninfo->rw_vector);
 
@@ -639,6 +648,7 @@ DiskWriter::run (BufferSet& bufs, samplepos_t start_sample, samplepos_t end_samp
 			chaninfo->wbuf->increment_write_ptr (rec_nframes);
 
 		}
+		_logic_live_peak.store (live_peak);
 
 		/* MIDI */
 

@@ -615,6 +615,7 @@ tones (Color c)
 		{ 0x167c97ff, 0xb7f2feff, 0x2fb5e3ff, 0xb4ecfaff },
 		{ 0xc09a0dff, 0xffe98aff, 0xf2b91dff, 0xfff0b0ff },
 		{ 0x332551ff, 0xd9c8ffff, 0x6a3bc4ff, 0xa68be0ff },
+		{ 0x366eabff, 0xc9e1feff, 0x58a7feff, 0xcbe4feff }, /* measured in Logic 13, the one of new audio tracks */
 		{ 0x3063a1ff, 0xc3deffff, 0x4c9bffff, 0xc6deffff },
 		{ 0x6638a7ff, 0xe2ccffff, 0x8f5cf0ff, 0xdcc6ffff },
 		{ 0x9d4c18ff, 0xffd5b8ff, 0xff8a3cff, 0xffd0acff },
@@ -623,6 +624,9 @@ tones (Color c)
 		{ 0x2f8f4aff, 0xb9feccff, 0x46d46bff, 0xc3f7d0ff },
 	};
 	c |= 0xff;
+	if (c == 0x3063e8ff) {
+		c = 0x366eabff; /* the audio tracks of the projects made before it was measured */
+	}
 	for (auto const& t : known) {
 		int d = 0;
 		for (int s = 8; s < 32; s += 8) {

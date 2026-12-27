@@ -33,8 +33,11 @@
 #include "ardour/varispeed.h"
 
 #include "ardour_ui.h"
+#include "editor.h"
 #include "logic_bar.h"
+#include "logic_capture.h"
 #include "logic_dialogs.h"
+#include "logic_free_tempo.h"
 #include "logic_menu.h"
 #include "logic_menus.h"
 #include "public_editor.h"
@@ -164,6 +167,7 @@ Lcd::update ()
 		s.vari      = Varispeed::on ();
 		s.ratio     = Varispeed::ratio ();
 		s.vari_mode = Varispeed::mode ();
+		s.free      = FreeTempo::on ();
 
 		if (_mode == BeatsProject) {
 			/* a beat at a time, instead of the time to a frame */
@@ -248,8 +252,15 @@ Lcd::paint_small (cairo_t* cr, double w, double h)
 	if (tempo.back () == '.') {
 		tempo.erase (tempo.size () - 1);
 	}
-	text (cr, tempo, 150, h * .26, 15, plain, Center, 400, 0, Tabular);
-	if (_s.vari) {
+	if (_s.free) {
+		/* there is no tempo until it ends */
+		text (cr, "FREE", 150, h * .42, 15, plain, Center, 500);
+	} else {
+		text (cr, tempo, 150, h * .26, 15, plain, Center, 400, 0, Tabular);
+	}
+	if (_s.free) {
+		/* neither KEEP nor ADAPT */
+	} else if (_s.vari) {
 		paint_varispeed (cr, 150, h * .59);
 	} else {
 		text (cr, _s.keep ? "KEEP" : "ADAPT", 150, h * .59, 10, plain, Center, 600);
@@ -304,7 +315,7 @@ Lcd::paint (cairo_t* cr, double w, double h)
 		separator (cr, 374.5);
 		if (_mode != Time && _mode != Beats) {
 			snprintf (buf, sizeof (buf), "%.2f", _shown_tempo);
-			text (cr, buf, 427, 16, 21, fg, Center, 300, 0, Display | Tabular);
+			text (cr, _s.free ? "FREE" : buf, 427, 16, 21, fg, Center, 300, 0, Display | Tabular);
 			if (_s.vari) {
 				paint_varispeed (cr, 427, 38);
 			} else {
@@ -322,7 +333,7 @@ Lcd::paint (cairo_t* cr, double w, double h)
 		line (cr, split (_s.right), 266.4, y2, 18.5);
 		separator (cr, 274.4);
 		snprintf (buf, sizeof (buf), "%.4f", _shown_tempo);
-		text (cr, buf, 327.4, 16.2, 19, fg, Center, 300, 0, Display | Tabular);
+		text (cr, _s.free ? "FREE" : buf, 327.4, 16.2, 19, fg, Center, 300, 0, Display | Tabular);
 		if (_s.vari) {
 			paint_varispeed (cr, 327.4, 34.9);
 		} else {
@@ -821,10 +832,19 @@ ControlBar::ControlBar ()
 	_bar.add_space ();
 	_master    = _bar.add (new Slider (Slider::Volume, _("Master Volume\nVolume of the Stereo Out. Double-click to reset it to 0 dB.")));
 	_right     = _bar.add (new Group (Group::Capsule));
+	_more      = _bar.add (new Group (Group::Capsule));
 
-	for (auto g : { _panels, _bottom, _transport, _modes, _count, _right }) {
+	for (auto g : { _panels, _bottom, _transport, _modes, _count, _right, _more }) {
 		g->set_offset (-3);
 	}
+	/* in a small window nothing gets smaller: some of it goes to a menu, as in Logic */
+	_more->add ("", _("More\nShows the buttons that do not fit in the window."), sigc::mem_fun (*this, &ControlBar::more_menu));
+	_more->set_painter (0, [] (cairo_t* cr, double x, double y, double size, Color fg) { text (cr, "\u00bb", x + size / 2, y + size / 2 - 1, size * 1.1, fg, Center, 400); });
+	_master->set_yield (1);
+	_modes->set_yield (1);
+	_count->set_yield (2);
+	_transport->set_yield (3);
+	_bar.set_overflow (_more);
 	_lcd->set_offset (-1);
 	_master->set_offset (-2);
 
@@ -881,6 +901,30 @@ ControlBar::actions_ready ()
 	_transport->add ("reproducir", _("Play\nStarts playback from the playhead or cycle area."), act ("Transport", "Roll"), 0x0e743aff, 43);
 	_transport->add ("grabar", _("Record\nRecords on the record-enabled tracks."), act ("Transport", "record-roll"), 0xb01f24ff, 43);
 	_transport->set_icon_color (4, 0xff3b3bff, 0xffffffff);
+	_transport->add ("", _("Free Tempo Recording\nRecords on the selected audio track alone, without the metronome. The tempo is found when the recording stops. Right-click to choose what is done with it."), [] () { FreeTempo::toggle (static_cast<Editor&> (PublicEditor::instance ())); }, 0xb01f24ff, 43);
+	_transport->set_painter (5, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+		const double c = size / 2;
+		set_color (cr, fg);
+		for (int i = 0; i < 12; ++i) {
+			cairo_new_path (cr);
+			cairo_arc (cr, x + c + cos (i * M_PI / 6) * size * .42, y + c + sin (i * M_PI / 6) * size * .42, size * .055, 0, 2 * M_PI);
+			cairo_fill (cr);
+		}
+		cairo_new_path (cr);
+		cairo_arc (cr, x + c, y + c, size * .22, 0, 2 * M_PI);
+		cairo_fill (cr);
+	});
+	_transport->set_context (5, sigc::mem_fun (*this, &ControlBar::free_menu));
+	_transport->add ("", _("Flashback Capture\nMakes a region with what was played on the selected track while it was not recording."), act ("Editor", "logic-capture"), 0, 43);
+	_transport->set_painter (6, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+		const double c = size / 2;
+		set_color (cr, fg);
+		cairo_set_line_width (cr, size * .085);
+		rounded (cr, x + size * .1, y + size * .1, size * .8, size * .8, size * .2);
+		cairo_stroke (cr);
+		cairo_arc (cr, x + c, y + c, size * .17, 0, 2 * M_PI);
+		cairo_fill (cr);
+	});
 	_transport->add ("ciclo", _("Cycle\nRepeats the cycle area in the ruler."), act ("Transport", "Loop"), 0x917305ff, 43);
 
 	_modes->add ("reemplazar", _("Replace\nNew recordings replace existing material."), [this] () {
@@ -993,6 +1037,38 @@ ControlBar::metronome_menu ()
 	_count->menu_below (*_metro_menu, 40);
 }
 
+void
+ControlBar::more_menu ()
+{
+	Gtk::Menu* m    = fresh (_metro_menu);
+	bool       some = false;
+	for (Group const* g : { _transport, _modes, _count }) {
+		if (g->away ()) {
+			if (some) {
+				separator (*m);
+			}
+			g->menu_items (*m);
+			some = true;
+		}
+	}
+	_more->menu_below (*m);
+}
+
+void
+ControlBar::free_menu ()
+{
+	Gtk::Menu* m   = fresh (_metro_menu);
+	const int  now = FreeTempo::choice ();
+	check_item (*m, _("Ask After Recording"), now < 0, [] () { FreeTempo::set_choice (-1); });
+	separator (*m);
+	int n = 0;
+	for (auto const& s : FreeTempo::choices ()) {
+		check_item (*m, s, now == n, [n] () { FreeTempo::set_choice (n); });
+		++n;
+	}
+	_transport->menu_below (*m, _transport->left_of (5));
+}
+
 /** Logic 11: grey bar, the Library at the left and the Browser at the right */
 void
 ControlBar::set_look ()
@@ -1057,7 +1133,7 @@ ControlBar::update ()
 		return;
 	}
 
-	const bool rolling   = _session->transport_state_rolling ();
+	const bool rolling   = _session->transport_state_rolling () || ed.logic_hushed ();
 	const bool recording = _session->record_status () != Disabled;
 	const double passed  = _clock.lap ();
 
@@ -1065,7 +1141,9 @@ ControlBar::update ()
 	_transport->set_active (3, rolling);
 	_transport->set_active (4, recording);
 	_transport->set_on_color (4, 0xb01f24ff);
-	_transport->set_active (5, _session->get_play_loop ());
+	_transport->set_active (5, FreeTempo::on ());
+	_transport->set_enabled (6, Capture::any ());
+	_transport->set_active (7, _session->get_play_loop ());
 
 	_modes->set_active (0, _session->config.get_record_mode () == RecNonLayered);
 	_modes->set_active (1, Varispeed::on ());

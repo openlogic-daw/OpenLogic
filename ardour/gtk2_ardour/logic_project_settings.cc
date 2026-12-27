@@ -13,6 +13,7 @@
 
 #include "editor.h"
 #include "logic_dialogs.h"
+#include "logic_free_tempo.h"
 #include "logic_menus.h"
 
 #include "pbd/i18n.h"
@@ -76,7 +77,8 @@ public:
 				{ _("Auto Input Monitoring"), {}, [&c] () { return c.get_auto_input (); }, [&c] (int v) { c.set_auto_input (v); } },
 				{ _("Replace"), {}, [&c] () { return c.get_record_mode () == RecNonLayered; }, [&c] (int v) { c.set_record_mode (v ? RecNonLayered : RecLayered); } } } },
 			{ "metronomo", _("Smart Tempo"), {
-				{ _("Project Tempo Mode"), { _("Keep Project Tempo"), _("Adapt Project Tempo") }, [] () { return PublicEditor::instance ().logic_tempo_adapts (); }, [] (int v) { PublicEditor::instance ().logic_set_tempo_adapts (v); } } } },
+				{ _("Project Tempo Mode"), { _("Keep Project Tempo"), _("Adapt Project Tempo") }, [] () { return PublicEditor::instance ().logic_tempo_adapts (); }, [] (int v) { PublicEditor::instance ().logic_set_tempo_adapts (v); } },
+				{ _("Free Tempo Recording"), { _("Ask After Recording"), FreeTempo::choices ()[0], FreeTempo::choices ()[1], FreeTempo::choices ()[2], FreeTempo::choices ()[3] }, [] () { return FreeTempo::choice () + 1; }, [] (int v) { FreeTempo::set_choice (v - 1); } } } },
 			{ "notas", _("MIDI"), {
 				{ _("Chase Notes"), {}, [s] () {
 					for (auto const& r : held (s->get_tracks ())) {

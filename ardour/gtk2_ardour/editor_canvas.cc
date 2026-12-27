@@ -63,6 +63,7 @@
 #include "video_timeline.h"
 #include "keyboard.h"
 #include "logic_glass.h"
+#include "logic_track_drop.h"
 #include "logic_widgets.h"
 #include "editor_cursors.h"
 #include "mouse_cursors.h"
@@ -279,9 +280,13 @@ Editor::initialize_canvas ()
 	_track_canvas->signal_button_press_event().connect (sigc::mem_fun (*this, &Editor::track_canvas_button_press_event));
 	_track_canvas->signal_button_release_event().connect (sigc::mem_fun (*this, &Editor::track_canvas_button_release_event));
 	_track_canvas->signal_drag_motion().connect (sigc::mem_fun (*this, &Editor::track_canvas_drag_motion));
-	_track_canvas->signal_drag_leave().connect (sigc::mem_fun (*this, &Editor::logic_drop_leave));
+	_track_canvas->signal_drag_leave().connect ([this] (Glib::RefPtr<Gdk::DragContext> const& c, guint t) { _logic_drop ? _logic_drop->leave () : logic_drop_leave (c, t); });
 	_track_canvas->signal_realize().connect ([this] () {
-		Logic::watch_files (GTK_WIDGET (_track_canvas->gobj ()), [this] (int x, int y) { logic_drop_guide (x, y); }, [this] () { logic_drop_leave (Glib::RefPtr<Gdk::DragContext> (), 0); });
+		_logic_drop.reset (new Logic::TrackDrop (*this));
+		Logic::watch_files (GTK_WIDGET (_track_canvas->gobj ()), GTK_WIDGET (controls_layout.gobj ()),
+		                    [this] (int x, int y, bool side, Logic::Paths const& p) { _logic_drop->over (x, y, side, p); },
+		                    [this] () { _logic_drop->leave (); },
+		                    [this] (int x, int y, Logic::Paths const& p) { _logic_drop->drop (x, y, p); });
 	});
 	_track_canvas->signal_key_press_event().connect (sigc::mem_fun (*this, &Editor::track_canvas_key_press));
 	_track_canvas->signal_key_release_event().connect (sigc::mem_fun (*this, &Editor::track_canvas_key_release));
@@ -1264,7 +1269,7 @@ Editor::which_track_cursor () const
 	switch (_join_object_range_state) {
 	case JOIN_OBJECT_RANGE_NONE:
 	case JOIN_OBJECT_RANGE_OBJECT:
-		cursor = _cursors->grabber;
+		cursor = _cursors->timebar;
 		break;
 	case JOIN_OBJECT_RANGE_RANGE:
 		cursor = _cursors->selector;
@@ -1315,7 +1320,7 @@ Editor::which_canvas_cursor(ItemType type) const
 			cursor = which_track_cursor ();
 			break;
 		case PlayheadCursorItem:
-			cursor = _cursors->grabber;
+			cursor = _cursors->timebar;
 			break;
 		case SelectionItem:
 			cursor = _cursors->selector;

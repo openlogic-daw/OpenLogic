@@ -34,7 +34,10 @@ using namespace Temporal;
 
 namespace Logic {
 
-static const double key_h = 16, side_w = 230, keys_w = 46, ruler_h = 22, title_h = 17;
+/* one editor only: the vertical zoom changes the height of its keys */
+static double       key_h  = 16;
+static const double scale_w = 38;
+static const double side_w = 230, keys_w = 46, ruler_h = 22, title_h = 17;
 /* rows of the inspector of the notes */
 static const double y_quant = 90, y_strength = 123, y_scale = 180, y_correct = 240, y_gain = 290;
 
@@ -99,7 +102,7 @@ FlexView::pitch () const
 double
 FlexView::left () const
 {
-	return pitch () ? side_w + keys_w : 0;
+	return pitch () ? side_w + keys_w : scale_w;
 }
 
 double
@@ -180,6 +183,7 @@ FlexView::place ()
 	_left   = std::max (0., r->position_sample () - .05 * len);
 	_placed = true;
 	Zoomed ();
+	queue_draw ();
 }
 
 /** up or down to the notes that are in the view */
@@ -453,7 +457,7 @@ FlexView::nearest (float key) const
 	int   best = (int) rintf (key);
 	float dist = 1000;
 	for (int k = best - 6; k <= best + 6; ++k) {
-		if (k >= 0 && k <= 127 && in_scale (k) && fabsf (k - key) < dist) {
+		if (k >= 0 && k <= 127 && in_scale (k) && fabsf (k - key) <= dist) { /* the upper one if it is halfway */
 			dist = fabsf (k - key);
 			best = k;
 		}
@@ -567,6 +571,15 @@ FlexView::preview (RegionPtr r, Note const& n)
 
 /* ---- painting ---- */
 
+/** what is being painted, from side to side: only a strip while the playhead moves */
+static std::pair<double, double>
+strip (cairo_t* cr)
+{
+	double x0, y0, x1, y1;
+	cairo_clip_extents (cr, &x0, &y0, &x1, &y1);
+	return { x0 - 12, x1 + 12 };
+}
+
 void
 FlexView::paint (cairo_t* cr, double w, double h)
 {
@@ -585,7 +598,7 @@ FlexView::paint (cairo_t* cr, double w, double h)
 		for (int k = 0; k < 128; ++k) {
 			const double y = y_of (k) - key_h / 2;
 			if (y < h && y + key_h > y0) {
-				fill_rect (cr, x0, std::max (y0, y), w - x0, std::min (key_h, y + key_h - y0), black_key (k) ? 0x111315ff : 0x15181bff);
+				fill_rect (cr, x0, std::max (y0, y), w - x0, std::min (key_h, y + key_h - y0), black_key (k) ? 0x0d0d0dff : 0x222222ff);
 			}
 		}
 	}
@@ -617,8 +630,14 @@ FlexView::paint (cairo_t* cr, double w, double h)
 		text (cr, r->name (), std::max (a, x0) + 7, ruler_h + title_h / 2, 11.5, sel ? 0x101a1cff : 0xd8e2ecff, Left, 400, std::max (1., b - std::max (a, x0) - 14));
 		std::shared_ptr<FlexState const> f = r->flex ();
 		if (f->mode == FlexState::Off) {
-			/* it is new: Flex has to be pressed again */
-			fill_rect (cr, left_edge, y0, width, h - y0, 0x2c4463ff);
+			fill_rect (cr, left_edge, y0, width, h - y0, sel ? 0x25405eff : 0x1c2f45ff);
+			FlexWave::Look look;
+			look.y      = y0;
+			look.h      = h - y0;
+			look.zoom   = _tall;
+			look.plain  = sel ? 0xcbe4feff : 0x7ea6d0ff;
+			look.marked = false;
+			wave->paint (cr, r, a, std::max (a, x0), std::min (b, w), _spp, scale (), look);
 		} else if (f->time ()) {
 			paint_time (cr, r, *wave, w, h);
 		} else {
@@ -642,9 +661,60 @@ FlexView::paint (cairo_t* cr, double w, double h)
 	paint_tag (cr, w);
 	cairo_restore (cr);
 
-	if (notes) {
+	if (strip (cr).first > x0) {
+		/* nothing of what is on the left */
+	} else if (notes) {
 		paint_keys (cr, h);
 		paint_side (cr, h);
+	} else {
+		/* 100 to -100 */
+		fill_rect (cr, 0, 0, x0, h, 0x222222ff);
+		fill_rect (cr, x0 - 1, 0, 1, h, 0x0c0c0cff);
+		const double mid = (y0 + h) / 2, amp = (h - y0) / 2;
+		const int    by  = h - y0 > 240 ? 20 : h - y0 > 110 ? 50 : 100;
+		for (int k = -100; k <= 100; k += by) {
+			const double y = limit (mid - k / 100. * amp, y0 + 6, h - 6);
+			text (cr, std::to_string ((int) rint (k / _tall)), x0 - 8, y, 10, 0x9a9a9aff, Right, 300, 0, Tabular);
+			fill_rect (cr, x0 - 5, rint (y), 4, 1, 0x666666ff);
+		}
+	}
+}
+
+/** 0 to 1, of the keys or of the waveform */
+void
+FlexView::set_height_zoom (double v)
+{
+	const double rows = std::max (1., design_height () - body_y ()), mid = _top - rows / 2 / key_h;
+	key_h = 16 * pow (2.5, limit (v, 0, 1));
+	_tall = pow (16, limit (v, 0, 1));
+	_top  = limit (mid + rows / 2 / key_h, std::min (127., rows / key_h - 1), 127);
+	queue_draw ();
+}
+
+/** the regions that are selected, or all, from side to side */
+void
+FlexView::zoom_to_fit ()
+{
+	std::shared_ptr<Track> t = _track.lock ();
+	if (!t) {
+		return;
+	}
+	double                 a = 1e18, b = 0;
+	RegionSelection const& rs = _editor.get_selection ().regions;
+	for (int any = 0; any < 2 && b <= 0; ++any) {
+		for (auto const& r : flex_regions (t, true)) {
+			if (any || std::any_of (rs.begin (), rs.end (), [&] (RegionView* v) { return v->region () == r; })) {
+				a = std::min<double> (a, r->position_sample ());
+				b = std::max<double> (b, r->position_sample () + r->length_samples ());
+			}
+		}
+	}
+	if (b > a) {
+		_spp  = limit ((b - a) * 1.04 / std::max (100., design_width () - left ()), 2, 20000);
+		_left = std::max (0., a - .02 * (b - a));
+		Zoomed ();
+		show_notes ();
+		queue_draw ();
 	}
 }
 
@@ -676,11 +746,14 @@ void
 FlexView::paint_time (cairo_t* cr, RegionPtr r, FlexWave& wave, double w, double h)
 {
 	const double x0 = x_of (r->position_sample ()), a = std::max (0., x0), b = std::min (w, x_of (r->position_sample () + r->length_samples ())), y0 = body_y ();
-	fill_rect (cr, a, y0, b - a, h - y0, 0x151e28ff);
+	fill_rect (cr, a, y0, b - a, h - y0, 0x142130ff);
 	FlexWave::Look look;
 	look.y = y0;
 	look.h = h - y0;
-	wave.paint (cr, r, x0, a, b, _spp, scale (), look);
+	look.plain = 0x326093ff;
+	look.zoom  = _tall;
+	const std::pair<double, double> now = strip (cr);
+	wave.paint (cr, r, x0, std::max (a, now.first), std::min (b, now.second), _spp, scale (), look);
 
 	const FlexMarks::Spot hover = _spot_region.lock () == r ? _spot : FlexMarks::Spot ();
 	const int             held  = _marks.held (r);
@@ -688,7 +761,14 @@ FlexView::paint_time (cairo_t* cr, RegionPtr r, FlexWave& wave, double w, double
 	const int                        k = held >= 0 ? held : hover.what == FlexMarks::Marker ? hover.mark : -1;
 	std::shared_ptr<FlexState const> f = r->flex ();
 	if (k >= 0 && k < (int) f->marks.size ()) {
-		const double x = x_of (sample_of (r, f->marks[k].to)) + .5, y = ruler_h + title_h / 2;
+		const double x = x_of (sample_of (r, f->marks[k].to)) + .5, y = ruler_h + title_h / 2, was = x_of (sample_of (r, f->marks[k].from)) + .5;
+		if (fabs (x - was) >= 1) {
+			/* how far it is from its place */
+			const double p0 = std::max (a, std::min (x, was) - 5), p1 = std::min (b, std::max (x, was) + 5);
+			if (p1 > p0) {
+				fill_rounded (cr, p0, y - 5, p1 - p0, 10, std::min (5., (p1 - p0) / 2), 0x6f6f6fa0);
+			}
+		}
 		fill_rounded (cr, x - 6.5, y - 6.5, 13, 13, 6.5, 0x151e28ff);
 		text (cr, "\u00d7", x, y, 12, 0xffffffff, Center, 500);
 	}
@@ -701,16 +781,17 @@ FlexView::paint_pitch (cairo_t* cr, RegionPtr r, FlexWave& wave, double w, doubl
 	for (int k = 0; k < 128; ++k) {
 		const double y = y_of (k) - key_h / 2;
 		if (y < h && y + key_h > y0) {
-			fill_rect (cr, a, std::max (y0, y), b - a, std::min (key_h, y + key_h - y0), black_key (k) ? 0x1c2024ff : 0x23272bff);
+			fill_rect (cr, a, std::max (y0, y), b - a, std::min (key_h, y + key_h - y0), black_key (k) ? 0x0d1115ff : 0x1e2226ff);
 		}
 	}
 	/* always at the same height, whatever the notes are */
 	FlexWave::Look look;
 	look.h      = std::min (h - y0, 60. + 60 * std::max<uint32_t> (1, r->n_channels ()));
 	look.y      = y0 + (h - y0 - look.h) / 2;
-	look.plain  = 0x38424eff;
+	look.plain  = 0x384350ff;
 	look.marked = false;
-	wave.paint (cr, r, x0, a, b, _spp, scale (), look);
+	const std::pair<double, double> now = strip (cr);
+	wave.paint (cr, r, x0, std::max (a, now.first), std::min (b, now.second), _spp, scale (), look);
 
 	std::shared_ptr<FlexState const> f   = r->flex ();
 	const std::vector<Note>          all = notes (r);
@@ -725,6 +806,8 @@ FlexView::paint_pitch (cairo_t* cr, RegionPtr r, FlexWave& wave, double w, doubl
 		fill_rect (cr, rint (x_of (sample_of (r, n.at))), y0, 1, h - y0, 0xffffff50);
 		fill_rect (cr, rint (x_of (sample_of (r, n.end))), y0, 1, h - y0, 0xffffff50);
 	}
+	std::shared_ptr<Track> track = _track.lock ();
+	const Tones            t     = tones (track ? (Color) track->presentation_info ().color () | 0xff : 0x3b7cf5ff);
 	for (size_t i = 0; i < all.size (); ++i) {
 		Note const&  n  = all[i];
 		const double xa = x_of (sample_of (r, n.at)), xb = x_of (sample_of (r, n.end));
@@ -733,8 +816,8 @@ FlexView::paint_pitch (cairo_t* cr, RegionPtr r, FlexWave& wave, double w, doubl
 		}
 		const bool   sel = _selected.count (Key (r.get (), n.from)) > 0;
 		const double y   = y_of (n.key + n.fine / 100) - key_h / 2, l = std::max (xa, a - 10), ww = std::max (2., std::min (xb, b + 10) - l);
-		fill_rounded (cr, l, y, ww, key_h, 2, 0x000000ff);
-		fill_rounded (cr, l + 1, y + 1, std::max (1., ww - 2), key_h - 2, 1.5, sel ? 0x5aa5faff : 0x2c4a73ff);
+		fill_rounded (cr, l, y, ww, key_h, 2, sel ? 0xffffffff : 0x000000ff);
+		fill_rounded (cr, l + 1, y + 1, std::max (1., ww - 2), key_h - 2, 1.5, sel ? t.icon : t.body);
 		if (fabsf (n.fine) >= 3) {
 			/* the edge of its key */
 			const double edge = y_of (n.key) + (n.fine > 0 ? -key_h / 2 : key_h / 2);
@@ -746,10 +829,10 @@ FlexView::paint_pitch (cairo_t* cr, RegionPtr r, FlexWave& wave, double w, doubl
 	if (_hover.region == r && _hover.note >= 0 && _hover.note < (int) all.size () && (_grab == Nothing || _grab == OneHandle)) {
 		Note const&  n  = all[_hover.note];
 		const double xa = x_of (sample_of (r, n.at)), xb = x_of (sample_of (r, n.end)), yc = y_of (n.key + n.fine / 100);
-		if (xb - xa >= 10) {
+		if (xb - xa >= 4) {
 			const double xs[] = { xa, (xa + xb) / 2, xb };
 			for (int j = 0; j < 6; ++j) {
-				if (j % 3 != 1 && xb - xa < 34) {
+				if (j % 3 != 1 && xb - xa < 44) {
 					continue;
 				}
 				const double x = xs[j % 3], y = yc + (j < 3 ? -key_h / 2 : key_h / 2);
@@ -771,11 +854,17 @@ FlexView::paint_curve (cairo_t* cr, RegionPtr r, FlexState const& f, std::vector
 	}
 	const std::vector<FlexState::Mark> map = f.map ();
 	cairo_set_line_width (cr, 1.2);
-	set_color (cr, 0xe6eef7ff);
+	set_color (cr, 0xb9d6f8ff);
+	const std::pair<double, double> now = strip (cr);
 	for (Note const& n : all) {
-		const double xa = std::max (left () - 4, x_of (sample_of (r, n.at))), xb = std::min (w + 4, x_of (sample_of (r, n.end)));
+		if (x_of (sample_of (r, n.at)) > now.second || x_of (sample_of (r, n.end)) < now.first) {
+			continue;
+		}
+		const FlexDSP::Vibrato wave = fabsf (n.vibrato - 100) < .5f ? FlexDSP::Vibrato (a->track, 0, 0) : FlexDSP::Vibrato (a->track, n.from - a->from, n.until - a->from);
+		const double xa = std::max (left () - 4, x_of (sample_of (r, n.at))), xb = std::min (std::min (w + 4, now.second), x_of (sample_of (r, n.end)));
 		bool         pen = false;
-		for (double x = xa; x < xb; x += 1.5) {
+		/* at the same places as when all of it is painted */
+		for (double x = xa + 1.5 * std::max (0., floor ((now.first - xa) / 1.5)); x < xb; x += 1.5) {
 			const double s = FlexState::source_of (map, heard_at (r, sample_at (x)));
 			const float  m = a->track.at (s - a->from);
 			if (m <= 0) {
@@ -783,7 +872,7 @@ FlexView::paint_curve (cairo_t* cr, RegionPtr r, FlexState const& f, std::vector
 				continue;
 			}
 			const double u = (s - n.from) / std::max<double> (1, n.until - n.from);
-			const double k = n.key + n.fine / 100 + (m - n.pitch) * n.vibrato / 100 + n.in / 100 * std::max (0., 1 - 2 * u) + n.out / 100 * std::max (0., 2 * u - 1);
+			const double k = n.key + n.fine / 100 + m - n.pitch + wave.at (s - a->from) * (n.vibrato / 100 - 1) + n.in / 100 * std::max (0., 1 - 2 * u) + n.out / 100 * std::max (0., 2 * u - 1);
 			pen ? cairo_line_to (cr, x, y_of (k)) : cairo_move_to (cr, x, y_of (k));
 			pen = true;
 		}
@@ -817,11 +906,11 @@ FlexView::paint_keys (cairo_t* cr, double h)
 		}
 		const bool on = lit.count (k) > 0;
 		if (black_key (k)) {
-			fill_rect (cr, x0, y + 1, keys_w * .6, key_h - 2, on ? 0x3b7cf5ff : 0x1c1c1cff);
+			fill_rect (cr, x0, y + 1, keys_w * .6, key_h - 2, on ? 0x5e86b6ff : 0x1c1c1cff);
 			fill_rect (cr, x0, y + key_h / 2, keys_w, 1, 0x00000030);
 		} else {
 			if (on) {
-				fill_rect (cr, x0, y, keys_w, key_h, 0x7db4f8ff);
+				fill_rect (cr, x0, y, keys_w, key_h, 0x5e86b6ff);
 			}
 			if (k % 12 == 0 || k % 12 == 5) {
 				fill_rect (cr, x0, y + key_h - 1, keys_w, 1, 0x00000050);
@@ -879,7 +968,7 @@ FlexView::paint_side (cairo_t* cr, double h)
 	text (cr, buf, 219, y_correct + 9, 12, fg_text, Right, 300, 0, Tabular);
 
 	text (cr, _("Gain"), 10, y_gain - 14, 11, fg_dim);
-	paint_slider (cr, 10, y_gain, 174, (_gain + 24) / 48);
+	paint_slider (cr, 10, y_gain, 174, (_gain + 30) / 60);
 	snprintf (buf, sizeof (buf), "%.1f", _gain);
 	text (cr, buf, 219, y_gain + 9, 12, fg_text, Right, 300, 0, Tabular);
 }
@@ -890,6 +979,39 @@ FlexView::paint_tag (cairo_t* cr, double w)
 {
 	if (_tag.empty ()) {
 		return;
+	}
+	if (_grab == Notes && _hover.region) {
+		const std::vector<Note> all = notes (_hover.region);
+		if (_hover.note >= 0 && _hover.note < (int) all.size ()) {
+			/* below the note, with a tip that points to it */
+			Note const& n = all[_hover.note];
+			std::vector<std::pair<std::string, std::string> > rows;
+			double names = 0, values = 0;
+			for (std::string const* s : { &_tag_top, &_tag }) {
+				const std::string::size_type c = s->find (": ");
+				if (!s->empty ()) {
+					rows.push_back (c == std::string::npos ? std::make_pair (std::string (), *s) : std::make_pair (s->substr (0, c + 1), s->substr (c + 2)));
+					names  = std::max (names, text_width (rows.back ().first, 12));
+					values = std::max (values, text_width (rows.back ().second, 12, 500, Tabular));
+				}
+			}
+			const double tw = names + values + 26, th = 10 + 17 * rows.size ();
+			const double xc = limit ((x_of (sample_of (_hover.region, n.at)) + x_of (sample_of (_hover.region, n.end))) / 2, left () + 14, w - 14);
+			const double x = limit (xc - tw / 2, left () + 4, std::max (left () + 4, w - tw - 4)), y = y_of (n.key + n.fine / 100) + key_h / 2 + 9;
+			cairo_move_to (cr, xc - 7, y + .5);
+			cairo_line_to (cr, xc, y - 6);
+			cairo_line_to (cr, xc + 7, y + .5);
+			set_color (cr, 0x121212ff);
+			cairo_fill (cr);
+			fill_rounded (cr, x, y, tw, th, 6, 0x121212ff);
+			for (size_t i = 0; i < rows.size (); ++i) {
+				/* what stays as it was is yellow */
+				const Color c = _axis == 2 && &rows[i] != &rows.back () ? 0xe6c32eff : 0xffffffff;
+				text (cr, rows[i].first, x + 9 + names, y + 13.5 + 17 * i, 12, c, Right);
+				text (cr, rows[i].second, x + 17 + names, y + 13.5 + 17 * i, 12, c, Left, 500, 0, Tabular);
+			}
+			return;
+		}
 	}
 	const double tw = std::max (text_width (_tag, 12), text_width (_tag_top, 12)) + 16, th = _tag_top.empty () ? 22 : 38;
 	const double x  = std::min (_x + 16, w - tw - 4), y = std::max (ruler_h + 2, _y - th - 14);
@@ -964,13 +1086,17 @@ FlexView::on_button_press_event (GdkEventButton* ev)
 {
 	const double x = ev->x / scale (), y = ev->y / scale ();
 	editor_unfocus ();
+	if (ev->button == 3 && ev->type == GDK_BUTTON_PRESS && session () && pitch () && x >= left () && y >= body_y () && !_edit.active ()) {
+		note_menu (hit (x, y));
+		return true;
+	}
 	if (ev->button != 1 || !session ()) {
 		return true;
 	}
 	_x = _gx = x;
 	_y = _gy = y;
 	if (x < left ()) {
-		return x < side_w ? side_press (x, y, ev) : true;
+		return pitch () && x < side_w ? side_press (x, y, ev) : true;
 	}
 	if (y < ruler_h) {
 		if (ev->type == GDK_BUTTON_PRESS) {
@@ -1093,7 +1219,7 @@ FlexView::on_motion_notify_event (GdkEventMotion* ev)
 					std::shared_ptr<FlexState const> f = r->flex ();
 					const int                        k = _marks.held (r);
 					if (k >= 0 && k < (int) f->marks.size ()) {
-						_tag = string_compose (_("Position %1"), position_text (timepos_t ((samplepos_t) sample_of (r, f->marks[k].to)), false));
+						_tag = string_compose (_("Position: %1"), position_text (timepos_t ((samplepos_t) sample_of (r, f->marks[k].to)), false));
 					}
 				}
 			}
@@ -1134,8 +1260,8 @@ FlexView::on_motion_notify_event (GdkEventMotion* ev)
 				return true;
 			});
 			if (any) {
-				_tag_top = string_compose (_("Position %1"), position_text (timepos_t ((samplepos_t) std::max (0., sample_of (_hover.region, now.at))), false));
-				_tag     = string_compose (_("Pitch %1"), note_name (now.key));
+				_tag_top = string_compose (_("Position: %1"), position_text (timepos_t ((samplepos_t) std::max (0., sample_of (_hover.region, now.at))), false));
+				_tag     = string_compose (_("Pitch: %1"), note_name (now.key));
 				if (_axis == 2) {
 					preview (_hover.region, now);
 				}
@@ -1152,7 +1278,7 @@ FlexView::on_motion_notify_event (GdkEventMotion* ev)
 				}
 				move_notes (f, { _hover.note }, dx * _spp, start, !start);
 				Note const& n = f.notes[_hover.note];
-				_tag = string_compose (_("Position %1"), position_text (timepos_t ((samplepos_t) std::max (0., sample_of (r, start ? n.at : n.end))), false));
+				_tag = string_compose (_("Position: %1"), position_text (timepos_t ((samplepos_t) std::max (0., sample_of (r, start ? n.at : n.end))), false));
 				return true;
 			});
 			return true;
@@ -1160,16 +1286,16 @@ FlexView::on_motion_notify_event (GdkEventMotion* ev)
 		case OneHandle: {
 			const Handle k = _hover.handle;
 			change ([&] (FlexState& f, std::vector<int> const& which, RegionPtr r) {
-				const double cents = dy / key_h * 100;
+				const double cents = dy / key_h * 100, drift = dy * 2;
 				for (int i : which) {
 					Note& n = f.notes[i];
 					switch (k) {
-						case DriftIn: n.in = limit (n.in + cents, -300, 300); break;
+						case DriftIn: n.in = limit (n.in + drift, -2400, 2400); break;
 						case Fine: n.fine = limit (n.fine + cents, -50, 50); break;
-						case DriftOut: n.out = limit (n.out + cents, -300, 300); break;
-						case Gain: n.gain = limit (n.gain + dy * .2, -24, 24); break;
-						case Vibrato: n.vibrato = limit (n.vibrato + dy, -300, 300); break;
-						case Formant: n.formant = limit (n.formant + dy * 10, -1200, 1200); break;
+						case DriftOut: n.out = limit (n.out + drift, -2400, 2400); break;
+						case Gain: n.gain = limit (n.gain + dy * .1, -30, 30); break;
+						case Vibrato: n.vibrato = limit (n.vibrato + dy * 2, -400, 600); break;
+						case Formant: n.formant = limit (n.formant + dy * 2, -1200, 1200); break;
 						default: break;
 					}
 				}
@@ -1179,7 +1305,7 @@ FlexView::on_motion_notify_event (GdkEventMotion* ev)
 						case DriftIn: snprintf (buf, sizeof (buf), _("Pitch Drift %.2f"), n.in / 100); break;
 						case DriftOut: snprintf (buf, sizeof (buf), _("Pitch Drift %.2f"), n.out / 100); break;
 						case Fine: snprintf (buf, sizeof (buf), _("Fine Pitch %.0f"), n.fine); break;
-						case Gain: snprintf (buf, sizeof (buf), _("Gain %.1f dB"), n.gain); break;
+						case Gain: snprintf (buf, sizeof (buf), _("Gain %+.1f dB"), n.gain); break;
 						case Vibrato: snprintf (buf, sizeof (buf), _("Vibrato %.0f%%"), n.vibrato); break;
 						default: snprintf (buf, sizeof (buf), _("Formant Shift %.0f"), n.formant); break;
 					}
@@ -1217,6 +1343,9 @@ FlexView::on_motion_notify_event (GdkEventMotion* ev)
 			break;
 	}
 
+	if (x < left () && !pitch ()) {
+		return true;
+	}
 	if (x < left ()) {
 		_hover = Hit ();
 		draw_part (0, side_w);
@@ -1233,6 +1362,9 @@ FlexView::on_motion_notify_event (GdkEventMotion* ev)
 	} else {
 		RegionPtr       r = region_at (x);
 		FlexMarks::Spot s;
+		if (r && !r->flex ()->time ()) {
+			r.reset (); /* without Flex there is nothing to take */
+		}
 		if (r && y >= body_y ()) {
 			s = FlexMarks::spot (r, heard_at (r, sample_at (x)), 5 * _spp, y > (body_y () + design_height ()) / 2);
 		} else if (r && _spot_region.lock () == r && _spot.what == FlexMarks::Marker) {
@@ -1326,6 +1458,115 @@ FlexView::on_scroll_event (GdkEventScroll* ev)
 	return true;
 }
 
+/** over a note, for the ones that are selected; in an empty place, for all */
+void
+FlexView::note_menu (Hit const& h)
+{
+	const bool one = h.note >= 0 && (h.body || h.handle);
+	if (one) {
+		const std::vector<Note> all = notes (h.region);
+		const Key               key (h.region.get (), all[h.note].from);
+		if (!_selected.count (key)) {
+			_selected.clear ();
+			_selected.insert (key);
+		}
+	} else {
+		_selected.clear (); /* nothing selected means all of them */
+	}
+	queue_draw ();
+	auto original = [this] () {
+		apply (_("Set to Original Pitch"), [] (FlexState& f, std::vector<int> const& which, RegionPtr) {
+			for (int i : which) {
+				Note& n   = f.notes[i];
+				n.key     = (int) rintf (n.pitch);
+				n.fine    = n.sung ();
+				n.correct = 0;
+			}
+			return true;
+		});
+	};
+	auto perfect = [this] () {
+		apply (_("Set to Perfect Pitch"), [] (FlexState& f, std::vector<int> const& which, RegionPtr) {
+			for (int i : which) {
+				f.notes[i].fine    = 0;
+				f.notes[i].correct = 100;
+			}
+			return true;
+		});
+	};
+	auto curve = [this] () {
+		apply (_("Reset Pitch Curve"), [] (FlexState& f, std::vector<int> const& which, RegionPtr) {
+			for (int i : which) {
+				Note& n   = f.notes[i];
+				n.in      = n.out = 0;
+				n.vibrato = 100;
+			}
+			return true;
+		});
+	};
+	auto reset = [this] () {
+		begin_notes ();
+		change ([] (FlexState& f, std::vector<int> const& which, RegionPtr) {
+			for (int i : which) {
+				Note& n   = f.notes[i];
+				n.key     = (int) rintf (n.pitch);
+				n.fine    = n.sung ();
+				n.in      = n.out = n.gain = n.formant = n.correct = 0;
+				n.vibrato = 100;
+			}
+			return true;
+		});
+		put_back ();
+		_edit.finish (_("Reset All"));
+	};
+	Gtk::Menu* m = fresh (_menu);
+	if (one) {
+		item (*m, _("Set to Original Pitch"), original);
+		item (*m, _("Set to Perfect Pitch"), perfect);
+		item (*m, _("Reset Pitch Curve"), curve);
+	} else {
+		item (*m, _("Set all to Perfect Pitch"), perfect);
+		item (*m, _("Set all to Original Pitch"), original);
+	}
+	item (*m, _("Reset All"), reset);
+	m->popup (3, gtk_get_current_event_time ());
+}
+
+/** The chosen notes go where they were sung. A neighbour that was moved stays
+ * in its place, so the note takes only the room there is */
+void
+FlexView::put_back ()
+{
+	for (auto const& h : _edit.held) {
+		FlexState              f     = *h.region->flex ();
+		const std::vector<int> which = chosen (h.region, f.notes);
+		const int              count = f.notes.size ();
+		std::vector<char>      own (count, 0);
+		for (int i : which) {
+			own[i]         = 1;
+			f.notes[i].at  = f.notes[i].from;
+			f.notes[i].end = f.notes[i].until;
+		}
+		bool fits = !which.empty ();
+		for (int i = 0; i + 1 < count; ++i) {
+			Note &a = f.notes[i], &b = f.notes[i + 1];
+			if (a.end > b.at) {
+				if (own[i]) {
+					a.end = b.at;
+				} else {
+					b.at = a.end;
+				}
+			}
+		}
+		for (Note const& n : f.notes) {
+			fits = fits && n.end - n.at >= 64;
+		}
+		if (fits) {
+			h.region->set_flex (f);
+		}
+	}
+}
+
 /* ---- inspector of the notes ---- */
 
 bool
@@ -1376,7 +1617,7 @@ FlexView::side_drag (double x)
 		_correct = rint (at * 100);
 		correct (_correct);
 	} else {
-		_gain = rint ((at * 48 - 24) * 2) / 2;
+		_gain = rint ((at * 60 - 30) * 2) / 2;
 		if (fabs (_gain) < 1) {
 			_gain = 0; /* the middle is easy to find */
 		}
@@ -1439,14 +1680,18 @@ FlexEditor::FlexEditor (Editor& e)
 	, _bar (40, 12, 12, 9)
 	, _view (e)
 {
-	_bar.set_background (0x222222ff);
+	_bar.set_background (0x262626ff);
+	_menus = _bar.add (new Group (Group::Segments));
+	_menus->add_text (_("Edit"), "", [this] () { edit_menu (); }, true);
+	_menus->add_text (_("Functions"), "", [this] () { functions_menu (); }, true);
+	_menus->add_text (_("View"), "", [this] () { view_menu (); }, true);
 	_flex = _bar.add (new Group (Group::Segments));
 	_flex->add ("flex", _("Show/Hide Flex\nStretch audio in time, or edit the pitch of its notes."), [this] () { flex_clicked (); }, c_on);
 	_mode = _bar.add (new Group (Group::Segments));
 	_mode->add_text (_("Off"), _("Flex Mode"), [this] () {
 		if (std::shared_ptr<Track> t = _track.lock ()) {
 			Gtk::Menu* m = fresh (_menu);
-			flex_menu (*m, _editor, t);
+			flex_menu (*m, _editor, t, true);
 			_mode->menu_below (*m);
 		}
 	}, true, 190);
@@ -1457,6 +1702,11 @@ FlexEditor::FlexEditor (Editor& e)
 	}, c_on);
 	_catch->set_active (0, true);
 	_bar.add_space ();
+	_fit = _bar.add (new Group (Group::Segments));
+	_fit->add ("autoh", _("Zoom to Fit\nShows the whole region."), [this] () { _view.zoom_to_fit (); });
+	_height = _bar.add (new Slider (Slider::Zoom, _("Vertical Zoom"), "flechasv"));
+	_height->set_value (0);
+	_height->Moved.connect ([this] (double v) { _view.set_height_zoom (v); });
 	_zoom = _bar.add (new Slider (Slider::Zoom, _("Horizontal Zoom"), "flechash"));
 	_zoom->set_value (_view.zoom ());
 	_zoom->Moved.connect ([this] (double v) { _view.set_zoom (v); });
@@ -1464,15 +1714,12 @@ FlexEditor::FlexEditor (Editor& e)
 	pack_start (_bar, false, false);
 	pack_start (_view, true, true);
 	_bar.show ();
-	_view.set_no_show_all ();
+	_view.show ();
 }
 
 void
 FlexEditor::set_track (std::shared_ptr<Track> t, std::shared_ptr<Region> r)
 {
-	if (t != _track.lock ()) {
-		_wanted = true;
-	}
 	_track = t;
 	_view.set_track (t, r);
 	poll ();
@@ -1490,15 +1737,10 @@ FlexEditor::flex_clicked ()
 		if (!ask_flex (_editor, t)) {
 			return;
 		}
-		_wanted = true;
 	} else {
-		const std::vector<std::shared_ptr<AudioRegion> > all = flex_regions (t, true);
-		if (std::any_of (all.begin (), all.end (), [] (std::shared_ptr<AudioRegion> const& r) { return r->flex ()->mode == FlexState::Off; })) {
-			set_flex_track (_editor, t, now); /* the new ones too */
-			_wanted = true;
-		} else {
-			_wanted = !_wanted;
-		}
+		FlexTrack off = now;
+		off.on        = false;
+		set_flex_track (_editor, t, off);
 	}
 	poll ();
 }
@@ -1508,19 +1750,59 @@ FlexEditor::poll ()
 {
 	std::shared_ptr<Track> t   = _track.lock ();
 	const FlexTrack        now = t ? flex_track (t) : FlexTrack ();
-	const bool             yn  = now.on && _wanted;
-	_flex->set_active (0, yn);
-	_mode->set_text (0, now.name ());
-	_catch->set_shown (yn);
-	_zoom->set_shown (yn);
-	if (yn != _showing) {
-		_showing = yn;
-		yn ? _view.show () : _view.hide ();
-		Switched ();
+	_flex->set_active (0, now.on);
+	_mode->set_visible (0, now.on); /* there is no menu while it is off */
+	_mode->set_text (0, now.long_name ());
+	_view.poll ();
+}
+
+void
+FlexEditor::edit_menu ()
+{
+	Gtk::Menu* m = fresh (_menu);
+	action_item (*m, "Editing", "undo", _("Undo"));
+	action_item (*m, "Editing", "redo", _("Redo"));
+	separator (*m);
+	item (*m, _("Select All"), [this] () { _view.select_all (); }, _view.pitch ());
+	separator (*m);
+	action_item (*m, "Region", "split-region", _("Split at Playhead"));
+	action_item (*m, "Editor", "logic-join", _("Join"));
+	if (_view.pitch ()) {
+		separator (*m);
+		action_item (*m, "Editor", "logic-flex-to-midi", _("Create MIDI Track from Flex Pitch Data"));
 	}
-	if (yn) {
-		_view.poll ();
-	}
+	_menus->menu_below (*m, _menus->left_of (0));
+}
+
+void
+FlexEditor::functions_menu ()
+{
+	Gtk::Menu* m     = fresh (_menu);
+	const bool notes = _view.pitch ();
+	item (*m, _("Time Quantize"), [this] () { _view.quantize (); }, notes);
+	item (*m, _("Scale Quantize"), [this] () { _view.scale_quantize (); }, notes);
+	item (*m, _("Set to Perfect Pitch"), [this] () { _view.correct (100); }, notes);
+	item (*m, _("Set to Original Pitch"), [this] () { _view.correct (0); }, notes);
+	separator (*m);
+	action_item (*m, "Region", "normalize-region", _("Normalize Region Gain"));
+	action_item (*m, "Region", "reverse-region", _("Reverse"));
+	action_item (*m, "Editor", "logic-remove-silence", _("Remove Silence from Audio Region\u2026"));
+	_menus->menu_below (*m, _menus->left_of (1));
+}
+
+void
+FlexEditor::view_menu ()
+{
+	Gtk::Menu* m = fresh (_menu);
+	std::shared_ptr<Track> t = _track.lock ();
+	check_item (*m, _("Show Flex"), t && flex_track (t).on, [this] () { flex_clicked (); });
+	check_item (*m, _("Catch Playhead"), _catch->get_active (0), [this] () {
+		_catch->set_active (0, !_catch->get_active (0));
+		_view.set_catch (_catch->get_active (0));
+	});
+	separator (*m);
+	item (*m, _("Zoom to Fit"), [this] () { _view.zoom_to_fit (); });
+	_menus->menu_below (*m, _menus->left_of (2));
 }
 
 } // namespace Logic

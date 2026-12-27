@@ -23,6 +23,7 @@
 #include "temporal/timeline.h"
 
 #include "logic_editors.h"
+#include "logic_audio_file.h"
 #include "logic_flex.h"
 #include "logic_strip.h"
 #include "logic_widgets.h"
@@ -82,6 +83,7 @@ private:
 	void        quantize_menu ();
 	void        color_menu ();
 	void        flex_rows (std::shared_ptr<ARDOUR::Route>, std::function<Row& (Kind, double, std::string const&, std::string const&)>);
+	void        flex_of_regions (bool);
 	void        quantize ();
 	void        for_audio (std::string const&, std::function<void (std::shared_ptr<ARDOUR::AudioRegion>)>);
 	void        toggle_loop ();
@@ -163,41 +165,30 @@ public:
 
 private:
 	enum Mode { Empty, Midi, Pattern, Audio };
-	enum Page { Roll, Steps, Notation, Tempo, Wave };
+	enum Page { Roll, Steps, Notation, Tempo, Wave, File };
 
 	void poll ();
-	void follow_wave ();
 	void show_mode (Mode, int page = -1);
 	void show_page (Page);
 	void to_pattern ();
 	void show_midi (std::shared_ptr<ARDOUR::MidiRegion>, std::shared_ptr<ARDOUR::MidiTrack>);
 	std::vector<Page> pages () const;
-	void paint_info (cairo_t*, double, double);
-	void paint_wave (cairo_t*, double, double);
 	void paint_empty (cairo_t*, double, double);
-	bool wave_press (GdkEventButton*);
-	bool wave_move (GdkEventMotion*);
-	bool wave_release (GdkEventButton*);
-	double wave_at (double px) const; ///< 0 to 1 in the region
-	void set_anchor (std::shared_ptr<ARDOUR::Region>, double);
 
 	Editor&                               _editor;
 	Tabs                                  _tabs;
-	Painter                               _info, _wave, _empty;
+	Painter                               _empty;
 	FlexEditor                            _flex;
+	FileEditor                            _file;
 	PianoRoll                             _roll;
 	StepSequencer                         _steps;
 	Score                                 _score;
 	SmartTempo                            _tempo;
 	Mode                                  _mode;
 	Page                                  _page;
-	double                                _anchor = -1; ///< while it is dragged, 0 to 1
 	std::weak_ptr<ARDOUR::Region>         _region;
 	std::weak_ptr<ARDOUR::MidiTrack>      _track;
-	std::vector<std::vector<float> >      _peaks;
-	size_t                                _state;
-	double                                _head; ///< x of the playhead in the waveform
-	sigc::connection                      _timer, _wave_timer;
+	sigc::connection                      _timer;
 };
 
 /** Knobs for the first plug-in of the selected track */

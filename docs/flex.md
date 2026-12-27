@@ -229,7 +229,28 @@ Lo que ya está bien: YIN con camino de menor coste para la afinación, reparto 
 | 9 | Tempophone con ventana fija | No tiene sus dos controles | Grain Size y Crossfade; solo cambia `hop` y la ventana |
 | 10 | Slicing: la cola va y viene en 60 ms, con Decay 0,5 s | Puede sonar a temblor en huecos largos | Decay hasta infinito y cola más larga con fundido cruzado |
 
-La detección automática elige Monophonic, Slicing o Polyphonic, **nunca Rhythmic**. En Logic la melodía monofónica salió como `Automatic (Polyphonic)`; la nuestra probablemente elegiría Monophonic, que para una voz es mejor. Conviene conservarlo.
+La detección automática elige Monophonic, Slicing o Polyphonic, **nunca Rhythmic**. En Logic la melodía monofónica salió como `Automatic (Polyphonic)`; la nuestra elegía Monophonic. Con la voz del usuario Logic también eligió Polyphonic, y desde el 27-12-2026 hacemos lo mismo (sin compilar).
+
+> **27-12-2026, después:** compilados, pero sin oír ni probar del todo, el punto 1 del orden de abajo y el 2 (R3 como Complex, Grain Size y Crossfade, Decay inf), más los menús contextuales, los empates de Scale Quantize hacia arriba y el signo de Gain. Fine Pitch no se ha tocado. Las tablas de arriba describen lo anterior.
+
+### Visto en Logic y programado el 27-12-2026
+Probado en Logic 13 con `Audio 1.wav`, sobre una copia que después se deshizo.
+
+| Qué hace Logic | En OpenLogic |
+|---|---|
+| **Vibrato** solo cambia la onda: con −94 % el portamento queda idéntico. Límites **−400 y 600 %** | Igual. `FlexDSP::Vibrato` busca al menos tres vueltas seguidas de 30 a 170 ms |
+| *Create MIDI Track from Flex Pitch Data* está en **Edit**. La región tiene el sitio, la duración y el nombre del audio, y la velocidad sigue el volumen | Igual, con lo editado. 127 la nota más fuerte y unos 3,5 menos por dB (correlación 0,96 en 23 notas) |
+| **Complex** viene marcado, y **Decay** en `inf` | Igual en lo nuevo |
+| Freeze Mode: Source Only o Pre Fader. Al encender Flex pasa a Source Only | Se elige y se guarda. **Todavía no hay botón Freeze que lo use** |
+| Casilla **Flex** en la región; en *More*, Smart Tempo, File Tempo, Is a Loop y Speed | Solo la casilla |
+
+Del manual de Apple: Formants (*Process always*, *Keep Unvoiced Formants*), Percussive, Rhythmic (Loop Length, Decay, Loop Offset) y que Slicing corta en los transitorios. Todo programado.
+
+*Flex & Follow* se llama ahora **Smart Tempo** (Off, On, On + Align Bars, On + Align Bars and Beats). **Falta:** la región tiene que cambiar de duración con el tempo, y aquí no puede durar más que su archivo.
+
+Criterio propio, sin poder ver el de Logic: 30 ms de paso entre notas ligadas, 30 ms protegidos en Percussive y el fundido de Rhythmic.
+
+El manual dice que Automatic elige Monophonic en audio monofónico, pero en las dos pruebas eligió Polyphonic. Manda lo visto.
 
 ### Orden propuesto
 1. **Barato y se nota:** límites y sensibilidad de los seis puntos, menús contextuales, texto del aviso y su casilla, color de la pista.

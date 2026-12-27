@@ -190,6 +190,9 @@ UI_CONFIG_VARIABLE (float, logic_meter_fall, "logic-meter-fall", 11.8f) /* dB pe
 UI_CONFIG_VARIABLE (float, logic_meter_hold, "logic-meter-hold", .8f) /* seconds */
 UI_CONFIG_VARIABLE (bool, logic_recent_plugins, "logic-recent-plugins", true)
 UI_CONFIG_VARIABLE (bool, logic_track_selects_regions, "logic-track-selects-regions", true)
+UI_CONFIG_VARIABLE (bool, logic_marquee_zones, "logic-marquee-zones", false) /* the Pointer is a Marquee on the upper half */
+UI_CONFIG_VARIABLE (std::string, logic_sample_folders, "logic-sample-folders", "") /* with | between them */
+UI_CONFIG_VARIABLE (int, logic_browser_width, "logic-browser-width", 512)
 UI_CONFIG_VARIABLE (std::string, logic_recent_commands, "logic-recent-commands", "")
 UI_CONFIG_VARIABLE (std::string, logic_info_artist, "logic-info-artist", "")
 UI_CONFIG_VARIABLE (std::string, logic_info_composer, "logic-info-composer", "")

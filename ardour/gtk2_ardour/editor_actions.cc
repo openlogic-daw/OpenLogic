@@ -244,8 +244,11 @@ Editor::register_actions ()
 	reg_sens (editor_actions, "logic-join", _("Join Regions Per Track"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_join), false));
 	reg_sens (editor_actions, "logic-join-tracks", _("Join Regions Across Tracks"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_join), true));
 	reg_sens (editor_actions, "logic-remove-silence", _("Remove Silence from Audio Region…"), sigc::mem_fun (*this, &Editor::logic_remove_silence));
-	reg_sens (editor_actions, "logic-capture", _("Capture as Recording"), sigc::mem_fun (*this, &Editor::logic_capture));
+	reg_sens (editor_actions, "logic-undo-history", _("Undo History\u2026"), sigc::mem_fun (*this, &Editor::logic_undo_history));
+	reg_sens (editor_actions, "logic-delete-undo-history", _("Delete Undo History"), sigc::mem_fun (*this, &Editor::logic_delete_undo_history));
+	reg_sens (editor_actions, "logic-capture", _("Flashback Capture"), sigc::mem_fun (*this, &Editor::logic_capture));
 	reg_sens (editor_actions, "logic-audio-to-midi", _("Create MIDI Track from Audio Region"), sigc::mem_fun (*this, &Editor::logic_audio_to_midi));
+	reg_sens (editor_actions, "logic-flex-to-midi", _("Create MIDI Track from Flex Pitch Data"), sigc::mem_fun (*this, &Editor::logic_flex_to_midi));
 	reg_sens (editor_actions, "logic-to-sampler", _("Convert to New Sampler Track"), sigc::mem_fun (*this, &Editor::logic_to_sampler));
 	reg_sens (editor_actions, "logic-project-settings", _("Project Settings…"), [this] () { Logic::project_settings (*this); });
 	for (int n = 1; n <= 9; ++n) {

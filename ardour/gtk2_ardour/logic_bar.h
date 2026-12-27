@@ -70,11 +70,11 @@ private:
 	struct Shown {
 		std::string smpte = "|00:|00:00:00.00", pos = "|000|1 1 1 |00|1", left = pos, right = pos, meter = "4/4", key = "Cmaj";
 		int         bar = 1, beat = 1;
-		bool        keep = true, solo = false, midi = false;
+		bool        keep = true, solo = false, midi = false, free = false;
 		double      tempo = 120, cpu = 0, hd = 0, progress = 0;
 		Color       state = 0x3f7fd8ff;
 		bool        vari = false; double ratio = 1; int vari_mode = 1;
-		auto        all () const { return std::tie (vari, ratio, vari_mode, smpte, pos, left, right, meter, key, bar, beat, keep, solo, midi, tempo, cpu, hd, progress, state); }
+		auto        all () const { return std::tie (free, vari, ratio, vari_mode, smpte, pos, left, right, meter, key, bar, beat, keep, solo, midi, tempo, cpu, hd, progress, state); }
 	};
 	Shown                       _s;
 	Every                       _tenth { .1 };
@@ -106,10 +106,12 @@ private:
 	void step (int bars);
 	void master_moved (double);
 	void metronome_menu ();
+	void more_menu ();
+	void free_menu ();
 
 	Bar     _bar;
 	Tools*  _tools;
-	Group * _panels, *_bottom, *_transport, *_modes, *_count, *_right;
+	Group * _panels, *_bottom, *_transport, *_modes, *_count, *_right, *_more;
 	Lcd*    _lcd;
 	Slider* _master;
 	bool    _have_actions;

@@ -249,7 +249,11 @@ MidiStreamView::update_contents_metrics(std::shared_ptr<Region> r)
 
 	if (mr) {
 		Source::ReaderLock lm (mr->midi_source(0)->mutex());
-		_range_dirty = update_data_note_range (mr->model()->lowest_note(), mr->model()->highest_note());
+		/* with those of the other regions, see redisplay_track() */
+		if (!mr->model()->empty()) {
+			update_data_note_range (std::min (_data_note_min, mr->model()->lowest_note()), std::max (_data_note_max, mr->model()->highest_note()));
+			_range_dirty = true;
+		}
 	}
 }
 
@@ -289,6 +293,9 @@ MidiStreamView::redisplay_track ()
 		_data_note_max = UIConfiguration::instance().get_default_upper_midi_note();
 	}
 
+	/* each region that is displayed puts its own there */
+	const uint8_t lowest = _data_note_min, highest = _data_note_max;
+
 	vector<RegionView::DisplaySuspender> vds;
 
 	// Flag region views as invalid and disable drawing
@@ -306,7 +313,7 @@ MidiStreamView::redisplay_track ()
 	// Update note range (not regions which are correct) and draw note lines
 	// only if gui object state is not already set
 	if (static_cast<MidiTimeAxisView*> (&_trackview)->gui_property ("note-range-min").empty ()) {
-		apply_note_range (_data_note_min, _data_note_max, false);
+		apply_note_range (lowest, highest, false);
 	}
 }
 

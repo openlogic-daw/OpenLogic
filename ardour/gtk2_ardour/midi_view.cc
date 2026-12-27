@@ -1498,7 +1498,12 @@ MidiView::model_changed()
 
 		_midi_context.update_data_note_range (low_note, hi_note);
 
-		if (!_suspend_note_range_update && ((old_low != low_note) || (old_high != hi_note)) && _midi_context.visibility_range_style() == MidiViewBackground::ContentsRange) {
+		if (_midi_context.logic_lane ()) {
+			/* the range is that of the whole track: this region can only
+			 * make it wider, or the notes of the others would not be seen */
+			_midi_context.maybe_extend_note_range (low_note);
+			_midi_context.maybe_extend_note_range (hi_note);
+		} else if (!_suspend_note_range_update && ((old_low != low_note) || (old_high != hi_note)) && _midi_context.visibility_range_style() == MidiViewBackground::ContentsRange) {
 			maybe_set_note_range (low_note, hi_note);
 		}
 	} else {
@@ -2289,7 +2294,11 @@ MidiView::region_update_sustained (Note *ev, double& x0, double& x1, double& y0,
 		x1 = std::max(1., _editing_context.duration_to_pixels (_midi_region->length()));
 	}
 
-	y1 = std::min ((double) _midi_context.contents_height(), y0 + std::max(1., floor(note_height()) - 1));
+	/* above the line around a region that is selected */
+	const double bottom = _midi_context.contents_height() - (_midi_context.logic_lane () ? 2 : 0);
+	y1 = std::min (bottom, y0 + std::max(1., floor(note_height()) - 1));
+	/* with many octaves in a low track the lowest note would be left without height */
+	y0 = std::min (y0, y1 - 1);
 }
 
 

@@ -101,6 +101,11 @@ public:
 	samplepos_t get_capture_start_sample (uint32_t n = 0) const;
 	samplecnt_t get_captured_samples (uint32_t n = 0) const;
 
+	/** highest level that was captured since the last call, for the waveform
+	 * that is drawn while recording: the peak files are always behind
+	 */
+	float logic_live_peak ();
+
 	float buffer_load () const;
 
 	int seek (samplepos_t sample, bool complete_refill);
@@ -179,6 +184,7 @@ private:
 	std::optional<samplepos_t> _capture_start_sample;
 
 	samplecnt_t   _capture_captured;
+	std::atomic<float> _logic_live_peak { 0 };
 	bool          _was_recording;
 	bool          _xrun_flag;
 	XrunPositions _xruns;

@@ -10,8 +10,8 @@ Encontrados el 25-12-2026. Compilado y probado en el programa real el **26-12-20
 
 ## Prueba de lo programado de Logic 13 (27-12-2026)
 **Sin arreglar**
-- **COFFEEPUN deja la pista muda al abrir un proyecto.** Apagarlo y encenderlo lo arregla hasta la próxima vez. Visto dos veces en Inst 3 de una copia de `Prueba VST`; un Bounce hecho así sale en silencio. Causa sin averiguar.
-- Separate MIDI Events carga un instrumento por altura: con Serum 2 y cuatro alturas, unos 5 s sin responder.
+- **COFFEEPUN dejaba la pista muda al abrir un proyecto: arreglado y visto el 27-12-2026.** Se perdía la petición de reinicio que el plug-in hace mientras carga su estado (`vst3_plugin.cc`).
+- Separate MIDI Events carga un instrumento por altura: con Serum 2, unos segundos. Ahora se ve el progreso.
 
 **Encontrados y arreglados**
 | Fallo | Arreglo | Probado |
@@ -46,7 +46,7 @@ Sin explicar: un cierre dentro de `libwinpthread` al salir, visto una vez.
 - Faltaban rayas separadoras en el menú de región.
 - Pincel y Step Sequencer se saltaban celdas al arrastrar rápido (compilado, no vuelto a probar).
 - Categorías de Audio FX con nombres internos; ahora los de Logic (compilado, no vuelto a mirar).
-- Abrir, importar y guardar usan el Finder de WacOS (probados abrir, cancelar, importar y Bounce; sin probar elegir carpeta y varios archivos a la vez).
+- Abrir, importar y guardar usan la ventana de archivos de Windows (desde el 27-12-2026; antes, el Finder de WacOS).
 - MusicXML y Final Cut creaban las pistas en orden inverso (compilado, no vuelto a probar).
 
 - Exportar una región MIDI a un archivo que no se podía crear cerraba el programa.

@@ -163,7 +163,8 @@ PluginUIWindow::PluginUIWindow (std::shared_ptr<PlugInsertBase> pib,
 	/* title, settings and name around what the plug-in shows */
 	_pluginui->logic_hide_buttons ();
 	{
-		Gtk::Widget* head = manage (new Logic::PluginHeader (*this, *_pluginui, pib));
+		Logic::PluginHeader* head = manage (new Logic::PluginHeader (*this, *_pluginui, pib));
+		_logic_head = head;
 		Gtk::Widget* foot = manage (new Logic::PluginFooter (*this, pib->plugin ()->name (), _pluginui->resizable ()));
 		_logic_all.pack_start (*head, false, false);
 		_logic_all.reorder_child (*head, 0);
@@ -222,7 +223,29 @@ PluginUIWindow::on_show ()
 
 		if (_pluginui->on_window_show (_title)) {
 			Window::on_show ();
+			/* all of it on the screen: where it was, or where Windows put
+			 * it, can leave half of it out. Later, it has no size yet */
+			Glib::signal_idle ().connect (sigc::bind_return (sigc::mem_fun (*this, &PluginUIWindow::logic_keep_on_screen), false));
 		}
+	}
+}
+
+void
+PluginUIWindow::logic_keep_on_screen ()
+{
+	Glib::RefPtr<Gdk::Window> win = get_window ();
+	if (!win || !is_mapped ()) {
+		return;
+	}
+	int x, y, w, h;
+	get_position (x, y);
+	get_size (w, h);
+	Gdk::Rectangle m;
+	get_screen ()->get_monitor_geometry (get_screen ()->get_monitor_at_window (win), m);
+	const int nx = std::max (m.get_x (), std::min (x, m.get_x () + m.get_width () - w));
+	const int ny = std::max (m.get_y (), std::min (y, m.get_y () + m.get_height () - h));
+	if (nx != x || ny != y) {
+		move (nx, ny);
 	}
 }
 
@@ -363,6 +386,10 @@ PluginUIWindow::on_key_press_event (GdkEventKey* event)
 				return relay_key_press (event, this);
 			}
 		}
+		return true;
+	}
+	if (_logic_head && (event->keyval == GDK_bracketright || event->keyval == GDK_bracketleft)) {
+		_logic_head->step (event->keyval == GDK_bracketright ? 1 : -1);
 		return true;
 	}
 	/* for us to be getting key press events, there really

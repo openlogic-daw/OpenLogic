@@ -94,7 +94,9 @@ chord_name (std::vector<MidiEditor::Note> const& ns)
 {
 	static const std::map<std::vector<int>, char const*> known = {
 		{ { 0, 4, 7 }, "" }, { { 0, 3, 7 }, "m" }, { { 0, 3, 6 }, "dim" }, { { 0, 4, 8 }, "aug" }, { { 0, 5, 7 }, "sus4" }, { { 0, 2, 7 }, "sus2" },
-		{ { 0, 4, 7, 11 }, "maj7" }, { { 0, 3, 7, 10 }, "m7" }, { { 0, 4, 7, 10 }, "7" }
+		{ { 0, 4, 7, 11 }, "maj7" }, { { 0, 3, 7, 10 }, "m7" }, { { 0, 4, 7, 10 }, "7" },
+		{ { 0, 3, 6, 10 }, "m7b5" }, { { 0, 3, 6, 9 }, "dim7" }, { { 0, 3, 7, 11 }, "m(maj7)" }, { { 0, 4, 8, 10 }, "7#5" }, { { 0, 4, 6, 10 }, "7b5" }, { { 0, 5, 7, 10 }, "7sus4" },
+		{ { 0, 4, 7, 9 }, "6" }, { { 0, 3, 7, 9 }, "m6" }, { { 0, 2, 4, 7 }, "add9" }, { { 0, 2, 3, 7 }, "madd9" }, { { 0, 2, 4, 7, 9 }, "6(9)" }
 	};
 	std::set<int> pc;
 	int           low = 127;
@@ -116,6 +118,36 @@ chord_name (std::vector<MidiEditor::Note> const& ns)
 		auto i = known.find (k);
 		if (i != known.end ()) {
 			return string_compose (" (%1%2)", note_names[root], i->second);
+		}
+	}
+	/* a chord with a seventh, and what there is above it. The fifth may be missing */
+	for (int root : roots) {
+		std::set<int> k;
+		for (int p : pc) {
+			k.insert ((p - root + 12) % 12);
+		}
+		const bool major = k.count (4), minor = !major && k.count (3), natural = k.count (11), flat = k.count (10);
+		if ((!major && !minor) || natural == flat) {
+			continue;
+		}
+		const std::string base = major ? natural ? "maj7" : "7" : natural ? "m(maj7)" : "m7";
+		std::string       above;
+		auto              add  = [&] (int step, char const* name) {
+			if (k.count (step)) {
+				above += (above.empty () ? "" : ",") + std::string (name);
+			}
+		};
+		add (1, "b9");
+		add (2, "9");
+		if (major) {
+			add (3, "#9");
+		}
+		add (5, "11");
+		add (6, k.count (7) ? "#11" : "b5");
+		add (8, k.count (7) ? "b13" : "#5");
+		add (9, "13");
+		if (!above.empty ()) {
+			return string_compose (" (%1%2(%3))", note_names[root], base, above);
 		}
 	}
 	return "";
@@ -412,8 +444,17 @@ NoteGrid::set_tool (Tool t)
 void
 NoteGrid::follow ()
 {
-	const double step = rint (480 * _clock.lap () * scale ()) / scale ();
+	const double lap = _clock.lap (), step = rint (480 * lap * scale ()) / scale ();
 	ins_w = _inspector ? 230 : 0;
+	if (_grab != Keys && _key_dot > 0) {
+		/* the dot of the key that was pressed goes out */
+		_key_dot = std::max (0., _key_dot - lap / .25);
+		draw_part (ins_w, 46);
+	}
+	if (_grab == Nothing && _tag_alpha > 0) {
+		_tag_alpha = std::max (0., _tag_alpha - lap / .2);
+		draw_part (_tag_x - 4, tag_w + 8);
+	}
 	if (_grab == Move || _grab == Rubber || _grab == Draw || _grab == Resize) {
 		/* scrolls while the pointer is out of the grid */
 		const double x = _sx, y = _sy;
@@ -639,12 +680,10 @@ void
 NoteGrid::paint_keys (cairo_t* cr, double h)
 {
 	std::set<int> on;
-	if (_grab != Keys) {
-		for (auto const& n : _selected) {
-			on.insert (n->note () + (_grab == Move ? _dn : 0));
-		}
+	for (auto const& n : _selected) {
+		on.insert (n->note () + (_grab == Move ? _dn : 0));
 	}
-	if (_sounding >= 0) {
+	if (_sounding >= 0 && _grab != Keys) {
 		on.insert (_sounding);
 	}
 	cairo_save (cr);
@@ -672,6 +711,18 @@ NoteGrid::paint_keys (cairo_t* cr, double h)
 			/* over the keys, a list of pieces */
 			fill_rect (cr, ins_w, y, 46, key_h - 1, o ? 0x5f98e8ff : 0x2a2a2aff);
 			text (cr, _(drum_name (n)), ins_w + 3, y + key_h / 2, 8.5, o ? 0x111111ff : 0xccccccff, Left, 400, 42);
+		}
+		if (n == _key && _key_dot > 0) {
+			/* the pressed one is grey with a dot, always in the same place */
+			const bool   black = black_key (n) && !(drums && *drum_name (n) && key_h >= 11);
+			const double kw    = black ? 46 * .62 : 46, r = std::min (3.5, key_h / 2 - 1.5);
+			if (_grab == Keys) {
+				fill_rect (cr, ins_w, y, kw, key_h - 1, black ? 0x5a5a5aff : 0xa8a8a8ff);
+			}
+			cairo_new_path (cr);
+			cairo_arc (cr, ins_w + kw - 9, y + key_h / 2 - .5, r, 0, 2 * M_PI);
+			set_color (cr, (black && _grab != Keys ? 0xd0d0d000 : 0x00000000) | (int) (_key_dot * 255));
+			cairo_fill (cr);
 		}
 	}
 	cairo_restore (cr);
@@ -720,36 +771,62 @@ NoteGrid::paint_ruler (cairo_t* cr, double w)
 	cairo_restore (cr);
 }
 
+/** below the note that is moved, stretched or drawn. When it is let go it stays
+ * as it was while it goes out */
 void
 NoteGrid::paint_bubble (cairo_t* cr, double w, double h)
 {
-	if (!_moved || !_held || (_grab != Move && _grab != Resize)) {
+	const bool draw = _grab == Draw;
+	if (draw || (_moved && _held && (_grab == Move || _grab == Resize))) {
+		const bool   len = _grab == Resize;
+		const double b   = draw ? _new_at : std::max (0., at (_held) + (len ? 0 : _db)), l = draw ? _new_len : std::max (.0625, length_of (_held) + _dl);
+		const int    p   = draw ? _new_pitch : _held->note () + (len ? 0 : _dn);
+		const double pos = region_position ();
+		/* a length needs a place, as bars can be different */
+		auto place = [] (double q) { return timepos_t (Beats::from_double (q)); };
+		auto by    = [&] (double from, double to) -> std::string {
+			if (fabs (to - from) < 1e-4) {
+				return "";
+			}
+			return to > from ? "+" + position_text (place (to), true, place (from)) : "\u2212" + position_text (place (from), true, place (to));
+		};
+		_tag[0]    = { _("Position:"), position_text (place (pos + b), false), draw || len ? std::string () : by (pos + at (_held), pos + b), false };
+		_tag[1]    = { _("Length:"), position_text (place (pos + b + l), true, place (pos + b)), len ? by (pos + b + length_of (_held), pos + b + l) : std::string (), draw };
+		_tag[2]    = { _("Pitch:"), note_name (p), !draw && !len && _dn ? string_compose ("%1%2", _dn > 0 ? "+" : "\u2212", abs (_dn)) : std::string (), false };
+		for (TagRow& r : _tag) {
+			r.changed = r.changed || !r.by.empty ();
+		}
+		_tag_alpha = 1;
+		_tag_tip   = limit ((b + std::min (l, 24 / _z) / 2) * _z - _sx + grid_x (), grid_x () + 12, w - 16);
+		_tag_x     = limit (_tag_tip - 26, 4, w - tag_w - 4);
+		_tag_below = (128 - p) * key_h - _sy + grid_y ();
+	} else if (_tag_alpha <= 0 || _grab != Nothing) {
+		_tag_alpha = 0;
 		return;
 	}
-	const bool   len  = _grab == Resize;
-	const double b    = std::max (0., at (_held) + (len ? 0 : _db)), l = std::max (.0625, length_of (_held) + _dl);
-	const int    p    = _held->note () + (len ? 0 : _dn);
-	const double pos  = region_position ();
-	struct {
-		std::string k, v, d;
-		bool        strong;
-	} rows[3] = {
-		{ _("Position"), position_text (timepos_t (Beats::from_double (pos + b)), false), "", false },
-		{ _("Length"), position_text (timepos_t (Beats::from_double (pos + l)), true, timepos_t (Beats::from_double (pos))), "", len },
-		{ _("Note"), note_name (p), !len && _dn ? string_compose ("%1%2", _dn > 0 ? "+" : "\u2212", abs (_dn)) : std::string (), !len },
-	};
-	const double bw = 190, bh = 76;
-	const double x = limit ((b + l) * _z - _sx + grid_x () + 12, 4, w - bw - 4), y = limit ((128 - p) * key_h - _sy + grid_y () + 10, 4, h - bh - 4);
-	fill_rounded (cr, x - 1, y + 2, bw + 2, bh + 2, 6, 0x00000060);
-	fill_rounded (cr, x, y, bw, bh, 5, 0x373a39ff);
-	fill_rounded (cr, x + 1, y + 1, bw - 2, bh - 2, 4, 0x141414f5);
-	text (cr, len ? _("Change Length:") : _copy ? _("Copy Note:") : _("Move Note:"), x + 10, y + 14, 12, 0xffffffff, Left, 400);
+	/* over the note if there is no room below */
+	const double bh = 60, x = _tag_x;
+	const bool   up = _tag_below + 9 + bh > h - 4;
+	const double y  = up ? std::max (4., _tag_below - key_h - 9 - bh) : std::max (4., _tag_below + 9), base = up ? y + bh : y, tip = up ? base + 7 : base - 7;
+	cairo_push_group (cr);
+	fill_rounded (cr, x - 1, y + 2, tag_w + 2, bh + 2, 6, 0x00000060);
+	fill_rounded (cr, x, y, tag_w, bh, 5, 0x373a39ff);
+	cairo_new_path (cr);
+	cairo_move_to (cr, _tag_tip - 7, base);
+	cairo_line_to (cr, _tag_tip, tip);
+	cairo_line_to (cr, _tag_tip + 7, base);
+	cairo_close_path (cr);
+	set_color (cr, 0x373a39ff);
+	cairo_fill (cr);
+	fill_rounded (cr, x + 1, y + 1, tag_w - 2, bh - 2, 4, 0x141414f5);
 	for (int i = 0; i < 3; ++i) {
-		const double yy = y + 31 + i * 16;
-		text (cr, rows[i].k, x + 66, yy, 12, 0x9c9c9cff, Right);
-		text (cr, rows[i].v, x + 74, yy, 12, rows[i].strong ? 0xffffffff : 0xebe3a0ff, Left, 300, 0, Tabular);
-		text (cr, rows[i].d, x + bw - 10, yy, 12, 0xebe3a0ff, Right);
+		const double yy = y + 14 + i * 16;
+		text (cr, _tag[i].name, x + 66, yy, 12, 0x9c9c9cff, Right);
+		text (cr, _tag[i].value, x + 74, yy, 12, _tag[i].changed ? 0xffffffff : 0xebe3a0ff, Left, 300, 0, Tabular);
+		text (cr, _tag[i].by, x + tag_w - 10, yy, 12, 0xebe3a0ff, Right, 300, 0, Tabular);
 	}
+	cairo_pop_group_to_source (cr);
+	cairo_paint_with_alpha (cr, _tag_alpha);
 }
 
 void
@@ -889,9 +966,10 @@ NoteGrid::paint (cairo_t* cr, double w, double h)
 			fill_rect (cr, x0 - _sx - 2, y0, 2, h - y0, colors ().icon);
 		}
 	}
-	if (_grab == Move && _moved && _held) {
-		/* where the note starts now */
-		fill_rect (cr, x0 + (at (_held) + _db) * _z - _sx, y0, 1, h - y0, 0xffffff70);
+	if ((_grab == Move || _grab == Resize) && _moved && _held) {
+		/* where the note starts now, or where it ends if it is stretched */
+		const double line = _grab == Move ? at (_held) + _db : at (_held) + std::max (.0625, length_of (_held) + _dl);
+		fill_rect (cr, x0 + line * _z - _sx, y0, 1, h - y0, 0xffffff70);
 	}
 	if (session ()) {
 		const Color c = session ()->actively_recording () ? 0xff4545ff : session ()->soloing () ? 0xe2b322ff : 0xe8e8e8ff;

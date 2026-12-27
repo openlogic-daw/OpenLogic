@@ -13,6 +13,8 @@
 #include <functional>
 #include <vector>
 
+#include <utility>
+
 #include "ardour/libardour_visibility.h"
 
 namespace ARDOUR { namespace FlexDSP {
@@ -37,6 +39,21 @@ Track                follow (float const* x, int64_t n, double rate);
 std::vector<Found>   notes (Track const&, int64_t n);
 std::vector<int64_t> onsets (float const* x, int64_t n, double rate);
 
+/** What of the pitch of a note is vibrato: the waves around a slow line. The
+ * glides and the drift are not */
+class LIBARDOUR_API Vibrato
+{
+public:
+	Vibrato (Track const&, double from, double to);
+	/** semitones at a sample */
+	float at (double sample) const;
+
+private:
+	int                _hop;
+	int64_t            _first;
+	std::vector<float> _wave;
+};
+
 /** One mark in each period of the wave, and each 5 ms where it has none */
 struct Epochs {
 	std::vector<int64_t> at;
@@ -54,6 +71,14 @@ struct Shape {
  * the input. @p warp says which sample of the input is heard at one of the output */
 void psola (std::vector<float const*> const& in, int64_t n, Epochs const&, std::function<double (double)> const& warp,
             std::function<Shape (double)> const& shape, int64_t out_n, std::vector<std::vector<float> >& out);
+
+/** Plays every slice at its own speed. What is missing after it is made with
+ * its last part, again and again. @p cuts are places of the input and of the output
+ * @param length percent of the slice that is repeated
+ * @param decay seconds, 0 for ever
+ * @param offset samples that the repeated part goes to the left */
+void loop_slices (std::vector<float const*> const& in, int64_t n, std::vector<std::pair<int64_t, int64_t> > const& cuts, double rate,
+                  double length, double decay, int64_t offset, int64_t out_n, std::vector<std::vector<float> >& out);
 
 /** value between samples, zero out of the buffer */
 float between (float const* x, int64_t n, double at);

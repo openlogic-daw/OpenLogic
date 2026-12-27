@@ -160,6 +160,27 @@ Sections::for_audio (std::string const& what, std::function<void (std::shared_pt
 	_editor.commit_reversible_command ();
 }
 
+/** what the repetitions of a loop have, and a copy that was pasted has not */
+static char const* const loop_tag = "logic-loop";
+
+/** @p o is a repetition of @p r, or of its beginning */
+static bool
+is_copy (std::shared_ptr<Region> const& o, std::shared_ptr<Region> const& r)
+{
+	return o->tags () == loop_tag && o->source_equivalent (r) && (o->size_equivalent (r) || (o->start () == r->start () && o->length_samples () < r->length_samples ()));
+}
+
+/** all that begins there until @p end was made by the loop */
+static void
+mark_loop (std::shared_ptr<Playlist> pl, std::shared_ptr<Region> r, timepos_t const& end)
+{
+	for (auto const& o : *pl->region_list ()) {
+		if (o != r && o->position () >= r->end_position () && o->position () < end && o->source_equivalent (r)) {
+			o->set_tags (loop_tag);
+		}
+	}
+}
+
 /** the copies that follow a region without a gap */
 std::vector<std::shared_ptr<Region> >
 copies_after (std::shared_ptr<Region> r)
@@ -174,15 +195,74 @@ copies_after (std::shared_ptr<Region> r)
 	for (bool found = true; found;) {
 		found = false;
 		for (auto const& o : *all) {
-			if (o != r && o->position ().distance (at).abs ().samples () < 8 && o->size_equivalent (r) && o->source_equivalent (r) && std::find (v.begin (), v.end (), o) == v.end ()) {
+			if (o != r && o->position ().distance (at).abs ().samples () < 8 && is_copy (o, r) && std::find (v.begin (), v.end (), o) == v.end ()) {
 				v.push_back (o);
 				at    = o->end_position ();
-				found = true;
+				/* a shorter one is where the loop stops */
+				found = o->size_equivalent (r);
 				break;
 			}
 		}
 	}
 	return v;
+}
+
+std::shared_ptr<Region>
+loop_head (std::shared_ptr<Region> r)
+{
+	std::shared_ptr<Playlist> pl = r->playlist ();
+	if (!pl) {
+		return r;
+	}
+	std::shared_ptr<RegionList> all = pl->region_list ();
+	for (bool found = true; found;) {
+		found = false;
+		for (auto const& o : *all) {
+			if (o != r && o->position () < r->position () && o->end_position ().distance (r->position ()).abs ().samples () < 8 && is_copy (r, o)) {
+				r     = o;
+				found = true;
+				break;
+			}
+		}
+	}
+	return r;
+}
+
+bool
+is_loop_copy (std::shared_ptr<Region> r)
+{
+	std::shared_ptr<Playlist> pl = r->playlist ();
+	if (!pl) {
+		return false;
+	}
+	for (auto const& o : *pl->region_list ()) {
+		if (o != r && o->position () < r->position () && o->end_position ().distance (r->position ()).abs ().samples () < 8 && is_copy (r, o)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void
+loop_until (Editor& e, std::shared_ptr<Region> r, timepos_t const& end)
+{
+	std::shared_ptr<Playlist> pl = r->playlist ();
+	if (!pl || r->length_samples () < 1) {
+		return;
+	}
+	e.begin_reversible_command (_("Loop"));
+	pl->clear_changes ();
+	pl->clear_owned_changes ();
+	for (auto const& c : copies_after (r)) {
+		pl->remove_region (c);
+	}
+	timepos_t at = r->end_position ();
+	if (at < end) {
+		pl->duplicate_until (r, at, r->length (), end);
+		mark_loop (pl, r, end);
+	}
+	e.add_command (new StatefulDiffCommand (pl));
+	e.commit_reversible_command ();
 }
 
 bool
@@ -234,6 +314,7 @@ toggle_region_loop (Editor& _editor)
 			const double times = floor ((double) at.distance (stop).samples () / std::max<samplecnt_t> (1, r->length_samples ()) + .001);
 			if (times >= 1) {
 				pl->duplicate (r, at, times);
+				mark_loop (pl, r, stop);
 			}
 		}
 		_editor.add_command (new StatefulDiffCommand (pl));
@@ -299,7 +380,7 @@ void
 Sections::flex_rows (std::shared_ptr<Route> r, std::function<Row& (Kind, double, std::string const&, std::string const&)> push)
 {
 	const FlexTrack t = flex_track (r);
-	Row&            m = push (Choice, 28, _("Flex Mode"), t.name ());
+	Row&            m = push (Choice, 28, _("Flex Mode"), t.on && t.automatic ? std::string (_("Automatic")) : t.name ());
 	m.click           = [this, r] () {
 		Gtk::Menu* menu = fresh (_menu);
 		FlexTrack  now  = flex_track (r);
@@ -330,17 +411,80 @@ Sections::flex_rows (std::shared_ptr<Route> r, std::function<Row& (Kind, double,
 		n.step  = step;
 		n.set   = [this, r, title, set] (double x) { flex_change (_editor, r, title, [set, x] (FlexState& s) { set (s, x); }); };
 	};
-	if (t.mode == FlexState::Slicing) {
+	auto check = [&] (char const* title, bool now, std::function<void (FlexState&, bool)> set) {
+		Row& c  = push (Check, 28, title, "");
+		c.on    = now;
+		c.click = [this, r, title, now, set] () { flex_change (_editor, r, title, [now, set] (FlexState& s) { set (s, !now); }); };
+	};
+	auto decay = [&] () {
+		/* after the longest one it never ends */
+		number (_("Decay"), f->decay > 0 ? "ms" : "", f->decay > 0 ? rint (f->decay * 1000) : 5010, 10, 5010, 10, [] (FlexState& s, double v) { s.decay = v > 5000 ? 0 : v / 1000; });
+		if (f->decay <= 0) {
+			_rows.back ().value = _("inf");
+		}
+	};
+	if (t.mode == FlexState::Monophonic) {
+		check (_("Percussive"), f->percussive, [] (FlexState& s, bool yn) { s.percussive = yn; });
+	} else if (t.mode == FlexState::Rhythmic) {
+		number (_("Loop Length"), "%", rint (f->loop), 1, 100, 1, [] (FlexState& s, double v) { s.loop = v; });
+		decay ();
+		number (_("Loop Offset"), "ms", rint (f->offset), 0, 100, 1, [] (FlexState& s, double v) { s.offset = v; });
+	} else if (t.mode == FlexState::Slicing) {
 		Row&       g  = push (Check, 28, _("Fill Gaps"), "");
 		const bool on = f->fill;
 		g.on          = on;
 		g.click       = [this, r, on] () { flex_change (_editor, r, _("Fill Gaps"), [on] (FlexState& s) { s.fill = !on; }); };
-		number (_("Decay"), "ms", rint (f->decay * 1000), 10, 5000, 10, [] (FlexState& s, double v) { s.decay = v / 1000; });
+		decay ();
 		number (_("Slice Length"), "%", f->slice, 1, 100, 1, [] (FlexState& s, double v) { s.slice = v; });
+	} else if (t.mode == FlexState::Polyphonic) {
+		Row&       c  = push (Check, 28, _("Complex"), "");
+		const bool on = f->complex;
+		c.on          = on;
+		c.click       = [this, r, on] () { flex_change (_editor, r, _("Complex"), [on] (FlexState& s) { s.complex = !on; }); };
+	} else if (t.mode == FlexState::Tempophone) {
+		number (_("Grain Size"), "ms", rint (f->grain), 5, 500, 1, [] (FlexState& s, double v) { s.grain = v; });
+		number (_("Crossfade"), "%", rint (f->cross), 0, 100, 1, [] (FlexState& s, double v) { s.cross = v; });
 	} else if (t.mode == FlexState::Pitch) {
 		number (_("Formant Track"), "%", rint (f->formant_track * 100), 0, 100, 1, [] (FlexState& s, double v) { s.formant_track = v / 100; });
 		number (_("Formant Shift"), "ct", f->formant_shift, -1200, 1200, 10, [] (FlexState& s, double v) { s.formant_shift = v; });
+		Row&       k    = push (Choice, 28, _("Formants"), f->keep_unvoiced ? _("Keep Unvoiced Formants") : _("Process always"));
+		const bool keep = f->keep_unvoiced;
+		k.click         = [this, r, keep] () {
+			Gtk::Menu* menu = fresh (_menu);
+			for (int i = 0; i < 2; ++i) {
+				check_item (*menu, i ? _("Keep Unvoiced Formants") : _("Process always"), keep == (bool) i, [this, r, i] () {
+					flex_change (_editor, r, _("Formants"), [i] (FlexState& s) { s.keep_unvoiced = i; });
+				});
+			}
+			menu->popup (1, gtk_get_current_event_time ());
+		};
 	}
+}
+
+/** the "Flex" of the regions. Their track needs it too */
+void
+Sections::flex_of_regions (bool yn)
+{
+	std::vector<std::shared_ptr<AudioRegion> > all;
+	for (auto const& v : regions ()) {
+		RouteTimeAxisView*           t = dynamic_cast<RouteTimeAxisView*> (&v->get_time_axis_view ());
+		std::shared_ptr<AudioRegion> a = std::dynamic_pointer_cast<AudioRegion> (v->region ());
+		if (!a || !t || (yn && !ask_flex (_editor, t->route ()))) {
+			continue;
+		}
+		all.push_back (a);
+	}
+	if (all.empty ()) {
+		return;
+	}
+	FlexEdit edit (_editor);
+	edit.begin (all);
+	for (auto const& h : edit.held) {
+		FlexState f = h.base;
+		f.enabled   = yn;
+		h.region->set_flex (f);
+	}
+	edit.finish (_("Flex"));
 }
 
 void
@@ -368,6 +512,21 @@ Sections::build ()
 		w.on   = open;
 		w.open = &open;
 		return open;
+	};
+
+	auto freeze = [&] (std::shared_ptr<Route> r) {
+		Row& z  = push (Choice, 28, _("Freeze Mode"), freeze_source_only (r) ? _("Source Only") : _("Pre Fader"));
+		z.click = [this, r] () {
+			Gtk::Menu* menu = fresh (_menu);
+			for (int i = 0; i < 2; ++i) {
+				check_item (*menu, i ? _("Pre Fader") : _("Source Only"), freeze_source_only (r) == !i, [this, r, i] () {
+					set_freeze_source_only (r, !i);
+					build ();
+					queue_draw ();
+				});
+			}
+			menu->popup (1, gtk_get_current_event_time ());
+		};
 	};
 
 	/* region */
@@ -398,6 +557,10 @@ Sections::build ()
 				g.set  = [this] (double v) { for_audio (_("Gain"), [v] (std::shared_ptr<AudioRegion> a) { a->set_scale_amplitude (dB_to_coefficient (v)); }); };
 				snprintf (buf, sizeof (buf), g.v == rint (g.v) ? "%.0f" : "%.1f", g.v);
 				g.value = buf;
+				const bool flexed = ar && t && flex_track (t->route ()).on && ar->flex ()->enabled;
+				Row&       x      = push (Check, 28, _("Flex"), "");
+				x.on              = flexed;
+				x.click           = [this, flexed] () { flex_of_regions (!flexed); };
 			} else {
 				Row& g  = push (Number, 28, _("Transpose"), "0");
 				g.lo    = -24;
@@ -474,13 +637,13 @@ Sections::build ()
 		Row& c           = push (ColorRow, 28, _("Color"), "");
 		c.click          = [this] () { color_menu (); };
 		if (t->is_audio_track ()) {
-			push (Choice, 28, _("Freeze Mode"), flex_track (t->route ()).on ? _("Source Only") : _("Pre Fader"));
+			freeze (t->route ());
 			flex_rows (t->route (), push);
 		} else if (t->is_midi_track ()) {
 			push (Choice, 28, _("Default Region Type"), _("MIDI"));
 			push (Choice, 28, _("MIDI Input"), _("All"));
 		} else {
-			push (Choice, 28, _("Freeze Mode"), _("Pre Fader"));
+			freeze (t->route ());
 		}
 		_boxes.push_back ({ top, y - top });
 		y += 8;

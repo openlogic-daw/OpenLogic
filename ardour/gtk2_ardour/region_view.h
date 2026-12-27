@@ -77,6 +77,8 @@ public:
 
 	virtual void set_height (double);
 	void logic_look (LogicLook&) const;
+	mutable bool    _logic_copy = false;
+	mutable int64_t _logic_copy_time = 0; ///< when it was looked for
 	/** a Mute or Solo button of the tracks has changed */
 	virtual void set_samples_per_pixel (double);
 	virtual bool set_duration (Temporal::timecnt_t const &, void*);

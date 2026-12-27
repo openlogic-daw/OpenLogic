@@ -46,6 +46,8 @@ public:
 
 	sigc::signal<void, int>                  Clicked, Activated;
 	sigc::signal<void, int, GdkEventButton*> Context;
+	/** a row has been pressed and the pointer goes away with it */
+	sigc::signal<void, int, GdkEventMotion*> Dragged;
 	std::function<void (cairo_t*, int, double y, double w, bool hover)> paint_row;
 
 	void set_count (int);
@@ -55,12 +57,16 @@ public:
 protected:
 	void paint (cairo_t*, double, double);
 	bool on_button_press_event (GdkEventButton*);
+	bool on_button_release_event (GdkEventButton*);
 	bool on_motion_notify_event (GdkEventMotion*);
 	bool on_leave_notify_event (GdkEventCrossing*);
 	bool on_scroll_event (GdkEventScroll*);
 
 private:
 	void   clamp (double h);
+	int    _pressed = -1;
+	double _px = 0, _py = 0;
+	bool   _bar     = false; ///< the scroll bar is held
 	double _rh, _top;
 	int    _count, _hover;
 	std::string _message;
@@ -72,23 +78,43 @@ class Browser : public Gtk::HBox, public ARDOUR::SessionHandlePtr
 {
 public:
 	Browser (Editor&);
+	~Browser ();
+	/** the file that is being dragged from the list, or nothing */
+	std::string const& dragged () const { return _dragged; }
 
 private:
 	struct Entry {
 		std::string                  name, tag;
-		int                          kind; ///< 0 instrument, 1 effect, 2 setting, 3 folder, 4 file
+		int                          kind; ///< 0 instrument, 1 effect, 2 setting, 3 loop, 4 one-shot
 		ARDOUR::PluginInfoPtr        info;
 		ARDOUR::Plugin::PresetRecord preset;
-		std::string                  path;
+		std::string                  path, pack;
 	};
 	class Categories;
 	class Tags;
+	class Kinds;
+	class Edge;
+	class Chips;
+	class Hints;
+	/** one of the things that are searched for: all of them have to be there */
+	struct Term {
+		enum What { Name, Property, SoundPack } what;
+		std::string text;
+	};
 
 	void load ();
 	void filter ();
+	void add_term (Term const&);
+	std::vector<Term> suggestions () const;
+	static void term_icon (cairo_t*, Term::What, double x, double y, uint32_t color, uint32_t bg);
 	void choose (std::string const&);
+	void window_size (Gtk::Allocation&);
+	void fit_window ();
 	void put (int);
-	void audition (std::string const& path);
+	void head_press (double x);
+	void folder_menu ();
+	void more_menu ();
+	void set_width (double);
 
 	Editor&               _editor;
 	Gtk::VBox             _box, _right;
@@ -100,13 +126,25 @@ private:
 	Gtk::HBox             _columns;
 	Categories*           _cats;
 	Tags*                 _tags;
+	Kinds*                _kinds;
+	Edge*                 _edge;
+	Chips*                _chips;
+	std::unique_ptr<Hints> _hints;
+	std::vector<Term>     _terms;
+	std::vector<std::string> _pack_names;
 	RowList               _list;
-	Painter               _foot, _edge;
+	Painter               _filter, _foot, _plus;
 	std::vector<Entry>    _all, _shown;
 	std::set<std::string> _on;
-	std::string           _cat, _folder;
+	std::string           _cat, _dragged;
+	bool                  _loops = false, _shots = false; ///< only those
+	bool                  _with_tags = false, _by_kind = true, _listen = true;
+	double                _width = 512;
+	int                   _window = 0;
+	std::unique_ptr<Gtk::Menu> _menu;
 	int                   _selected;
 	bool                  _loaded;
+	bool                  _narrow = false;
 };
 
 /** List Editors, Note Pad and Project Files */

@@ -28,6 +28,7 @@
 #include "pbd/search_path.h"
 #include "pbd/strsplit.h"
 
+#include "logic_menus.h"
 #include "logic_widgets.h"
 #include "timers.h"
 #include "ui_config.h"
@@ -259,7 +260,7 @@ Group::set_visible (int n, bool yn)
 {
 	if (_items[n].hidden == yn) {
 		_items[n].hidden = !yn;
-		redraw ();
+		resized ();
 	}
 }
 
@@ -273,6 +274,26 @@ void
 Group::set_painter (int n, std::function<void (cairo_t*, double, double, double, Color)> f)
 {
 	_items[n].painter = f;
+}
+
+void
+Group::menu_items (Gtk::Menu& m) const
+{
+	for (Item const& i : _items) {
+		if (i.hidden) {
+			continue;
+		}
+		const std::function<void ()>    f   = i.clicked;
+		const Glib::RefPtr<Gtk::Action> act = i.action;
+		check_item (m, i.tip.substr (0, i.tip.find ('\n')), i.active, [f, act] () {
+			if (f) {
+				f ();
+			} else if (act) {
+				act->activate ();
+			}
+		});
+		m.items ().back ().set_sensitive (i.enabled && (!act || act->get_sensitive ()));
+	}
 }
 
 int
@@ -740,7 +761,7 @@ Bar::natural_width () const
 	double w = _pad_l + _pad_r;
 	bool   first = true;
 	for (auto p : _pieces) {
-		if (p && p->_shown) {
+		if (p && p->_shown && p != _more) {
 			w += p->width () + (first ? 0 : _gap);
 			first = false;
 		}
@@ -754,12 +775,34 @@ Bar::relayout ()
 	const double W = design_width ();
 	double       used = _pad_l + _pad_r;
 	int          spaces = 0, n = 0;
+	bool         some = false;
+	auto         seen = [&] (Piece* p) { return p->_shown && !p->_away && W >= p->_min && (p != _more || some); };
+	for (auto p : _pieces) {
+		if (p) {
+			p->_away = false;
+		}
+	}
+	/* before it has a size there is nothing to take away */
+	for (int turn = 1; _more && W > 20 && turn < 10; ++turn) {
+		double need = _pad_l + _pad_r - _gap;
+		for (auto p : _pieces) {
+			need += p ? (seen (p) ? p->width () + _gap : 0) : _gap;
+		}
+		if (need <= W) {
+			break;
+		}
+		for (auto p : _pieces) {
+			if (p && p->_yield == turn && p->_shown) {
+				p->_away = some = true;
+			}
+		}
+	}
 	/* a flexible space takes part in the gaps, like any other child */
 	for (auto p : _pieces) {
 		if (!p) {
 			++spaces;
 			++n;
-		} else if (p->_shown && W >= p->_min) {
+		} else if (seen (p)) {
 			p->_w = p->width ();
 			used += p->_w;
 			++n;

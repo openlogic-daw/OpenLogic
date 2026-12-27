@@ -360,7 +360,7 @@ Header::update ()
 	mix (h, _auto);
 	mix (h, _flex);
 	if (_flex) {
-		mix (h, flex_track (r).name ());
+		mix (h, flex_track (r).header_name ());
 	}
 	if (curve && curve->control ()) {
 		mix (h, curve->name ());
@@ -532,7 +532,7 @@ Header::paint (cairo_t* cr, double w, double h)
 			Box const&   b  = l.flex_mode;
 			const double yc = b.y + b.h / 2;
 			fill_rounded (cr, b.x, b.y, b.w, b.h, 4, _hover == FlexMode ? 0x4a4a4aff : sel ? 0x474747ff : 0x333333ff);
-			text (cr, f.name (), b.x + 7, yc, 12, f.on ? fg : 0x999999ff, Left, 300, b.w - 26);
+			text (cr, f.header_name (), b.x + 7, yc, 12, f.on ? fg : 0x999999ff, Left, 300, b.w - 26);
 			icon (cr, "sube_baja", b.x + b.w - 14, yc - 5, 10, 0x999999ff, 0x333333ff);
 		}
 	}

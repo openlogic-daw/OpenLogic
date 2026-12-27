@@ -36,6 +36,7 @@
 #include "logic_browser.h"
 #include "logic_dialogs.h"
 #include "logic_editors.h"
+#include "logic_flex.h"
 #include "logic_menu.h"
 #include "logic_menus.h"
 #include "ui_config.h"
@@ -581,6 +582,26 @@ show (Gtk::Menu& m, Gtk::Menu* more)
 	m.popup (3, gtk_get_current_event_time ());
 }
 
+static void
+header_items (Editor& e, Gtk::Menu& m)
+{
+	HeaderConfig& h    = HeaderConfig::get ();
+	Gtk::Menu&    p    = submenu (m, _("Track Header Components"));
+	auto          part = [&] (char const* label, bool HeaderConfig::*f) {
+		check_item (p, label, h.*f, [&e, f] () {
+			HeaderConfig& k = HeaderConfig::get ();
+			k.*f            = !(k.*f);
+			k.save ();
+			e.queue_draw_logic_headers ();
+		});
+	};
+	part (_("Show Record Enable Buttons"), &HeaderConfig::record);
+	part (_("Show Volume Control"), &HeaderConfig::volume);
+	part (_("Show Track Icons"), &HeaderConfig::icons);
+	part (_("Show Track Numbers"), &HeaderConfig::numbers);
+	action_item (m, "Editor", "logic-configure-header", _("Configure Track Header…"));
+}
+
 void
 Menus::track (Editor& e, RouteTimeAxisView& v, Gtk::Menu* more)
 {
@@ -623,22 +644,25 @@ Menus::track (Editor& e, RouteTimeAxisView& v, Gtk::Menu* more)
 		e.queue_draw_logic_headers ();
 	});
 	separator (*m);
-	HeaderConfig& h = HeaderConfig::get ();
-	Gtk::Menu&    p = submenu (*m, _("Track Header Components"));
-	auto          part = [&] (char const* label, bool HeaderConfig::*f) {
-		check_item (p, label, h.*f, [&e, f] () {
-			HeaderConfig& k = HeaderConfig::get ();
-			k.*f            = !(k.*f);
-			k.save ();
-			e.queue_draw_logic_headers ();
-		});
-	};
-	part (_("Show Record Enable Buttons"), &HeaderConfig::record);
-	part (_("Show Volume Control"), &HeaderConfig::volume);
-	part (_("Show Track Icons"), &HeaderConfig::icons);
-	part (_("Show Track Numbers"), &HeaderConfig::numbers);
-	action_item (*m, "Editor", "logic-configure-header", _("Configure Track Header…"));
+	header_items (e, *m);
 	show (*m, more);
+}
+
+/** where there are no more tracks, below the headers */
+void
+Menus::below_headers (Editor& e)
+{
+	Gtk::Menu* m = context (0);
+	action_item (*m, "Editor", "logic-new-audio", _("New Audio Track"));
+	action_item (*m, "Editor", "logic-new-instrument", _("New Software Instrument Track"));
+	action_item (*m, "Editor", "logic-new-midi", _("New External MIDI Track"));
+	separator (*m);
+	item (*m, _("Delete Unused Tracks"), [&e] () { select_and_remove_unused (e); }, e.session () != 0);
+	separator (*m);
+	item (*m, _("Unhide All"), [] () { unhide_all (); }, any_hidden ());
+	separator (*m);
+	header_items (e, *m);
+	show (*m, 0);
 }
 
 /** move the notes of the selected regions to the grid */
@@ -728,6 +752,7 @@ Menus::region (Editor& e, Gtk::Menu* more)
 		midi  = midi || v->region ()->data_type () == DataType::MIDI;
 		audio = audio || v->region ()->data_type () == DataType::AUDIO;
 	}
+	flex_region_items (*m, e);
 	/* the order of Logic; what was used last goes before all */
 	Gtk::Menu& ed = submenu (*m, _("Edit"));
 	action_item (ed, "Editing", "undo", _("Undo"));

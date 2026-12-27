@@ -229,6 +229,9 @@ public:
 	void set_shown (bool);
 	/** hide the piece when the bar is narrower than @p w */
 	void set_min_bar (double w) { _min = w; }
+	/** when there is no room it goes to the menu of Bar::set_overflow; the lowest number, first */
+	void set_yield (int n) { _yield = n; }
+	bool away () const { return _away; }
 	void set_offset (double dy) { _dy = dy; }
 	void menu_below (Gtk::Menu&, double x = 0);
 	Bar* bar () const { return _bar; }
@@ -238,6 +241,8 @@ protected:
 	Bar*   _bar;
 	double _x, _w, _gap, _dy, _min;
 	bool   _shown;
+	int    _yield = 0;
+	bool   _away  = false;
 };
 
 /** A row of buttons which share one body */
@@ -272,6 +277,8 @@ public:
 	void set_painter (int, std::function<void (cairo_t*, double, double, double, Color)>);
 	double left_of (int) const;
 	void   set_visible (int, bool);
+	/** its buttons as items of a menu, with the first line of their tips */
+	void   menu_items (Gtk::Menu&) const;
 
 	double width () const;
 	double height () const;
@@ -377,6 +384,8 @@ public:
 	void relayout ();
 
 	void set_edges (Color top, Color bottom) { _top = top; _bottom = bottom; }
+	/** the button that is seen while something does not fit */
+	void set_overflow (Piece* p) { _more = p; relayout (); }
 	/** natural width without spaces */
 	double natural_width () const;
 
@@ -400,6 +409,7 @@ private:
 	Color               _top, _bottom;
 	Piece*              _over;
 	Piece*              _grab;
+	Piece*              _more = 0;
 };
 
 /** Dark menu below a widget, @p x in design pixels */

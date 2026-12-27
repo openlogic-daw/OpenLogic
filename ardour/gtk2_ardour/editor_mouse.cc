@@ -917,6 +917,10 @@ Editor::button_press_handler_1 (ArdourCanvas::Item* item, GdkEvent* event, ItemT
 			case RegionViewNameHighlight:
 			case LeftFrameHandle:
 			case RightFrameHandle:
+				if (item_type == RightFrameHandle && _logic_loop_edge) {
+					_drags->set (new RegionLoopDrag (*this, item, clicked_regionview), event);
+					return true;
+				}
 				if (!clicked_regionview->region()->locked()) {
 					_drags->set (new TrimDrag (*this, item, clicked_regionview, selection->regions.by_layer(), drag_time_domain (clicked_regionview->region()), false), event);
 					return true;
@@ -2323,6 +2327,19 @@ Editor::update_join_object_range_location (double y)
 			_join_object_range_state = JOIN_OBJECT_RANGE_NONE;
 			return;
 		}
+	}
+
+	if (mouse_mode == MouseObject && !UIConfiguration::instance ().get_logic_marquee_zones ()) {
+		/* OpenLogic: the Pointer is the same all over the region, as Logic
+		 * comes. The zones are turned on in Settings */
+		_join_object_range_state = JOIN_OBJECT_RANGE_OBJECT;
+		if (_join_object_range_state != old && (entered_regionview || entered_track)) {
+			set_canvas_cursor (which_track_cursor ());
+		}
+		return;
+	}
+
+	if (entered_regionview) {
 
 		/* TODO: there is currently a bug here(?)
 		 * when we are inside a region fade handle, it acts as though we are in range mode because it is in the top half of the region

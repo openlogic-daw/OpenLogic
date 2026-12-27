@@ -45,6 +45,26 @@
 #include "gtkintl.h"
 #include "gtkalias.h"
 
+#include <windows.h>
+
+static void
+menu_work_area (GdkRectangle *m)
+{
+  /* without the taskbar, that would cover the end of the menu */
+  MONITORINFO info;
+  POINT p;
+
+  info.cbSize = sizeof (info);
+  p.x = m->x + m->width / 2 + GetSystemMetrics (SM_XVIRTUALSCREEN);
+  p.y = m->y + m->height / 2 + GetSystemMetrics (SM_YVIRTUALSCREEN);
+  if (GetMonitorInfoW (MonitorFromPoint (p, MONITOR_DEFAULTTONEAREST), &info))
+    {
+      m->x += info.rcWork.left - info.rcMonitor.left;
+      m->y += info.rcWork.top - info.rcMonitor.top;
+      m->width = info.rcWork.right - info.rcWork.left;
+      m->height = info.rcWork.bottom - info.rcWork.top;
+    }
+}
 
 #define NAVIGATION_REGION_OVERSHOOT 50  /* How much the navigation region
 					 * extends below the submenu
@@ -995,6 +1015,7 @@ gtk_menu_window_size_request (GtkWidget      *window,
       GdkRectangle monitor;
       
       gdk_screen_get_monitor_geometry (screen, private->monitor_num, &monitor);
+      menu_work_area (&monitor);
 
       if (private->y + requisition->height > monitor.y + monitor.height)
 	requisition->height = monitor.y + monitor.height - private->y;
@@ -4233,6 +4254,7 @@ gtk_menu_position (GtkMenu  *menu,
 	private->monitor_num = gdk_screen_get_monitor_at_point (screen, x, y);
 
       gdk_screen_get_monitor_geometry (screen, private->monitor_num, &monitor);
+      menu_work_area (&monitor);
     }
   else
     {
@@ -4262,6 +4284,7 @@ gtk_menu_position (GtkMenu  *menu,
        * mouse cursor, then above.
        */
       gdk_screen_get_monitor_geometry (screen, private->monitor_num, &monitor);
+      menu_work_area (&monitor);
 
       space_left = x - monitor.x;
       space_right = monitor.x + monitor.width - x - 1;

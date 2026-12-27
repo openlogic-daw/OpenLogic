@@ -83,12 +83,13 @@ public:
 	void repeat_notes (int times);
 	void move_to_playhead ();
 	void nudge_notes (double beats);
+	void nudge_length (double beats);
 	void rotate_notes (double beats);
 	void stretch_notes (double from, double to, double new_from, double new_to);
 	void delete_events (int what);
 	void pedal_to_length ();
 	void select_overlapped ();
-	enum Like { SameName, SamePitch, SameChannel, Highest, Lowest };
+	enum Like { SameName, SamePitch, SameChannel, Highest, Lowest, Following, FollowingPitch };
 	void select_like (Like);
 	/** the note that comes after the last selected one, or before the first */
 	void select_beside (int by);
@@ -202,7 +203,8 @@ public:
 	bool scroll_in_play () const { return _scroll; }
 	void copy_selected ();
 	void cut_selected ();
-	void paste ();
+	void paste (bool replace = false);
+	void nudge_items (Gtk::Menu&);
 	static bool can_paste () { return !_clipboard.empty (); }
 
 	/** the first note of an empty track has made a region */
@@ -264,6 +266,9 @@ private:
 	void   erase_at (double x, double y);
 	void   paint_at (double x, double y);
 	void   snap_to_scale ();
+	void   add_keys (int low, int high);
+	void   note_menu (Note const&, guint32 time);
+	void   select_same_color ();
 	void   paint_velocities (cairo_t*, double w, double h);
 	double velocity_y (int) const;
 	Note   velocity_at (double x, double y) const;
@@ -296,6 +301,17 @@ private:
 	std::vector<std::pair<Note, int> > _velocities;
 	double                             _new_at, _new_len;
 	int                                _new_pitch, _new_velocity;
+
+	int    _key     = -1; ///< the last one that was pressed
+	double _key_dot = 0;  ///< how much its dot is seen
+	/** the tag of the note that is dragged */
+	struct TagRow {
+		std::string name, value, by;
+		bool        changed;
+	};
+	static constexpr double tag_w = 208;
+	TagRow _tag[3];
+	double _tag_alpha = 0, _tag_x = 0, _tag_tip = 0, _tag_below = 0;
 	std::vector<std::pair<double, int> > _painted;
 
 	/** where a note was played, and where quantizing has put it */
@@ -333,11 +349,12 @@ private:
 	void view_menu ();
 	void tool_menu ();
 	void snap_menu ();
+	void snap_items (Gtk::Menu&);
 
 	Editor&                    _editor;
 	Bar                        _bar;
 	NoteGrid                   _grid;
-	Group *                    _menus, *_catch, *_tools, *_snap, *_view;
+	Group *                    _menus, *_catch, *_tools, *_snap, *_view, *_more;
 	Slider*                    _vzoom;
 	Slider*                    _zoom;
 	std::unique_ptr<Gtk::Menu> _menu;

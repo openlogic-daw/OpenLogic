@@ -281,6 +281,16 @@ MidiEditor::nudge_notes (double d)
 	});
 }
 
+/** their ends */
+void
+MidiEditor::nudge_length (double d)
+{
+	edit_notes (_("change note length"), true, [d] (Note const&, double&, double& l, int&) {
+		l = std::max (std::min (l, shortest), l + d);
+		return true;
+	});
+}
+
 /** all the notes inside the region, which stays. What goes out comes in by the other end */
 void
 MidiEditor::rotate_notes (double d)
@@ -386,7 +396,20 @@ MidiEditor::select_like (Like what)
 	for (auto const& n : some) {
 		keys.insert (what == SameName ? n->note () % 12 : what == SamePitch ? n->note () : n->channel ());
 	}
+	double first = 1e9;
+	for (auto const& n : some) {
+		first = std::min (first, at (n));
+	}
+	if (what == FollowingPitch) {
+		keys.clear ();
+		for (auto const& n : some) {
+			keys.insert (n->note ());
+		}
+	}
 	select ([&] (Note const& n) {
+		if (what == Following || what == FollowingPitch) {
+			return at (n) > first - 1e-4 && (what == Following || keys.count (n->note ()) > 0);
+		}
 		if (what == Highest || what == Lowest) {
 			/* of those that begin together */
 			for (auto const& o : all) {

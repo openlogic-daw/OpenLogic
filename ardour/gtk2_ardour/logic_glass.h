@@ -25,9 +25,11 @@ void install_menus ();
  * and goes. It returns when it has ended, and then the real one is to be shown. */
 void grow_alert (cairo_surface_t*, int x, int y);
 
-/** Files dragged from another program: @p over with the place in @p canvas
- * while they pass above it, @p leave when they go. Windows itself only tells
- * when they are dropped, and that goes the usual way. */
-void watch_files (GtkWidget* canvas, std::function<void (int, int)> over, std::function<void ()> leave);
+typedef std::vector<std::string> Paths;
+/** Files dragged from another program: @p over with the place in @p canvas, or
+ * in @p side if the third is true, while they pass above them; @p leave when
+ * they go. Windows itself only tells when they are dropped. What is dropped on
+ * the canvas goes the usual way, and on the side to @p side_drop. */
+void watch_files (GtkWidget* canvas, GtkWidget* side, std::function<void (int, int, bool, Paths const&)> over, std::function<void ()> leave, std::function<void (int, int, Paths const&)> side_drop);
 
 } // namespace Logic

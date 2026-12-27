@@ -42,17 +42,18 @@ FlexState::Note::same_sound () const
 	return key == (int) rintf (pitch) && fabsf (fine - sung ()) < .5f && fabsf (in) < .5f && fabsf (out) < .5f && fabsf (vibrato - 100) < .5f && fabsf (gain) < .05f && fabsf (formant) < .5f;
 }
 
-/* mode automatic lo hi fill decay slice track shift | from to ; ... | from until at end pitch key fine in out vibrato gain formant correct ; ... */
+/* mode automatic lo hi fill decay slice track shift grain cross complex percussive loop offset keep enabled | from to ; ... | from until at end pitch key fine in out vibrato gain formant correct ; ... */
 
 std::string
 FlexState::to_string () const
 {
-	if (mode == Off && marks.empty () && notes.empty ()) {
+	if (mode == Off && marks.empty () && notes.empty () && enabled) {
 		return "";
 	}
 	std::ostringstream o;
 	o.imbue (std::locale::classic ());
-	o << (int) mode << ' ' << automatic << ' ' << lo << ' ' << hi << ' ' << fill << ' ' << decay << ' ' << slice << ' ' << formant_track << ' ' << formant_shift << '|';
+	o << (int) mode << ' ' << automatic << ' ' << lo << ' ' << hi << ' ' << fill << ' ' << decay << ' ' << slice << ' ' << formant_track << ' ' << formant_shift << ' ' << grain << ' ' << cross << ' ' << complex << ' '
+	  << percussive << ' ' << loop << ' ' << offset << ' ' << keep_unvoiced << ' ' << enabled << '|';
 	for (Mark const& m : marks) {
 		o << m.from << ' ' << m.to << ';';
 	}
@@ -85,7 +86,23 @@ FlexState::parse (std::string const& s)
 	if (!(i >> mode >> f.automatic >> f.lo >> f.hi >> f.fill >> f.decay >> f.slice >> f.formant_track >> f.formant_shift) || mode < Off || mode > Tempophone || f.hi < f.lo) {
 		return FlexState ();
 	}
-	f.mode = (Mode) mode;
+	if (!(i >> f.grain >> f.cross >> f.complex)) {
+		/* from before they could be chosen */
+		f.grain   = 60;
+		f.cross   = 100;
+		f.complex = false;
+	}
+	if (!(i >> f.percussive >> f.loop >> f.offset >> f.keep_unvoiced >> f.enabled)) {
+		f.percussive = f.keep_unvoiced = false;
+		f.loop    = 50;
+		f.offset  = 0;
+		f.enabled = true;
+	}
+	f.loop   = std::max (1.f, std::min (100.f, f.loop));
+	f.offset = std::max (0.f, std::min (100.f, f.offset));
+	f.grain = std::max (5.f, std::min (500.f, f.grain));
+	f.cross = std::max (0.f, std::min (100.f, f.cross));
+	f.mode  = (Mode) mode;
 
 	std::string        one;
 	std::istringstream m (part[1]);
@@ -113,7 +130,7 @@ std::vector<FlexState::Mark>
 FlexState::map () const
 {
 	std::vector<Mark> m;
-	if (mode == Off || hi <= lo) {
+	if (mode == Off || !enabled || hi <= lo) {
 		return m;
 	}
 	m.push_back ({ lo, lo });
@@ -249,12 +266,17 @@ read_source (std::shared_ptr<AudioSource> s, samplepos_t start, samplecnt_t cnt)
 }
 
 static void
-with_rubberband (Audio const& in, samplecnt_t n, std::vector<std::pair<samplepos_t, samplepos_t> > const& points, samplecnt_t out_n, double rate, bool crisp, Audio& out)
+with_rubberband (Audio const& in, samplecnt_t n, std::vector<std::pair<samplepos_t, samplepos_t> > const& points, samplecnt_t out_n, double rate, bool fine, Audio& out)
 {
 	using RubberBand::RubberBandStretcher;
 	out.assign (in.size (), std::vector<Sample> ());
-	const int           options = RubberBandStretcher::OptionProcessOffline | RubberBandStretcher::OptionThreadingNever | RubberBandStretcher::OptionChannelsTogether
-	                  | (crisp ? RubberBandStretcher::OptionTransientsCrisp | RubberBandStretcher::OptionDetectorPercussive : RubberBandStretcher::OptionTransientsMixed);
+	int                 options = RubberBandStretcher::OptionProcessOffline | RubberBandStretcher::OptionThreadingNever | RubberBandStretcher::OptionChannelsTogether
+	                  | RubberBandStretcher::OptionTransientsMixed;
+#ifdef HAVE_RUBBERBAND_3_0_0
+	if (fine) {
+		options |= RubberBandStretcher::OptionEngineFiner;
+	}
+#endif
 	RubberBandStretcher r ((size_t) rint (rate), in.size (), options, (double) out_n / n, 1.0);
 	std::map<size_t, size_t> keys;
 	for (auto const& p : points) {
@@ -311,7 +333,14 @@ with_rubberband (Audio const& in, samplecnt_t n, std::vector<std::pair<samplepos
 class NoteShape
 {
 public:
-	NoteShape (FlexState const& s, FlexAnalysis const& a) : _s (s), _a (a) {}
+	NoteShape (FlexState const& s, FlexAnalysis const& a)
+		: _s (s)
+		, _a (a)
+	{
+		for (FlexState::Note const& n : s.notes) {
+			_waves.push_back (fabsf (n.vibrato - 100) < .5f ? FlexDSP::Vibrato (a.track, 0, 0) : FlexDSP::Vibrato (a.track, n.from - a.from, n.until - a.from));
+		}
+	}
 
 	FlexDSP::Shape operator() (double at) const
 	{
@@ -340,21 +369,87 @@ private:
 		if (i == _s.notes.begin ()) {
 			return;
 		}
-		FlexState::Note const& n = *--i;
+		--i;
+		FlexState::Note const& n = *i;
 		if (at >= n.until) {
 			return;
 		}
-		const float m = _a.track.at (at - _a.from);
-		const float u = (float) ((at - n.from) / (n.until - n.from));
-		const float e = m > 0 ? m - n.pitch : 0;
-		semis = n.key + n.fine / 100 - n.pitch + e * (n.vibrato / 100 - 1) + n.in / 100 * std::max (0.f, 1 - 2 * u) + n.out / 100 * std::max (0.f, 2 * u - 1);
+		const size_t k = i - _s.notes.begin ();
+		one (k, at, semis, db, cents);
+		/* two that were sung in one breath: from one to the other as slowly as a voice does */
+		const double reach = _a.track.rate * .03;
+		size_t       other = k;
+		double       edge  = 0;
+		if (k + 1 < _s.notes.size () && n.until - at < reach && tied (n, _s.notes[k + 1])) {
+			other = k + 1;
+			edge  = n.until;
+		} else if (k > 0 && at - n.from < reach && tied (_s.notes[k - 1], n)) {
+			other = k - 1;
+			edge  = n.from;
+		}
+		if (other != k) {
+			float s2, g2, f2;
+			one (other, at, s2, g2, f2);
+			const float w = (float) (.5 * (.5 + .5 * cos (M_PI * std::min (1., fabs (at - edge) / reach))));
+			semis += (s2 - semis) * w;
+			db += (g2 - db) * w;
+			cents += (f2 - cents) * w;
+		}
+	}
+
+	bool tied (FlexState::Note const& a, FlexState::Note const& b) const
+	{
+		return b.from - a.until < _a.track.rate * .02 && _a.track.at (a.until - _a.from - _a.track.rate * .01) > 0 && _a.track.at (b.from - _a.from + _a.track.rate * .01) > 0;
+	}
+
+	void one (size_t k, double at, float& semis, float& db, float& cents) const
+	{
+		FlexState::Note const& n = _s.notes[k];
+		const float            u = (float) std::max (0., std::min (1., (at - n.from) / (n.until - n.from)));
+		semis = n.key + n.fine / 100 - n.pitch + _waves[k].at (at - _a.from) * (n.vibrato / 100 - 1) + n.in / 100 * std::max (0.f, 1 - 2 * u) + n.out / 100 * std::max (0.f, 2 * u - 1);
 		db    = n.gain;
 		cents = n.formant;
 	}
 
-	FlexState const&    _s;
-	FlexAnalysis const& _a;
+	FlexState const&              _s;
+	FlexAnalysis const&           _a;
+	std::vector<FlexDSP::Vibrato> _waves;
 };
+
+/** Percussive: what is around the transients keeps its speed, and the rest of
+ * the stretch makes up for it */
+static std::vector<FlexState::Mark>
+with_attacks (std::vector<FlexState::Mark> const& map, std::vector<samplepos_t> const& transients, double rate)
+{
+	std::vector<FlexState::Mark> m;
+	const samplecnt_t            before = (samplecnt_t) (rate * .005), after = (samplecnt_t) (rate * .03);
+	for (size_t i = 0; i < map.size (); ++i) {
+		if (i) {
+			FlexState::Mark const& p = map[i - 1];
+			FlexState::Mark const& q = map[i];
+			if (q.from - p.from != q.to - p.to) {
+				for (samplepos_t t : transients) {
+					/* all of it has to fit, with something at the sides that can be stretched */
+					const samplepos_t a = std::max (p.from, t - before), b = t + after;
+					if (t < p.from || b + after >= q.from) {
+						continue;
+					}
+					const samplepos_t to = a == p.from ? p.to : (samplepos_t) rint (FlexState::heard_of (map, t)) - (t - a);
+					FlexState::Mark const& last = m.back ();
+					if (a < last.from || (a > last.from && to <= last.to) || to + (b - a) + before >= q.to) {
+						continue;
+					}
+					if (a > last.from) {
+						m.push_back ({ a, to });
+					}
+					m.push_back ({ b, to + (b - a) });
+				}
+			}
+		}
+		m.push_back (map[i]);
+	}
+	return m;
+}
 
 /** the marks of the periods in a part of the file, from its beginning */
 static FlexDSP::Epochs
@@ -394,10 +489,15 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 	}
 	const double                       rate   = src.front ()->sample_rate ();
 	const samplecnt_t                  margin = (samplecnt_t) (rate * .25), fade = (samplecnt_t) (rate * .01);
-	const std::vector<FlexState::Mark> map    = s.map ();
+	std::vector<FlexState::Mark>       map    = s.map ();
 	const bool                         voice  = s.mode == FlexState::Pitch || s.mode == FlexState::Monophonic;
 
-	for (auto const& span : changed (s, map, (samplecnt_t) (rate * .6))) {
+	const Spans spans = changed (s, map, (samplecnt_t) (rate * .6));
+	if (s.mode == FlexState::Monophonic && s.percussive && !spans.empty ()) {
+		map = with_attacks (map, analyse (src, s.lo, s.hi)->transients, rate);
+	}
+
+	for (auto const& span : spans) {
 		const samplepos_t A = std::max<samplepos_t> (0, span.first - margin), B = std::min<samplepos_t> (len, span.second + margin);
 		const samplecnt_t out_n = B - A;
 		if (out_n <= 0) {
@@ -437,7 +537,7 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 		piece->length = out_n;
 
 		const double      first = FlexState::source_of (map, A), end = FlexState::source_of (map, B);
-		const samplecnt_t pad   = s.mode == FlexState::Rhythmic || s.mode == FlexState::Polyphonic ? 0 : (samplecnt_t) (rate * .1);
+		const samplecnt_t pad   = s.mode == FlexState::Polyphonic ? 0 : (samplecnt_t) (rate * .1);
 		const samplepos_t from  = (samplepos_t) floor (first) - pad;
 		const samplecnt_t n     = std::max<samplecnt_t> (1, (samplepos_t) ceil (end) + pad - from);
 		Audio             in;
@@ -462,13 +562,25 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 				same.formant = powf (2, s.formant_shift / 1200);
 				shape        = [same] (double) { return same; };
 			}
-			FlexDSP::psola (ptr, n, part_of (*a, from, n, rate), warp, shape, out_n, out);
-		} else if (s.mode == FlexState::Rhythmic || s.mode == FlexState::Polyphonic) {
+			const FlexDSP::Epochs marks = part_of (*a, from, n, rate);
+			if (s.mode == FlexState::Pitch && s.keep_unvoiced) {
+				const std::function<FlexDSP::Shape (double)> all = shape;
+				shape = [all, &marks] (double at) {
+					FlexDSP::Shape r = all (at);
+					const size_t   i = std::lower_bound (marks.at.begin (), marks.at.end (), (int64_t) at) - marks.at.begin ();
+					if (i < marks.voiced.size () && !marks.voiced[i]) {
+						r.formant = 1;
+					}
+					return r;
+				};
+			}
+			FlexDSP::psola (ptr, n, marks, warp, shape, out_n, out);
+		} else if (s.mode == FlexState::Polyphonic) {
 			std::vector<std::pair<samplepos_t, samplepos_t> > points;
 			for (FlexState::Mark const& m : map) {
 				points.push_back ({ m.from - from, m.to - A });
 			}
-			with_rubberband (in, n, points, out_n, rate, s.mode == FlexState::Rhythmic, out);
+			with_rubberband (in, n, points, out_n, rate, s.complex, out);
 		} else {
 			out.assign (in.size (), std::vector<Sample> (out_n, 0.f));
 			if (s.mode == FlexState::Speed) {
@@ -480,13 +592,16 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 				}
 			} else if (s.mode == FlexState::Tempophone) {
 				/* the machine: heads of a fixed length that take the tape where it is */
-				const samplecnt_t hop = std::max<samplecnt_t> (1, (samplecnt_t) (rate * .03));
-				for (samplepos_t g = 0; g <= out_n + hop; g += hop) {
+				const samplecnt_t half = std::max<samplecnt_t> (8, (samplecnt_t) (rate * s.grain / 2000));
+				const samplecnt_t melt = (samplecnt_t) (half * s.cross / 100), hop = 2 * half - melt;
+				for (samplepos_t g = 0; g <= out_n + half; g += hop) {
 					const samplepos_t t = llrint (warp (g));
-					for (samplepos_t d = -hop + 1; d < hop; ++d) {
+					for (samplepos_t d = -half; d < half; ++d) {
 						const samplepos_t o = g + d, i = t + d;
 						if (o >= 0 && o < out_n && i >= 0 && i < n) {
-							const float w = (float) (.5 + .5 * cos (M_PI * d / hop));
+							/* what one loses the next one gains */
+							const samplepos_t e = half - (d < 0 ? -d : d);
+							const float       w = e >= melt ? 1.f : (float) (.5 - .5 * cos (M_PI * e / melt));
 							for (size_t c = 0; c < in.size (); ++c) {
 								out[c][o] += w * in[c][i];
 							}
@@ -494,15 +609,38 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 					}
 				}
 			} else {
-				/* Slicing: every part at its speed, and what is missing is made with its tail */
-				std::vector<FlexState::Mark> cuts;
+				/* Slicing and Rhythmic: every part at its speed, from one transient to the
+				 * next, and what is missing is made with its end */
+				std::vector<FlexState::Mark> cuts, all;
 				cuts.push_back ({ from + pad, A });
+				for (samplepos_t t : analyse (src, s.lo, s.hi)->transients) {
+					all.push_back ({ t, (samplepos_t) rint (FlexState::heard_of (map, t)) });
+				}
+				const samplecnt_t close = (samplecnt_t) (rate * .03);
 				for (FlexState::Mark const& m : map) {
-					if (m.to > A && m.to < B) {
+					/* a marker is worth more than the transient that is next to it */
+					all.erase (std::remove_if (all.begin (), all.end (), [&] (FlexState::Mark const& t) { return std::abs (t.from - m.from) < close; }), all.end ());
+				}
+				all.insert (all.end (), map.begin (), map.end ());
+				std::sort (all.begin (), all.end (), [] (FlexState::Mark const& x, FlexState::Mark const& y) { return x.from < y.from; });
+				for (FlexState::Mark const& m : all) {
+					if (m.to > cuts.back ().to && m.from > cuts.back ().from && m.to < B) {
 						cuts.push_back (m);
 					}
 				}
 				cuts.push_back ({ (samplepos_t) rint (end), B });
+				if (s.mode == FlexState::Rhythmic) {
+					std::vector<float const*>                 ptr;
+					std::vector<std::pair<int64_t, int64_t> > at;
+					for (auto const& c : in) {
+						ptr.push_back (&c[0]);
+					}
+					for (FlexState::Mark const& m : cuts) {
+						at.push_back ({ m.from - from, m.to - A });
+					}
+					FlexDSP::loop_slices (ptr, n, at, rate, s.loop, s.decay, (int64_t) (rate * s.offset / 1000), out_n, out);
+					cuts.clear ();
+				}
 				const samplecnt_t soft = std::max<samplecnt_t> (1, (samplecnt_t) (rate * .003));
 				for (size_t k = 1; k < cuts.size (); ++k) {
 					const samplecnt_t room = cuts[k].to - cuts[k - 1].to, own_n = cuts[k].from - cuts[k - 1].from;
@@ -519,7 +657,7 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 							/* there and back over the end of the slice */
 							const samplecnt_t over = o - play, turn = over % (2 * tail);
 							i = play - 1 - (turn < tail ? turn : 2 * tail - 1 - turn);
-							g = (float) exp (-6.9 * over / (std::max (.01f, s.decay) * rate));
+							g = s.decay > 0 ? (float) exp (-6.9 * over / (std::max (.01f, s.decay) * rate)) : 1.f;
 						} else if (!s.fill && play - o < soft) {
 							g = (float) (play - o) / soft;
 						}
@@ -655,8 +793,9 @@ Flex::analyse (Sources const& s, samplepos_t from, samplepos_t until)
 				sung += a->track.pitch[i] > 0;
 			}
 		}
+		/* Logic takes Polyphonic for a voice too, and never Monophonic by itself */
 		if (loud && sung > .55 * loud) {
-			a->best = FlexState::Monophonic;
+			a->best = FlexState::Polyphonic;
 		} else if (a->transients.size () > 1.2 * n / rate) {
 			a->best = FlexState::Slicing;
 		}
@@ -830,45 +969,69 @@ Flex::peaks (std::shared_ptr<AudioRegion const> r, std::vector<FlexState::Mark> 
 	const samplecnt_t            len = s->length ().samples ();
 	const float                  g   = r->scale_amplitude ();
 
-	for (int i = 0; i < n;) {
-		/* the pixels that are stretched the same */
+	/* where each pixel begins in the file */
+	std::vector<double> at (n + 1);
+	size_t              k = 0;
+	for (int i = 0; i <= n; ++i) {
 		const double heard = start + i * per_pixel;
-		double       slope = 1;
-		int          j     = n;
-		if (map.size () > 1) {
-			auto k = std::upper_bound (map.begin (), map.end (), heard, [] (double v, FlexState::Mark const& m) { return v < m.to; });
-			if (k != map.end ()) {
-				j = (int) std::min<double> (n, ceil ((k->to - start) / per_pixel));
-				if (k != map.begin ()) {
-					slope = (double) (k->from - (k - 1)->from) / (k->to - (k - 1)->to);
-				}
+		if (map.size () < 2 || heard <= map.front ().to || heard >= map.back ().to) {
+			at[i] = heard;
+			continue;
+		}
+		while (k + 2 < map.size () && map[k + 1].to <= heard) {
+			++k;
+		}
+		FlexState::Mark const &p = map[k], &q = map[k + 1];
+		at[i] = p.from + (heard - p.to) * (q.from - p.from) / (q.to - p.to);
+	}
+
+	/* the file is read once: to open its peaks for each note is too slow while zooming */
+	const samplepos_t from = std::max<samplepos_t> (0, (samplepos_t) floor (at.front ()));
+	const samplepos_t end  = std::min<samplepos_t> (len, (samplepos_t) ceil (at.back ()) + 2);
+	if (end <= from) {
+		return;
+	}
+	const bool            samples = per_pixel < 16;
+	const double          bin     = samples ? 1 : per_pixel / 2;
+	std::vector<Sample>   v;
+	std::vector<PeakData> fine;
+	int64_t               bins;
+	if (samples) {
+		v    = read_source (s, from, end - from);
+		bins = v.size ();
+	} else {
+		bins = (int64_t) floor ((end - from) / bin);
+		if (bins < 1) {
+			return;
+		}
+		fine.assign (bins, PeakData { 0, 0 });
+		s->read_peaks (&fine[0], bins, from, std::max<samplecnt_t> (1, llrint (bins * bin)), bin);
+	}
+	for (int i = 0; i < n; ++i) {
+		if (at[i + 1] <= 0 || at[i] >= len) {
+			continue;
+		}
+		const double a = std::max (0., (at[i] - from) / bin), b = (at[i + 1] - from) / bin;
+		if (samples && b - a < 2) {
+			out[i].min = out[i].max = FlexDSP::between (&v[0], v.size (), a);
+			continue;
+		}
+		const int64_t first = std::min<int64_t> (bins - 1, (int64_t) a), last = std::min<int64_t> (bins, std::max<int64_t> (first + 1, (int64_t) ceil (b)));
+		float         lo = 1e9, hi = -1e9;
+		for (int64_t m = first; m < last; ++m) {
+			const float x = samples ? v[m] : fine[m].min, y = samples ? v[m] : fine[m].max;
+			/* one without data comes as 1 to -1 */
+			if (x <= y) {
+				lo = std::min (lo, x);
+				hi = std::max (hi, y);
 			}
 		}
-		j                    = std::max (i + 1, j);
-		const double each    = per_pixel * slope;
-		const double from    = FlexState::source_of (map, heard);
-		int          a       = i, m = j - i;
-		double       at      = from;
-		if (at < 0) {
-			const int skip = std::min (m, (int) ceil (-at / each));
-			a += skip;
-			m -= skip;
-			at += skip * each;
+		if (lo <= hi) {
+			out[i].min = lo;
+			out[i].max = hi;
+		} else if (i) {
+			out[i] = out[i - 1];
 		}
-		m = (int) std::min<double> (m, floor ((len - at) / each));
-		if (m > 0) {
-			if (each >= 2) {
-				s->read_peaks (&out[a], m, (samplepos_t) at, std::max<samplecnt_t> (1, llrint (m * each)), each);
-			} else {
-				const samplepos_t         b = (samplepos_t) at;
-				const std::vector<Sample> v = read_source (s, b, (samplecnt_t) (m * each) + 3);
-				for (int p = 0; p < m; ++p) {
-					const Sample y = FlexDSP::between (&v[0], v.size (), at - b + p * each);
-					out[a + p].min = out[a + p].max = y;
-				}
-			}
-		}
-		i = j;
 	}
 	for (PeakData& p : out) {
 		p.min *= g;

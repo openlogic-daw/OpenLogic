@@ -128,21 +128,32 @@ TracksBar::TracksBar (Editor& e)
 	add_space ();
 
 	_snap_label = add (new Label (_("Snap:"), 0xa3a3a3ff));
-	_snap_label->set_min_bar (960);
+	_snap_label->set_yield (2);
 	_power = add (new Group (Group::Segments));
 	_power->add ("encendido", _("Snap\nItems snap to the grid when they are moved."), [this] () {
 		_editor.set_snap_mode (_editor.snap_mode () == SnapOff ? SnapMagnetic : SnapOff);
 	});
-	_power->set_min_bar (960);
+	_power->set_yield (2);
 	_snap = add (new Group (Group::Segments));
 	_snap->add_text (_("Smart"), _("Snap Mode"), sigc::mem_fun (*this, &TracksBar::snap_menu), true, 150);
-	_snap->set_min_bar (960);
+	_snap->set_yield (2);
 
 	_drag_label = add (new Label (_("Drag:"), 0xa3a3a3ff));
-	_drag_label->set_min_bar (1190);
+	_drag_label->set_yield (1);
 	_drag = add (new Group (Group::Segments));
 	_drag->add_text (_("No Overlap"), _("Drag Mode\nWhat happens to a region when another one is dragged over it."), sigc::mem_fun (*this, &TracksBar::drag_menu), true, 158);
-	_drag->set_min_bar (1190);
+	_drag->set_yield (1);
+
+	_more = add (new Group (Group::Segments));
+	_more->add ("", _("More\nShows the options that do not fit in the window."), sigc::mem_fun (*this, &TracksBar::more_menu));
+	_more->set_painter (0, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+		set_color (cr, fg);
+		for (int i = 0; i < 3; ++i) {
+			cairo_new_path (cr);
+			cairo_arc (cr, x + size * (.2 + .3 * i), y + size / 2, 1.6, 0, 2 * M_PI);
+			cairo_fill (cr);
+		}
+	});
 
 	_wave = add (new Group (Group::Segments));
 	_wave->add ("onda", _("Waveform Zoom\nEnlarges waveforms without changing the level."), [this] () {
@@ -150,19 +161,21 @@ TracksBar::TracksBar (Editor& e)
 		_wave->set_active (0, AudioRegionView::logic_wave_zoom > 1);
 		UIConfiguration::instance ().ParameterChanged ("logic-wave-zoom");
 	});
-	_wave->set_min_bar (1190);
+	_wave->set_yield (3);
 
 	_fit = add (new Group (Group::Segments));
 	_fit->add ("autov", _("Vertical Auto Zoom\nFits all tracks in the height of the window."), [] () { Logic::activate ("Editor", "fit_all_tracks"); });
 	_fit->add ("autoh", _("Horizontal Auto Zoom\nFits the selection, or everything, in the width of the window."), [] () { Logic::activate ("Editor", "logic-zoom-toggle"); });
-	_fit->set_min_bar (1190);
+	_fit->set_yield (3);
 
 	_vzoom = add (new Slider (Slider::Zoom, _("Vertical Zoom\nHeight of the tracks."), "flechasv"));
-	_vzoom->set_min_bar (760);
+	_vzoom->set_yield (4);
 	_vzoom->Moved.connect (sigc::mem_fun (*this, &TracksBar::vertical_zoom));
 	_hzoom = add (new Slider (Slider::Zoom, _("Horizontal Zoom\nLength of the visible part of the timeline."), "flechash"));
-	_hzoom->set_min_bar (760);
+	_hzoom->set_yield (4);
 	_hzoom->Moved.connect (sigc::mem_fun (*this, &TracksBar::horizontal_zoom));
+
+	set_overflow (_more);
 
 	_timer = Timers::super_rapid_connect (sigc::mem_fun (*this, &TracksBar::update));
 }
@@ -387,33 +400,63 @@ TracksBar::second_tool_menu ()
 }
 
 void
+TracksBar::more_menu ()
+{
+	Gtk::Menu* m = fresh (_menu);
+	if (_snap->away ()) {
+		snap_items (*submenu (*m, _("Snap")));
+	}
+	if (_drag->away ()) {
+		drag_items (*submenu (*m, _("Drag")));
+	}
+	if (_fit->away ()) {
+		separator (*m);
+		_wave->menu_items (*m);
+		_fit->menu_items (*m);
+	}
+	_more->menu_below (*m);
+}
+
+void
 TracksBar::snap_menu ()
 {
-	Gtk::Menu*     m = fresh (_menu);
+	Gtk::Menu* m = fresh (_menu);
+	snap_items (*m);
+	_snap->menu_below (*m);
+}
+
+void
+TracksBar::snap_items (Gtk::Menu& m)
+{
 	const GridType g = _editor.grid_type ();
-	check_item (*m, _("Snap to Grid"), _editor.snap_mode () != SnapOff, [this] () { _editor.set_snap_mode (_editor.snap_mode () == SnapOff ? SnapMagnetic : SnapOff); });
-	separator (*m);
-	check_item (*m, _("Smart"), _smart, [this] () { _smart = true; smart_grid (); });
-	separator (*m);
+	check_item (m, _("Snap to Grid"), _editor.snap_mode () != SnapOff, [this] () { _editor.set_snap_mode (_editor.snap_mode () == SnapOff ? SnapMagnetic : SnapOff); });
+	separator (m);
+	check_item (m, _("Smart"), _smart, [this] () { _smart = true; smart_grid (); });
+	separator (m);
 	auto entry = [&] (char const* label, GridType t, bool on) {
-		check_item (*m, label, !_smart && on, [this, t] () { _smart = false; _editor.set_grid_type (t); });
+		check_item (m, label, !_smart && on, [this, t] () { _smart = false; _editor.set_grid_type (t); });
 	};
 	entry (_("Bar"), GridTypeBar, g == GridTypeBar);
 	entry (_("Beat"), GridTypeBeat, g == GridTypeBeat);
 	entry (_("Division"), GridTypeBeatDiv4, g != GridTypeBar && g != GridTypeBeat && g != GridTypeTimecode);
 	entry (_("Frames"), GridTypeTimecode, g == GridTypeTimecode);
-	_snap->menu_below (*m);
 }
 
 void
 TracksBar::drag_menu ()
 {
 	Gtk::Menu* m = fresh (_menu);
+	drag_items (*m);
+	_drag->menu_below (*m);
+}
+
+void
+TracksBar::drag_items (Gtk::Menu& m)
+{
 	char const* const labels[] = { _("Overlap"), _("No Overlap"), _("X-Fade") };
 	for (int i = 0; i < 3; ++i) {
-		check_item (*m, labels[i], _editor.logic_drag_mode () == i, [this, i] () { _editor.logic_set_drag_mode (i); });
+		check_item (m, labels[i], _editor.logic_drag_mode () == i, [this, i] () { _editor.logic_set_drag_mode (i); });
 	}
-	_drag->menu_below (*m);
 }
 
 /* ---- corner ---- */

@@ -38,6 +38,8 @@ public:
 	static void region (Editor&, Gtk::Menu* more);
 	/** where a track has no region */
 	static void empty (Editor&, Gtk::Menu* more);
+	/** below the last header */
+	static void below_headers (Editor&);
 
 	static void rename_track (Editor&);
 	static void screenset (int);

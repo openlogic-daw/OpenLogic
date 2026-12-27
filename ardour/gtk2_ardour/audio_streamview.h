@@ -43,6 +43,10 @@ namespace ARDOUR {
 	struct PeakData;
 }
 
+namespace Logic {
+	class LiveWave;
+}
+
 class PublicEditor;
 class Selectable;
 class AudioTimeAxisView;
@@ -75,6 +79,8 @@ public:
 
 private:
 	void setup_rec_box ();
+	void update_rec_box ();
+	void cleanup_rec_box ();
 	void rec_peak_range_ready (samplepos_t start, ARDOUR::samplecnt_t cnt, std::weak_ptr<ARDOUR::Source> src);
 	void update_rec_regions (ARDOUR::samplepos_t, ARDOUR::samplecnt_t);
 
@@ -92,5 +98,7 @@ private:
 	ArdourCanvas::Container* _region_group;
 
 	bool outline_region;
+	Logic::LiveWave* _logic_live = 0;
+	ArdourCanvas::Item* _logic_box_up = 0; /**< the rec box that is above the regions already */
 };
 

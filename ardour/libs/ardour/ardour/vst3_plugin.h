@@ -19,6 +19,7 @@
 #ifndef _ardour_vst3_plugin_h_
 #define _ardour_vst3_plugin_h_
 
+#include <atomic>
 #include <map>
 #include <set>
 #include <vector>
@@ -299,6 +300,8 @@ private:
 
 	/* state */
 	bool    _is_loading_state;
+	std::atomic<bool>    _is_restarting;
+	std::atomic<int32_t> _pending_restart_flags;
 	bool    _is_processing;
 	int32_t _block_size;
 	bool    _process_offline;

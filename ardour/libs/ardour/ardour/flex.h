@@ -59,10 +59,18 @@ struct LIBARDOUR_API FlexState {
 	bool              automatic = false; ///< the mode was chosen by the program
 	samplepos_t       lo = 0, hi = 0;
 	bool              fill          = true; ///< Slicing: Fill Gaps
-	float             decay         = .5f;  ///< seconds
+	float             decay         = 0;    ///< Slicing and Rhythmic, seconds; 0: it does not fade
 	float             slice         = 100;  ///< percent
 	float             formant_track = 0;    ///< how much the formants go with the pitch, 0 to 1
 	float             formant_shift = 0;    ///< cents
+	float             grain         = 49;   ///< Tempophone: Grain Size, ms
+	float             cross         = 100;  ///< and Crossfade, percent
+	bool              complex       = true; ///< Polyphonic: the slower engine of RubberBand
+	bool              percussive    = false; ///< Monophonic: what is around a transient is not stretched
+	float             loop          = 50;   ///< Rhythmic: Loop Length, percent of the slice
+	float             offset        = 0;    ///< and Loop Offset, ms to the left
+	bool              keep_unvoiced = false; ///< Pitch: the formants of the consonants stay as they are
+	bool              enabled       = true; ///< the "Flex" of the region: without it nothing of this is heard
 	std::vector<Mark> marks;                ///< in order, both by from and by to
 	std::vector<Note> notes;                ///< in order; empty while they are as they were found
 

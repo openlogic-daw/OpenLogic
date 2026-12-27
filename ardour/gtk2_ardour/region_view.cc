@@ -46,6 +46,7 @@
 #include "canvas/line.h"
 
 #include "streamview.h"
+#include "logic_dialogs.h"
 #include "region_view.h"
 #include "automation_region_view.h"
 #include "public_editor.h"
@@ -781,6 +782,14 @@ RegionView::logic_look (LogicLook& l) const
 		l.anchor = (_region->sync_position ().samples () - _region->position ().samples ()) / samples_per_pixel;
 	}
 	l.muted = _region->muted () || (s && (s->mute_control ()->muted () || s->muted_by_others_soloing ()));
+
+	/* this is asked in each frame: the regions around are not looked at every time */
+	const int64_t now = g_get_monotonic_time ();
+	if (!_recregion && !l.dragging && (!_logic_copy_time || now - _logic_copy_time > 250000)) {
+		_logic_copy_time = now;
+		_logic_copy      = Logic::is_loop_copy (_region);
+	}
+	l.copy = _logic_copy && !l.dragging;
 
 	/* a cell of Live Loops is heard in place of the regions */
 	std::shared_ptr<ARDOUR::Route> r = std::dynamic_pointer_cast<ARDOUR::Route> (s);

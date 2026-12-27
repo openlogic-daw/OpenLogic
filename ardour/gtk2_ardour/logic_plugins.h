@@ -17,6 +17,8 @@
 #include <ytkmm/box.h>
 #include <ytkmm/menu.h>
 
+#include "ardour/plugin.h"
+
 #include "logic_widgets.h"
 #include "plugin_ui.h"
 
@@ -35,6 +37,8 @@ public:
 	Skin skin () const { return NoSkin; }
 	PluginHeader (Gtk::Window&, PlugUIBase&, std::shared_ptr<ARDOUR::PlugInsertBase>);
 	~PluginHeader ();
+	/** the setting after this one (1), or before it (-1) */
+	void step (int);
 
 protected:
 	void paint (cairo_t*, double, double);
@@ -43,11 +47,17 @@ protected:
 	bool on_leave_notify_event (GdkEventCrossing*);
 
 private:
-	enum Part { Nothing, Close, Link, Power, Setting, Compare, Copy, Paste, More };
+	enum Part { Nothing, Close, Link, Power, Setting, Before, After, Compare, Copy, Paste, More };
 	typedef std::map<uint32_t, double> Values;
 
 	Part   part_at (double, double) const;
 	double right (Part) const;
+	/** there is room for the arrows */
+	bool   arrows () const;
+	/** all the settings, in the order of the menu */
+	std::vector<ARDOUR::Plugin::PresetRecord> settings () const;
+	void   copy ();
+	void   paste ();
 	void   settings_menu ();
 	void   more_menu ();
 	Values values () const;

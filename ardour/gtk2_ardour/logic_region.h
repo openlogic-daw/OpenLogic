@@ -9,13 +9,19 @@
 
 #pragma once
 
+#include <deque>
 #include <vector>
+
+#include <ydkmm/cursor.h>
+
+#include "ardour/types.h"
 
 #include "canvas/rectangle.h"
 
 class TimeAxisViewItem;
 class StreamView;
 class Editor;
+class PublicEditor;
 
 namespace Logic {
 
@@ -52,5 +58,44 @@ public:
 private:
 	StreamView const& _view;
 };
+
+/** Waveform of the last seconds that are being recorded */
+class LiveWave : public ArdourCanvas::Item
+{
+public:
+	LiveWave (ArdourCanvas::Item* parent, PublicEditor&);
+	/** @p peak since the last time, until @p at. Before @p done there is a region */
+	void add (ARDOUR::samplepos_t at, float peak, ARDOUR::samplepos_t done, double height);
+	void render (ArdourCanvas::Rect const&, Cairo::RefPtr<Cairo::Context>) const;
+	void compute_bounding_box () const;
+
+private:
+	PublicEditor&                                      _editor;
+	std::deque<std::pair<ARDOUR::samplepos_t, float> > _peaks; ///< each until its time
+	ARDOUR::samplepos_t                                _from;
+	double                                             _height;
+};
+
+/** The copies of a region while its upper right edge is dragged */
+class LoopGhost : public ArdourCanvas::Item
+{
+public:
+	LoopGhost (ArdourCanvas::Item* parent, PublicEditor&, uint32_t color, double height);
+	/** @p joints: where each copy begins. Until @p there there are copies already, and
+	 * now they end at @p end */
+	void set (std::vector<ARDOUR::samplepos_t> const& joints, ARDOUR::samplepos_t there, ARDOUR::samplepos_t end);
+	void render (ArdourCanvas::Rect const&, Cairo::RefPtr<Cairo::Context>) const;
+	void compute_bounding_box () const;
+
+private:
+	PublicEditor&                    _editor;
+	uint32_t                         _color;
+	double                           _height;
+	std::vector<ARDOUR::samplepos_t> _joints;
+	ARDOUR::samplepos_t              _there, _end;
+};
+
+/** A bracket with a round arrow */
+Gdk::Cursor* loop_cursor ();
 
 } // namespace Logic

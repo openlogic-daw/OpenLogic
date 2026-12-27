@@ -49,6 +49,7 @@
 #include "public_editor.h"
 #include "rgb_macros.h"
 #include "gui_thread.h"
+#include "logic_region.h"
 #include "ui_config.h"
 
 #include "pbd/i18n.h"
@@ -363,10 +364,8 @@ AudioStreamView::update_rec_regions (samplepos_t start, samplecnt_t cnt)
 
 					check_record_layers (region, (region->position_sample() - region->start_sample() + start + cnt));
 
-					/* also update rect */
-					ArdourCanvas::Rectangle * rect = rec_rects[n].rectangle;
-					gdouble xend = _trackview.editor().sample_to_pixel (region->position_sample() + region->length_samples());
-					rect->set_x1 (xend);
+					/* the box is not touched: it goes with the playhead, see
+					 * update_rec_box(), and the peaks fill it from behind */
 				}
 
 			} else {
@@ -398,6 +397,48 @@ AudioStreamView::update_rec_regions (samplepos_t start, samplecnt_t cnt)
 
 		iter = tmp;
 	}
+}
+
+/** the peak files are written with the audio, seconds later. What is not there
+ * yet is drawn with the level that was captured in each frame */
+void
+AudioStreamView::update_rec_box ()
+{
+	StreamView::update_rec_box ();
+	if (!rec_active || rec_rects.empty () || !UIConfiguration::instance ().get_show_waveforms_while_recording ()) {
+		return;
+	}
+	samplepos_t const at = _trackview.track ()->current_capture_end ();
+	if (!_logic_live) {
+		_logic_live = new Logic::LiveWave (_canvas_group, _trackview.editor ());
+		_logic_live->raise_to_top ();
+	}
+	/* the region that has its peaks already */
+	samplepos_t done = rec_rects.back ().start;
+	if (!rec_regions.empty () && rec_regions.back ().first->length_samples () > 1) {
+		done = rec_regions.back ().first->position_sample () + rec_regions.back ().first->length_samples ();
+	}
+	_logic_live->add (at, _trackview.track ()->logic_live_peak (), done, child_height ());
+
+	/* above the regions that were there, up to the playhead: under them it
+	 * would seem that the recording goes behind. The region that has its
+	 * peaks already is seen as it is, so the box begins where it ends */
+	ArdourCanvas::Rectangle* box = rec_rects.back ().rectangle;
+	box->set_x0 (_trackview.editor ().sample_to_pixel (std::min (done, at)));
+	if (_logic_box_up != box) {
+		_logic_box_up = box;
+		box->raise_to_top ();
+		_logic_live->raise_to_top ();
+	}
+}
+
+void
+AudioStreamView::cleanup_rec_box ()
+{
+	delete _logic_live;
+	_logic_live   = 0;
+	_logic_box_up = 0;
+	StreamView::cleanup_rec_box ();
 }
 
 void

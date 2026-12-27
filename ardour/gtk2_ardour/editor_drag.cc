@@ -74,7 +74,9 @@
 #include "editor_drag.h"
 #include "gui_thread.h"
 #include "keyboard.h"
+#include "logic_dialogs.h"
 #include "logic_panels.h"
+#include "logic_region.h"
 #include "mergeable_line.h"
 #include "pianoroll.h"
 #include "pianoroll_midi_view.h"
@@ -4191,9 +4193,7 @@ CursorDrag::start_grab (GdkEvent* event, Gdk::Cursor* c)
 	_cursor.canvas_item ().grab ();
 
 	if (s) {
-		if (_was_rolling && _stop) {
-			s->request_stop ();
-		}
+		_editor.logic_hush ();
 
 		if (s->is_auditioning ()) {
 			s->cancel_audition ();
@@ -4261,17 +4261,13 @@ CursorDrag::finished (GdkEvent* event, bool movement_occurred)
 
 	_cursor.canvas_item ().ungrab ();
 
-	if (!movement_occurred && _stop) {
+	if (!movement_occurred && _stop && !_editor.logic_hushed ()) {
 		return;
 	}
 
 	motion (event, false);
 
-	Session* s = editing_context.session ();
-	if (s) {
-		_editor._pending_locate_request = true;
-		s->request_locate (editing_context.playhead_cursor ()->current_sample (), false, _was_rolling ? MustRoll : RollIfAppropriate);
-	}
+	_editor.logic_unhush (_was_rolling);
 
 	editing_context.playhead_cursor ()->set_sensitive (UIConfiguration::instance ().get_sensitize_playhead ());
 }
@@ -4286,6 +4282,9 @@ CursorDrag::aborted (bool)
 	}
 
 	editing_context.playhead_cursor ()->set_position (adjusted_time (grab_time (), 0, false).samples ());
+	if (_editor.logic_hushed ()) {
+		_editor.logic_unhush (true);
+	}
 	editing_context.playhead_cursor ()->set_sensitive (UIConfiguration::instance ().get_sensitize_playhead ());
 }
 
@@ -7587,6 +7586,116 @@ RegionCutDrag::finished (GdkEvent* event, bool)
 void
 RegionCutDrag::aborted (bool)
 {
+}
+
+RegionLoopDrag::RegionLoopDrag (Editor& e, ArdourCanvas::Item* item, RegionView* rv)
+	: EditorDrag (e, item, rv->region ()->position ().time_domain (), e.get_trackview_group ())
+	, _rv (rv)
+	, _head (Logic::loop_head (rv->region ()))
+	, _ghost (0)
+	, _limited (false)
+{
+	std::vector<std::shared_ptr<Region> > const copies = Logic::copies_after (_head);
+
+	_there = _end = copies.empty () ? _head->end_position () : copies.back ()->end_position ();
+	/* not over the next region */
+	std::shared_ptr<RegionList> all = _head->playlist ()->region_list ();
+	for (auto const& o : *all) {
+		if (o != _head && o->position () >= _head->end_position () && find (copies.begin (), copies.end (), o) == copies.end () && (!_limited || o->position () < _limit)) {
+			_limit   = o->position ();
+			_limited = true;
+		}
+	}
+}
+
+RegionLoopDrag::~RegionLoopDrag ()
+{
+	delete _ghost;
+}
+
+void
+RegionLoopDrag::setup_pointer_offset ()
+{
+	_pointer_offset = _rv->region ()->end_position ().distance (raw_grab_time ());
+}
+
+void
+RegionLoopDrag::start_grab (GdkEvent* event, Gdk::Cursor*)
+{
+	Drag::start_grab (event, Logic::loop_cursor ());
+}
+
+void
+RegionLoopDrag::motion (GdkEvent* event, bool)
+{
+	RouteTimeAxisView* tv = dynamic_cast<RouteTimeAxisView*> (&_rv->get_time_axis_view ());
+	if (!tv || !tv->view ()) {
+		return;
+	}
+	const timepos_t first (_head->end_position ());
+	_end = std::max (first, adjusted_current_time (event));
+	if (_limited) {
+		_end = std::min (_end, _limit);
+	}
+	if (!_ghost) {
+		_ghost = new Logic::LoopGhost (tv->view ()->region_canvas (), _editor, tv->route ()->presentation_info ().color (), _rv->height ());
+		_ghost->raise_to_top ();
+	}
+	std::vector<samplepos_t> joints;
+	int                      times = 0;
+	timepos_t                at (first);
+	const double             close = editing_context.pixel_to_sample (3);
+	while (at < _end && joints.size () < 10000) {
+		if (!joints.empty () && _end.samples () - at.samples () < close) {
+			/* nearly whole copies: whole */
+			_end = at;
+			break;
+		}
+		joints.push_back (at.samples ());
+		at += _head->length ();
+		if (at <= _end) {
+			++times;
+		} else if (at.samples () - _end.samples () < close && (!_limited || at <= _limit)) {
+			_end = at;
+			++times;
+		}
+	}
+	if (joints.empty ()) {
+		joints.push_back (first.samples ());
+	}
+	_ghost->set (joints, _there.samples (), _end.samples ());
+
+	VerboseCursor& tag (editing_context.verbose_cursor ());
+	if (_end <= first) {
+		tag.set_rows ("", { { _("Loop Off"), "", "", true } });
+	} else {
+		tag.set_rows ("", {
+			{ _("Loop Stop:"), Logic::position_text (_end, false), "", true },
+			{ _("Repetitions:"), string_compose ("%1 +", times), "", true },
+		});
+	}
+	const Duple below = _ghost->item_to_window (Duple (editing_context.sample_to_pixel (_end.samples ()), _rv->height ()));
+	tag.place (below.x, below.y + 8);
+	tag.show ();
+}
+
+void
+RegionLoopDrag::finished (GdkEvent*, bool movement)
+{
+	delete _ghost;
+	_ghost = 0;
+	editing_context.verbose_cursor ().hide ();
+	if (movement && _end != _there) {
+		Logic::loop_until (_editor, _head, _end);
+	}
+}
+
+void
+RegionLoopDrag::aborted (bool)
+{
+	delete _ghost;
+	_ghost = 0;
+	editing_context.verbose_cursor ().hide ();
 }
 
 RegionMarkerDrag::RegionMarkerDrag (Editor& e, RegionView* r, ArdourCanvas::Item* i)

@@ -57,13 +57,16 @@ private:
 	void tool_menu ();
 	void second_tool_menu ();
 	void snap_menu ();
+	void snap_items (Gtk::Menu&);
 	void drag_menu ();
+	void drag_items (Gtk::Menu&);
+	void more_menu ();
 	void smart_grid ();
 	void vertical_zoom (double);
 	void horizontal_zoom (double);
 
 	Editor& _editor;
-	Group * _up, *_menus, *_views, *_auto, *_catch, *_tools, *_power, *_snap, *_drag, *_wave, *_fit;
+	Group * _up, *_menus, *_views, *_auto, *_catch, *_tools, *_power, *_snap, *_drag, *_wave, *_fit, *_more;
 	Label * _snap_label, *_drag_label;
 	Slider* _vzoom, *_hzoom;
 	bool    _smart;

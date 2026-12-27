@@ -26,6 +26,7 @@
 #include "logic_menus.h"
 #include "logic_notes.h"
 #include "route_time_axis.h"
+#include "selection.h"
 #include "ui_config.h"
 
 #include "pbd/i18n.h"
@@ -46,6 +47,18 @@ FlexTrack::name () const
 		return _("Off");
 	}
 	return automatic ? string_compose (_("%1 (automatic)"), _(modes[mode])) : std::string (_(modes[mode]));
+}
+
+std::string
+FlexTrack::header_name () const
+{
+	return on ? name () : std::string (_(modes[automatic ? FlexState::Monophonic : mode]));
+}
+
+std::string
+FlexTrack::long_name () const
+{
+	return mode == FlexState::Pitch ? std::string (_(modes[mode])) : "Flex Time - " + std::string (_(modes[mode]));
 }
 
 static std::string
@@ -75,6 +88,20 @@ static void
 keep (std::shared_ptr<Route> r, FlexTrack const& t)
 {
 	ARDOUR_UI::instance ()->gui_object_state->set_property (state_id (r), "flex", string_compose ("%1 %2 %3", (int) t.on, (int) t.automatic, (int) t.mode));
+	r->session ().set_dirty ();
+}
+
+bool
+freeze_source_only (std::shared_ptr<Route> r)
+{
+	const std::string s = ARDOUR_UI::instance ()->gui_object_state->get_string (state_id (r), "freeze");
+	return s.empty () ? flex_track (r).on : s == "source";
+}
+
+void
+set_freeze_source_only (std::shared_ptr<Route> r, bool yn)
+{
+	ARDOUR_UI::instance ()->gui_object_state->set_property (state_id (r), "freeze", std::string (yn ? "source" : "fader"));
 	r->session ().set_dirty ();
 }
 
@@ -155,6 +182,140 @@ fit (std::shared_ptr<AudioRegion> r, FlexTrack const& t)
 	}
 }
 
+/** the regions that are being looked at since Flex was turned on, and what
+ * their track had before */
+static std::vector<std::weak_ptr<AudioRegion> > analysing;
+static std::weak_ptr<Route>                     analysed_track;
+static FlexTrack                                analysed_before;
+
+static void stop_analysis ();
+
+/** "Analyzing transients...", and for Flex Pitch the material and its file */
+class AnalysisWindow
+{
+public:
+	AnalysisWindow (bool pitch)
+		: _pitch (pitch)
+		, _face (412, pitch ? 184 : 107, [this] (cairo_t* cr, double w, double h) { paint (cr, w, h); })
+	{
+		Gtk::Window& main = ARDOUR_UI::instance ()->main_window ();
+		plain_window (_window);
+		_window.add (_face);
+		_face.show ();
+		_face.add_events (Gdk::BUTTON_PRESS_MASK);
+		_face.signal_button_press_event ().connect ([this] (GdkEventButton* ev) {
+			const double x = ev->x / scale () - 386, y = ev->y / scale () - bar ();
+			if (ev->button == 1 && x * x + y * y < 81) {
+				later ();
+			}
+			return true;
+		}, false);
+		_key = main.signal_key_press_event ().connect ([this] (GdkEventKey* ev) {
+			if (ev->keyval == GDK_period && (ev->state & GDK_CONTROL_MASK)) {
+				later ();
+				return true;
+			}
+			return false;
+		}, false);
+		int x, y, w, h;
+		main.get_position (x, y);
+		main.get_size (w, h);
+		_window.set_transient_for (main);
+		_window.resize (px (412), px (pitch ? 184 : 107));
+		_window.move (x + (w - px (412)) / 2, y + h / 5);
+		_window.show ();
+	}
+	~AnalysisWindow () { _key.disconnect (); }
+
+	void show (double part, std::string const& file)
+	{
+		_part = part;
+		_file = file;
+		_face.queue_draw ();
+	}
+
+private:
+	double bar () const { return _pitch ? 148 : 70; }
+	/* this window can not go away in its own signal */
+	void later () { Glib::signal_idle ().connect_once (sigc::ptr_fun (&stop_analysis)); }
+
+	void paint (cairo_t* cr, double w, double h)
+	{
+		fill_rect (cr, 0, 0, w, h, 0x1f1f1fff);
+		text (cr, "OpenLogic", 20, 17, 13, 0x8f8f8fff, Left, 600);
+		fill_rect (cr, 0, 31, w, 1, 0x282828ff);
+		double y = 52;
+		if (_pitch) {
+			/* it only says that something is being done */
+			const double at = fmod (g_get_monotonic_time () / 1.6e6, 1.);
+			text (cr, _("Analyze Audio Material"), 22, 51, 13, 0xecececff, Left, 600);
+			fill_rounded (cr, 20, 66, w - 40, 6, 3, 0x303030ff);
+			const double a = 20 + std::max (0., at * 1.4 - .4) * (w - 40), b = 20 + std::min (1., at * 1.4) * (w - 40);
+			if (b - a > 6) {
+				cairo_pattern_t* p = cairo_pattern_create_linear (a, 0, b, 0);
+				cairo_pattern_add_color_stop_rgba (p, 0, 0, .48, 1, 0);
+				cairo_pattern_add_color_stop_rgba (p, .7, 0, .48, 1, 1);
+				cairo_set_source (cr, p);
+				cairo_rectangle (cr, a, 66, b - a, 6);
+				cairo_fill (cr);
+				cairo_pattern_destroy (p);
+			}
+			fill_rect (cr, 0, 109, w, 1, 0x4a4a4aff);
+			y = 129;
+		}
+		text (cr, _pitch ? string_compose (_("Analyzing: %1"), _file) : std::string (_("Analyzing transients\u2026")), 22, y, 13, 0xecececff, Left, 600, w - 44);
+		fill_rounded (cr, 20, bar () - 3, 350, 6, 3, 0x303030ff);
+		fill_rounded (cr, 20, bar () - 3, std::max (6., 350 * _part), 6, 3, 0x007affff);
+		cairo_new_path (cr);
+		cairo_arc (cr, 386, bar (), 6.5, 0, 2 * M_PI);
+		set_color (cr, 0xa0a0a0ff);
+		cairo_fill (cr);
+		cairo_move_to (cr, 383.7, bar () - 2.3);
+		cairo_line_to (cr, 388.3, bar () + 2.3);
+		cairo_move_to (cr, 388.3, bar () - 2.3);
+		cairo_line_to (cr, 383.7, bar () + 2.3);
+		set_color (cr, 0x1f1f1fff);
+		cairo_set_line_width (cr, 1.3);
+		cairo_stroke (cr);
+		text (cr, _pitch ? _("Pitch Analysis") : _("To cancel, press Ctrl-period (Ctrl+.)"), 22, bar () + 17, 11, 0xecececff, Left, 600);
+	}
+
+	bool             _pitch;
+	double           _part = 0;
+	std::string      _file;
+	Gtk::Window      _window { Gtk::WINDOW_POPUP };
+	Painter          _face;
+	sigc::connection _key;
+};
+
+static std::unique_ptr<AnalysisWindow> analysis_window;
+
+static void
+show_analysis ()
+{
+	size_t      left = 0;
+	std::string file;
+	for (auto const& w : analysing) {
+		std::shared_ptr<AudioRegion> a = w.lock ();
+		if (a && !Flex::analysis (a)) {
+			if (!left) {
+				file = a->source ()->name ();
+			}
+			++left;
+		}
+	}
+	std::shared_ptr<Route> r = analysed_track.lock ();
+	if (!left || !Flex::busy () || !r) {
+		analysing.clear ();
+		analysis_window.reset ();
+		return;
+	}
+	if (!analysis_window) {
+		analysis_window.reset (new AnalysisWindow (flex_track (r).pitch ()));
+	}
+	analysis_window->show ((analysing.size () - left + .5) / analysing.size (), file);
+}
+
 static void
 repaint ()
 {
@@ -171,8 +332,13 @@ set_flex_track (PublicEditor& e, std::shared_ptr<Route> r, FlexTrack t)
 	const std::vector<std::shared_ptr<AudioRegion> > all = flex_regions (r, true);
 	if (was.pitch () && t.on && t.mode != FlexState::Pitch) {
 		const bool edited = std::any_of (all.begin (), all.end (), [] (std::shared_ptr<AudioRegion> const& a) { return !a->flex ()->notes.empty () && !a->flex ()->neutral (); });
-		if (edited && ask_buttons (_("Do you want to suspend all Flex Pitch edits?"), _("They come back when you switch to Flex Pitch again."), { _("Suspend"), _("Cancel") }, 1) != 0) {
-			return;
+		static bool quiet = false;
+		if (edited && !quiet) {
+			bool again = false;
+			if (ask_buttons (_("Do you want to suspend all Flex Pitch edits?"), _("Switching to Flex Time mode will suspend all your pitch edits until you return to Flex Pitch mode."), { _("OK"), _("Cancel") }, 1, &again) != 0) {
+				return;
+			}
+			quiet = again;
 		}
 	}
 	if (t.automatic) {
@@ -184,13 +350,23 @@ set_flex_track (PublicEditor& e, std::shared_ptr<Route> r, FlexTrack t)
 		}
 	}
 	keep (r, t);
+	if (t.on != was.on) {
+		set_freeze_source_only (r, t.on);
+	}
 	std::shared_ptr<FlexState const> like;
 	for (auto const& a : all) {
 		if (!like && a->flex ()->hi > a->flex ()->lo) {
 			like = a->flex ();
 		}
 	}
+	analysing.clear ();
+	analysis_window.reset ();
+	analysed_track  = r;
+	analysed_before = was;
 	for (auto const& a : all) {
+		if (t.on && !Flex::analysis (a)) {
+			analysing.push_back (a);
+		}
 		if (like && a->flex ()->hi <= a->flex ()->lo) {
 			/* a new one gets the parameters of the others */
 			FlexState f     = flex_state (a);
@@ -200,6 +376,13 @@ set_flex_track (PublicEditor& e, std::shared_ptr<Route> r, FlexTrack t)
 			f.slice         = like->slice;
 			f.formant_track = like->formant_track;
 			f.formant_shift = like->formant_shift;
+			f.grain         = like->grain;
+			f.cross         = like->cross;
+			f.complex       = like->complex;
+			f.percussive    = like->percussive;
+			f.loop          = like->loop;
+			f.offset        = like->offset;
+			f.keep_unvoiced = like->keep_unvoiced;
 			a->set_flex (f);
 		}
 		fit (a, t);
@@ -220,6 +403,21 @@ flex_change (PublicEditor& e, std::shared_ptr<Route> r, std::string const& name,
 	edit.finish (name);
 }
 
+/** the track goes back to what it had */
+static void
+stop_analysis ()
+{
+	std::shared_ptr<Route> r = analysed_track.lock ();
+	const FlexTrack        t = analysed_before;
+	const bool             any = !analysing.empty ();
+	analysing.clear ();
+	analysis_window.reset ();
+	if (r && any) {
+		set_flex_track (PublicEditor::instance (), r, t);
+		analysing.clear ();
+	}
+}
+
 bool
 ask_flex (PublicEditor& e, std::shared_ptr<Route> r)
 {
@@ -237,7 +435,7 @@ ask_flex (PublicEditor& e, std::shared_ptr<Route> r)
 }
 
 void
-flex_menu (Gtk::Menu& m, PublicEditor& e, std::shared_ptr<Route> r)
+flex_menu (Gtk::Menu& m, PublicEditor& e, std::shared_ptr<Route> r, bool in_editor)
 {
 	const FlexTrack now = flex_track (r);
 	auto            add = [&] (std::string const& label, FlexState::Mode mode, bool automatic) {
@@ -249,16 +447,115 @@ flex_menu (Gtk::Menu& m, PublicEditor& e, std::shared_ptr<Route> r)
 				t.automatic = automatic;
 				t.mode      = mode;
 				set_flex_track (e, r, t);
+				show_flex (e, true);
 			}
 		});
 	};
 	add (_(modes[FlexState::Pitch]), FlexState::Pitch, false);
 	separator (m);
-	item (m, _("Flex Time"), [] () {}, false);
-	add (_("Automatic"), now.on && now.mode != FlexState::Pitch ? now.mode : FlexState::Polyphonic, true);
-	for (int i = FlexState::Monophonic; i <= FlexState::Tempophone; ++i) {
-		add (_(modes[i]), (FlexState::Mode) i, false);
+	const FlexState::Mode best = now.mode != FlexState::Pitch && now.mode != FlexState::Off ? now.mode : FlexState::Polyphonic;
+	const std::string     found = now.on && now.automatic ? string_compose (" (%1)", _(modes[best])) : "";
+	if (in_editor) {
+		add (_("Flex Time - Automatic") + found, best, true);
+	} else {
+		item (m, _("Flex Time"), [] () {}, false);
+		add (_("Automatic") + found, best, true);
 	}
+	for (int i = FlexState::Monophonic; i <= FlexState::Tempophone; ++i) {
+		add ((in_editor ? "Flex Time - " : "") + std::string (_(modes[i])), (FlexState::Mode) i, false);
+	}
+}
+
+typedef std::vector<std::shared_ptr<AudioRegion> > FlexRegions;
+
+static void
+flex_reset (PublicEditor& e, FlexRegions const& all, bool both)
+{
+	FlexEdit edit (e);
+	edit.begin (all);
+	for (auto const& h : edit.held) {
+		FlexState f = h.base;
+		if (both || f.time ()) {
+			f.marks.clear ();
+		}
+		if (both || !f.time ()) {
+			f.notes.clear ();
+		}
+		h.region->set_flex (f);
+	}
+	edit.finish (both ? _("Reset All Flex Edits") : _("Reset Manual Flex Edits"));
+}
+
+/** where they are heard in the timeline */
+static AnalysisFeatureList
+flex_cuts (std::shared_ptr<AudioRegion> r, bool transients)
+{
+	AnalysisFeatureList                l;
+	const FlexState                    f   = flex_state (r);
+	const std::vector<FlexState::Mark> map = f.map ();
+	auto                               add = [&] (double heard) {
+		const double in = heard - r->start ().samples ();
+		if (in > 64 && in < r->length_samples () - 64) {
+			l.push_back (r->position_sample () + (samplepos_t) rint (in));
+		}
+	};
+	if (!transients) {
+		for (FlexState::Mark const& m : f.marks) {
+			add (m.to);
+		}
+	} else if (std::shared_ptr<FlexAnalysis const> a = Flex::analysis (r)) {
+		for (samplepos_t t : a->transients) {
+			add (map.empty () ? t : FlexState::heard_of (map, t));
+		}
+	}
+	return l;
+}
+
+static void
+flex_slice (PublicEditor& e, FlexRegions const& all, bool transients)
+{
+	std::vector<std::pair<std::shared_ptr<AudioRegion>, AnalysisFeatureList> > cuts;
+	for (auto const& r : all) {
+		const AnalysisFeatureList l = flex_cuts (r, transients);
+		if (!l.empty ()) {
+			cuts.push_back (std::make_pair (r, l));
+		}
+	}
+	if (cuts.empty ()) {
+		notice (transients ? _("No transients have been found yet") : _("There are no flex markers"));
+		return;
+	}
+	e.begin_reversible_command (transients ? _("Slice at Transient Markers") : _("Slice at Flex Markers"));
+	for (auto& c : cuts) {
+		e.split_region_at_points (c.first, c.second, false);
+	}
+	e.commit_reversible_command ();
+}
+
+bool
+flex_region_items (Gtk::Menu& m, PublicEditor& e)
+{
+	FlexRegions all;
+	bool        time = false;
+	if (!flex_shown ()) {
+		return false;
+	}
+	for (auto const& v : e.get_selection ().regions) {
+		std::shared_ptr<AudioRegion> r = std::dynamic_pointer_cast<AudioRegion> (v->region ());
+		if (r && r->flex ()->mode != FlexState::Off) {
+			all.push_back (r);
+			time = time || r->flex ()->time ();
+		}
+	}
+	if (all.empty ()) {
+		return false;
+	}
+	item (m, _("Reset Manual Flex Edits"), [&e, all] () { flex_reset (e, all, false); });
+	item (m, _("Reset All Flex Edits"), [&e, all] () { flex_reset (e, all, true); });
+	item (m, _("Slice at Flex Markers"), [&e, all] () { flex_slice (e, all, false); }, time);
+	item (m, _("Slice at Transient Markers"), [&e, all] () { flex_slice (e, all, true); });
+	separator (m);
+	return true;
 }
 
 /* ---- Show/Hide Flex ---- */
@@ -300,6 +597,9 @@ flex_poll (PublicEditor& e)
 	if (Flex::deliver ()) {
 		repaint ();
 	}
+	if (!analysing.empty ()) {
+		show_analysis ();
+	}
 	static Every slow (.3);
 	if (!slow () || FlexEdit::any () || e.drags ()->active () || e.session ()->actively_recording ()) {
 		return;
@@ -310,11 +610,18 @@ flex_poll (PublicEditor& e)
 			continue;
 		}
 		std::shared_ptr<Route>                           r   = tv->route ();
+		FlexTrack                                        t   = flex_track (r);
+		if (t.on) {
+			/* Flex belongs to the track: what is recorded or dropped in it gets it too */
+			const std::vector<std::shared_ptr<AudioRegion> > in = flex_regions (r, true);
+			if (std::any_of (in.begin (), in.end (), [] (std::shared_ptr<AudioRegion> const& a) { return a->flex ()->mode == FlexState::Off; })) {
+				set_flex_track (e, r, t);
+			}
+		}
 		const std::vector<std::shared_ptr<AudioRegion> > all = flex_regions (r);
 		if (all.empty ()) {
 			continue;
 		}
-		FlexTrack t = flex_track (r);
 		if (t.on && t.automatic) {
 			std::shared_ptr<FlexAnalysis const> k = Flex::analysis (all.front ());
 			if (k && k->best != t.mode) {
@@ -394,7 +701,7 @@ FlexWave::paint (cairo_t* cr, std::shared_ptr<AudioRegion> r, double x0, double 
 	const std::string key = string_compose ("%1|%2|%3|%4|", each, start, r->scale_amplitude (), r->length_samples ()) + state;
 	if (key != _key || i0 < _a || i1 > _b) {
 		/* a bit more, so that it is not read again at once when it is scrolled */
-		const int64_t more = std::min<int64_t> (4000, i1 - i0);
+		const int64_t more = std::min<int64_t> (500, i1 - i0);
 		_a                 = std::max<int64_t> (0, i0 - more);
 		_b                 = std::min (last, i1 + more);
 		_peaks.resize (chans);
@@ -667,7 +974,9 @@ FlexItem::update (double w, double h, double spp, bool stacked, Color wave)
 	if (r && t) {
 		std::shared_ptr<FlexState const>   f   = r->flex ();
 		const std::vector<FlexState::Mark> map = f->map ();
-		if (shown && flex_track (t->route ()).on) {
+		if (!f->enabled) {
+			/* the region without Flex */
+		} else if (shown && flex_track (t->route ()).on) {
 			kind = f->mode == FlexState::Off ? New : f->time () ? Time : Pitch;
 		} else if (std::any_of (map.begin (), map.end (), [] (FlexState::Mark const& m) { return m.from != m.to; })) {
 			kind = Plain;
@@ -713,17 +1022,17 @@ FlexItem::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> 
 	look.h       = self.height ();
 	look.zoom    = AudioRegionView::logic_wave_zoom;
 	look.stacked = _stacked;
-	look.plain   = _kind == Plain ? _color : 0x3a6ea5ff;
+	look.plain   = _kind == Plain ? _color : 0x326093ff;
 	look.marked  = _kind == Time;
 
 	if (_kind == New) {
 		fill_rect (cr, d.x0, d.y0, d.width (), d.height (), 0x2c4463ff);
 	} else {
 		if (_kind != Plain) {
-			fill_rect (cr, d.x0, d.y0, d.width (), d.height (), _kind == Time ? 0x151e28ff : 0x1c2024ff);
+			fill_rect (cr, d.x0, d.y0, d.width (), d.height (), 0x142130ff);
 		}
 		if (_kind == Pitch) {
-			look.plain = 0x2b3a4cff;
+			look.plain = 0x1f3a58ff;
 		}
 		_wave.paint (cr, r, self.x0, d.x0, d.x1, _spp, 1, look);
 	}
@@ -748,7 +1057,10 @@ FlexItem::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> 
 				continue;
 			}
 			const double up = std::max (-1.f, std::min (1.f, n.fine / 50)) * amp, y0 = std::min (mid, mid - up), y1 = std::max (mid, mid - up);
-			fill_rect (cr, std::max (x0, d.x0 - 2), y0 - 1.5 * s, std::max (s, std::min (x1, d.x1 + 2) - std::max (x0, d.x0 - 2) - s), y1 - y0 + 3 * s, 0x5aa5faff);
+			const double l = std::max (x0, d.x0 - 2), w = std::max (s, std::min (x1, d.x1 + 2) - l - s);
+			fill_rect (cr, l, y0, w, y1 - y0, 0x3f6087b0);
+			/* a bright line where it ends */
+			fill_rect (cr, l, up > 0 ? y0 - .75 * s : y1 - .75 * s, w, 1.5 * s, 0x5aa5faff);
 		}
 		fill_rect (cr, d.x0, mid, d.width (), 1, 0xffffff30);
 	}

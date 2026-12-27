@@ -153,6 +153,7 @@ public:
 		double      x; ///< position in the timeline, in pixels
 		double      anchor = -1; ///< from the start in pixels, while it is dragged
 		bool        selected, muted, recording, dragging;
+		bool        copy = false; ///< a repetition of the region before it
 	};
 	virtual void logic_look (LogicLook&) const;
 

@@ -123,7 +123,7 @@ El resto está en `ardour/gtk2_ardour/ardour.keys.in`, bloque de OpenLogic.
 - **Audio y MIDI** se cambian en *Settings*. La ventana Audio/MIDI Setup de Ardour sigue existiendo por dentro (`EngineControl::logic_*`), pero nunca se muestra: hace el trabajo de parar y arrancar.
 - **Key Commands** (`logic_key_commands.cc`): buscar, *Learn by Key Label* y *Delete Assignment*. Los nombres repetidos sin tecla salen una vez.
 - **Metronome y Sync** en Project Settings. Los avisos de Ardour (`ArdourMessageDialog`) salen como alertas de Logic.
-- **Abrir, guardar y elegir carpeta:** el Finder de WacOS en su modo de elegir (`WacOSFinder.exe --escolher`), que se abre como programa aparte desde `Logic::ask_files` (`logic_import.cc`). `compilar.ps1` lo copia a `OpenLogic\bin\Finder` desde la carpeta de WacOS (variable `WACOS` para otra ruta), con ajustes propios: inglés, oscuro, semáforo. No hay código de WacOS dentro de OpenLogic. Si falta, sale la ventana de Windows. Recuerda la última carpeta. Importar pone el archivo en la línea de reproducción, en la pista elegida si es de su tipo.
+- **Abrir, guardar y elegir carpeta:** la ventana de archivos de Windows, desde `Logic::ask_files` (`logic_import.cc`). El Finder de WacOS se quitó el 27-12-2026: lo pidió el usuario, y su licencia no deja redistribuirlo. Importar pone el archivo en la línea de reproducción, en la pista elegida si es de su tipo.
 - **Menú de entrada y salida** de un canal: `No Input`, `Input 1`, y `Stereo Input` o `Mono Input`. Sin puertos ni Routing Grid.
 - **Aspecto Logic 11** (`Skin` en `logic_draw.cc`): los dibujos piden su color de siempre y `skinned` lo traduce; cada `Widget` dice con `skin ()` si se traduce. Menús planos 0x323534 con elegido 0x1464cf, sin vidrio. Los colores del tema pasan por `logic_look_color` (`ui_config.cc`).
 - **Botón Tuner** quitado: abría el analizador de Ardour. Falta un afinador propio.
@@ -146,13 +146,33 @@ El resto está en `ardour/gtk2_ardour/ardour.keys.in`, bloque de OpenLogic.
 - **Qué lo arregló:** dibujo en memoria (`gtkmm2ext/painting`), textos guardados ya dibujados (`logic_draw.cc`), un solo búfer por fotograma del que se copia lo cambiado (`ydk/gdkwindow.c`), desplazamiento sin repintado inmediato (`gtkviewport.c`, `gtklayout.c`), capas transparentes del tamaño de su contenido (`canvas/container.cc`) y desplazamientos de menos de un píxel (`editing_context.cc`).
 - **Medirlo:** arrancar con la variable `OPENLOGIC_MEASURE` apuntando a un archivo de texto; ver `logic_measure.cc`.
 
+## Flex a la vista y fluidez (27-12-2026)
+Con una voz de 12 s, Flex Pitch y su editor abiertos, en fps:
+
+| | Antes | Ahora |
+|---|---|---|
+| Zoom | 74 | 143 |
+| Reproducir | 137 | 144 |
+| Reproducir y desplazar | 134 | 144 |
+
+- `Flex::peaks` abría el archivo de picos una vez por nota; ahora lo lee una vez.
+- El editor solo calcula la franja que se repinta (`strip ()` en `logic_flex_editor.cc`).
+- Los picos falsos en cada cambio de nota eran de dibujo: Ardour devuelve 1 y −1 cuando un píxel no tiene datos.
+- Bounce de prueba: solo cambian las notas editadas, sin chasquidos y con el mismo nivel.
+
+## Los dos videos con voz (27-12-2026)
+- **Archivos nuevos:** `logic_audio_file` (pestaña File), `logic_sound_library` y `logic_samples.h` (biblioteca y carpetas de sonidos), `logic_track_drop` (audio arrastrado a las pistas).
+- **Opciones nuevas:** `logic_marquee_zones`, `logic_sample_folders` y `logic_browser_width`.
+- `logic_drop.cc` lee los archivos que se arrastran desde Windows antes de soltarlos.
+- Qué pidió y qué falta: `logic13-video-explicado.md`.
+
 ## Diferencias con Logic
 - Choose a Project: sin `Sound Library` (no hay biblioteca); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.
 - Create New Track: `Load Default Patch` pone el patch propio *Natural Vocal*. Sin `Use External Instrument plug-in`.
 - Channel EQ tiene 6 bandas (las de a-EQ, el EQ de Ardour), no 8, y no muestra el espectro.
 - Bounce ofrece FLAC en lugar de AAC.
 - El botón `Track` de la automatización no cambia a automatización de región.
-- Los menús `More` no existen en Logic. Los elementos sin función están apagados (Page Setup, Print) o no aparecen (Undo History, Dolby Atmos).
+- Los menús `More` no existen en Logic. Los elementos sin función están apagados (Page Setup, Print) o no aparecen (Dolby Atmos).
 - Las esquinas de los diálogos las redondea Windows 11, a 8 px y no a 15.
 - Las ventanas propias de los VST se ven como las hizo cada fabricante; solo el marco es de OpenLogic.
 - Fuera de alcance: samples, loops, sonidos, afinación, el motor real de los Session Players y separación de pistas.

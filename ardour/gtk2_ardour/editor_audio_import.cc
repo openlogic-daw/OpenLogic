@@ -85,7 +85,7 @@ using std::string;
 void
 Editor::logic_import_files (ImportMode const* mode)
 {
-	const vector<string> paths = Logic::ask_files (Logic::OpenFiles, _("Audio and MIDI Files"), "*.wav;*.aif;*.aiff;*.caf;*.flac;*.mp3;*.ogg;*.opus;*.w64;*.au;*.mid;*.midi;*.smf");
+	const vector<string> paths = Logic::ask_files (Logic::OpenFiles, _("Audio and MIDI Files"), "*.wav;*.aif;*.aiff;*.aifc;*.caf;*.flac;*.mp3;*.ogg;*.opus;*.w64;*.au;*.mid;*.midi;*.smf");
 	if (paths.empty () || !_session) {
 		return;
 	}
@@ -1097,6 +1097,7 @@ Editor::finish_bringing_in_material (std::shared_ptr<Region> region,
 				}
 
 				existing_track = at.front();
+				existing_track->presentation_info ().set_color (0x366eabff);
 			} else if (mr) {
 				list<std::shared_ptr<MidiTrack> > mt (
 					_session->new_midi_track (ChanCount (DataType::MIDI, 1),
@@ -1127,6 +1128,7 @@ Editor::finish_bringing_in_material (std::shared_ptr<Region> region,
 				}
 
 				existing_track = mt.front();
+				existing_track->presentation_info ().set_color (0x35c04fff);
 			}
 
 			if (!new_track_name.empty()) {

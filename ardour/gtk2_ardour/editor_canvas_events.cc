@@ -47,6 +47,10 @@
 #include "editor.h"
 #include "editor_sections.h"
 #include "keyboard.h"
+#include "logic_browser.h"
+#include "logic_region.h"
+#include "logic_track_drop.h"
+#include "logic_widgets.h"
 #include "public_editor.h"
 #include "audio_region_view.h"
 #include "audio_streamview.h"
@@ -787,6 +791,17 @@ Editor::canvas_selection_end_trim_event (GdkEvent *event, ArdourCanvas::Item* it
 	return ret;
 }
 
+/** the upper part of the right edge repeats the region. In a low track there is
+ * only place to change its length */
+bool
+Editor::logic_over_loop_edge (RegionView* rv, double canvas_y) const
+{
+	if (rv->height () < Logic::px (48) || rv->region ()->locked () || !rv->region ()->playlist ()) {
+		return false;
+	}
+	return rv->get_canvas_group ()->canvas_to_item (ArdourCanvas::Duple (0, canvas_y)).y < rv->height () * .45;
+}
+
 bool
 Editor::canvas_frame_handle_event (GdkEvent* event, ArdourCanvas::Item* item, RegionView* rv)
 {
@@ -812,6 +827,13 @@ Editor::canvas_frame_handle_event (GdkEvent* event, ArdourCanvas::Item* item, Re
 		type = RightFrameHandle;
 	}
 
+	/* the smart tool selects a range in the upper half: not on this edge */
+	auto smart_edge = [&] (double y) {
+		if (type == RightFrameHandle && get_smart_mode () && current_mouse_mode () == Editing::MouseObject && !_drags->active () && logic_over_loop_edge (rv, y)) {
+			_join_object_range_state = JOIN_OBJECT_RANGE_OBJECT;
+		}
+	};
+
 	switch (event->type) {
 	case GDK_BUTTON_PRESS:
 	case GDK_2BUTTON_PRESS:
@@ -820,6 +842,8 @@ Editor::canvas_frame_handle_event (GdkEvent* event, ArdourCanvas::Item* item, Re
 		clicked_control_point = 0;
 		clicked_axisview = &clicked_regionview->get_time_axis_view();
 		clicked_routeview = dynamic_cast<RouteTimeAxisView*>(clicked_axisview);
+		_logic_loop_edge = type == RightFrameHandle && logic_over_loop_edge (rv, event->button.y);
+		smart_edge (event->button.y);
 		ret = button_press_handler (item, event, type);
 		break;
 	case GDK_BUTTON_RELEASE:
@@ -827,10 +851,19 @@ Editor::canvas_frame_handle_event (GdkEvent* event, ArdourCanvas::Item* item, Re
 		break;
 	case GDK_MOTION_NOTIFY:
 		ret = motion_handler (item, event);
+		smart_edge (event->motion.y);
+		if (type == RightFrameHandle && !_drags->active () && !_logic_held_tool && effective_mouse_mode () == Editing::MouseObject) {
+			/* above, the loop; below, the length */
+			set_canvas_cursor (logic_over_loop_edge (rv, event->motion.y) ? Logic::loop_cursor () : which_trim_cursor (false));
+		}
 		break;
 	case GDK_ENTER_NOTIFY:
 		set_entered_regionview (rv);
 		ret = enter_handler (item, event, type);
+		smart_edge (event->crossing.y);
+		if (type == RightFrameHandle && !_drags->active () && !_logic_held_tool && effective_mouse_mode () == Editing::MouseObject && logic_over_loop_edge (rv, event->crossing.y)) {
+			set_canvas_cursor (Logic::loop_cursor ());
+		}
 		break;
 
 	case GDK_LEAVE_NOTIFY:
@@ -1325,7 +1358,12 @@ Editor::track_canvas_drag_motion (Glib::RefPtr<Gdk::DragContext> const& context,
 	std::pair<TimeAxisView*, int> const tv = trackview_by_y_position (py, false);
 	bool can_drop = false;
 
-	logic_drop_guide (x, y);
+	if (_logic_drop && _logic_browser && !_logic_browser->dragged ().empty ()) {
+		/* a sound of our own Browser */
+		_logic_drop->over (x, y, false, std::vector<std::string> (1, _logic_browser->dragged ()));
+	} else {
+		logic_drop_guide (x, y);
+	}
 
 	if (tv.first != 0) {
 

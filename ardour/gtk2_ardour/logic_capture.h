@@ -39,6 +39,8 @@ struct Pass {
 
 /** takes what the tracks have heard out of their buffers */
 void poll (ARDOUR::Session*);
+/** the selected track has heard something */
+bool any ();
 
 } // namespace Capture
 } // namespace Logic

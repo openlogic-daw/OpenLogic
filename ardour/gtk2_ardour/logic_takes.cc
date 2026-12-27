@@ -288,6 +288,21 @@ poll (Editor& e)
 		settle = 6; /* the regions are made when the transport has stopped */
 	}
 	was_recording = now;
+	if (settle > 1 && !now && !s->transport_rolling () && !before.empty ()) {
+		/* no need to wait if all the tracks have theirs */
+		bool all = true;
+		for (auto const& b : before) {
+			std::shared_ptr<Track> t    = std::dynamic_pointer_cast<Track> (s->route_by_id (b.first));
+			bool                   some = !t;
+			if (t) {
+				t->playlist ()->foreach_region ([&] (std::shared_ptr<Region> r) { some = some || !b.second.count (r->id ()); });
+			}
+			all = all && some;
+		}
+		if (all) {
+			settle = 1;
+		}
+	}
 	if (settle && !now && !s->transport_rolling () && --settle == 0) {
 		std::shared_ptr<Region> last;
 		std::set<PBD::ID>       made;

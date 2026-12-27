@@ -40,6 +40,7 @@
 #include "logic_browser.h"
 #include "logic_library.h"
 #include "logic_capture.h"
+#include "logic_free_tempo.h"
 #include "logic_dialogs.h"
 #include "logic_editors.h"
 #include "logic_glass.h"
@@ -132,6 +133,7 @@ Editor::logic_poll ()
 {
 	if (_session && !_session->deletion_in_progress () && !_session->loading ()) {
 		Logic::Stacks::poll (*_session);
+		Logic::FreeTempo::poll (*this);
 		Logic::Takes::poll (*this);
 		Logic::Capture::poll (_session);
 	}
@@ -432,6 +434,9 @@ Editor::logic_recorded (std::shared_ptr<Region> r, std::set<PBD::ID> const& made
 	if (!made.empty ()) {
 		logic_select ([&] (std::shared_ptr<Region> x) { return made.count (x->id ()) > 0; }, _("select recorded regions"));
 	}
+	if (Logic::FreeTempo::recorded (*this, r)) {
+		return;
+	}
 	if (!r || !logic_tempo_adapts () || r->data_type () != DataType::AUDIO) {
 		return;
 	}
@@ -668,11 +673,41 @@ Editor::logic_drag_playhead (samplepos_t s, bool done)
 	if (!_session) {
 		return;
 	}
+	if (!_dragging_playhead && !done) {
+		logic_hush ();
+	}
 	_dragging_playhead = !done;
 	_playhead_cursor->set_position (std::max<samplepos_t> (0, s));
 	if (done) {
-		_pending_locate_request = true;
-		_session->request_locate (_playhead_cursor->current_sample (), false, _session->transport_rolling () ? MustRoll : RollIfAppropriate);
+		logic_unhush (_session->transport_rolling ());
+	}
+}
+
+/** Nothing is heard while the playhead is dragged, as in Logic. A recording
+ * goes on */
+void
+Editor::logic_hush ()
+{
+	if (_session && _session->transport_rolling () && !_session->actively_recording ()) {
+		_logic_hushed = true;
+		_session->request_stop ();
+	}
+}
+
+/** The playhead has been left where it is: it plays on from there if it did,
+ * or if @p roll */
+void
+Editor::logic_unhush (bool roll)
+{
+	if (!_session) {
+		_logic_hushed = false;
+		return;
+	}
+	_pending_locate_request = true;
+	_session->request_locate (_playhead_cursor->current_sample (), false, _logic_hushed || roll ? MustRoll : RollIfAppropriate);
+	if (_logic_hushed) {
+		/* Play stays lit until it is heard again */
+		Glib::signal_timeout ().connect_once ([this] () { _logic_hushed = _logic_hushed && _dragging_playhead; }, 250);
 	}
 }
 

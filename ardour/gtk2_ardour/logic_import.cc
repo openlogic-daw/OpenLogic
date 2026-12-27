@@ -58,109 +58,7 @@ using namespace Temporal;
 
 namespace Logic {
 
-/** The Finder of the user (WacOS), a program of its own beside OpenLogic: it
- * is asked for a file by its command line and leaves the answer in another.
- * @return false if it is not there */
-static bool
-ask_finder (FileWindow what, std::wstring const& title, std::wstring const& patterns, std::wstring const& folder, std::wstring const& name, HWND owner, std::vector<std::wstring>& chosen)
-{
-	std::vector<wchar_t> me (32768, 0);
-	GetModuleFileNameW (0, me.data (), me.size ());
-	std::wstring home (me.data ());
-	home = home.substr (0, home.find_last_of (L'\\')) + L"\\Finder";
-	const std::wstring exe = home + L"\\WacOSFinder.exe";
-	if (GetFileAttributesW (exe.c_str ()) == INVALID_FILE_ATTRIBUTES) {
-		return false;
-	}
-
-	/* backslashes before a quote are doubled: "D:\\" */
-	auto q = [] (std::wstring const& w) {
-		std::wstring o = L"\"";
-		size_t       n = 0;
-		for (wchar_t c : w) {
-			if (c == L'\\') {
-				++n;
-				continue;
-			}
-			o.append (c == L'"' ? n * 2 + 1 : n, L'\\');
-			n = 0;
-			o += c;
-		}
-		o.append (n * 2, L'\\');
-		return o + L"\"";
-	};
-
-	wchar_t temp[MAX_PATH], answer[MAX_PATH];
-	GetTempPathW (MAX_PATH, temp);
-	if (!GetTempFileNameW (temp, L"olf", 0, answer)) {
-		return false;
-	}
-	std::wstring cmd = q (exe) + L" " + (folder.empty () ? L"shell:Personal" : q (folder)) + L" --lista --escolher " + (what == ChooseFolder ? L"pasta" : what == SaveFile ? L"salvar" : L"abrir");
-	if (what == OpenFiles) {
-		cmd += L" --multi";
-	}
-	if (!patterns.empty ()) {
-		cmd += L" --tipos " + q (title + L"|" + patterns) + L" --tipo 0";
-	}
-	if (!name.empty ()) {
-		cmd += L" --nome " + q (name);
-	}
-	cmd += L" --resultado " + q (answer);
-	if (owner) {
-		cmd += L" --pai " + std::to_wstring ((ULONG_PTR) owner);
-	}
-
-	/* its settings are those of the folder Finder: in English and dark,
-	 * whatever the user has for the rest of WacOS */
-	std::wstring env;
-	if (wchar_t* all = GetEnvironmentStringsW ()) {
-		for (wchar_t* e = all; *e; e += wcslen (e) + 1) {
-			if (_wcsnicmp (e, L"APPDATA=", 8)) {
-				env.append (e, wcslen (e) + 1);
-			}
-		}
-		FreeEnvironmentStringsW (all);
-	}
-	env += L"APPDATA=" + home + L"\\config";
-	env.push_back (0);
-	env.push_back (0);
-
-	STARTUPINFOW si;
-	memset (&si, 0, sizeof (si));
-	si.cb = sizeof (si);
-	PROCESS_INFORMATION  pi;
-	std::vector<wchar_t> line (cmd.begin (), cmd.end ());
-	line.push_back (0);
-	if (!CreateProcessW (exe.c_str (), line.data (), 0, 0, FALSE, CREATE_UNICODE_ENVIRONMENT, &env[0], home.c_str (), &si, &pi)) {
-		DeleteFileW (answer);
-		return false;
-	}
-	AllowSetForegroundWindow (pi.dwProcessId);
-	WaitForSingleObject (pi.hProcess, INFINITE);
-	DWORD code = 1;
-	GetExitCodeProcess (pi.hProcess, &code);
-	CloseHandle (pi.hThread);
-	CloseHandle (pi.hProcess);
-
-	FILE* f = code == 0 ? _wfopen (answer, L"r, ccs=UTF-8") : 0;
-	if (f) {
-		std::vector<wchar_t> l (32768, 0);
-		while (fgetws (l.data (), l.size (), f)) {
-			std::wstring w (l.data ());
-			while (!w.empty () && (w.back () == L'\n' || w.back () == L'\r')) {
-				w.pop_back ();
-			}
-			if (!w.empty () && w.compare (0, 5, L"tipo=")) {
-				chosen.push_back (w);
-			}
-		}
-		fclose (f);
-	}
-	DeleteFileW (answer);
-	return true;
-}
-
-/** The Finder, or the file window of the system without it. It has its own
+/** The file window of the system. It has its own
  * thread: meanwhile the playhead and the meters go on */
 std::vector<std::string>
 ask_files (FileWindow what, std::string const& title, std::string const& patterns, std::string const& folder, std::string const& name)
@@ -199,19 +97,6 @@ ask_files (FileWindow what, std::string const& title, std::string const& pattern
 	std::atomic<bool>        ready (false);
 
 	std::thread t ([&] () {
-		std::vector<std::wstring> found;
-		if (ask_finder (what, w_title, w_patterns, w_folder, w_name, owner, found)) {
-			for (std::wstring const& f : found) {
-				/* a whole path written as the name comes after that of the folder */
-				size_t from = what == SaveFile ? f.rfind (L":\\") : std::wstring::npos;
-				if (from == std::wstring::npos || from < 3 || f[from - 2] != L'\\') {
-					from = 1;
-				}
-				chosen.push_back (utf8 (f.c_str () + from - 1));
-			}
-			ready = true;
-			return;
-		}
 		const HRESULT com = CoInitializeEx (0, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 		IFileDialog*  d   = 0;
 		if (SUCCEEDED (CoCreateInstance (what == SaveFile ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, 0, CLSCTX_INPROC_SERVER, what == SaveFile ? IID_IFileSaveDialog : IID_IFileOpenDialog, (void**) &d))) {
@@ -224,6 +109,10 @@ ask_files (FileWindow what, std::string const& title, std::string const& pattern
 			if (!w_patterns.empty ()) {
 				const COMDLG_FILTERSPEC f = { w_title.c_str (), w_patterns.c_str () };
 				d->SetFileTypes (1, &f);
+				/* "*.mid": added to a name that is written without it */
+				if (what == SaveFile && w_patterns.compare (0, 2, L"*.") == 0) {
+					d->SetDefaultExtension (w_patterns.substr (2, w_patterns.find (L';') - 2).c_str ());
+				}
 			}
 			if (!w_name.empty ()) {
 				d->SetFileName (w_name.c_str ());

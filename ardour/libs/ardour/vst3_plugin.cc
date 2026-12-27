@@ -1160,6 +1160,8 @@ VST3PI::VST3PI (std::shared_ptr<ARDOUR::VST3PluginModule> m, std::string unique_
 	, _controller (0)
 	, _view (0)
 	, _is_loading_state (false)
+	, _is_restarting (false)
+	, _pending_restart_flags (0)
 	, _is_processing (false)
 	, _block_size (0)
 	, _process_offline (false)
@@ -1606,19 +1608,30 @@ tresult
 VST3PI::restartComponent (int32 flags)
 {
 	DEBUG_TRACE (DEBUG::VST3Callbacks, string_compose ("VST3PI::restartComponent 0x%1%2\n", std::hex, flags));
-	if (_is_loading_state) {
-		flags &= Vst::kReloadComponent;
-		flags &= Vst::kLatencyChanged;
-		flags &= Vst::kParamValuesChanged;
+	if (_is_loading_state || _is_restarting) {
+		/* the state is not complete yet, or the plugin asks again from inside
+		 * of setActive(): load_state() or the loop below take care of it.
+		 * Forgetting it here left some plugins silent after loading a session.
+		 */
+		_pending_restart_flags |= flags & (Vst::kReloadComponent | Vst::kLatencyChanged | Vst::kParamValuesChanged);
+		flags &= ~(Vst::kReloadComponent | Vst::kLatencyChanged | Vst::kParamValuesChanged | Vst::kIoChanged);
 	}
 
-	if (flags & Vst::kReloadComponent) {
+	/* "kLatencyChanged" too: the new latency is valid once the plugin has been
+	 * activated again, and plugins that load their data in the background use it
+	 * to tell that they are ready.
+	 */
+	if ((flags & (Vst::kReloadComponent | Vst::kLatencyChanged | Vst::kIoChanged)) && !AudioEngine::instance ()->in_process_thread ()) {
 		PBD::Mutex::Lock pl (_process_lock, PBD::Mutex::NotLock);
-		if (!AudioEngine::instance ()->in_process_thread () && !_restart_component_is_synced && !_process_offline) {
-			pl.acquire ();
-		} else {
-			assert (0); // a plugin should not call this while processing
+		if (!_restart_component_is_synced && !_process_offline) {
+			/* region effects are processed outside of the process thread, and
+			 * a plugin may call this from there: do not wait for ever
+			 */
+			for (int i = 0; i < 100 && !pl.try_acquire (); ++i) {
+				Glib::usleep (1000);
+			}
 		}
+		const bool can_restart = pl.locked () || _restart_component_is_synced || _process_offline;
 		/* according to the spec, "The host has to unload completely
 		 * the plug-in (controller/processor) and reload it."
 		 *
@@ -1626,9 +1639,22 @@ VST3PI::restartComponent (int32 flags)
 		 * re-activates the plugin. So let's follow their lead for
 		 * the time being.
 		 */
-		warning << "VST3: Vst::kReloadComponent (ignored)" << endmsg;
-		deactivate ();
-		activate ();
+		if (_is_processing && can_restart) {
+			_is_restarting.store (true);
+			/* once more if it asked again meanwhile, but not for ever:
+			 * some always do from inside of setActive()
+			 */
+			for (int i = 0; i < 2; ++i) {
+				deactivate ();
+				activate ();
+				const int32_t again = _pending_restart_flags.exchange (0);
+				flags |= again & Vst::kParamValuesChanged;
+				if (!(again & (Vst::kReloadComponent | Vst::kLatencyChanged))) {
+					break;
+				}
+			}
+			_is_restarting.store (false);
+		}
 	}
 	if (flags & Vst::kParamValuesChanged) {
 		PBD::Mutex::Lock pl (_process_lock, PBD::Mutex::NotLock);
@@ -2734,11 +2760,19 @@ VST3PI::load_state (RAMStream& stream)
 		synced = synchronize_states ();
 	}
 
+	/* a plugin that asked to be restarted meanwhile gets that here, or
+	 * when it is activated for the first time
+	 */
+	const int32_t pending = _pending_restart_flags.exchange (0);
+	if (pending & Vst::kLatencyChanged) {
+		_plugin_latency.reset ();
+	}
+
 	if (was_active) {
 		activate ();
 	}
 
-	if (rv && synced) {
+	if (rv && (synced || (pending & Vst::kParamValuesChanged))) {
 		update_shadow_data ();
 	}
 	return rv;
