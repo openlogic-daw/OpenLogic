@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="ardour/gtk2_ardour/resources/OpenLogic-icon_256px.png" width="110" alt="OpenLogic icon">
+<img src="docs/logo-github.png" width="136" alt="OpenLogic icon">
 
 # OpenLogic
 
