@@ -37,6 +37,7 @@ if os.path.isdir(os.path.join(etapa, 'share', 'locale')):
 for f in glob.glob(os.path.join(fuente, 'gtk2_ardour', 'icons', 'cursor_square', '*')):
     copia(f, os.path.join(datos, 'icons', os.path.basename(f)))
 copia(os.path.join(fuente, 'COPYING'), os.path.join(salida, 'share', 'COPYING'))
+copia(os.path.join(fuente, 'COPYING.GPL3'), os.path.join(salida, 'share', 'COPYING.GPL3'))
 
 # Programa y bibliotecas propias
 exes = [e for e in glob.glob(os.path.join(build, 'gtk2_ardour', 'ardour-*.exe'))]
@@ -49,6 +50,10 @@ for e in ('ardour-vst-scanner.exe', 'ardour-vst3-scanner.exe'):
         copia(p, os.path.join(binario, e))
     else:
         print('AVISO: falta', e)
+
+p = os.path.join(build, 'vst32', 'openlogic-vst32.exe')
+if os.path.exists(p):
+    copia(p, os.path.join(binario, 'openlogic-vst32.exe'))
 
 destinos = {'surfaces': 'surfaces', 'backends': 'backends', 'panners': 'panners'}
 for d, _, fs in os.walk(os.path.join(build, 'libs')):

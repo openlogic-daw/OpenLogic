@@ -802,27 +802,8 @@ RegionView::logic_look (LogicLook& l) const
 std::string
 RegionView::make_name () const
 {
-	std::string str{};
-
-	if (_region->locked()) {
-		str += u8"\u2629 "; // CROSS OF JERUSALEM
-		str += _region->name();
-	} else if (_region->position_locked()) {
-		str += u8"\u21B9 "; // LEFTWARDS ARROW TO BAR OVER RIGHTWARDS ARROW TO BAR
-		str += _region->name();
-	} else if (_region->video_locked()) {
-		str += '[';
-		str += _region->name();
-		str += ']';
-	} else {
-		str += _region->name();
-	}
-
-	if (_region->has_region_fx()) {
-		str = str + " (Fx)";
-	}
-
-	return str;
+	/* only the name, as in Logic: no marks for what is locked or has effects */
+	return _region->name ();
 }
 
 void

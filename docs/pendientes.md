@@ -1,6 +1,6 @@
 # Pendientes de OpenLogic
 
-Al 27-12-2026. Todo lo que queda por arreglar, comprobar o programar, reunido de `fallos.md`, `logic13-en-vivo.md`, `logic13-plugins.md`, `flex.md`, `logic13-video-usuario.md`, `logic13-video-explicado.md` y `ardour-cambios.md`. Al terminar algo, se marca aquí y el detalle se anota en su documento.
+Al 27-12-2026 (noche). Todo lo que queda por arreglar, comprobar o programar, reunido de `fallos.md`, `logic13-en-vivo.md`, `logic13-plugins.md`, `flex.md`, `logic13-video-usuario.md`, `logic13-video-explicado.md` y `ardour-cambios.md`. Al terminar algo, se marca aquí y el detalle se anota en su documento.
 
 - **Por arreglar:** falla, visto en el programa.
 - **Por comprobar:** ya está programado y compilado, pero nadie lo ha visto funcionar.
@@ -15,10 +15,16 @@ Al 27-12-2026. Todo lo que queda por arreglar, comprobar o programar, reunido de
 
 ### Normal
 - [x] **Separate MIDI Events** muestra su progreso. Además separa todas las regiones elegidas (antes, solo la primera) y el menú ya no queda dibujado detrás. Sigue cargando un instrumento por altura y región: con dos regiones salen ocho pistas, sin compartirlas.
-- [ ] **Undo tras Separate MIDI Events no quita las pistas creadas** (por el código: solo se deshacen las regiones). No se ha tocado: en Ardour crear pistas no se puede deshacer.
-- [ ] **OTT.dll, Serum.dll, Xpand!2.dll, dblue_Crusher.dll y dblue_TapeStop.dll no cargan** en el escáner. Son VST2, probablemente de 32 bits. Serum y OTT tienen versión VST3, que sí carga.
-- [ ] **Los submenús `More` siguen con órdenes de Ardour.** Algunas funciones solo están ahí: darles su sitio y borrar el submenú.
-- [ ] **`Open Movie` depende de un programa externo**, el servidor de vídeo de Ardour.
+- [x] **Undo tras Separate MIDI Events** quita también las pistas creadas, y Redo las vuelve a crear. Visto con cuatro Serum 2: deshacer tarda 3–4 s, porque los descarga.
+- [x] **OTT.dll, Serum.dll, Xpand!2.dll, dblue_Crusher.dll y dblue_TapeStop.dll.** Los detecta solos. Vistos en el programa: Xpand!2 suena, también al reabrir; por dblue Crusher y TapeStop pasa el sonido; OTT mueve sus medidores; Serum abre y pide su número de serie. De OTT y Serum se usa la versión de 64 bits.
+- [~] **Submenús `More`** borrados, con lo útil en su sitio de Logic. Vistos: Freeze (Pre Fader), Track Alternatives (New y cambiar entre dos) y arrastrar pistas dentro y fuera de un Track Stack. Sin ejecutar una a una: Freeze en Source Only, Remove Fades, Lock SMPTE Position, Search and Select Track, Create Marker for Region Selection. Queda de Ardour el menú contextual de una selección de rango. En Track Alternatives faltan Show Inactive y Delete Inactive.
+- [~] **`Open Movie`** sin programa externo. Visto: abrir, pista con miniaturas, ventana que sigue al cabezal, Import Audio from Movie, Remove Movie y reabrir el proyecto. Faltan Export Audio to Movie y sacar la película del proyecto.
+- [ ] **Multi-Output de los instrumentos** sale apagado en el menú; solo se cargan en estéreo. Al probarlo (MONSTER Drum, 16 salidas) paró el programa más de medio minuto y cargó cada efecto del canal 16 veces. Falta hacerlo como Logic: los efectos solo en las salidas 1-2 y un botón `+` que añade un Aux por clic. **Es necesario:** varios kits de MONSTER Drum (visto en *[POP] 08 Steven's LAS Kit*) mandan cada tambor a una salida, y en estéreo solo suena el bombo.
+- [~] **ASIO y WASAPI en vez de MME.** Hecho: ASIO de partida, WASAPI si no abre, panel del controlador, latencia en Settings. Visto en el programa: arranca en ASIO, el búfer sigue al panel, WASAPI graba limpio. Falta: probar una interfaz de verdad, desenchufarla y el paso a WASAPI cuando ASIO no abre.
+- [ ] **FL Studio ASIO entrega ruido en vez del micrófono** (fifine, 48 y 44,1 kHz). Es del controlador: pasa también hablándole sin PortAudio. Con él de partida, grabar la voz no sirve. Decidir si los ASIO genéricos (FL Studio ASIO, ASIO4ALL) dejan paso a WASAPI.
+- [ ] **Lo grabado cae tarde:** 56 ms con WASAPI a 512, siempre igual. Windows declara menos retardo del real (unos 105 ms medidos, 49 declarados). Falta el `Recording Delay` de Logic, o medirlo solo.
+- [ ] **Record no arma la pista elegida:** sin ninguna pista con `R`, corre sin grabar. Logic graba en la elegida.
+- [ ] **Undo no deshace mover una pista**, tampoco al meterla o sacarla de un Track Stack: deshace la orden anterior.
 
 ### Enseñado por el usuario el 27-12-2026
 Detalle en `logic13-video-usuario.md`.
@@ -33,7 +39,7 @@ Detalle en `logic13-video-usuario.md`.
 
 ### Sin explicar
 - [ ] Con unas ocho pistas más de Serum 2 (6,8 GB de memoria) la fluidez bajó a 100–130 fps, pero esa medida se hizo mientras se usaba el programa. En una copia limpia del proyecto: 144 fps. Repetirla sin tocar nada.
-- [ ] Un cierre dentro de `libwinpthread` al salir, visto una vez.
+- [x] **Cierre al salir.** Había dos causas, las dos arregladas: cerrar mientras el proyecto cargaba (5 de 5 bien) y haber abierto el menú de Track Alternatives (una caída vista; después, salida limpia con el mismo paso). El de `libwinpthread` no se ha vuelto a ver; puede ser lo mismo, sin demostrar.
 
 ## 2. Por comprobar
 
@@ -148,7 +154,7 @@ Detalle y orden en `flex.md`, apartado 6.
 - [~] **Sonido:** Vibrato sin tocar el portamento, uniones suaves, consonantes, Percussive, Rhythmic con colas y Slicing por transitorios. Medido; **falta oírlo**.
 - [~] Formants, Freeze Mode, casilla Flex de la región, pista MIDI desde Flex Pitch y cápsula del marcador.
 - [ ] **Smart Tempo de la región** (antes Flex & Follow), File Tempo, Is a Loop y Speed. Pide regiones más largas que su archivo.
-- [ ] Botón **Freeze** en la cabecera, que use Freeze Mode.
+- [~] Botón **Freeze** en la cabecera, con Freeze Mode. Visto congelar y descongelar en Pre Fader; falta Source Only.
 - [ ] *Analyze Audio for Flex Editing* en Edit.
 
 ## 4. Orden recomendado

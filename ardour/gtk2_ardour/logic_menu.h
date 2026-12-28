@@ -26,18 +26,18 @@ class RouteTimeAxisView;
 namespace Logic {
 
 /** The menus have the items of Logic with its names. What Ardour can do
- * besides is in a submenu "More" at the end. */
+ * besides and Logic does not is not in them. */
 class Menus
 {
 public:
-	/** a menu bar that takes the menus of @p ardour as its "More" submenus */
-	static Gtk::MenuBar* bar (Gtk::MenuBar& ardour);
+	static Gtk::MenuBar* bar ();
 
-	/** @p more is the original menu, without owner */
-	static void track (Editor&, RouteTimeAxisView&, Gtk::Menu* more);
-	static void region (Editor&, Gtk::Menu* more);
+	static void track (Editor&, RouteTimeAxisView&);
+	/** the versions of the regions of a track */
+	static void alternatives (Gtk::Menu&, RouteTimeAxisView&);
+	static void region (Editor&);
 	/** where a track has no region */
-	static void empty (Editor&, Gtk::Menu* more);
+	static void empty (Editor&);
 	/** below the last header */
 	static void below_headers (Editor&);
 

@@ -101,6 +101,7 @@ public:
 		, _page (page)
 		, _part (0)
 	{
+		ARDOUR_UI::instance ()->logic_engine ()->logic_reopened.connect (sigc::mem_fun (*this, &AppSettings::again));
 		_pages = {
 			{ "configurar", _("General"), {
 				{ _("Project Handling"), {
@@ -133,7 +134,6 @@ public:
 					choice (N_("Cycle Seam:"), { _("No Fade"), _("Fade the End"), _("Fade Both Ends"), _("Crossfade") }, [] () { return (int) Config->get_loop_fade_choice (); }, [] (int v) { Config->set_loop_fade_choice ((LoopFadeChoice) v); }),
 					check (N_("Turning On Cycle Starts Playback"), RC (roll_will_loop)) } },
 				{ _("Notifications"), {
-					check (N_("Ask Before Replacing an Instrument"), RC (ask_replace_instrument)),
 					check (N_("Ask Before Removing the Last Recording"), RC (verify_remove_last_capture)),
 					check (N_("Tell When Plug-ins Are Missing"), UI (show_manager_if_plugins_are_missing)) } } } },
 			{ "audio", _("Audio"), {
@@ -175,8 +175,7 @@ public:
 			{ "notas", _("Score"), { { "", { info (N_("Score:"), [] () { return std::string (_("Its options are in the Score editor")); }) } } } },
 			{ "cuadros", _("Movie"), {
 				{ "", {
-					check (N_("Show the Frame While Dragging Regions"), UI (preview_video_frame_on_drag)),
-					check (N_("Ask to Start the Movie Server"), RC (show_video_server_dialog)) } } } },
+					check (N_("Show the Frame While Dragging Regions"), UI (preview_video_frame_on_drag)) } } } },
 			{ "automatizacion", _("Automation"), {
 				{ "", {
 					choice (N_("Move Track Automation with Regions:"), { _("Never"), _("Always") }, RC (automation_follows_regions)),
@@ -268,9 +267,15 @@ private:
 		v.push_back (device (N_("I/O Buffer Size:"), EngineControl::LogicBuffer));
 		v.push_back (info (N_("Resulting Latency:"), [backend] () {
 			auto b     = backend ();
-			char t[48] = "";
+			char t[96] = "";
 			if (b && b->sample_rate () > 0) {
-				snprintf (t, sizeof (t), "%.1f ms", b->buffer_size () * 1000. / b->sample_rate ());
+				const double ms  = 1000. / b->sample_rate ();
+				const double out = b->stream_latency (true) * ms, in = b->stream_latency (false) * ms;
+				if (out > 0) {
+					snprintf (t, sizeof (t), _("%.1f ms Roundtrip (%.1f ms Output)"), in + out, out);
+				} else {
+					snprintf (t, sizeof (t), "%.1f ms", b->buffer_size () * ms);
+				}
 			}
 			return AudioEngine::instance ()->running () ? std::string (t) : std::string (_("The audio device is not working"));
 		}));

@@ -50,13 +50,13 @@
 
 #include "temporal/tempo.h"
 
-#include "gtkmm2ext/string_completion.h"
 #include "gtkmm2ext/utils.h"
 
 #include "widgets/choice.h"
 #include "widgets/popup.h"
 
 #include "ardour/audioengine.h"
+#include "ardour/amp.h"
 #include "ardour/audio_track.h"
 #include "ardour/audioregion.h"
 #include "ardour/boost_debug.h"
@@ -126,6 +126,8 @@
 #include "utils.h"
 #include "vca_time_axis.h"
 
+#include "logic_dialogs.h"
+#include "logic_flex.h"
 #include "logic_form_dialogs.h"
 
 #include "logic_forms.h"
@@ -914,8 +916,8 @@ Editor::build_region_boundary_cache ()
 	}
 
 	/* allow regions to snap to the video start (if any) as if it were a "region" */
-	if (ARDOUR_UI::instance()->video_timeline) {
-		timepos_t vo = timepos_t (ARDOUR_UI::instance()->video_timeline->get_video_start_offset ());
+	if (ARDOUR_UI::instance()->video_timeline && ARDOUR_UI::instance()->video_timeline->get_duration () > 0) {
+		timepos_t vo = timepos_t (std::max<sampleoffset_t> (0, ARDOUR_UI::instance()->video_timeline->get_offset ()));
 		region_boundary_cache.insert (vo);
 	}
 
@@ -3891,47 +3893,20 @@ Editor::freeze_route ()
 		Glib::usleep (_session->engine().usecs_per_cycle ());
 	} while (!_session->transport_stopped() && --timeout > 0);
 
-	if (timeout == 0) {
-		ArdourMessageDialog d (
-			_("Transport cannot be stopped, likely due to external timecode sync.\n"
-			  "Freezing a track requires the transport to be stopped.")
-			);
-		d.set_title (_("Cannot freeze"));
-		d.run ();
-		return;
-	}
-
 	if (clicked_routeview == 0 || !clicked_routeview->is_audio_track()) {
 		return;
 	}
 
-	if (!clicked_routeview->track()->bounceable (clicked_routeview->track()->main_outs(), true)) {
-		ArdourMessageDialog d (
-			_("This track/bus cannot be frozen because the signal adds or loses channels before reaching the outputs.\n"
-			  "This is typically caused by plugins that generate stereo output from mono input or vice versa.")
-			);
-		d.set_title (_("Cannot freeze"));
-		d.run ();
+	if (timeout == 0) {
+		Logic::ask_buttons (_("The track cannot be frozen."), _("The project is still playing."), { _("OK") }, 0);
 		return;
 	}
 
-	if (clicked_routeview->track()->has_external_redirects()) {
-		ArdourMessageDialog d (string_compose (_("<b>%1</b>\n\nThis track has at least one send/insert/return/sidechain as part of its signal flow.\n\n"
-		                                         "Freezing will only process the signal as far as the first send/insert/return/sidechain."),
-		                                       clicked_routeview->track()->name()), true, MESSAGE_INFO, BUTTONS_NONE, true);
+	const std::shared_ptr<Track> t = clicked_routeview->track ();
 
-		d.add_button (_("Freeze anyway"), Gtk::RESPONSE_OK);
-		d.add_button (_("Don't freeze"), Gtk::RESPONSE_CANCEL);
-		d.set_title (_("Freeze Limits"));
-
-		int response = d.run ();
-
-		switch (response) {
-			case Gtk::RESPONSE_OK:
-				break;
-			default:
-				return;
-		}
+	if (!Logic::freeze_source_only (t) && !t->bounceable (t->amp (), true)) {
+		Logic::ask_buttons (_("The track cannot be frozen."), _("An effect of the track changes its number of channels. Set Freeze Mode to Source Only in the Track inspector to freeze it without its effects."), { _("OK") }, 0);
+		return;
 	}
 
 	InterThreadInfo itt;
@@ -9315,61 +9290,44 @@ Editor::edit_region_in_dedicated_window ()
 void
 Editor::find_and_display_track ()
 {
-	ArdourDialog d (_("Find Track/Bus"), true, false);
-	Gtk::Entry text;
-	Gtk::HBox hpacker;
-	Gtk::Label l (_("Name:"));
-	hpacker.set_spacing (12);
-	hpacker.set_border_width (12);
-	hpacker.pack_start (l, true, false);
-	hpacker.pack_start (text, true, true);
+	if (!_session) {
+		return;
+	}
 
-	d.get_vbox()->set_spacing (12);
-	d.get_vbox()->set_border_width (12);
-	d.get_vbox()->pack_start (hpacker, false, false);
-	d.get_vbox()->show_all ();
+	Logic::Prompter p;
+	p.set_title (_("Search and Select Track"));
+	p.set_prompt (_("Track Name:"));
+	p.add_button (_("Select"), RESPONSE_ACCEPT);
+	if (p.run () != RESPONSE_ACCEPT) {
+		return;
+	}
 
-	text.set_activates_default ();
-	d.add_button (Stock::CANCEL, RESPONSE_CANCEL);
-	d.add_button (Stock::OK, RESPONSE_OK);
-	d.set_default_response (RESPONSE_OK);
+	std::string text;
+	p.get_result (text);
+	text = Glib::ustring (text).casefold ();
+	if (text.empty ()) {
+		return;
+	}
 
-	std::vector<Glib::ustring> matching_names;
-
-	{
-		ARDOUR::StripableList sl;
-		_session->get_stripables (sl, ARDOUR::PresentationInfo::AllStripables);
-
-		for (auto & s : sl) {
-			matching_names.push_back (s->name());
+	/* the one that is called like that, or the first one that has it in its name */
+	StripableTimeAxisView* found = 0;
+	for (auto const& t : track_views) {
+		StripableTimeAxisView* v = dynamic_cast<StripableTimeAxisView*> (t);
+		if (!v || !v->marked_for_display ()) {
+			continue;
+		}
+		const std::string name = Glib::ustring (v->stripable ()->name ()).casefold ();
+		if (name == text) {
+			found = v;
+			break;
+		}
+		if (!found && name.find (text) != std::string::npos) {
+			found = v;
 		}
 	}
-
-	Glib::RefPtr<StringCompletion> comp = StringCompletion::create (matching_names);
-	comp->set_minimum_key_length (1);
-	comp->set_match_anywhere ();
-	comp->set_case_fold (true);
-	comp->set_inline_completion (true);
-	comp->set_inline_selection (true);
-	text.set_completion (comp);
-
-	switch (d.run()) {
-	case RESPONSE_OK:
-		break;
-	default:
-		return;
-	}
-
-	std::shared_ptr<Stripable> s = _session->stripable_by_name (text.get_text());
-
-	if (!s) {
-		return;
-	}
-
-	StripableTimeAxisView* stv = get_stripable_time_axis_by_id (s->id());
-
-	if (stv) {
-		ensure_time_axis_view_is_visible (*stv, true);
+	if (found) {
+		set_selected_track (*found, SelectionSet, false);
+		ensure_time_axis_view_is_visible (*found, true);
 	}
 }
 

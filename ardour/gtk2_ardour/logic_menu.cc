@@ -39,6 +39,7 @@
 #include "logic_flex.h"
 #include "logic_menu.h"
 #include "logic_menus.h"
+#include "logic_movie.h"
 #include "ui_config.h"
 #include "logic_strip.h"
 #include "logic_tracks.h"
@@ -54,6 +55,14 @@ using namespace ARDOUR;
 using namespace Gtk::Menu_Helpers;
 
 namespace Logic {
+
+sigc::signal<void>&
+project_closing ()
+{
+	/* never deleted: menus kept until the very end are still connected */
+	static sigc::signal<void>* s = new sigc::signal<void>;
+	return *s;
+}
 
 static Editor&
 ed ()
@@ -217,8 +226,7 @@ Menus::file (Gtk::Menu& m)
 	missing (m, _("Print…"));
 	separator (m);
 	Gtk::Menu& f = submenu (m, _("Movie"));
-	action_item (f, "Main", "OpenVideo", _("Open Movie…"));
-	action_item (f, "Main", "CloseVideo", _("Remove Movie"));
+	movie_items (f);
 	separator (m);
 	Gtk::Menu& i = submenu (m, _("Import"));
 	action_item (i, "Main", "ImportStrips", _("Logic Projects…"));
@@ -236,6 +244,9 @@ Menus::file (Gtk::Menu& m)
 	Gtk::Menu& b = submenu (m, _("Bounce"));
 	action_item (b, "Region", "bounce-regions-processed", _("Regions in Place…"));
 	action_item (b, "Main", "ExportAudio", _("Project or Section…"));
+	/* in the menu of the application on a Mac */
+	separator (m);
+	action_item (m, "Common", "Quit", _("Quit"));
 }
 
 void
@@ -376,6 +387,7 @@ Menus::view (Gtk::Menu& m)
 	entry (e.logic_side_shown (0), _("List Editors"), "Editor", "logic-lists");
 	entry (e.logic_side_shown (1), _("Note Pad"), "Editor", "logic-notes");
 	entry (e.logic_side_shown (2), _("Project Files"), "Editor", "logic-files");
+	item (m, movie_window_shown () ? _("Hide Movie Window") : _("Show Movie Window"), [] () { toggle_movie_window (); }, movie_open ());
 	separator (m);
 	item (m, _("Enter Full Screen"), [] () {
 		Gtk::Window& w = ARDOUR_UI::instance ()->main_window ();
@@ -403,6 +415,8 @@ Menus::window (Gtk::Menu& m)
 	separator (m);
 	action_item (m, "Editor", "logic-lists", _("Open Event List"));
 	action_item (m, "Editor", "logic-files", _("Open Project Audio"));
+	separator (m);
+	action_item (m, "Window", "toggle-virtual-keyboard", _("Musical Typing"));
 }
 
 /* ---- screensets ---- */
@@ -462,6 +476,8 @@ Menus::help (Gtk::Menu& m)
 {
 	check_item (m, _("Quick Help"), ed ().logic_quick_help_shown (), [] () { ed ().logic_toggle_quick_help (); });
 	action_item (m, "Common", "logic-key-commands", _("Keyboard Shortcuts"));
+	separator (m);
+	action_item (m, "Window", "toggle-about", _("About OpenLogic"));
 }
 
 /* ---- menu bar ---- */
@@ -471,31 +487,16 @@ namespace {
 struct Top {
 	char const* name;
 	void (*fill) (Gtk::Menu&);
-	char const* ardour[2]; ///< names of the original menus
 };
 
 struct Holder {
-	Gtk::Menu*              menu;
-	void                    (*fill) (Gtk::Menu&);
-	std::vector<Gtk::Menu*> more;
-	std::vector<std::string> names;
+	Gtk::Menu* menu;
+	void       (*fill) (Gtk::Menu&);
 
 	void show ()
 	{
-		/* the menus that are not ours must survive */
-		for (auto const& i : more) {
-			if (i->get_attach_widget ()) {
-				i->detach ();
-			}
-		}
 		menu->items ().clear ();
 		fill (*menu);
-		if (!more.empty ()) {
-			separator (*menu);
-		}
-		for (size_t i = 0; i < more.size (); ++i) {
-			menu->items ().push_back (MenuElem (names[i], *more[i]));
-		}
 		menu->show_all_children ();
 	}
 };
@@ -503,19 +504,19 @@ struct Holder {
 } // namespace
 
 Gtk::MenuBar*
-Menus::bar (Gtk::MenuBar& old)
+Menus::bar ()
 {
 	static Top const tops[] = {
-		{ N_("File"), &Menus::file, { "Session", 0 } },
-		{ N_("Edit"), &Menus::edit, { "Edit", "RegionMenu" } },
-		{ N_("Track"), &Menus::tracks, { "TrackMenu", 0 } },
-		{ N_("Navigate"), &Menus::navigate, { "Transport", 0 } },
-		{ N_("Record"), &Menus::record, { 0, 0 } },
-		{ N_("Mix"), &Menus::mix, { 0, 0 } },
-		{ N_("View"), &Menus::view, { "View", 0 } },
-		{ N_("Window"), &Menus::window, { "WindowMenu", 0 } },
-		{ "1", &Menus::screensets, { 0, 0 } },
-		{ N_("Help"), &Menus::help, { "Help", 0 } },
+		{ N_("File"), &Menus::file },
+		{ N_("Edit"), &Menus::edit },
+		{ N_("Track"), &Menus::tracks },
+		{ N_("Navigate"), &Menus::navigate },
+		{ N_("Record"), &Menus::record },
+		{ N_("Mix"), &Menus::mix },
+		{ N_("View"), &Menus::view },
+		{ N_("Window"), &Menus::window },
+		{ "1", &Menus::screensets },
+		{ N_("Help"), &Menus::help },
 	};
 	Gtk::MenuBar* b = Gtk::manage (new Gtk::MenuBar);
 	b->set_name ("MainMenuBar");
@@ -524,20 +525,6 @@ Menus::bar (Gtk::MenuBar& old)
 		h->fill   = t.fill;
 		h->menu   = Gtk::manage (new Gtk::Menu);
 		h->menu->set_name ("ArdourContextMenu");
-		for (char const* a : t.ardour) {
-			Gtk::MenuItem* i = 0;
-			for (auto const& c : old.get_children ()) {
-				if (a && (c->get_name () == a)) {
-					i = dynamic_cast<Gtk::MenuItem*> (c);
-				}
-			}
-			if (Gtk::Menu* s = i ? i->get_submenu () : 0) {
-				s->reference ();
-				i->remove_submenu ();
-				h->names.push_back (h->more.empty () ? _("More") : _("Region"));
-				h->more.push_back (s);
-			}
-		}
 		h->menu->signal_show ().connect (sigc::mem_fun (*h, &Holder::show));
 		b->items ().push_back (MenuElem (t.fill == &Menus::screensets ? t.name : _(t.name), *h->menu));
 		if (t.fill == &Menus::screensets) {
@@ -553,32 +540,9 @@ Menus::bar (Gtk::MenuBar& old)
 
 static std::unique_ptr<Gtk::Menu> _context;
 
-static Gtk::Menu*
-context (Gtk::Menu* more)
-{
-	/* the last menu is about to go, but not what it has below "More" */
-	if (_context) {
-		for (auto& i : _context->items ()) {
-			if (g_object_get_data (G_OBJECT (i.gobj ()), "logic-more")) {
-				i.remove_submenu ();
-			}
-		}
-	}
-	if (more && more->get_attach_widget ()) {
-		more->detach ();
-	}
-	return fresh (_context);
-}
-
-/** the original menu goes below "More" */
 static void
-show (Gtk::Menu& m, Gtk::Menu* more)
+show (Gtk::Menu& m)
 {
-	if (more) {
-		separator (m);
-		m.items ().push_back (MenuElem (_("More"), *more));
-		g_object_set_data (G_OBJECT (m.items ().back ().gobj ()), "logic-more", more);
-	}
 	m.popup (3, gtk_get_current_event_time ());
 }
 
@@ -599,13 +563,14 @@ header_items (Editor& e, Gtk::Menu& m)
 	part (_("Show Volume Control"), &HeaderConfig::volume);
 	part (_("Show Track Icons"), &HeaderConfig::icons);
 	part (_("Show Track Numbers"), &HeaderConfig::numbers);
+	part (_("Show Freeze Buttons"), &HeaderConfig::freeze);
 	action_item (m, "Editor", "logic-configure-header", _("Configure Track Header…"));
 }
 
 void
-Menus::track (Editor& e, RouteTimeAxisView& v, Gtk::Menu* more)
+Menus::track (Editor& e, RouteTimeAxisView& v)
 {
-	Gtk::Menu*             m = context (more);
+	Gtk::Menu*             m = fresh (_context);
 	std::shared_ptr<Route> r = v.route ();
 	create_items (*m);
 	action_item (*m, "Editor", "logic-convert-stack", _("Convert Folder Stack to Summing Stack"));
@@ -645,14 +610,14 @@ Menus::track (Editor& e, RouteTimeAxisView& v, Gtk::Menu* more)
 	});
 	separator (*m);
 	header_items (e, *m);
-	show (*m, more);
+	show (*m);
 }
 
 /** where there are no more tracks, below the headers */
 void
 Menus::below_headers (Editor& e)
 {
-	Gtk::Menu* m = context (0);
+	Gtk::Menu* m = fresh (_context);
 	action_item (*m, "Editor", "logic-new-audio", _("New Audio Track"));
 	action_item (*m, "Editor", "logic-new-instrument", _("New Software Instrument Track"));
 	action_item (*m, "Editor", "logic-new-midi", _("New External MIDI Track"));
@@ -662,7 +627,7 @@ Menus::below_headers (Editor& e)
 	item (*m, _("Unhide All"), [] () { unhide_all (); }, any_hidden ());
 	separator (*m);
 	header_items (e, *m);
-	show (*m, 0);
+	show (*m);
 }
 
 /** move the notes of the selected regions to the grid */
@@ -742,9 +707,9 @@ recent_commands (Gtk::Menu& m, std::vector<std::string> const& usual)
 }
 
 void
-Menus::region (Editor& e, Gtk::Menu* more)
+Menus::region (Editor& e)
 {
-	Gtk::Menu*       m  = context (more);
+	Gtk::Menu*       m  = fresh (_context);
 	RegionSelection& rs = e.get_selection ().regions;
 	bool             muted = !rs.empty (), midi = false, audio = false;
 	for (auto const& v : rs) {
@@ -849,13 +814,13 @@ Menus::region (Editor& e, Gtk::Menu* more)
 	action_item (ex, "Region", "export-region", audio ? _("Region as Audio File…") : _("Selection as MIDI File…"));
 	action_item (*m, "Common", "logic-toggle-editors", _("Open Editor"));
 	recent_commands (*m, { string_compose ("%1/%2", _("Playback"), _("Mute On/Off")), string_compose ("%1/%2", _("Playback"), _("Loop On/Off")), string_compose ("%1/%2", _("Bounce and Join"), _("Bounce in Place…")) });
-	show (*m, more);
+	show (*m);
 }
 
 void
-Menus::empty (Editor& e, Gtk::Menu* more)
+Menus::empty (Editor& e)
 {
-	Gtk::Menu*        m = context (more);
+	Gtk::Menu*        m = fresh (_context);
 	MidiTimeAxisView* v = dynamic_cast<MidiTimeAxisView*> (e.clicked_routeview);
 	samplepos_t       at;
 	bool              inside;
@@ -879,7 +844,7 @@ Menus::empty (Editor& e, Gtk::Menu* more)
 	separator (*m);
 	action_item (*m, "Editing", "editor-paste", _("Paste"));
 	action_item (*m, "Editor", "select-all-objects", _("Select All"));
-	show (*m, more);
+	show (*m);
 }
 
 } // namespace Logic

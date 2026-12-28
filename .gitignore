@@ -1,6 +1,7 @@
 # Se generan con compilar.ps1
 /OpenLogic/
 /.ccache/
+/.terceros/
 /ardour/build/
 __pycache__/
 .claude/settings.local.json

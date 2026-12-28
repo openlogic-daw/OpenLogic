@@ -39,6 +39,8 @@ public:
 	~PluginHeader ();
 	/** the setting after this one (1), or before it (-1) */
 	void step (int);
+	/** narrower plug-ins leave a gap at their right */
+	static constexpr double min_width = 260;
 
 protected:
 	void paint (cairo_t*, double, double);
@@ -54,6 +56,8 @@ private:
 	double right (Part) const;
 	/** there is room for the arrows */
 	bool   arrows () const;
+	/** of the settings menu, less than usual in a narrow plug-in */
+	double setting_width () const;
 	/** all the settings, in the order of the menu */
 	std::vector<ARDOUR::Plugin::PresetRecord> settings () const;
 	void   copy ();

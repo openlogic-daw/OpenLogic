@@ -88,7 +88,6 @@
 #include "window_manager.h"
 
 class About;
-class AddVideoDialog;
 class EngineControl;
 class VirtualKeyboardWindow;
 
@@ -276,12 +275,9 @@ public:
 
 
 
-	void add_video (Gtk::Window* float_window);
+	void add_video ();
 	void remove_video ();
-	void start_video_server_menu (Gtk::Window* float_window);
-	bool start_video_server (Gtk::Window* float_window, bool popup_msg);
-	void stop_video_server (bool ask_confirm=false);
-	void flush_videotimeline_cache (bool localcacheonly=false);
+	void flush_videotimeline_cache ();
 
 	void session_add_audio_route (bool, int32_t, int32_t, ARDOUR::TrackMode, std::shared_ptr<ARDOUR::RouteGroup>,
 	                              uint32_t, std::string const &, bool, ARDOUR::PresentationInfo::order_t order, bool trigger_visibility);
@@ -479,7 +475,6 @@ private:
 	bool error_alert_press (GdkEventButton *);
 	/* menu bar and associated stuff */
 
-	Gtk::MenuBar* menu_bar;
 	Gtk::EventBox menu_bar_base;
 	Gtk::HBox     menu_hbox;
 	Logic::Caption* _logic_title = 0;
@@ -488,7 +483,6 @@ private:
 	void logic_toggle_menus ();
 	void logic_hide_menus ();
 
-	void use_menubar_as_top_menubar ();
 	void build_menu_bar ();
 
 	Gtk::Label   wall_clock_label;
@@ -604,15 +598,11 @@ private:
 
 	/* Windows/Dialogs that require a creator method */
 
-	WM::ProxyWithConstructor<AddVideoDialog> add_video_dialog;
 	WM::ProxyWithConstructor<VirtualKeyboardWindow> virtual_keyboard_window;
 
 	/* creator methods */
 
-	AddVideoDialog*         create_add_video_dialog ();
 	VirtualKeyboardWindow*  create_virtual_keyboard_window();
-
-	ARDOUR::SystemExec *video_server_process;
 
 	void handle_locations_change (ARDOUR::Location*);
 
@@ -754,6 +744,7 @@ private:
 	bool nsm_first_session_opened;
 
 	bool _loading_session;
+	sigc::connection _finish_when_loaded; ///< closing was asked for while a project was loading
 
 	PBD::ScopedConnectionList clock_state_connection;
 

@@ -25,6 +25,7 @@
 
 #include "temporal/tempo.h"
 
+#include "ardour/audio_track.h"
 #include "ardour/audioregion.h"
 #include "ardour/location.h"
 #include "ardour/playlist.h"
@@ -40,6 +41,7 @@
 #include "logic_browser.h"
 #include "logic_library.h"
 #include "logic_capture.h"
+#include "logic_flex.h"
 #include "logic_free_tempo.h"
 #include "logic_dialogs.h"
 #include "logic_editors.h"
@@ -390,6 +392,109 @@ Editor::logic_remove_from_stack ()
 	}
 	for (auto const& r : v) {
 		Logic::Stacks::remove (r);
+	}
+}
+
+void
+Editor::logic_remove_fades ()
+{
+	bool some = false;
+	for (auto const& v : get_regions_from_selection_and_entered ()) {
+		std::shared_ptr<AudioRegion> r = std::dynamic_pointer_cast<AudioRegion> (v->region ());
+		if (!r || r->locked () || (!r->fade_in_active () && !r->fade_out_active ())) {
+			continue;
+		}
+		if (!some) {
+			begin_reversible_command (_("remove fades"));
+			some = true;
+		}
+		r->clear_changes ();
+		r->set_fade_in_active (false);
+		r->set_fade_out_active (false);
+		_session->add_command (new PBD::StatefulDiffCommand (r));
+	}
+	if (some) {
+		commit_reversible_command ();
+	}
+}
+
+void
+Editor::logic_freeze (RouteTimeAxisView& v)
+{
+	if (!_session || !v.is_audio_track () || _session->actively_recording ()) {
+		return;
+	}
+	RouteTimeAxisView* const before = clicked_routeview;
+	clicked_routeview               = &v;
+	if (v.track ()->freeze_state () == Track::Frozen) {
+		unfreeze_route ();
+	} else {
+		v.audio_track ()->set_freeze_source_only (Logic::freeze_source_only (v.route ()));
+		freeze_route ();
+	}
+	clicked_routeview = before;
+	queue_draw_logic_headers ();
+}
+
+void
+Editor::logic_drop_in_stack (RouteTimeAxisView& v, double y)
+{
+	using namespace Logic;
+	std::shared_ptr<Route> r = v.route ();
+	/* what is above and below it now, and what is under the pointer */
+	std::shared_ptr<Route> above, below, under;
+	bool                   seen = false;
+	for (auto const& t : track_views) {
+		RouteTimeAxisView* q = dynamic_cast<RouteTimeAxisView*> (t);
+		if (!q || !q->marked_for_display ()) {
+			continue;
+		}
+		if (q != &v && y >= q->y_position () && y < q->y_position () + q->effective_height ()) {
+			under = q->route ();
+		}
+		if (q == &v) {
+			seen = true;
+		} else if (!q->selected () && !seen) {
+			above = q->route ();
+		} else if (!q->selected () && !below) {
+			below = q->route ();
+		}
+	}
+	const std::shared_ptr<Route> now = Stacks::parent (r);
+	std::shared_ptr<Route>       to;
+	if (under && Stacks::kind (under) != Stacks::None) {
+		to = under;
+	} else if (above && Stacks::kind (above) != Stacks::None && Stacks::open (above)) {
+		to = above;
+	} else if (above && Stacks::parent (above) && (Stacks::parent (above) == now || (below && Stacks::parent (below) == Stacks::parent (above)))) {
+		to = Stacks::parent (above);
+	}
+	/* never into itself, or into what it has inside */
+	for (std::shared_ptr<Route> p = to; p; p = Stacks::parent (p)) {
+		if (p == r) {
+			return;
+		}
+	}
+	if (to == now) {
+		return;
+	}
+	/* first the list: adding a track to a stack may hide it */
+	std::vector<std::shared_ptr<Route>> all;
+	for (auto const& t : selection->tracks) {
+		RouteTimeAxisView* q = dynamic_cast<RouteTimeAxisView*> (t);
+		if (q && q->route () != to && Stacks::kind (q->route ()) == Stacks::None) {
+			all.push_back (q->route ());
+		}
+	}
+	if (std::find (all.begin (), all.end (), r) == all.end ()) {
+		all.push_back (r);
+	}
+	for (auto const& t : all) {
+		if (to) {
+			Stacks::add (to, t);
+		} else {
+			Stacks::remove (t);
+		}
 	}
 }
 

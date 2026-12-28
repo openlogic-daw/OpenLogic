@@ -54,7 +54,7 @@ def build(bld):
         obj.source = ( 'vst2-scanner.cc' )
         obj.target = 'ardour-vst-scanner'
         obj.linkflags= [ bld.env['compiler_flags_dict']['execstack'] ]
-        bld (features = 'c', name='vstwin', source='vstwin.c', uselib = 'GIOMM', includes  = [ '../pbd/', '../ardour/', '.' ])
+        bld (features = 'c', name='vstwin', source=['vstwin.c', 'vst32.c'], uselib = 'GIOMM', includes  = [ '../pbd/', '../ardour/', '.' ])
         obj.uselib = ['GLIBMM', 'GIOMM', 'DL', 'GDI32', 'ARCHIVE', 'CURL', 'XML']
         obj.use = [ 'libpbd', 'libtemporal', 'libevoral', 'vstwin' ]
 

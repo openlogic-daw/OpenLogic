@@ -28,6 +28,7 @@
 #include "actions.h"
 #include "ardour_ui.h"
 #include "gui_object.h"
+#include "logic_dialogs.h"
 #include "logic_widgets.h"
 
 namespace Logic {
@@ -100,6 +101,9 @@ fresh (std::unique_ptr<Gtk::Menu>& m)
 {
 	m.reset (new Gtk::Menu);
 	m->set_name ("ArdourContextMenu");
+	/* its orders hold tracks and regions, and none can outlive the project */
+	Gtk::Menu* p = m.get ();
+	project_closing ().connect (sigc::track_obj ([p] () { p->items ().clear (); }, *p));
 	return m.get ();
 }
 

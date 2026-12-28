@@ -21,13 +21,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>
+#include <algorithm>
 #include <glibmm.h>
+
+#ifdef WITH_ASIO
+#include <windows.h>
+#endif
 
 #include "portaudio_io.h"
 
 #ifdef WITH_ASIO
 #include "pa_asio.h"
 #endif
+#include "pa_win_wasapi.h"
 
 #include "pbd/compose.h"
 
@@ -40,6 +46,26 @@
 
 using namespace PBD;
 using namespace ARDOUR;
+
+/** some of the systems of Windows give UTF-8 and others the local encoding */
+static std::string
+device_name_to_utf8 (std::string const& s)
+{
+	return g_utf8_validate (s.c_str (), -1, NULL) ? s : std::string (Glib::locale_to_utf8 (s));
+}
+
+/** Windows converts the rate, if the project has another one than the device */
+static PaWasapiStreamInfo*
+wasapi_shared ()
+{
+	static PaWasapiStreamInfo i;
+	memset (&i, 0, sizeof (i));
+	i.size        = sizeof (i);
+	i.hostApiType = paWASAPI;
+	i.version     = 1;
+	i.flags       = paWinWasapiAutoConvert;
+	return &i;
+}
 
 PortAudioIO::PortAudioIO ()
 	: _capture_channels (0)
@@ -78,11 +104,38 @@ PortAudioIO::control_app_name (int device_id) const
 	return std::string();
 }
 
+#ifdef WITH_ASIO
+static BOOL CALLBACK
+enabled_window (HWND w, LPARAM list)
+{
+	if (IsWindowVisible (w) && IsWindowEnabled (w)) {
+		reinterpret_cast<std::vector<HWND>*> (list)->push_back (w);
+	}
+	return TRUE;
+}
+#endif
+
 void
 PortAudioIO::launch_control_app (int device_id)
 {
 #ifdef WITH_ASIO
+	std::vector<HWND> windows;
+	EnumThreadWindows (GetCurrentThreadId (), enabled_window, reinterpret_cast<LPARAM> (&windows));
+	HWND const active = GetActiveWindow ();
+
 	PaError err = PaAsio_ShowControlPanel (device_id, NULL);
+
+	/* the panel of FL Studio ASIO leaves the window below it disabled */
+	bool disabled = false;
+	for (HWND w : windows) {
+		if (IsWindow (w) && !IsWindowEnabled (w)) {
+			EnableWindow (w, TRUE);
+			disabled = true;
+		}
+	}
+	if (disabled && active) {
+		SetActiveWindow (active);
+	}
 
 	if (err != paNoError) {
 		// error << ?
@@ -114,6 +167,7 @@ PortAudioIO::available_sample_rates(int device_id, std::vector<float>& sampleRat
 #ifdef WITH_ASIO
 	if (get_current_host_api_type() == paASIO) {
 		get_default_sample_rates(sampleRates);
+		sampleRates.erase (std::remove_if (sampleRates.begin (), sampleRates.end (), [] (float r) { return r < 44100.f; }), sampleRates.end ());
 		return 0;
 	}
 #endif
@@ -307,6 +361,12 @@ PortAudioIO::available_buffer_sizes(int device_id, std::vector<uint32_t>& buffer
 #ifdef WITH_ASIO
 	if (get_current_host_api_type() == paASIO) {
 		if (get_asio_buffer_sizes (device_id, buffer_sizes, false)) {
+			/* the one set in the panel of the device is always there */
+			const uint32_t p = preferred_buffer_size (device_id);
+			if (p && std::find (buffer_sizes.begin (), buffer_sizes.end (), p) == buffer_sizes.end ()) {
+				buffer_sizes.push_back (p);
+				std::sort (buffer_sizes.begin (), buffer_sizes.end ());
+			}
 			return 0;
 		}
 	}
@@ -317,13 +377,35 @@ PortAudioIO::available_buffer_sizes(int device_id, std::vector<uint32_t>& buffer
 	return 0;
 }
 
+uint32_t
+PortAudioIO::preferred_buffer_size (int device_id)
+{
+#ifdef WITH_ASIO
+	long least = 0, most = 0, preferred = 0, step = 0;
+	if (is_asio () && get_asio_buffer_properties (device_id, least, most, preferred, step) && preferred > 0) {
+		return preferred;
+	}
+#endif
+	return 0;
+}
+
+bool
+PortAudioIO::take_reset_request ()
+{
+#ifdef WITH_ASIO
+	return PaAsio_TakeResetRequest () != 0;
+#else
+	return false;
+#endif
+}
+
 void
 PortAudioIO::input_device_list(std::map<int, std::string> &devices) const
 {
 	for (std::map<int, paDevice*>::const_iterator i = _input_devices.begin ();
 	     i != _input_devices.end ();
 	     ++i) {
-		devices.insert (std::pair<int, std::string>(i->first, Glib::locale_to_utf8(i->second->name)));
+		devices.insert (std::pair<int, std::string>(i->first, device_name_to_utf8 (i->second->name)));
 	}
 }
 
@@ -333,7 +415,7 @@ PortAudioIO::output_device_list(std::map<int, std::string> &devices) const
 	for (std::map<int, paDevice*>::const_iterator i = _output_devices.begin ();
 	     i != _output_devices.end ();
 	     ++i) {
-		devices.insert (std::pair<int, std::string>(i->first, Glib::locale_to_utf8(i->second->name)));
+		devices.insert (std::pair<int, std::string>(i->first, device_name_to_utf8 (i->second->name)));
 	}
 }
 
@@ -380,10 +462,19 @@ PortAudioIO::host_api_list (std::vector<std::string>& api_list)
 
 	if (count < 0) return;
 
-	for (int i = 0; i < count; ++i) {
-		const PaHostApiInfo* info = Pa_GetHostApiInfo (i);
-		if (info->name != NULL) { // possible?
-			api_list.push_back (info->name);
+	/* OpenLogic: the best one goes first, since the first one is used until
+	 * another one is chosen. Without devices it is not offered.
+	 */
+	for (int pass = 0; pass < 3; ++pass) {
+		for (int i = 0; i < count; ++i) {
+			const PaHostApiInfo* info = Pa_GetHostApiInfo (i);
+			if (!info || !info->name || info->deviceCount == 0) {
+				continue;
+			}
+			const int rank = info->type == paASIO ? 0 : info->type == paWASAPI ? 1 : 2;
+			if (rank == pass) {
+				api_list.push_back (info->name);
+			}
 		}
 	}
 }
@@ -406,9 +497,8 @@ PortAudioIO::get_current_host_api_type () const
 std::string
 PortAudioIO::get_host_api_name_from_index (PaHostApiIndex index)
 {
-	std::vector<std::string> api_list;
-	host_api_list(api_list);
-	return api_list[index];
+	const PaHostApiInfo* info = Pa_GetHostApiInfo (index);
+	return info && info->name ? info->name : "";
 }
 
 bool
@@ -541,6 +631,10 @@ PortAudioIO::add_devices ()
 		                             nfo->defaultSampleRate));
 
 		if ( nfo->maxInputChannels == 0 && nfo->maxOutputChannels == 0) {
+			continue;
+		}
+		/* what an output plays, as if it were an input */
+		if (info->type == paWASAPI && PaWasapi_IsLoopback (i) == 1) {
 			continue;
 		}
 
@@ -701,7 +795,7 @@ PortAudioIO::get_input_stream_params(int device_input,
 	if (!inputParam.suggestedLatency) {
 		inputParam.suggestedLatency = nfo_in->defaultLowInputLatency;
 	}
-	inputParam.hostApiSpecificStreamInfo = NULL;
+	inputParam.hostApiSpecificStreamInfo = get_current_host_api_type () == paWASAPI ? wasapi_shared () : NULL;
 
 	return true;
 }
@@ -737,7 +831,7 @@ PortAudioIO::get_output_stream_params(int device_output,
 	if (!outputParam.suggestedLatency) {
 		outputParam.suggestedLatency = nfo_out->defaultLowOutputLatency;
 	}
-	outputParam.hostApiSpecificStreamInfo = NULL;
+	outputParam.hostApiSpecificStreamInfo = get_current_host_api_type () == paWASAPI ? wasapi_shared () : NULL;
 
 	return true;
 }

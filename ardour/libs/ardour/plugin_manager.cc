@@ -50,6 +50,7 @@
 
 #ifdef WINDOWS_VST_SUPPORT
 #include "fst.h"
+#include "vst32.h"
 #include "pbd/basename.h"
 #include <cstring>
 #endif // WINDOWS_VST_SUPPORT
@@ -980,6 +981,13 @@ PluginManager::lv2_refresh ()
 
 #ifdef WINDOWS_VST_SUPPORT
 
+/** OpenLogic: those of 32 bits have a name of their own in the list. Before there was a
+ * way to open them all were put there, and they must be tried again. */
+static string vst2_blacklist_name (string const& module_path)
+{
+	return vst32_can_load (module_path.c_str ()) ? module_path + "|32" : module_path;
+}
+
 static bool vst2_is_blacklisted (string const& module_path)
 {
 	string fn = Glib::build_filename (ARDOUR::user_cache_directory (), VST2_BLACKLIST);
@@ -993,7 +1001,7 @@ static bool vst2_is_blacklisted (string const& module_path)
 	} catch (Glib::FileError const& err) {
 		return false;
 	}
-	return bl.find (module_path + "\n") != string::npos;
+	return bl.find (vst2_blacklist_name (module_path) + "\n") != string::npos;
 }
 
 static void vst2_blacklist (string const& module_path)
@@ -1007,7 +1015,7 @@ static void vst2_blacklist (string const& module_path)
 		PBD::error << string_compose (_("Cannot write to VST2 blacklist file '%1'"), fn) << endmsg;
 		return;
 	}
-	fprintf (f, "%s\n", module_path.c_str ());
+	fprintf (f, "%s\n", vst2_blacklist_name (module_path).c_str ());
 	::fclose (f);
 }
 
@@ -1026,7 +1034,7 @@ static void vst2_whitelist (string module_path)
 	}
 	::g_unlink (fn.c_str ());
 
-	module_path += "\n"; // add separator
+	module_path = vst2_blacklist_name (module_path) + "\n"; // add separator
 	const size_t rpl = bl.find (module_path);
 	if (rpl != string::npos) {
 		bl.replace (rpl, module_path.size (), "");
@@ -1344,6 +1352,9 @@ PluginManager::windows_vst_discover_from_path (string path, bool cache_only)
 
 	sort (plugin_objects.begin (), plugin_objects.end ());
 	plugin_objects.erase (unique (plugin_objects.begin (), plugin_objects.end ()), plugin_objects.end ());
+	/* OpenLogic: those of 32 bits at the end. Of two with the same identity the first one
+	 * is used, and it must be that of 64 */
+	stable_partition (plugin_objects.begin (), plugin_objects.end (), [] (string const& p) { return !vst32_can_load (p.c_str ()); });
 
 	size_t n = 1;
 	size_t all_modules = plugin_objects.size ();

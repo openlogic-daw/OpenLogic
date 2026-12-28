@@ -243,7 +243,13 @@ Editor::initialize_canvas ()
 	/* Logic::Ruler draws the handle */
 	_playhead_cursor->canvas_item ().set_show_head (0, false);
 	_playhead_cursor->canvas_item ().set_y0 (Logic::px (36));
-	_playhead_cursor->PositionChanged.connect_same_thread (*this, [this] (samplepos_t s) { _logic_ruler->playhead_moves (s); });
+	_playhead_cursor->PositionChanged.connect_same_thread (*this, [this] (samplepos_t s) {
+		_logic_ruler->playhead_moves (s);
+		VideoTimeLine* v = ARDOUR_UI::instance ()->video_timeline;
+		if (v && !preview_video_drag_active ()) {
+			v->seek (s);
+		}
+	});
 
 	_snapped_cursor = new EditorCursor (*this, X_("snapped"));
 

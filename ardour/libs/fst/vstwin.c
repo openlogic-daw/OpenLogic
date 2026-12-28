@@ -32,6 +32,7 @@ extern char * strdup (const char *);
 
 #include <glib.h>
 #include "fst.h"
+#include "vst32.h"
 
 struct ERect {
 	short top;
@@ -252,6 +253,7 @@ fst_init (void* possible_hmodule)
 
 	pthread_mutex_init (&plugin_mutex, NULL);
 	host_initialized = -1;
+	vst32_init ();
 
 	if (!RegisterClassExA(&wclass)){
 		fst_error ("Error in fst_init(): (class registration failed");
@@ -406,6 +408,11 @@ fst_load (const char *path)
 			*period = '\0';
 		}
 
+		if (vst32_can_load (path)) {
+			/* of 32 bits: another process has it, see fst_instantiate */
+			return fhandle;
+		}
+
 		// See if we can load the plugin DLL
 		if ((fhandle->dll = (HMODULE)fst_load_vst_library (path)) == NULL) {
 			fst_error ("fst_load(): Cannot open plugin dll\n");
@@ -473,7 +480,10 @@ fst_instantiate (VSTHandle* fhandle, audioMasterCallback amc, void* userptr)
 	fst = fst_new ();
 	fst->amc = amc;
 
-	if ((fst->plugin = fhandle->main_entry (amc)) == NULL)  {
+	/* without DLL it is one of 32 bits */
+	fst->plugin = fhandle->dll ? fhandle->main_entry (amc) : vst32_new (fhandle->path, amc);
+
+	if (fst->plugin == NULL)  {
 		fst_error ("fst_instantiate: %s could not be instantiated\n", fhandle->name);
 		free (fst);
 		return NULL;

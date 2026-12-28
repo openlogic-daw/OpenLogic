@@ -34,6 +34,9 @@ class Editor;
 
 namespace Logic {
 
+/** the project is about to go, and what the menus hold of it must go before */
+sigc::signal<void>& project_closing ();
+
 /** Short message near the bottom of the window, that goes away by itself */
 void notice (std::string const&);
 

@@ -183,14 +183,21 @@ PortAudioBackend::driver_name () const
 bool
 PortAudioBackend::use_separate_input_and_output_devices () const
 {
-	return true;
+	/* with ASIO, an interface is a single device */
+	return !_pcmio->is_asio ();
 }
 
 std::vector<AudioBackend::DeviceStatus>
 PortAudioBackend::enumerate_devices () const
 {
-	DEBUG_AUDIO ("Portaudio: ERROR enumerate devices should not be called \n");
-	return std::vector<AudioBackend::DeviceStatus>();
+	std::map<int, std::string> devices;
+	_pcmio->input_device_list (devices);
+	_pcmio->output_device_list (devices);
+	std::vector<AudioBackend::DeviceStatus> v;
+	for (auto const& d : devices) {
+		v.push_back (DeviceStatus (d.second, true));
+	}
+	return v;
 }
 
 std::vector<AudioBackend::DeviceStatus>
@@ -200,9 +207,13 @@ PortAudioBackend::enumerate_input_devices () const
 	std::map<int, std::string> input_devices;
 	_pcmio->input_device_list(input_devices);
 
+	/* the one of Windows goes first: it is used until another one is chosen */
+	const int first = _pcmio->get_default_input_device ();
 	for (std::map<int, std::string>::const_iterator i = input_devices.begin (); i != input_devices.end(); ++i) {
-		if (_input_audio_device == "") _input_audio_device = i->second;
-		_input_audio_device_status.push_back (DeviceStatus (i->second, true));
+		_input_audio_device_status.insert (i->first == first ? _input_audio_device_status.begin () : _input_audio_device_status.end (), DeviceStatus (i->second, true));
+	}
+	if (_input_audio_device == "" && !_input_audio_device_status.empty ()) {
+		_input_audio_device = _input_audio_device_status.front ().name;
 	}
 	return _input_audio_device_status;
 }
@@ -214,9 +225,13 @@ PortAudioBackend::enumerate_output_devices () const
 	std::map<int, std::string> output_devices;
 	_pcmio->output_device_list(output_devices);
 
+	/* the one of Windows goes first: it is used until another one is chosen */
+	const int first = _pcmio->get_default_output_device ();
 	for (std::map<int, std::string>::const_iterator i = output_devices.begin (); i != output_devices.end(); ++i) {
-		if (_output_audio_device == "") _output_audio_device = i->second;
-		_output_audio_device_status.push_back (DeviceStatus (i->second, true));
+		_output_audio_device_status.insert (i->first == first ? _output_audio_device_status.begin () : _output_audio_device_status.end (), DeviceStatus (i->second, true));
+	}
+	if (_output_audio_device == "" && !_output_audio_device_status.empty ()) {
+		_output_audio_device = _output_audio_device_status.front ().name;
 	}
 	return _output_audio_device_status;
 }
@@ -254,7 +269,9 @@ PortAudioBackend::can_change_buffer_size_when_running () const
 int
 PortAudioBackend::set_device_name (const std::string& d)
 {
-	DEBUG_AUDIO ("Portaudio: set_device_name should not be called\n");
+	DEBUG_AUDIO (string_compose ("Portaudio: set_device_name %1\n", d));
+	_input_audio_device  = d;
+	_output_audio_device = d;
 	return 0;
 }
 
@@ -344,7 +361,7 @@ PortAudioBackend::set_systemic_midi_output_latency (std::string const device, ui
 std::string
 PortAudioBackend::device_name () const
 {
-	return "Unused";
+	return _input_audio_device;
 }
 
 std::string
@@ -415,6 +432,25 @@ void
 PortAudioBackend::launch_control_app ()
 {
 	return _pcmio->launch_control_app (name_to_id(_input_audio_device));
+}
+
+bool
+PortAudioBackend::take_reset_request ()
+{
+	return _pcmio->take_reset_request ();
+}
+
+uint32_t
+PortAudioBackend::stream_latency (bool playback) const
+{
+	return playback ? _pcmio->playback_latency () : _pcmio->capture_latency ();
+}
+
+uint32_t
+PortAudioBackend::default_buffer_size (const std::string& device) const
+{
+	const uint32_t p = _pcmio->preferred_buffer_size (name_to_id (device));
+	return p ? p : AudioBackend::default_buffer_size (device);
 }
 
 /* MIDI */

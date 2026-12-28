@@ -30,6 +30,7 @@ const ICONOS = {
   rejilla: `<g class="r">${[5, 12, 19].map(y => [3.5, 9.2, 14.9, 20.6].map(x => `<circle cx="${x}" cy="${y}" r="1.5"/>`).join('')).join('')}</g>`,
   pistas: `<g class="r"><rect x="2.5" y="5" width="8" height="3.4" rx="1"/><rect x="12.5" y="5" width="9" height="3.4" rx="1"/><rect x="2.5" y="10.3" width="13" height="3.4" rx="1"/><rect x="17.5" y="10.3" width="4" height="3.4" rx="1"/><rect x="2.5" y="15.6" width="5" height="3.4" rx="1"/><rect x="9.5" y="15.6" width="12" height="3.4" rx="1"/></g>`,
   automatizacion: `<path d="M2 18h3.2c4 0 3-7 7-7h.6c3 0 2.2-5 5-5H22"/><circle class="r" cx="6" cy="17.6" r="2"/><circle class="r" cx="12.5" cy="11" r="2"/><circle class="r" cx="18" cy="6" r="2"/>`,
+  congelar: `<path d="M12 2.5v19M3.8 7.25l16.4 9.5M20.2 7.25l-16.4 9.5M9.3 4.2 12 6.9l2.7-2.7M9.3 19.8l2.7-2.7 2.7 2.7M3.9 11l3.7-1-1-3.7M20.1 13l-3.7 1 1 3.7M6.6 17.7l1-3.7-3.7-1M17.4 6.3l-1 3.7 3.7 1"/>`,
   flex: `<path d="M4 6v12c5 0 11-12 16-12v12C15 18 9 6 4 6z"/>`,
   catch: `<path d="M12 9v12M4 9.5 8.5 13 4 16.5M20 9.5 15.5 13l4.5 3.5"/><path class="r" d="M9 3h6v3l-3 3-3-3z"/>`,
   puntero: `<path class="r" d="M7 3.2v15.3l3.7-3.5 2.4 5.6 2.3-1-2.4-5.4h5z"/>`,

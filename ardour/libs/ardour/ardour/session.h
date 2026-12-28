@@ -2118,7 +2118,10 @@ private:
 
 	/* PLAYLISTS */
 
+public:
+	/* OpenLogic: also when a command that made a track is undone */
 	void remove_playlist (std::weak_ptr<Playlist>);
+private:
 	void track_playlist_changed (std::weak_ptr<Track>);
 	void playlist_region_added (std::weak_ptr<Region>);
 	void playlist_ranges_moved (std::list<Temporal::RangeMove> const &);

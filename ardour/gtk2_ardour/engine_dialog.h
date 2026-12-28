@@ -67,11 +67,16 @@ public:
 	/** in and out are chosen apart */
 	bool logic_two_devices () const;
 	void logic_look_for_devices ();
+	/** the interface changed something by itself, and the sound was opened again */
+	sigc::signal<void> logic_reopened;
 	std::vector<std::pair<std::string, bool> > logic_midi_devices () const;
 	void logic_enable_midi_device (std::string const&, bool);
 
 private:
 	bool logic_ask ();
+	bool logic_first_asio (XMLNode const&);
+	bool logic_watch_driver ();
+	std::vector<int64_t> _logic_resets;
 	void logic_put (LogicItem, std::string const&);
 
 	Gtk::Notebook notebook;

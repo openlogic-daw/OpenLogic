@@ -10,7 +10,11 @@
 /* With OPENLOGIC_MEASURE set to the path of a file, each time that a file with
  * that name and ".go" appears, the project is played, scrolled and zoomed for
  * a few seconds and the time of each frame is written to the first one. The
- * project is not changed. */
+ * project is not changed.
+ *
+ * Besides, a line per second goes to that name and ".audio": how much of its time
+ * the audio needs, how many dropouts there were, the longest that the interface was
+ * stuck, and the plug-ins that take longest, with their worst case. */
 
 #include <algorithm>
 #include <cmath>
@@ -19,13 +23,66 @@
 
 #include <glib/gstdio.h>
 
+#include "ardour/audioengine.h"
+#include "ardour/plugin_insert.h"
+#include "ardour/route.h"
 #include "ardour/session.h"
 
+#include "ardour_ui.h"
 #include "editor.h"
 #include "editor_cursors.h"
 #include "timers.h"
 
 using namespace ARDOUR;
+
+static void
+measure_audio (std::string const& path)
+{
+	static gint64 last = 0, stuck = 0;
+	Glib::signal_timeout ().connect ([] () {
+		const gint64 now = g_get_monotonic_time ();
+		stuck = last ? std::max (stuck, now - last) : 0;
+		last  = now;
+		return true;
+	}, 10, Glib::PRIORITY_HIGH);
+
+	Timers::second_connect ([path] () {
+		Session* s = ARDOUR_UI::instance ()->the_session ();
+		if (!s) {
+			return;
+		}
+		struct Slow {
+			PBD::microseconds_t max;
+			double              avg;
+			std::string         name;
+		};
+		std::vector<Slow> all;
+		std::shared_ptr<RouteList const> routes = s->get_routes ();
+		for (auto const& r : *routes) {
+			r->foreach_processor ([&all, r] (std::weak_ptr<Processor> w) {
+				std::shared_ptr<PluginInsert> p = std::dynamic_pointer_cast<PluginInsert> (w.lock ());
+				PBD::microseconds_t           min, max;
+				double                        avg, dev;
+				if (p && p->get_stats (min, max, avg, dev)) {
+					all.push_back ({ max, avg, r->name () + "/" + p->name () + "x" + std::to_string (p->get_count ()) });
+					p->clear_stats ();
+				}
+			});
+		}
+		std::sort (all.begin (), all.end (), [] (Slow const& a, Slow const& b) { return a.max > b.max; });
+		AudioEngine* e = AudioEngine::instance ();
+		if (FILE* o = g_fopen (path.c_str (), "a")) {
+			fprintf (o, "%8.1f %s dsp %5.1f%% xruns %u stuck %4d ms block %.2f ms |", g_get_monotonic_time () / 1e6, s->transport_rolling () ? "play" : "stop",
+			         e->get_dsp_load (), s->get_xrun_count (), int (stuck / 1000), 1000. * e->samples_per_cycle () / e->sample_rate ());
+			for (size_t i = 0; i < all.size () && i < 4; ++i) {
+				fprintf (o, " %s max %.2f avg %.2f;", all[i].name.c_str (), all[i].max / 1000., all[i].avg / 1000.);
+			}
+			fprintf (o, "\n");
+			fclose (o);
+		}
+		stuck = 0;
+	});
+}
 
 void
 Editor::logic_measure ()
@@ -36,6 +93,7 @@ Editor::logic_measure ()
 		return;
 	}
 	ready = true;
+	measure_audio (std::string (path) + ".audio");
 
 	struct Part {
 		const char*                  name;

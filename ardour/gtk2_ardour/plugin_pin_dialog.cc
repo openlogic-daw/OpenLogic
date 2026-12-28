@@ -44,7 +44,6 @@
 #include "ardour/value_as_string.h"
 
 #include "plugin_pin_dialog.h"
-#include "plugin_setup_dialog.h"
 #include "gui_thread.h"
 #include "timers.h"
 #include "ui_config.h"
@@ -494,6 +493,27 @@ PluginPinWidget::refill_sidechain_table ()
 	_sidechain_tbl->show_all ();
 }
 
+static std::string
+preset_label (uint32_t n_audio)
+{
+		std::string rv;
+		switch (n_audio) {
+			case 0:
+				rv = _("Automatic");
+				break;
+			case 1:
+				rv = _("Mono");
+				break;
+			case 2:
+				rv = _("Stereo");
+				break;
+			default:
+				rv = string_compose (P_("%1 Channel", "%1 Channels", n_audio), n_audio);
+				break;
+		}
+		return rv;
+}
+
 void
 PluginPinWidget::refill_output_presets ()
 {
@@ -532,7 +552,7 @@ PluginPinWidget::refill_output_presets ()
 
 	for (PluginOutputConfiguration::const_iterator i = ppc.begin () ; i != ppc.end (); ++i) {
 		assert (*i > 0);
-		std::string tmp = PluginSetupDialog::preset_label (*i);
+		std::string tmp = preset_label (*i);
 		_out_presets.add_menu_elem (MenuElem (tmp, sigc::bind (sigc::mem_fun (*this, &PluginPinWidget::select_output_preset), *i)));
 		if (n_audio == *i) {
 			_out_presets.set_text (tmp);

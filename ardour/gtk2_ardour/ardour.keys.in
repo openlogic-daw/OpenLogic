@@ -280,7 +280,6 @@ This mode provides many different operations on both regions and control points,
 @edit|Editor/delete-section|               <@PRIMARY@><@TERTIARY@>Delete|delete section
 @edit|Editor/alternate-delete-section|  <@PRIMARY@><@TERTIARY@>BackSpace|delete section
 @editing|Editing/editor-paste|                               <@PRIMARY@>v|paste
-@edit|Editor/ToggleJadeo|                                 <@SECONDARY@>v|video window
 @edit|Editor/ToggleVerticalSummary|                        <@TERTIARY@>v|toggle vertical summary
 @sess|Main/New|                                             <@PRIMARY@>n|open a new session
 

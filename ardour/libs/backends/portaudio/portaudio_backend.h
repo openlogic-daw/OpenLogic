@@ -120,6 +120,7 @@ class PortAudioBackend : public AudioBackend, public PortEngineSharedImpl {
 
 		std::vector<float> available_sample_rates (const std::string& device) const;
 		std::vector<uint32_t> available_buffer_sizes (const std::string& device) const;
+		uint32_t default_buffer_size (const std::string& device) const;
 
 		bool can_change_sample_rate_when_running () const;
 		bool can_change_buffer_size_when_running () const;
@@ -155,6 +156,8 @@ class PortAudioBackend : public AudioBackend, public PortEngineSharedImpl {
 		/* External control app */
 		std::string control_app_name () const;
 		void launch_control_app ();
+		bool take_reset_request ();
+		uint32_t stream_latency (bool playback) const;
 
 		/* MIDI */
 		std::vector<std::string> enumerate_midi_options () const;

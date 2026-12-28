@@ -561,6 +561,14 @@ public:
 	 */
 	virtual void launch_control_app () = 0;
 
+	/** OpenLogic: the driver wants to be closed and opened again, since
+	 * something changed in its own panel. Asking forgets it.
+	 */
+	virtual bool take_reset_request () { return false; }
+
+	/** OpenLogic: samples that the open device takes, buffer included */
+	virtual uint32_t stream_latency (bool /*playback*/) const { return 0; }
+
 	/* @return a vector of strings that describe the available
 	 * MIDI options.
 	 *

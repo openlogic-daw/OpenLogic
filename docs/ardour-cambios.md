@@ -31,7 +31,7 @@ Los controles de Ardour a los que sustituyen siguen existiendo sin mostrarse: me
 - Tema `openlogic` (`themes/openlogic-openlogic.colors`), con los colores medidos en `docs/paleta-logic13.json`. Los propios empiezan por `logic:`.
 - Letra SF Pro Text si está instalada; si no, Segoe UI.
 - Menús de cristal (`logic_glass.cc`): sustituyen el dibujo de todos los menús. Copian la pantalla al abrirse, así que el fondo no se mueve si algo cambia detrás.
-- Barra de menús y menús de pista y región como en Logic (`logic_menu.cc`). Los menús originales de Ardour están en los submenús `More` y `Region`.
+- Barra de menús y menús de pista y región como en Logic (`logic_menu.cc`). Los submenús `More` con las órdenes de Ardour ya no existen.
 - Diálogos New Tracks, Bounce y Track Stack propios (`logic_dialogs.cc`).
 - Sync, Shuttle, Panic, ir al final y reproducir rango salen de la barra; las acciones siguen existiendo.
 
@@ -74,7 +74,7 @@ El resto está en `ardour/gtk2_ardour/ardour.keys.in`, bloque de OpenLogic.
 ## Cómo funciona cada función nueva
 - **Summing Stack:** un bus por el que pasan las subpistas. **Folder Stack:** un bus sin señal cuyos Mute, Solo y Volume mueven un VCA oculto.
 - **Tomas:** cada toma es una playlist de la pista y el comp es la playlist activa. Al parar una grabación que pisa material, las pasadas se separan solas en tomas.
-- **Automatización:** la curva se dibuja encima de las regiones y la cabecera muestra modo, parámetro y valor. Se elige otro parámetro en su menú. Las pistas bajas crecen a 64 px mientras se ve y vuelven a su altura. Los carriles separados de Ardour siguen en `More`.
+- **Automatización:** la curva se dibuja encima de las regiones y la cabecera muestra modo, parámetro y valor. Se elige otro parámetro en su menú. Las pistas bajas crecen a 64 px mientras se ve y vuelven a su altura.
 - **Channel EQ:** un clic en el hueco EQ inserta el EQ de Ardour y lo abre.
 - **Stereo Out:** solo aparece en el Mixer y el Inspector, no entre las pistas.
 - **Screensets (1–9):** guardan qué paneles se ven, mientras el programa esté abierto.
@@ -166,13 +166,34 @@ Con una voz de 12 s, Flex Pitch y su editor abiertos, en fps:
 - `logic_drop.cc` lee los archivos que se arrastran desde Windows antes de soltarlos.
 - Qué pidió y qué falta: `logic13-video-explicado.md`.
 
+## Por arreglar, resuelto y visto en el programa (27-12-2026)
+- **VST2 de 32 bits:** `libs/fst/vst32.c` (lado del programa) finge ser el plug-in y pasa todo a `openlogic-vst32.exe` (`vst32_host.cc`), un proceso por plug-in. La interfaz va con mensajes de ventana; el sonido, con memoria compartida y eventos. Si el plug-in se cae, calla y el programa sigue. Lo compila `herramientas/vst32.py` con el Visual C++ de 32 bits; sin él, avisa y sigue.
+  - Medido suelto, con bloques de 512: 0,02 a 0,15 ms de media y 0,25 el peor, de 10,7 disponibles.
+  - Los de 32 bits se escanean al final, para que gane el de 64 con la misma identidad, y tienen nombre propio en la lista negra, para que se vuelvan a probar.
+- **Película:** `logic_movie_reader` (Media Foundation) y `logic_movie` (hilo, ventana y menús). Borrados el servidor de vídeo, xjadeo y las ventanas de transcodificar.
+- **Menús:** sin submenús de Ardour. Nuevos en la cabecera: Freeze y Track Alternatives. Arrastrar una cabecera la mete o la saca de un Track Stack. Borrados también MIDI Channel Control, MIDNAM Selector y los menús de color, modo de nota y escala, que ya no se podían abrir.
+- **Undo de Separate MIDI Events:** `SeparateCommand`, en `logic_menu_edit.cc`.
+- **Salir mientras carga:** `ARDOUR_UI::finish` espera a que termine.
+- **Salir tras abrir un menú:** los menús que se guardan (`fresh`, en `logic_menus.h`) retenían pistas y regiones hasta el final del programa. `Logic::project_closing` los vacía antes de cerrar el proyecto.
+- **Cambiar de instrumento** ya no pregunta: borrada la ventana `Plugin Setup`. `Editor::plugin_setup` pone el nuevo en su sitio, en estéreo.
+- **Cabecera de la pista Movie:** `Logic::MovieHead`. La ventana de la película sigue al cabezal desde `editor_canvas.cc`.
+- **Plug-ins estrechos:** la ventana mide lo que el plug-in, y por debajo de 420 px la barra no lleva Copy ni Paste.
+- **Nombre de las regiones:** solo el nombre, sin las marcas de Ardour (corchetes, ganancia, efectos).
+
+## ASIO (27-12-2026)
+- **PortAudio propio:** `herramientas/portaudio.sh` lo descarga y compila con el SDK de ASIO (licencia GPLv3) en `.terceros/portaudio`. Ya no se usan el de MSYS2 ni JACK. El SDK no va en el repositorio y no se incluye ningún controlador.
+- **`portaudio-asio.patch`:** avisa cuando el controlador pide reabrirse o cambia el búfer en su panel, y deja abrir el panel con el audio en marcha.
+- **De partida:** `EngineControl::logic_first_asio` pasa a ASIO una sola vez (`asio-offered` en la configuración). Si no abre, WASAPI.
+- **Reapertura:** `logic_watch_driver` mira cada 500 ms, con un máximo de 4 veces en 10 s.
+- **Panel de FL Studio ASIO:** al cerrarse deja desactivada la ventana de debajo; `PortAudioIO::launch_control_app` la reactiva.
+
 ## Diferencias con Logic
 - Choose a Project: sin `Sound Library` (no hay biblioteca); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.
 - Create New Track: `Load Default Patch` pone el patch propio *Natural Vocal*. Sin `Use External Instrument plug-in`.
 - Channel EQ tiene 6 bandas (las de a-EQ, el EQ de Ardour), no 8, y no muestra el espectro.
 - Bounce ofrece FLAC en lugar de AAC.
 - El botón `Track` de la automatización no cambia a automatización de región.
-- Los menús `More` no existen en Logic. Los elementos sin función están apagados (Page Setup, Print) o no aparecen (Dolby Atmos).
+- Los elementos sin función están apagados (Page Setup, Print) o no aparecen (Dolby Atmos).
 - Las esquinas de los diálogos las redondea Windows 11, a 8 px y no a 15.
 - Las ventanas propias de los VST se ven como las hizo cada fabricante; solo el marco es de OpenLogic.
 - Fuera de alcance: samples, loops, sonidos, afinación, el motor real de los Session Players y separación de pistas.

@@ -89,8 +89,6 @@ namespace ARDOUR {
 
 	namespace ArdourVideoToolPaths {
 
-		LIBARDOUR_API bool harvid_exe (std::string &harvid_exe);
-		LIBARDOUR_API bool xjadeo_exe (std::string &xjadeo_exe);
 		LIBARDOUR_API bool transcoder_exe (std::string &ffmpeg_exe, std::string &ffprobe_exe);
 	};
 

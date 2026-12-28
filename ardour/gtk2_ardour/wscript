@@ -37,7 +37,6 @@ gtk2_ardour_sources = [
         'ardour_ui_options.cc',
         'ardour_ui_session.cc',
         'ardour_ui_startup.cc',
-        'ardour_ui_video.cc',
         'ardour_window.cc',
         'audio_clock.cc',
         'audio_region_editor.cc',
@@ -122,6 +121,8 @@ gtk2_ardour_sources = [
         'logic_lens.cc',
         'logic_loops.cc',
         'logic_menu.cc',
+        'logic_movie.cc',
+        'logic_movie_reader.cc',
         'logic_menu_edit.cc',
         'logic_mixer.cc',
         'logic_piano_roll.cc',
@@ -247,7 +248,6 @@ gtk2_ardour_sources = [
         'plugin_pin_dialog.cc',
         'plugin_presets_ui.cc',
         'plugin_scan_dialog.cc',
-        'plugin_setup_dialog.cc',
         'plugin_selector.cc',
         'plugin_ui.cc',
         'plugin_dspload_ui.cc',
@@ -335,18 +335,12 @@ gtk2_ardour_sources = [
         'window_manager.cc',
         # video-timeline related sources:
         'video_image_frame.cc',
-        'add_video_dialog.cc',
         'editor_videotimeline.cc',
         'vca_time_axis.cc',
         'video_timeline.cc',
-        'video_monitor.cc',
 	'view_background.cc',
-        'transcode_ffmpeg.cc',
-        'transcode_video_dialog.cc',
         'velocity_display.cc',
         'velocity_ghost_region.cc',
-        'video_server_dialog.cc',
-        'utils_videotl.cc',
 ]
 
 def enoify (major, minor):
@@ -586,7 +580,7 @@ def build(bld):
     if bld.env['build_target'] == 'mingw' or bld.env['build_target'] == 'msvc':
         obj.use += [ 'PANGOFT2' ]
         obj.linkflags += bld.env['compiler_flags_dict']['mwindows']
-        obj.lib = [ 'ole32', 'uuid', 'comdlg32' ] # OpenLogic: files dragged over the tracks
+        obj.lib = [ 'ole32', 'uuid', 'comdlg32', 'mfplat', 'mfreadwrite', 'mfuuid' ] # OpenLogic: files dragged over the tracks, and movies
 
     if bld.is_defined('HAVE_SUIL'):
         obj.source += [ 'lv2_plugin_ui.cc' ]
@@ -612,7 +606,7 @@ def build(bld):
         obj.features = Utils.to_list (obj.features) + ['pch'] # OpenLogic
         obj.pch       = 'logic_pch.h'
         # two kinds of Frame
-        obj.no_pch    = ['plugin_pin_dialog.cc', 'plugin_setup_dialog.cc']
+        obj.no_pch    = ['plugin_pin_dialog.cc']
 
     def set_subst_dict(obj, dict):
         for i in dict:

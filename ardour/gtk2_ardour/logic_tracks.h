@@ -93,7 +93,7 @@ private:
 
 /** What the track headers show ("Configure Track Header") */
 struct HeaderConfig {
-	bool volume, icons, numbers, record;
+	bool volume, icons, numbers, record, freeze, alternatives;
 	static HeaderConfig& get ();
 	void save () const;
 };
@@ -114,6 +114,16 @@ private:
 	int     add_at (double, double) const;
 	Editor& _editor;
 	int     _hover;
+};
+
+/** Head of the movie track */
+class MovieHead : public Area
+{
+public:
+	MovieHead ();
+
+protected:
+	void paint (cairo_t*, double, double);
 };
 
 /** Ruler with the cycle strip, and the global tracks below it */
@@ -203,13 +213,13 @@ protected:
 	bool on_scroll_event (GdkEventScroll*);
 
 private:
-	enum Part { Nothing, Arrow, Icon, Mute, Solo, Rec, Input, AutoTrack, Name, Volume, Pan, AutoMode, AutoParam, Flex, FlexMode };
+	enum Part { Nothing, Arrow, Icon, Mute, Solo, Rec, Input, AutoTrack, Name, Volume, Pan, AutoMode, AutoParam, Flex, FlexMode, Freeze, Alternatives };
 	struct Box {
 		double x, y, w, h;
 		bool   has (double px, double py) const { return w > 0 && px >= x && px < x + w && py >= y && py < y + h; }
 	};
 	struct Layout {
-		Box    number, arrow, icon, mute, solo, rec, input, name, volume, pan, track, mode, param, flex, flex_mode;
+		Box    number, arrow, icon, mute, solo, rec, input, name, volume, pan, track, mode, param, flex, flex_mode, freeze, alternatives;
 		double icon_size, text_size;
 	};
 

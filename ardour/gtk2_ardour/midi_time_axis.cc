@@ -83,7 +83,6 @@
 #include "ghostregion.h"
 #include "gui_thread.h"
 #include "keyboard.h"
-#include "midi_channel_selector.h"
 #include "midi_streamview.h"
 #include "midi_region_view.h"
 #include "midi_time_axis.h"
@@ -121,10 +120,6 @@ MidiTimeAxisView::MidiTimeAxisView (PublicEditor& ed, Session* sess, ArdourCanva
 	, _ignore_signals(false)
 	, _asked_all_automation(false)
 	, _piano_roll_header(nullptr)
-	, _note_mode_item(0)
-	, _percussion_mode_item(nullptr)
-	, _channel_selector (nullptr)
-	, midnam_selector (nullptr)
 	, _step_edit_item (nullptr)
 	, controller_menu (nullptr)
 	, _step_editor (nullptr)
@@ -295,9 +290,6 @@ MidiTimeAxisView::set_route (std::shared_ptr<Route> rt)
 	if (!note_mode.empty()) {
 		NoteMode nm;
 		midi_view()->set_note_mode (NoteMode (string_2_enum (note_mode, nm)));
-		if (_percussion_mode_item) {
-			_percussion_mode_item->set_active (midi_view()->note_mode() == Percussive);
-		}
 	}
 
 	/* Look for any GUI object state nodes that represent automation children
@@ -355,12 +347,6 @@ MidiTimeAxisView::~MidiTimeAxisView ()
 {
 	delete _view;
 	_view = nullptr;
-
-	delete midnam_selector;
-	midnam_selector = nullptr;
-
-	delete _channel_selector;
-	_channel_selector = nullptr;
 
 	delete _piano_roll_header;
 	_piano_roll_header = nullptr;
@@ -708,101 +694,6 @@ MidiTimeAxisView::set_layer_display (LayerDisplay d)
 }
 
 void
-MidiTimeAxisView::append_extra_display_menu_items ()
-{
-	using namespace Menu_Helpers;
-
-	MenuList& items = display_menu->items();
-
-	// Note range
-	Menu *range_menu = manage(new Menu);
-	MenuList& range_items = range_menu->items();
-	range_menu->set_name ("ArdourContextMenu");
-
-	range_items.push_back (
-		MenuElem (_("Show Full Range"),
-		          sigc::bind (sigc::mem_fun(*this, &MidiTimeAxisView::set_visibility_note_range),
-		                      MidiStreamView::FullRange, true)));
-
-	range_items.push_back (
-		MenuElem (_("Fit Contents"),
-		          sigc::bind (sigc::mem_fun(*this, &MidiTimeAxisView::set_visibility_note_range),
-		                      MidiStreamView::ContentsRange, true)));
-
-	items.push_back (MenuElem (_("Note Range"), *range_menu));
-	items.push_back (MenuElem (_("Note Mode"), *build_note_mode_menu()));
-	items.push_back (MenuElem (_("MIDNAM Selector..."),
-				   sigc::mem_fun(*this, &MidiTimeAxisView::toggle_midnam_selector)));
-
-	items.push_back (MenuElem (_("Channel Selector..."),
-				   sigc::mem_fun(*this, &MidiTimeAxisView::toggle_channel_selector)));
-
-	items.push_back (MenuElem (_("Patch Selector..."),
-				sigc::mem_fun(*this, &RouteUI::select_midi_patch)));
-
-	items.push_back (CheckMenuElem (_("Restore Patch")));
-	Gtk::CheckMenuItem* cmi = dynamic_cast<Gtk::CheckMenuItem *> (&items.back());
-	cmi->set_active (midi_track ()->restore_pgm_on_load ());
-	cmi->signal_activate().connect (sigc::mem_fun (*this, &MidiTimeAxisView::toggle_restore_pgm_on_load));
-
-	items.push_back (MenuElem (_("Color Mode"), *build_color_mode_menu ()));
-
-	items.push_back (SeparatorElem ());
-}
-
-void
-MidiTimeAxisView::add_scale_related_menu_items (Gtk::Menu_Helpers::MenuList& items)
-{
-	using namespace Menu_Helpers;
-
-	if (midi_view()) {
-		items.push_back (MenuElem (_("Key Enforcement"), *(midi_view()->build_key_enforcement_menu())));
-	}
-}
-
-void
-MidiTimeAxisView::toggle_restore_pgm_on_load ()
-{
-	midi_track ()->set_restore_pgm_on_load (!midi_track ()->restore_pgm_on_load ());
-}
-
-void
-MidiTimeAxisView::toggle_channel_selector ()
-{
-	if (!midi_view()) {
-		return;
-	}
-
-	ColorMode cm = midi_view()->color_mode();
-
-	if (!_channel_selector) {
-		_channel_selector = new MidiChannelSelectorWindow (midi_track());
-
-		if (cm == ChannelColors) {
-			_channel_selector->set_channel_colors(NoteBase::midi_channel_colors);
-		} else {
-			_channel_selector->set_default_channel_color ();
-		}
-
-		_channel_selector->show_all ();
-	} else {
-		_channel_selector->cycle_visibility ();
-	}
-}
-
-void
-MidiTimeAxisView::toggle_midnam_selector ()
-{
-	if (!midnam_selector) {
-		midnam_selector = new ArdourWindow (string_compose (_("MIDNAM Selector for %1"), track()->name()));
-		midnam_selector->add (_midi_controls_box);
-		midnam_selector->show_all ();
-	} else {
-		midnam_selector->cycle_visibility ();
-	}
-}
-
-void
 MidiTimeAxisView::build_automation_action_menu (bool for_selection)
 {
 	using namespace Menu_Helpers;
@@ -1101,79 +992,6 @@ MidiTimeAxisView::build_controller_menu ()
 }
 
 
-Gtk::Menu*
-MidiTimeAxisView::build_note_mode_menu()
-{
-	using namespace Menu_Helpers;
-
-	Menu* mode_menu = manage (new Menu);
-	MenuList& items = mode_menu->items();
-	mode_menu->set_name ("ArdourContextMenu");
-
-	RadioMenuItem::Group mode_group;
-	items.push_back (
-		RadioMenuElem (mode_group,_("Sustained"),
-		               sigc::bind (sigc::mem_fun (*this, &MidiTimeAxisView::set_note_mode),
-		                           Sustained, true)));
-	_note_mode_item = dynamic_cast<RadioMenuItem*>(&items.back());
-	_note_mode_item->set_active(midi_view()->note_mode() == Sustained);
-
-	items.push_back (
-		RadioMenuElem (mode_group, _("Percussive"),
-		               sigc::bind (sigc::mem_fun (*this, &MidiTimeAxisView::set_note_mode),
-		                           Percussive, true)));
-	_percussion_mode_item = dynamic_cast<RadioMenuItem*>(&items.back());
-	_percussion_mode_item->set_active(midi_view()->note_mode() == Percussive);
-
-	return mode_menu;
-}
-
-Gtk::Menu*
-MidiTimeAxisView::build_color_mode_menu()
-{
-	using namespace Menu_Helpers;
-
-	Menu* mode_menu = manage (new Menu);
-	MenuList& items = mode_menu->items();
-	mode_menu->set_name ("ArdourContextMenu");
-
-	assert (midi_view());
-	ColorMode cm = midi_view()->color_mode ();
-
-	RadioMenuItem::Group mode_group;
-	RadioMenuItem* rmi;
-
-	items.push_back (
-		RadioMenuElem (mode_group, _("Meter Colors"),
-		               sigc::bind (sigc::mem_fun (*this, &MidiTimeAxisView::set_color_mode),
-		                           MeterColors, false, true, true)));
-	rmi = dynamic_cast<RadioMenuItem*>(&items.back());
-	rmi->set_active(cm == MeterColors);
-
-	items.push_back (
-		RadioMenuElem (mode_group, _("Channel Colors"),
-		               sigc::bind (sigc::mem_fun (*this, &MidiTimeAxisView::set_color_mode),
-		                           ChannelColors, false, true, true)));
-	rmi = dynamic_cast<RadioMenuItem*>(&items.back());
-	rmi->set_active(cm == ChannelColors);
-
-	items.push_back (
-		RadioMenuElem (mode_group, _("Pitch Colors"),
-		               sigc::bind (sigc::mem_fun (*this, &MidiTimeAxisView::set_color_mode),
-		                           PitchColors, false, true, true)));
-	rmi = dynamic_cast<RadioMenuItem*>(&items.back());
-	rmi->set_active(cm == PitchColors);
-
-	items.push_back (
-		RadioMenuElem (mode_group, _("Track Color"),
-		               sigc::bind (sigc::mem_fun (*this, &MidiTimeAxisView::set_color_mode),
-		                           TrackColor, false, true, true)));
-	rmi = dynamic_cast<RadioMenuItem*>(&items.back());
-	rmi->set_active(cm == TrackColor);
-
-	return mode_menu;
-}
-
 void
 MidiTimeAxisView::set_note_mode(NoteMode mode, bool apply_to_selection)
 {
@@ -1205,14 +1023,6 @@ MidiTimeAxisView::set_color_mode (ColorMode mode, bool force, bool redisplay, bo
 
 		if (color_mode() == mode && !force) {
 			return;
-		}
-
-		if (_channel_selector) {
-			if (mode == ChannelColors) {
-				_channel_selector->set_channel_colors (NoteBase::midi_channel_colors);
-			} else {
-				_channel_selector->set_default_channel_color();
-			}
 		}
 
 		midi_view()->set_color_mode (mode);

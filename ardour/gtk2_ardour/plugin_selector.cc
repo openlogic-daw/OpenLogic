@@ -1078,6 +1078,20 @@ PluginSelector::instrument_menu ()
 	m->set_name ("ArdourContextMenu");
 	std::map<std::string, Menu*> makers;
 	auto add = [this] (Menu& to, PluginInfoPtr i) {
+		const uint32_t outs = i->max_configurable_outputs ();
+		if (outs > 3) {
+			Menu* sub = manage (new Menu);
+			sub->set_name ("ArdourContextMenu");
+			sub->items ().push_back (MenuElem (_("Stereo"), sigc::bind (sigc::mem_fun (*this, &PluginSelector::plugin_chosen_from_menu), i)));
+			/* switched off until its other outputs can go to an Aux each without
+			 * loading every effect of the channel once per output */
+			sub->items ().push_back (MenuElem (string_compose (_("Multi-Output (%1\u00d7Stereo)"), outs / 2)));
+			sub->items ().back ().set_sensitive (false);
+			MenuElem e (i->name + GetPluginTypeStr (i), *sub);
+			e.get_child ()->set_use_underline (false);
+			to.items ().push_back (e);
+			return;
+		}
 		MenuElem e (i->name + GetPluginTypeStr (i), sigc::bind (sigc::mem_fun (*this, &PluginSelector::plugin_chosen_from_menu), i));
 		e.get_child ()->set_use_underline (false);
 		to.items ().push_back (e);

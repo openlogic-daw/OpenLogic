@@ -54,6 +54,10 @@ public:
 
 	int available_sample_rates (int device_id, std::vector<float>& sample_rates);
 	int available_buffer_sizes (int device_id, std::vector<uint32_t>& buffer_sizes);
+	/** the size the driver prefers, or 0 */
+	uint32_t preferred_buffer_size (int device_id);
+	bool     is_asio () const { return get_current_host_api_type () == paASIO; }
+	bool     take_reset_request ();
 
 #ifdef WITH_ASIO
 	bool get_asio_buffer_properties (int device_id,

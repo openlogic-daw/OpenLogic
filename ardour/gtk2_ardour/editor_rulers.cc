@@ -57,6 +57,7 @@
 #include "actions.h"
 #include "gui_thread.h"
 #include "logic_bar.h"
+#include "logic_movie.h"
 #include "time_axis_view.h"
 #include "editor_drag.h"
 #include "editor_cursors.h"
@@ -177,7 +178,9 @@ Editor::initialize_rulers ()
 	_logic_heads  = manage (new Logic::GlobalHeads (*this));
 	lab_children.push_back (Element(*_logic_corner, PACK_SHRINK, PACK_START));
 	lab_children.push_back (Element(*_logic_heads, PACK_SHRINK, PACK_START));
-	lab_children.push_back (Element(_ruler_box_videotl, PACK_SHRINK, PACK_START));
+	_logic_movie_head = manage (new Logic::MovieHead);
+	_logic_movie_head->set_size_request (-1, (int)timebar_height * videotl_bar_height);
+	lab_children.push_back (Element(*_logic_movie_head, PACK_SHRINK, PACK_START));
 	_logic_corner->show ();
 
 	/* 1 event handler to bind them all ... */
@@ -246,43 +249,8 @@ Editor::popup_ruler_menu (timepos_t const & where, ItemType t)
 		break;
 
 	case VideoBarItem:
-		/* proper headings would be nice
-		 * but AFAICT the only way to get them will be to define a
-		 * special GTK style for insensitive Elements or subclass MenuItem
-		 */
-		//ruler_items.push_back (MenuElem (_("Timeline height"))); // heading
-		//static_cast<MenuItem*>(&ruler_items.back())->set_sensitive(false);
-		ruler_items.push_back (CheckMenuElem (_("Large"),  sigc::bind (sigc::mem_fun(*this, &Editor::set_video_timeline_height), 6, false)));
-		if (videotl_bar_height == 6) { static_cast<Gtk::CheckMenuItem*>(&ruler_items.back())->set_active(true);}
-		ruler_items.push_back (CheckMenuElem (_("Normal"), sigc::bind (sigc::mem_fun(*this, &Editor::set_video_timeline_height), 4, false)));
-		if (videotl_bar_height == 4) { static_cast<Gtk::CheckMenuItem*>(&ruler_items.back())->set_active(true);}
-		ruler_items.push_back (CheckMenuElem (_("Small"),  sigc::bind (sigc::mem_fun(*this, &Editor::set_video_timeline_height), 3, false)));
-		if (videotl_bar_height == 3) { static_cast<Gtk::CheckMenuItem*>(&ruler_items.back())->set_active(true);}
-
-		ruler_items.push_back (SeparatorElem ());
-
-		//ruler_items.push_back (MenuElem (_("Align Video Track"))); // heading
-		//static_cast<MenuItem*>(&ruler_items.back())->set_sensitive(false);
-		ruler_items.push_back (CheckMenuElem (_("Lock")));
-		{
-			Gtk::CheckMenuItem* vtl_lock = static_cast<Gtk::CheckMenuItem*>(&ruler_items.back());
-			vtl_lock->set_active(is_video_timeline_locked());
-			vtl_lock->signal_activate().connect (sigc::mem_fun(*this, &Editor::toggle_video_timeline_locked));
-		}
-
-		ruler_items.push_back (SeparatorElem ());
-
-		//ruler_items.push_back (MenuElem (_("Video Monitor"))); // heading
-		//static_cast<MenuItem*>(&ruler_items.back())->set_sensitive(false);
-		ruler_items.push_back (CheckMenuElem (_("Video Monitor")));
-		{
-			Gtk::CheckMenuItem* xjadeo_toggle = static_cast<Gtk::CheckMenuItem*>(&ruler_items.back());
-			if (!ARDOUR_UI::instance()->video_timeline->found_xjadeo()) {
-				xjadeo_toggle->set_sensitive(false);
-			}
-			xjadeo_toggle->set_active(xjadeo_proc_action->get_active());
-			xjadeo_toggle->signal_activate().connect (sigc::bind(sigc::mem_fun(*this, &Editor::toggle_xjadeo_proc), -1));
-		}
+		ruler_items.push_back (MenuElem (Logic::movie_window_shown () ? _("Hide Movie Window") : _("Show Movie Window"), sigc::ptr_fun (&Logic::toggle_movie_window)));
+		ruler_items.push_back (MenuElem (_("Remove Movie"), [] () { Logic::activate ("Main", "CloseVideo"); }));
 		break;
 
 	default:
@@ -418,12 +386,12 @@ Editor::update_ruler_visibility ()
 	if (ruler_video_action->get_active()) {
 		videotl_group->set_y_position (height);
 		videotl_group->show();
-		_ruler_box_videotl.show();
+		_logic_movie_head->show ();
 		height += timebar_height * videotl_bar_height;
 		queue_visual_videotimeline_update();
 	} else {
 		videotl_group->hide();
-		_ruler_box_videotl.hide();
+		_logic_movie_head->hide ();
 		update_video_timeline(true);
 	}
 

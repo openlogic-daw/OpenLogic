@@ -49,6 +49,7 @@
 #include "logic_menus.h"
 #include "logic_editors.h"
 #include "logic_flex.h"
+#include "logic_menu.h"
 #include "logic_stacks.h"
 #include "logic_strip.h"
 #include "logic_takes.h"
@@ -166,7 +167,7 @@ Header::layout (double w, double h) const
 	const double in = w - 1; /* border */
 	const Box  none = { 0, 0, 0, 0 };
 
-	l.volume = l.pan = l.track = l.mode = l.param = l.flex = l.flex_mode = none;
+	l.volume = l.pan = l.track = l.mode = l.param = l.flex = l.flex_mode = l.freeze = l.alternatives = none;
 	l.number         = { 0, 0, 24, h };
 	l.text_size      = min ? 11.5 : 13;
 
@@ -195,18 +196,24 @@ Header::layout (double w, double h) const
 	l.rec   = { bx + 46, by, 20, bh };
 	l.input = { bx + 66, by, 20, bh };
 
+	/* only audio tracks: the engine cannot freeze an instrument */
+	const double fz = HeaderConfig::get ().freeze && _view.is_audio_track () ? 26 : 0;
+	if (fz) {
+		l.freeze = { bx + 92, by, 20, bh };
+	}
+
 	const double right = in - 11;
 	if (min) {
-		l.name = { bx + 93, 0, right - bx - 93, h - 1 };
+		l.name = { bx + 93 + fz, 0, right - bx - 93 - fz, h - 1 };
 	} else if (two) {
 		const double ny = tall ? 6 : std::max (0., floor (h * .5) - 19);
 		l.name          = { bx, ny, right - bx, tall ? 22. : 17. };
 		l.pan           = { right - 24, by, 20, 20 };
-		l.volume        = { bx + 93, by + .5, right - 24 - 7 - bx - 93, 19 };
+		l.volume        = { bx + 93 + fz, by + .5, right - 24 - 7 - bx - 93 - fz, 19 };
 		if (au) {
 			const double r = (h - 1 - 24) / 2;
 			l.name   = { bx, floor ((r - 17) / 2), right - bx, 17 };
-			l.track  = { bx + 92, by, text_width (_("Track"), 12.5) + 16, 20 };
+			l.track  = { bx + 92 + fz, by, text_width (_("Track"), 12.5) + 16, 20 };
 			l.volume = { l.track.x + l.track.w + 7, by + .5, right - 24 - 7 - l.track.x - l.track.w - 7, 19 };
 			const double ay = floor (h - 1 - r + (r - 17) / 2);
 			l.mode   = { bx, ay, text_width (curve_state (_view), 12) + 18, 17 };
@@ -214,8 +221,8 @@ Header::layout (double w, double h) const
 		}
 		if (fx) {
 			const double r = (h - 1 - 24) / 2;
-			l.flex   = { bx + 92, by, 24, 20 };
-			l.volume = { bx + 123, by + .5, right - 24 - 7 - bx - 123, 19 };
+			l.flex   = { bx + 92 + fz, by, 24, 20 };
+			l.volume = { bx + 123 + fz, by + .5, right - 24 - 7 - bx - 123 - fz, 19 };
 			if (menu) {
 				l.name      = { bx, floor ((r - 17) / 2), right - bx, 17 };
 				l.flex_mode = { bx, floor (h - 1 - r + (r - 17) / 2), std::min (190., right - bx), 17 };
@@ -223,13 +230,17 @@ Header::layout (double w, double h) const
 		}
 	} else {
 		l.volume = { right - 127, 12.5 + (h - 44) / 2, 127, 19 };
-		l.name   = { bx + 93, 0, right - 127 - 7 - bx - 93, h - 1 };
+		l.name   = { bx + 93 + fz, 0, right - 127 - 7 - bx - 93 - fz, h - 1 };
 	}
 	if (!HeaderConfig::get ().volume) {
 		l.volume = none;
 	}
 	if (!HeaderConfig::get ().record || !_view.is_track ()) {
 		l.rec = l.input = none;
+	}
+	if (HeaderConfig::get ().alternatives && _view.is_track () && l.name.w > 40) {
+		l.name.w -= 18;
+		l.alternatives = { l.name.x + l.name.w + 2, l.name.y + l.name.h / 2 - 9, 16, 18 };
 	}
 	return l;
 }
@@ -248,6 +259,8 @@ Header::part_at (double x, double y) const
 	if (l.param.has (x, y)) { return AutoParam; }
 	if (l.flex.has (x, y)) { return Flex; }
 	if (l.flex_mode.has (x, y)) { return FlexMode; }
+	if (l.freeze.has (x, y)) { return Freeze; }
+	if (l.alternatives.has (x, y)) { return Alternatives; }
 	if (l.volume.has (x, y)) { return Volume; }
 	if (l.pan.has (x, y)) { return Pan; }
 	if (l.name.has (x, y) && fabs (y - l.name.y - l.name.h / 2) < 12) { return Name; }
@@ -384,6 +397,8 @@ Header::update ()
 		mix (h, armed);
 		mix (h, armed && rolling);
 		mix (h, (int) _view.track ()->monitoring_control ()->monitoring_choice ());
+		mix (h, (int) _view.track ()->freeze_state ());
+		mix (h, freeze_source_only (r));
 	}
 	for (auto const& c : _view.get_child_list ()) {
 		mix (h, c->hidden ());
@@ -501,6 +516,20 @@ Header::paint (cairo_t* cr, double w, double h)
 		pair (l.rec, l.input, true);
 		button (l.rec, true, false, "R", live ? 0xcc2222ff : 0, live ? 0xffffffff : armed ? 0xff5a5aff : fg, Rec);
 		button (l.input, false, true, "I", 0, input ? 0xffa23aff : fg, Input);
+	}
+
+	if (l.freeze.w > 0) {
+		const bool  on   = _view.track ()->freeze_state () == Track::Frozen;
+		const Color fill = !on ? (sel ? 0x474747ff : 0x333333ff) : freeze_source_only (r) ? 0x007136ff : 0x025ca1ff;
+		Box const&  b    = l.freeze;
+		fill_rounded (cr, b.x, b.y, b.w, b.h, 4.5, fill);
+		if (_hover == Freeze) {
+			fill_rounded (cr, b.x, b.y, b.w, b.h, 4.5, 0xffffff1f);
+		}
+		icon (cr, "congelar", b.x + 3.5, b.y + (b.h - 13) / 2, 13, fg, fill);
+	}
+	if (l.alternatives.w > 0) {
+		icon (cr, "sube_baja", l.alternatives.x + 3, l.alternatives.y + 4, 10, _hover == Alternatives ? 0xffffffff : 0x999999ff, bg);
 	}
 
 	text (cr, route_name (r), l.name.x, l.name.y + l.name.h / 2, l.text_size, fg, Left, 300, l.name.w);
@@ -639,6 +668,21 @@ Header::on_button_press_event (GdkEventButton* ev)
 			popup_below (*m, *this, b.x, b.y + b.h);
 		}
 		return true;
+	case Freeze:
+		if (!twice && ev->button == 1) {
+			RouteTimeAxisView* v = &_view;
+			Glib::signal_idle ().connect_once ([v] () { static_cast<Editor&> (v->editor ()).logic_freeze (*v); });
+		}
+		return true;
+	case Alternatives:
+		if (!twice && ev->button == 1) {
+			static std::unique_ptr<Gtk::Menu> list;
+			Gtk::Menu* m = fresh (list);
+			Menus::alternatives (*m, _view);
+			const Box b = layout (design_width (), design_height ()).alternatives;
+			popup_below (*m, *this, b.x, b.y + b.h);
+		}
+		return true;
 	case AutoMode:
 	case AutoParam: {
 		std::shared_ptr<AutomationTimeAxisView> c = _view.logic_curve ();
@@ -731,7 +775,9 @@ Header::on_button_release_event (GdkEventButton* ev)
 		case Rec: _view.rec_enable_release (ev); return true;
 		case Input:
 		case Flex:
-		case FlexMode: return true;
+		case FlexMode:
+		case Freeze:
+		case Alternatives: return true;
 		default: break;
 	}
 	return false;
@@ -765,6 +811,8 @@ Header::on_motion_notify_event (GdkEventMotion* ev)
 			case Input: set_help (_("Input Monitoring\nLets you hear incoming audio.")); break;
 			case Flex: set_help (_("Flex\nTurns on Flex for the track.")); break;
 			case FlexMode: set_help (_("Flex Mode\nChooses how the audio of the track is stretched, or Flex Pitch.")); break;
+			case Freeze: set_help (_("Freeze\nRenders the track with its effects, to free processing power. It cannot be edited until you click again.")); break;
+			case Alternatives: set_help (_("Track Alternatives\nSwitches between different versions of the regions of the track.")); break;
 			case Volume: set_help (_("Volume\nDrag to change the volume. Double-click to reset it to 0 dB.")); break;
 			case Pan: set_help (_("Pan\nDrag up or down to change the position in the stereo field.")); break;
 			default: set_help (_("Track Header\nClick to select the track, drag to move it, double-click the name to rename it.")); break;

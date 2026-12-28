@@ -70,7 +70,6 @@ class MidiStreamView;
 class PianoRollHeader;
 class StepEntry;
 class StepEditor;
-class MidiChannelSelectorWindow;
 
 #define NO_MIDI_NOTE 0xff
 
@@ -117,7 +116,6 @@ public:
 	void entered ();
 	void exited ();
 
-	void add_scale_related_menu_items (Gtk::Menu_Helpers::MenuList&);
 
 protected:
 	void start_step_editing ();
@@ -138,10 +136,7 @@ private:
 	void model_changed(const std::string& model);
 	void custom_device_mode_changed(const std::string& mode);
 
-	void append_extra_display_menu_items ();
 	void build_automation_action_menu (bool);
-	Gtk::Menu* build_note_mode_menu();
-	Gtk::Menu* build_color_mode_menu();
 
 	void set_note_mode (ARDOUR::NoteMode mode, bool apply_to_selection = false);
 	void set_color_mode (ARDOUR::ColorMode, bool force = false, bool redisplay = true, bool apply_to_selection = false);
@@ -158,15 +153,11 @@ private:
 	std::string                   _effective_model;
 	std::string                   _effective_mode;
 	PianoRollHeader*              _piano_roll_header;
-	Gtk::RadioMenuItem*           _note_mode_item;
-	Gtk::RadioMenuItem*           _percussion_mode_item;
 	Gtk::VBox                     _midi_controls_box;
-	MidiChannelSelectorWindow*    _channel_selector;
 
 	ArdourWidgets::ArdourDropdown _midnam_model_selector;
 	ArdourWidgets::ArdourDropdown _midnam_custom_device_mode_selector;
 	ArdourWidgets::ArdourDropdown _midnam_channel_selector;
-	ArdourWindow*                  midnam_selector;
 
 	Gtk::CheckMenuItem*          _step_edit_item;
 	Gtk::Menu*                    default_channel_menu;
@@ -180,10 +171,6 @@ private:
 	void add_single_channel_controller_item (Gtk::Menu_Helpers::MenuList& ctl_items, int ctl, const std::string& name);
 	void add_multi_channel_controller_item (Gtk::Menu_Helpers::MenuList& ctl_items, uint16_t channels, int ctl, const std::string& name);
 	void build_controller_menu ();
-	void toggle_restore_pgm_on_load ();
-	void toggle_channel_selector ();
-	void toggle_midnam_selector ();
-	void channel_selector_hidden ();
 	void set_channel_mode (ARDOUR::ChannelMode, uint16_t);
 
 	void set_note_selection (uint8_t note);

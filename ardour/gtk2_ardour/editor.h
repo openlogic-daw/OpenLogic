@@ -560,6 +560,7 @@ private:
 	Logic::TracksBar*            _logic_tracks_bar = 0;
 	Logic::RulerCorner*          _logic_corner = 0;
 	Logic::GlobalHeads*          _logic_heads = 0;
+	Logic::MovieHead*            _logic_movie_head = 0;
 	Logic::Ruler*                _logic_ruler = 0;
 	Logic::EditorsPanel*         _logic_editors = 0;
 	Logic::SmartControls*        _logic_smart = 0;
@@ -829,24 +830,15 @@ private:
 	void collect_and_select_new_region_view (RegionView*);
 
 	Gtk::Menu section_box_menu;
-	Gtk::Menu track_context_menu;
-	Gtk::Menu track_region_context_menu;
 	Gtk::Menu track_selection_context_menu;
 
 	GdkEvent context_click_event;
 	bool     in_track_context_menu;
 
 	void popup_track_context_menu (int, int, ItemType, bool);
-	Gtk::Menu* build_track_context_menu ();
-	Gtk::Menu* build_track_bus_context_menu ();
-	Gtk::Menu* build_track_region_context_menu ();
 	Gtk::Menu* build_track_selection_context_menu ();
 	void add_section_context_items (Gtk::Menu_Helpers::MenuList&);
-	void add_dstream_context_items (Gtk::Menu_Helpers::MenuList&);
-	void add_bus_context_items (Gtk::Menu_Helpers::MenuList&);
-	void add_region_context_items (Gtk::Menu_Helpers::MenuList&, std::shared_ptr<ARDOUR::Track>);
 	void add_selection_context_items (Gtk::Menu_Helpers::MenuList&, bool time_selection_only = false);
-	Gtk::MenuItem* _popup_region_menu_item;
 
 	void popup_control_point_context_menu (ArdourCanvas::Item*, GdkEvent*);
 	Gtk::Menu _control_point_context_menu;
@@ -1015,7 +1007,6 @@ private:
 	Gtk::HBox _ruler_box_range;
 	Gtk::HBox _ruler_box_marker;
 	Gtk::HBox _ruler_box_section;
-	Gtk::HBox _ruler_box_videotl;
 
 	std::vector<Gtk::Label*> _ruler_labels;
 
@@ -1032,23 +1023,9 @@ private:
 	ArdourWidgets::ArdourButton  _ruler_btn_section_add;
 
 	/* videtimline related actions */
-	Gtk::Label                      videotl_label;
 	ArdourCanvas::Container*        videotl_group;
 	Glib::RefPtr<Gtk::ToggleAction> ruler_video_action;
-	Glib::RefPtr<Gtk::ToggleAction> xjadeo_proc_action;
-	Glib::RefPtr<Gtk::ToggleAction> xjadeo_ontop_action;
-	Glib::RefPtr<Gtk::ToggleAction> xjadeo_timecode_action;
-	Glib::RefPtr<Gtk::ToggleAction> xjadeo_frame_action;
-	Glib::RefPtr<Gtk::ToggleAction> xjadeo_osdbg_action;
-	Glib::RefPtr<Gtk::ToggleAction> xjadeo_fullscreen_action;
-	Glib::RefPtr<Gtk::ToggleAction> xjadeo_letterbox_action;
-	Glib::RefPtr<Gtk::Action> xjadeo_zoom_100;
-	void set_xjadeo_proc ();
-	void toggle_xjadeo_proc (int state=-1);
 	void set_close_video_sensitive (bool onoff);
-	void set_xjadeo_sensitive (bool onoff);
-	void set_xjadeo_viewoption (int);
-	void toggle_xjadeo_viewoption (int what, int state=-1);
 	void toggle_ruler_video (bool onoff) {ruler_video_action->set_active(onoff);}
 	int videotl_bar_height; /* in units of timebar_height; default: 4 */
 	int get_videotl_bar_height () const { return videotl_bar_height; }
@@ -1537,6 +1514,12 @@ public:
 	void logic_flatten_stack ();
 	void logic_convert_stack ();
 	void logic_remove_from_stack ();
+	/** the regions without fades at their ends */
+	void logic_remove_fades ();
+	/** the Freeze button of a header */
+	void logic_freeze (RouteTimeAxisView&);
+	/** a dragged track goes into the stack where it is dropped, or out of its own */
+	void logic_drop_in_stack (RouteTimeAxisView&, double y);
 	void logic_toggle_takes ();
 	void logic_quick_swipe ();
 	/** @p made: the new regions, @p last: the last of them */
@@ -1669,9 +1652,6 @@ private:
 	bool canvas_videotl_bar_event (GdkEvent* event, ArdourCanvas::Item*);
 	void update_video_timeline (bool flush = false);
 	void set_video_timeline_height (const int, bool force = false);
-	bool is_video_timeline_locked ();
-	void toggle_video_timeline_locked ();
-	void set_video_timeline_locked (const bool);
 	void queue_visual_videotimeline_update ();
 	void embed_audio_from_video (std::string, samplepos_t n = 0, bool lock_position_to_video = true);
 

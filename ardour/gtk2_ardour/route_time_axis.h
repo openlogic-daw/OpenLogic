@@ -216,17 +216,13 @@ protected:
 	void route_active_changed ();
 	bool name_entry_changed (std::string const&);
 
-	virtual void toggle_channel_selector () {}
 
 	void blink_rec_display (bool onoff);
 
 	virtual void label_view ();
 
 	virtual void build_automation_action_menu (bool);
-	virtual void append_extra_display_menu_items () {}
-	void         build_display_menu ();
 
-	void set_align_choice (Gtk::RadioMenuItem*, ARDOUR::AlignChoice, bool apply_to_selection = false);
 
 	bool         playlist_click (GdkEventButton *);
 	void         playlist_changed ();
@@ -258,8 +254,6 @@ protected:
 	Gtk::Menu*          automation_action_menu;
 	Gtk::MenuItem*      plugins_submenu_item;
 	RouteGroupMenu*     route_group_menu;
-	Gtk::MenuItem*      overlaid_menu_item;
-	Gtk::MenuItem*      stacked_menu_item;
 
 	ArdourCanvas::Rectangle* timestretch_rect;
 
@@ -279,9 +273,6 @@ protected:
 
 	GainMeterBase gm;
 
-	bool _ignore_set_layer_display;
-	void layer_display_menu_change (Gtk::MenuItem* item);
-	void edit_scale ();
 
 public:
 	/* OpenLogic: lanes with the takes, see logic_takes.h */

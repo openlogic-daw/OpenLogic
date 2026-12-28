@@ -38,68 +38,36 @@ namespace ARDOUR {
 
 class PublicEditor;
 
+namespace Logic {
+	class MovieWorker;
+}
+
 /** @class VideoImageFrame
  *  @brief a single video-frame to be displayed in the video timeline
  */
 class VideoImageFrame : public sigc::trackable
 {
-	public:
-	VideoImageFrame (PublicEditor&, ArdourCanvas::Container&, int, int, std::string, std::string);
+public:
+	VideoImageFrame (PublicEditor&, ArdourCanvas::Container&, int, int, Logic::MovieWorker&);
 	virtual ~VideoImageFrame ();
 
 	void set_position (samplepos_t);
-	void set_videoframe (samplepos_t, int rightend = -1);
-	samplepos_t get_video_frame_number() {return video_frame_number;}
+	/** @param seconds where that frame is in the movie */
+	void        set_videoframe (samplepos_t, double seconds, int rightend = -1);
+	samplepos_t get_video_frame_number () const { return video_frame_number; }
+	int         get_rightend () const { return rightend; }
 
-	int get_height () {return clip_height;}
-	int get_width ()  {return clip_width;}
-	int get_rightend() { return rightend;}
-	samplepos_t get_req_frame () {return req_video_frame_number;}
-	std::string get_video_server_url () {return video_server_url;}
-	std::string get_video_filename ()   {return video_filename;}
+private:
+	void put (uint8_t const* picture);
 
-	void http_download_done (char *);
-	PBD::Signal<void()> ImgChanged;
+	PublicEditor&            editor;
+	ArdourCanvas::Container* _parent;
+	ArdourCanvas::Image*     image;
+	Logic::MovieWorker&      _worker;
 
-	protected:
-
-	PublicEditor& editor;
-	ArdourCanvas::Container *_parent;
-	ArdourCanvas::Image *image;
-	std::shared_ptr<ArdourCanvas::Image::Data> img;
-
-	int clip_width;
-	int clip_height;
-	int rightend;
-
-	std::string video_server_url;
-	std::string video_filename;
-
-	double        unit_position;
-	samplepos_t   sample_position;
-	samplepos_t   video_frame_number;
-
-	void reposition ();
-	void exposeimg ();
-
-	void fill_frame (const uint8_t r, const uint8_t g, const uint8_t b);
-	void draw_line ();
-	void draw_x ();
-	void cut_rightend ();
-
-
-	void http_get (samplepos_t fn);
-	void http_get_again (samplepos_t fn);
-
-	samplepos_t req_video_frame_number;
-	samplepos_t want_video_frame_number;
-	bool        queued_request;
-
-	pthread_mutex_t request_lock;
-	pthread_mutex_t queue_lock;
-
-	pthread_t      thread_id_tt;
-	bool           thread_active;
-
+	int         clip_width;
+	int         clip_height;
+	int         rightend;
+	double      unit_position;
+	samplepos_t video_frame_number;
 };
-

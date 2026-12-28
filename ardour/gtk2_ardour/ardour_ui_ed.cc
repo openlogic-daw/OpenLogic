@@ -211,10 +211,10 @@ ARDOUR_UI::install_actions ()
 	act = ActionManager::register_action (main_actions, X_("Scripting"), S_("Session|Scripting"));
 	ActionManager::session_sensitive_actions.push_back (act);
 
-	act = ActionManager::register_action (main_actions, X_("OpenVideo"), _("Open Video..."),
-	                                      sigc::bind (sigc::mem_fun(*this, &ARDOUR_UI::add_video), (Gtk::Window*) 0));
+	act = ActionManager::register_action (main_actions, X_("OpenVideo"), _("Open Movie…"),
+	                                      sigc::mem_fun (*this, &ARDOUR_UI::add_video));
 	ActionManager::session_sensitive_actions.push_back (act);
-	act = ActionManager::register_action (main_actions, X_("CloseVideo"), _("Remove Video"),
+	act = ActionManager::register_action (main_actions, X_("CloseVideo"), _("Remove Movie"),
 	                                      sigc::mem_fun (*this, &ARDOUR_UI::remove_video));
 	act->set_sensitive (false);
 
@@ -804,9 +804,6 @@ ARDOUR_UI::setup_action_tooltips ()
 void
 ARDOUR_UI::build_menu_bar ()
 {
-	menu_bar = dynamic_cast<MenuBar*> (ActionManager::get_widget (X_("/Main")));
-	menu_bar->set_name ("MainMenuBar");
-
 	EventBox* ev = manage (new EventBox);
 	ev->set_name ("MainMenuBar");
 	ev->show ();
@@ -871,7 +868,7 @@ ARDOUR_UI::build_menu_bar ()
 	_logic_title->show ();
 	Logic::Caption* space = manage (new Logic::Caption (Logic::Caption::Space));
 	space->show ();
-	_logic_menus = Logic::Menus::bar (*menu_bar);
+	_logic_menus = Logic::Menus::bar ();
 	_logic_menus->hide ();
 	_logic_menus->set_no_show_all ();
 	/* chosen or not, they go when the last menu closes */
@@ -925,38 +922,6 @@ ARDOUR_UI::build_menu_bar ()
 	ArdourWidgets::set_tooltip (format_label, _("Double click to edit audio file format."));
 	ArdourWidgets::set_tooltip (timecode_format_label, _("Double click to change timecode settings."));
 	ArdourWidgets::set_tooltip (sample_rate_label, _("Double click to show audio/midi setup."));
-}
-
-void
-ARDOUR_UI::use_menubar_as_top_menubar ()
-{
-	Gtk::Widget* widget;
-	Application* app = Application::instance ();
-
-	/* the addresses ("/ui/Main...") used below are based on the menu definitions in the menus file
-	*/
-
-	/* Quit will be taken care of separately */
-
-	if ((widget = ActionManager::get_widget ("/ui/Main/Session/Quit"))) {
-		widget->hide ();
-	}
-
-	/* Put items for About and Preferences into App menu (the
-	 * ardour.menus.in file does not list them for OS X)
-	 */
-
-	GtkApplicationMenuGroup* group = app->add_app_menu_group ();
-
-	if ((widget = ActionManager::get_widget ("/ui/Main/Session/toggle-about"))) {
-		app->add_app_menu_item (group, dynamic_cast<MenuItem*>(widget));
-	}
-
-	if ((widget = ActionManager::get_widget ("/ui/Main/Edit/menu-show-preferences"))) {
-		app->add_app_menu_item (group, dynamic_cast<MenuItem*>(widget));
-	}
-
-	app->set_menu_bar (*menu_bar);
 }
 
 void

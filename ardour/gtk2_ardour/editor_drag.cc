@@ -447,6 +447,10 @@ Drag::end_grab (GdkEvent* event)
 		/* OpenLogic: the guide line goes with the drag, also if the selection moved it */
 		editing_context.snapped_cursor ()->hide ();
 	}
+	if (_preview_video && editing_context.playhead_cursor ()) {
+		/* the movie goes back to where the project is */
+		ARDOUR_UI::instance ()->video_timeline->seek (editing_context.playhead_cursor ()->current_sample ());
+	}
 
 	return _starting_point_passed;
 }
@@ -643,7 +647,7 @@ void
 Drag::show_view_preview (timepos_t const& pos)
 {
 	if (_preview_video) {
-		ARDOUR_UI::instance ()->video_timeline->manual_seek_video_monitor (pos.samples ());
+		ARDOUR_UI::instance ()->video_timeline->seek (pos.samples ());
 	}
 }
 
@@ -2808,7 +2812,7 @@ VideoTimeLineDrag::start_grab (GdkEvent* event, Gdk::Cursor*)
 	}
 
 	if (_stuck) {
-		show_verbose_cursor_text (_("One or more Audio Regions\nare both Locked and\nLocked to Video.\nThe video cannot be moved."));
+		show_verbose_cursor_text (_("One or more Audio Regions\nare both Locked and\nLocked to the Movie.\nThe movie cannot be moved."));
 		return;
 	}
 
@@ -2827,7 +2831,7 @@ VideoTimeLineDrag::start_grab (GdkEvent* event, Gdk::Cursor*)
 	char           buf[128];
 	Timecode::Time timecode;
 	editing_context.session ()->sample_to_timecode (abs (_startdrag_video_offset), timecode, true /* use_offset */, false /* use_subframes */);
-	snprintf (buf, sizeof (buf), "Video Start:\n%c%02" PRId32 ":%02" PRId32 ":%02" PRId32 ":%02" PRId32,
+	snprintf (buf, sizeof (buf), "Movie Start:\n%c%02" PRId32 ":%02" PRId32 ":%02" PRId32 ":%02" PRId32,
 	          _startdrag_video_offset < 0 ? '-' : ' ',
 	          timecode.hours, timecode.minutes, timecode.seconds, timecode.frames);
 	show_verbose_cursor_text (buf);
@@ -2839,11 +2843,8 @@ VideoTimeLineDrag::motion (GdkEvent* event, bool first_move)
 	if (editing_context.session () == 0) {
 		return;
 	}
-	if (ARDOUR_UI::instance ()->video_timeline->is_offset_locked ()) {
-		return;
-	}
 	if (_stuck) {
-		show_verbose_cursor_text (_("One or more Audio Regions\nare both Locked and\nLocked to Video.\nThe video cannot be moved."));
+		show_verbose_cursor_text (_("One or more Audio Regions\nare both Locked and\nLocked to the Movie.\nThe movie cannot be moved."));
 		return;
 	}
 
@@ -2855,7 +2856,7 @@ VideoTimeLineDrag::motion (GdkEvent* event, bool first_move)
 	}
 
 	ARDOUR_UI::instance ()->video_timeline->set_offset (_startdrag_video_offset + dt);
-	ARDOUR_UI::instance ()->flush_videotimeline_cache (true);
+	ARDOUR_UI::instance ()->flush_videotimeline_cache ();
 
 	for (list<AVDraggingView>::iterator i = _views.begin (); i != _views.end (); ++i) {
 		RegionView* rv = i->view;
@@ -2878,7 +2879,7 @@ VideoTimeLineDrag::motion (GdkEvent* event, bool first_move)
 	snprintf (buf, sizeof (buf),
 	          "%s\n%c%02" PRId32 ":%02" PRId32 ":%02" PRId32 ":%02" PRId32
 	          "\n%s\n%c%02" PRId32 ":%02" PRId32 ":%02" PRId32 ":%02" PRId32,
-	          _("Video Start:"),
+	          _("Movie Start:"),
 	          (offset < 0 ? '-' : ' '), timecode.hours, timecode.minutes, timecode.seconds, timecode.frames, _("Diff:"),
 	          (dt < 0 ? '-' : ' '), timediff.hours, timediff.minutes, timediff.seconds, timediff.frames);
 	show_verbose_cursor_text (buf);
@@ -2887,9 +2888,6 @@ VideoTimeLineDrag::motion (GdkEvent* event, bool first_move)
 void
 VideoTimeLineDrag::finished (GdkEvent* /*event*/, bool movement_occurred)
 {
-	if (ARDOUR_UI::instance ()->video_timeline->is_offset_locked ()) {
-		return;
-	}
 	if (_stuck) {
 		return;
 	}
@@ -2898,9 +2896,9 @@ VideoTimeLineDrag::finished (GdkEvent* /*event*/, bool movement_occurred)
 		return;
 	}
 
-	ARDOUR_UI::instance ()->flush_videotimeline_cache (true);
+	ARDOUR_UI::instance ()->flush_videotimeline_cache ();
 
-	editing_context.begin_reversible_command (_("Move Video"));
+	editing_context.begin_reversible_command (_("Move Movie"));
 
 	XMLNode& before = ARDOUR_UI::instance ()->video_timeline->get_state ();
 	ARDOUR_UI::instance ()->video_timeline->save_undo ();
@@ -2924,11 +2922,8 @@ VideoTimeLineDrag::finished (GdkEvent* /*event*/, bool movement_occurred)
 void
 VideoTimeLineDrag::aborted (bool)
 {
-	if (ARDOUR_UI::instance ()->video_timeline->is_offset_locked ()) {
-		return;
-	}
 	ARDOUR_UI::instance ()->video_timeline->set_offset (_startdrag_video_offset);
-	ARDOUR_UI::instance ()->flush_videotimeline_cache (true);
+	ARDOUR_UI::instance ()->flush_videotimeline_cache ();
 
 	for (list<AVDraggingView>::iterator i = _views.begin (); i != _views.end (); ++i) {
 		i->view->region ()->resume_property_changes ();

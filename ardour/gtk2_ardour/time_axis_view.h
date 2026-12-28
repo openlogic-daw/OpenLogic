@@ -243,7 +243,6 @@ public:
 
 	static uint32_t preset_height (Height);
 
-	virtual void add_scale_related_menu_items (Gtk::Menu_Helpers::MenuList&) {}
 
 protected:
 	static Glib::RefPtr<Gtk::SizeGroup> controls_meters_size_group;

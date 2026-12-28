@@ -348,6 +348,7 @@ EngineControl::EngineControl ()
 
 	update_sensitivity ();
 	connect_changed_signals ();
+	Glib::signal_timeout ().connect (sigc::mem_fun (*this, &EngineControl::logic_watch_driver), 500);
 
 	notebook.signal_switch_page ().connect (sigc::mem_fun (*this, &EngineControl::on_switch_page));
 
@@ -483,7 +484,8 @@ EngineControl::logic_ask ()
 		backend_changed ();
 	}
 	Logic::settings_dialog (Logic::AudioSettings);
-	if (!e->running () && push_state_to_backend (true) != 0) {
+	if (!e->running () && push_state_to_backend (true) != 0
+	    && !logic_set (LogicDriver, X_("Windows WASAPI"))) {
 		/* the project opens anyway, without sound */
 		logic_set (LogicDriver, _("No Audio Device"));
 		Logic::notice (_("The audio device could not be opened"));
@@ -610,6 +612,91 @@ EngineControl::logic_set (LogicItem what, string const& name)
 		push_state_to_backend (true);
 	}
 	return false;
+}
+
+/** ASIO is the one to start with. Whoever comes from before it was there gets
+ * it once, and what is chosen later stays.
+ */
+bool
+EngineControl::logic_first_asio (XMLNode const& root)
+{
+	bool offered = false;
+	root.get_property (X_("asio-offered"), offered);
+	if (offered || states.empty ()) {
+		return false;
+	}
+	/* sorted: the first one is the one in use */
+	const State  was = states.front ();
+	const string b   = backend_with (true);
+	if (was->backend != b || was->driver == X_("ASIO")) {
+		return false;
+	}
+	std::shared_ptr<ARDOUR::AudioBackend> backend = ARDOUR::AudioEngine::instance ()->set_backend (b, ARDOUR_COMMAND_LINE::backend_client_name, "");
+	if (!backend) {
+		return false;
+	}
+	const vector<string> drivers = backend->enumerate_drivers ();
+	if (std::find (drivers.begin (), drivers.end (), X_("ASIO")) == drivers.end () || backend->set_driver (X_("ASIO")) != 0) {
+		return false;
+	}
+	const vector<ARDOUR::AudioBackend::DeviceStatus> devices = backend->enumerate_devices ();
+	if (devices.empty ()) {
+		return false;
+	}
+	State s (new StateStruct (*was));
+	s->driver        = X_("ASIO");
+	s->device        = devices.front ().name;
+	s->input_device  = "";
+	s->output_device = "";
+	s->buffer_size   = backend->default_buffer_size (s->device);
+	s->input_latency = s->output_latency = 0;
+	s->active        = true;
+	s->lru           = time (NULL);
+	was->active      = false;
+	/* the first one is what backend_changed() goes back to */
+	states.push_front (s);
+	if (set_current_state (s) && push_state_to_backend (false) == 0) {
+		return true;
+	}
+	states.pop_front ();
+	was->active = true;
+	return false;
+}
+
+/** the buffer or the rate changed in the panel of the interface: open it again */
+bool
+EngineControl::logic_watch_driver ()
+{
+	ARDOUR::AudioEngine*                  e = ARDOUR::AudioEngine::instance ();
+	std::shared_ptr<ARDOUR::AudioBackend> b = e->current_backend ();
+	if (!b || !e->running () || e->freewheeling () || !b->take_reset_request ()) {
+		return true;
+	}
+	/* one that never stops asking is not followed forever */
+	const int64_t now = g_get_monotonic_time ();
+	while (!_logic_resets.empty () && now - _logic_resets.front () > 10 * G_USEC_PER_SEC) {
+		_logic_resets.erase (_logic_resets.begin ());
+	}
+	if (_logic_resets.size () >= 4) {
+		return true;
+	}
+	_logic_resets.push_back (now);
+
+	const string   device = get_device_name ();
+	const uint32_t before = b->default_buffer_size (device);
+	stop_engine ();
+	if (b->update_devices ()) {
+		const string size = logic_now (LogicBuffer);
+		list_devices ();
+		logic_put (LogicDevice, device);
+		const uint32_t after = b->default_buffer_size (device);
+		logic_put (LogicBuffer, after == before ? size : bufsize_as_string (after));
+	}
+	if (push_state_to_backend (true) != 0) {
+		Logic::notice (_("The audio device could not be opened"));
+	}
+	logic_reopened ();
+	return true;
 }
 
 void
@@ -2183,6 +2270,7 @@ EngineControl::get_state () const
 	LocaleGuard lg;
 
 	XMLNode*    root = new XMLNode ("AudioMIDISetup");
+	root->set_property (X_("asio-offered"), true);
 	std::string path;
 
 	if (!states.empty ()) {
@@ -2395,6 +2483,10 @@ EngineControl::set_state (const XMLNode& root)
 			assert (!(*i)->active);
 			i = states.erase (i);
 		}
+	}
+
+	if (logic_first_asio (root)) {
+		return true;
 	}
 
 	/* active was sorted first */

@@ -142,7 +142,7 @@
 #include "note_base.h"
 #include "opts.h"
 #include "pianoroll.h"
-#include "plugin_setup_dialog.h"
+#include "plugin_selector.h"
 #include "public_editor.h"
 #include "quantize_dialog.h"
 #include "region_peak_cursor.h"
@@ -230,7 +230,6 @@ Editor::Editor ()
 	, clicked_selection (0)
 	, clicked_control_point (nullptr)
 	, button_release_can_deselect (true)
-	, _popup_region_menu_item (nullptr)
 	, _track_canvas (nullptr)
 	, _track_canvas_viewport (nullptr)
 	, _region_peak_cursor (nullptr)
@@ -279,7 +278,6 @@ Editor::Editor ()
 	, _ruler_btn_section_prev ("<")
 	, _ruler_btn_section_next (">")
 	, _ruler_btn_section_add ("+")
-	, videotl_label (_("Video Timeline"))
 	, videotl_group (nullptr)
 	, videotl_bar_height (4)
 	, _region_boundary_cache_dirty (true)
@@ -427,9 +425,6 @@ Editor::Editor ()
 	setup_ruler_add (rtbl, _ruler_btn_section_prev, 0);
 	setup_ruler_add (rtbl, _ruler_btn_section_add, 1);
 	setup_ruler_add (rtbl, _ruler_btn_section_next, 2);
-
-	rtbl = setup_ruler_new (_ruler_box_videotl, _ruler_labels, &videotl_label);
-	videotl_label.set_size_request (-1, 4 * timebar_height);
 
 	initialize_canvas ();
 
@@ -707,9 +702,7 @@ Editor::Editor ()
 	 * NOTE: we use signal_selection_done instead of signal_hide
 	 * because the latter emits before the menu action callback
 	 */
-	track_context_menu.signal_selection_done().connect ([this]() { in_track_context_menu = false;});
 	track_selection_context_menu.signal_selection_done().connect ([this]() { in_track_context_menu = false;});
-	track_region_context_menu.signal_selection_done().connect ([this]() { in_track_context_menu = false;});
 
 	/* nudge stuff */
 
@@ -771,7 +764,6 @@ Editor::~Editor()
 	delete range_marker_menu;
 	delete new_transport_marker_menu;
 	delete editor_ruler_menu;
-	delete _popup_region_menu_item;
 	delete _selection_marker;
 
 	delete button_bindings;
@@ -874,7 +866,6 @@ Editor::dpi_reset ()
 	for (auto const& l : _ruler_labels) {
 		l->set_size_request (-1, (int)timebar_height);
 	}
-	videotl_label.set_size_request (-1, 4 * timebar_height);
 	set_video_timeline_height (videotl_bar_height, true); // calls update_ruler_visibility();
 
 	ArdourMarker::setup_sizes (timebar_height);
@@ -1550,9 +1541,7 @@ Editor::add_section_context_items (Gtk::Menu_Helpers::MenuList& items)
 void
 Editor::popup_track_context_menu (int button, int32_t time, ItemType item_type, bool with_selection)
 {
-	using namespace Menu_Helpers;
-	Menu* (Editor::*build_menu_function)();
-	Menu *menu;
+	bool region = false;
 
 	switch (item_type) {
 	case RegionItem:
@@ -1560,148 +1549,28 @@ Editor::popup_track_context_menu (int button, int32_t time, ItemType item_type, 
 	case RegionViewNameHighlight:
 	case LeftFrameHandle:
 	case RightFrameHandle:
-		if (with_selection) {
-			build_menu_function = &Editor::build_track_selection_context_menu;
-		} else {
-			build_menu_function = &Editor::build_track_region_context_menu;
-		}
+		region = true;
 		break;
-
 	case SelectionItem:
-		if (with_selection) {
-			build_menu_function = &Editor::build_track_selection_context_menu;
-		} else {
-			build_menu_function = &Editor::build_track_context_menu;
-		}
-		break;
-
 	case StreamItem:
-		if (clicked_routeview != 0 && clicked_routeview->track()) {
-			build_menu_function = &Editor::build_track_context_menu;
-		} else {
-			build_menu_function = &Editor::build_track_bus_context_menu;
-		}
 		break;
-
 	default:
-		/* probably shouldn't happen but if it does, we don't care */
 		return;
 	}
 
-	menu = (this->*build_menu_function)();
-	menu->set_name ("ArdourContextMenu");
-
-	/* now handle specific situations */
-
-	switch (item_type) {
-	case RegionItem:
-	case RegionViewName:
-	case RegionViewNameHighlight:
-	case LeftFrameHandle:
-	case RightFrameHandle:
-		break;
-
-	case SelectionItem:
-		break;
-
-	case StreamItem:
-		break;
-
-	default:
-		/* probably shouldn't happen but if it does, we don't care */
-		return;
-	}
-
-	if (item_type != SelectionItem && clicked_routeview && clicked_routeview->audio_track()) {
-
-		/* Bounce to disk */
-
-		using namespace Menu_Helpers;
-		MenuList& edit_items  = menu->items();
-
-		edit_items.push_back (SeparatorElem());
-
-		switch (clicked_routeview->audio_track()->freeze_state()) {
-		case AudioTrack::NoFreeze:
-			edit_items.push_back (MenuElem (_("Freeze"), sigc::mem_fun(*this, &Editor::freeze_route)));
-			break;
-
-		case AudioTrack::Frozen:
-			edit_items.push_back (MenuElem (_("Unfreeze"), sigc::mem_fun(*this, &Editor::unfreeze_route)));
-			break;
-
-		case AudioTrack::UnFrozen:
-			edit_items.push_back (MenuElem (_("Freeze"), sigc::mem_fun(*this, &Editor::freeze_route)));
-			break;
-		}
-
-	}
-
-	/* When the region menu is opened, we setup the actions so that they look right
-	   in the menu.
-	*/
+	/* the actions as they are for what was clicked */
 	sensitize_the_right_region_actions (false);
 
-	in_track_context_menu = true;
-	if (menu == &track_region_context_menu) {
-		Logic::Menus::region (*this, menu);
-		return;
+	if (with_selection && item_type != StreamItem) {
+		in_track_context_menu = true;
+		Menu* menu = build_track_selection_context_menu ();
+		menu->set_name ("ArdourContextMenu");
+		menu->popup (button, time);
+	} else if (region) {
+		Logic::Menus::region (*this);
+	} else {
+		Logic::Menus::empty (*this);
 	}
-	if (menu == &track_context_menu) {
-		Logic::Menus::empty (*this, menu);
-		return;
-	}
-	menu->popup (button, time);
-}
-
-Menu*
-Editor::build_track_context_menu ()
-{
-	using namespace Menu_Helpers;
-
-	MenuList& edit_items = track_context_menu.items();
-	edit_items.clear();
-
-	add_dstream_context_items (edit_items);
-	return &track_context_menu;
-}
-
-Menu*
-Editor::build_track_bus_context_menu ()
-{
-	using namespace Menu_Helpers;
-
-	MenuList& edit_items = track_context_menu.items();
-	edit_items.clear();
-
-	add_bus_context_items (edit_items);
-	return &track_context_menu;
-}
-
-Menu*
-Editor::build_track_region_context_menu ()
-{
-	using namespace Menu_Helpers;
-	MenuList& edit_items  = track_region_context_menu.items();
-	edit_items.clear();
-
-	/* we've just cleared the track region context menu, so the menu that these
-	   two items were on will have disappeared; stop them dangling.
-	*/
-	RouteTimeAxisView* rtv = dynamic_cast<RouteTimeAxisView*> (clicked_axisview);
-
-	if (rtv) {
-		std::shared_ptr<Track> tr;
-		std::shared_ptr<Playlist> pl;
-
-		if ((tr = rtv->track())) {
-			add_region_context_items (edit_items, tr);
-		}
-	}
-
-	add_dstream_context_items (edit_items);
-
-	return &track_region_context_menu;
 }
 
 Menu*
@@ -1713,44 +1582,8 @@ Editor::build_track_selection_context_menu ()
 
 	add_selection_context_items (edit_items);
 	// edit_items.push_back (SeparatorElem());
-	// add_dstream_context_items (edit_items);
 
 	return &track_selection_context_menu;
-}
-
-void
-Editor::add_region_context_items (Menu_Helpers::MenuList& edit_items, std::shared_ptr<Track> track)
-{
-	using namespace Menu_Helpers;
-
-	/* OK, stick the region submenu at the top of the list, and then add
-	   the standard items.
-	*/
-
-	RegionSelection rs = get_regions_from_selection_and_entered ();
-
-	string menu_item_name = (rs.size() == 1) ? rs.front()->region()->name() : _("Selected Regions");
-
-	if (_popup_region_menu_item == 0) {
-		_popup_region_menu_item = new MenuItem (menu_item_name, false);
-		_popup_region_menu_item->set_submenu (*dynamic_cast<Menu*> (ActionManager::get_widget (X_("/PopupRegionMenu"))));
-		_popup_region_menu_item->show ();
-	} else {
-		_popup_region_menu_item->set_label (menu_item_name);
-	}
-
-	/* No layering allowed in later is higher layering model */
-	RefPtr<Action> act = ActionManager::get_action (X_("EditorMenu"), X_("RegionMenuLayering"));
-	if (act && Config->get_layer_model() == LaterHigher) {
-		act->set_sensitive (false);
-	} else if (act) {
-		act->set_sensitive (true);
-	}
-
-	const timepos_t position = get_preferred_edit_position (EDIT_IGNORE_NONE, true);
-
-	edit_items.push_back (*_popup_region_menu_item);
-	edit_items.push_back (SeparatorElem());
 }
 
 /** Add context menu items relevant to selection ranges.
@@ -1831,143 +1664,8 @@ Editor::add_selection_context_items (Menu_Helpers::MenuList& edit_items, bool ti
 		edit_items.push_back (MenuElem (_("Bounce (with processing)"), sigc::bind (sigc::mem_fun(*this, &Editor::bounce_range_selection), NewSource, true)));
 	}
 
-	if (ARDOUR_UI::instance()->video_timeline->get_duration() > 0) {
-	}
 }
 
-
-void
-Editor::add_dstream_context_items (Menu_Helpers::MenuList& edit_items)
-{
-	using namespace Menu_Helpers;
-
-	/* Playback */
-
-	Menu *play_menu = manage (new Menu);
-	MenuList& play_items = play_menu->items();
-	play_menu->set_name ("ArdourContextMenu");
-
-	play_items.push_back (MenuElem (_("Play from Edit Point"), sigc::mem_fun(*this, &Editor::play_from_edit_point)));
-	play_items.push_back (MenuElem (_("Play from Start"), sigc::mem_fun(*this, &Editor::play_from_start)));
-	play_items.push_back (MenuElem (_("Play Region"), sigc::mem_fun(*this, &Editor::play_selected_region)));
-	play_items.push_back (SeparatorElem());
-	play_items.push_back (MenuElem (_("Loop Region"), sigc::bind (sigc::mem_fun (*this, &Editor::set_loop_from_region), true)));
-
-	edit_items.push_back (MenuElem (_("Play"), *play_menu));
-
-	/* Selection */
-
-	Menu *select_menu = manage (new Menu);
-	MenuList& select_items = select_menu->items();
-	select_menu->set_name ("ArdourContextMenu");
-
-	select_items.push_back (MenuElem (_("Select All in Track"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_in_track), SelectionSet)));
-	select_items.push_back (MenuElem (_("Select All Objects"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_objects), SelectionSet)));
-	select_items.push_back (MenuElem (_("Invert Selection in Track"), sigc::mem_fun(*this, &Editor::invert_selection_in_track)));
-	select_items.push_back (MenuElem (_("Invert Selection"), sigc::mem_fun(*this, &Editor::invert_selection)));
-	select_items.push_back (SeparatorElem());
-	select_items.push_back (MenuElem (_("Set Range to Loop Range"), sigc::mem_fun(*this, &Editor::set_selection_from_loop)));
-	select_items.push_back (MenuElem (_("Set Range to Punch Range"), sigc::mem_fun(*this, &Editor::set_selection_from_punch)));
-	select_items.push_back (MenuElem (_("Set Range to Selected Regions"), sigc::mem_fun(*this, &Editor::set_selection_from_region)));
-	select_items.push_back (SeparatorElem());
-	select_items.push_back (MenuElem (_("Select All After Edit Point"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_selectables_using_edit), true, true)));
-	select_items.push_back (MenuElem (_("Select All Before Edit Point"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_selectables_using_edit), false, true)));
-	select_items.push_back (MenuElem (_("Select All After Playhead"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_selectables_using_cursor), _playhead_cursor, true)));
-	select_items.push_back (MenuElem (_("Select All Before Playhead"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_selectables_using_cursor), _playhead_cursor, false)));
-	select_items.push_back (MenuElem (_("Select All Between Playhead and Edit Point"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_selectables_between), false)));
-	select_items.push_back (MenuElem (_("Select All Within Playhead and Edit Point"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_selectables_between), true)));
-	select_items.push_back (MenuElem (_("Select Range Between Playhead and Edit Point"), sigc::mem_fun(*this, &Editor::select_range_between)));
-
-	edit_items.push_back (MenuElem (_("Select"), *select_menu));
-
-	/* Cut-n-Paste */
-
-	Menu *cutnpaste_menu = manage (new Menu);
-	MenuList& cutnpaste_items = cutnpaste_menu->items();
-	cutnpaste_menu->set_name ("ArdourContextMenu");
-
-	cutnpaste_items.push_back (MenuElem (_("Cut"), sigc::mem_fun(*this, &Editor::cut)));
-	cutnpaste_items.push_back (MenuElem (_("Copy"), sigc::mem_fun(*this, &Editor::copy)));
-	cutnpaste_items.push_back (MenuElem (_("Paste"), sigc::bind (sigc::mem_fun(*this, &Editor::paste), 1.0f, true)));
-
-	cutnpaste_items.push_back (SeparatorElem());
-
-	cutnpaste_items.push_back (MenuElem (_("Align"), sigc::bind (sigc::mem_fun (*this, &Editor::align_regions), ARDOUR::SyncPoint)));
-	cutnpaste_items.push_back (MenuElem (_("Align Relative"), sigc::bind (sigc::mem_fun (*this, &Editor::align_regions_relative), ARDOUR::SyncPoint)));
-
-	edit_items.push_back (MenuElem (_("Edit"), *cutnpaste_menu));
-
-	/* Adding new material */
-
-	edit_items.push_back (SeparatorElem());
-	edit_items.push_back (MenuElem (_("Insert Selected Region"), sigc::bind (sigc::mem_fun(*this, &Editor::insert_source_list_selection), 1.0f)));
-	if (!current_playlist () || !_sources->get_single_selection ()) {
-		edit_items.back ().set_sensitive (false);
-	}
-	edit_items.push_back (MenuElem (_("Insert Existing Media"), sigc::bind (sigc::mem_fun(*this, &Editor::add_external_audio_action), ImportToTrack)));
-
-	/* Nudge track */
-
-	Menu *nudge_menu = manage (new Menu());
-	MenuList& nudge_items = nudge_menu->items();
-	nudge_menu->set_name ("ArdourContextMenu");
-
-	edit_items.push_back (SeparatorElem());
-	nudge_items.push_back (MenuElem (_("Nudge Entire Track Later"), (sigc::bind (sigc::mem_fun(*this, &Editor::nudge_track), false, true))));
-	nudge_items.push_back (MenuElem (_("Nudge Track After Edit Point Later"), (sigc::bind (sigc::mem_fun(*this, &Editor::nudge_track), true, true))));
-	nudge_items.push_back (MenuElem (_("Nudge Entire Track Earlier"), (sigc::bind (sigc::mem_fun(*this, &Editor::nudge_track), false, false))));
-	nudge_items.push_back (MenuElem (_("Nudge Track After Edit Point Earlier"), (sigc::bind (sigc::mem_fun(*this, &Editor::nudge_track), true, false))));
-
-	edit_items.push_back (MenuElem (_("Nudge"), *nudge_menu));
-}
-
-void
-Editor::add_bus_context_items (Menu_Helpers::MenuList& edit_items)
-{
-	using namespace Menu_Helpers;
-
-	/* Playback */
-
-	Menu *play_menu = manage (new Menu);
-	MenuList& play_items = play_menu->items();
-	play_menu->set_name ("ArdourContextMenu");
-
-	play_items.push_back (MenuElem (_("Play from Edit Point"), sigc::mem_fun(*this, &Editor::play_from_edit_point)));
-	play_items.push_back (MenuElem (_("Play from Start"), sigc::mem_fun(*this, &Editor::play_from_start)));
-	edit_items.push_back (MenuElem (_("Play"), *play_menu));
-
-	/* Selection */
-
-	Menu *select_menu = manage (new Menu);
-	MenuList& select_items = select_menu->items();
-	select_menu->set_name ("ArdourContextMenu");
-
-	select_items.push_back (MenuElem (_("Select All in Track"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_in_track), SelectionSet)));
-	select_items.push_back (MenuElem (_("Select All Objects"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_objects), SelectionSet)));
-	select_items.push_back (MenuElem (_("Invert Selection in Track"), sigc::mem_fun(*this, &Editor::invert_selection_in_track)));
-	select_items.push_back (MenuElem (_("Invert Selection"), sigc::mem_fun(*this, &Editor::invert_selection)));
-	select_items.push_back (SeparatorElem());
-	select_items.push_back (MenuElem (_("Select All After Edit Point"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_selectables_using_edit), true, true)));
-	select_items.push_back (MenuElem (_("Select All Before Edit Point"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_selectables_using_edit), false, true)));
-	select_items.push_back (MenuElem (_("Select All After Playhead"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_selectables_using_cursor), _playhead_cursor, true)));
-	select_items.push_back (MenuElem (_("Select All Before Playhead"), sigc::bind (sigc::mem_fun(*this, &Editor::select_all_selectables_using_cursor), _playhead_cursor, false)));
-
-	edit_items.push_back (MenuElem (_("Select"), *select_menu));
-
-	/* Cut-n-Paste */
-
-	Menu *nudge_menu = manage (new Menu());
-	MenuList& nudge_items = nudge_menu->items();
-	nudge_menu->set_name ("ArdourContextMenu");
-
-	edit_items.push_back (SeparatorElem());
-	nudge_items.push_back (MenuElem (_("Nudge Entire Track Later"), (sigc::bind (sigc::mem_fun(*this, &Editor::nudge_track), false, true))));
-	nudge_items.push_back (MenuElem (_("Nudge Track After Edit Point Later"), (sigc::bind (sigc::mem_fun(*this, &Editor::nudge_track), true, true))));
-	nudge_items.push_back (MenuElem (_("Nudge Entire Track Earlier"), (sigc::bind (sigc::mem_fun(*this, &Editor::nudge_track), false, false))));
-	nudge_items.push_back (MenuElem (_("Nudge Track After Edit Point Earlier"), (sigc::bind (sigc::mem_fun(*this, &Editor::nudge_track), true, false))));
-
-	edit_items.push_back (MenuElem (_("Nudge"), *nudge_menu));
-}
 
 void
 Editor::show_rulers_for_grid ()
@@ -3373,9 +3071,34 @@ Editor::playlist_deletion_dialog (std::shared_ptr<Playlist> pl)
 int
 Editor::plugin_setup (std::shared_ptr<Route> r, std::shared_ptr<PluginInsert> pi, ARDOUR::Route::PluginSetupOptions flags)
 {
-	PluginSetupDialog psd (r, pi, flags);
-	int rv = psd.run ();
-	return rv + (psd.fan_out() ? 4 : 0);
+	/* OpenLogic: nothing is asked. The new instrument takes the place of the old one,
+	 * in stereo. The number that is returned is what Route::add_processors expects:
+	 * 2 to replace.
+	 */
+	ChanCount                     in, out;
+	std::shared_ptr<PluginInsert> old = std::dynamic_pointer_cast<PluginInsert> (r->the_instrument ());
+	if (old) {
+		old->configured_io (in, out);
+	}
+
+	uint32_t n = pi->natural_output_streams ().n_audio ();
+	if (flags & Route::MultiOut) {
+		const PluginOutputConfiguration can = pi->plugin (0)->possible_output ();
+		const bool                      any = can.find (0) != can.end ();
+		if (any || can.find (2) != can.end ()) {
+			n = 2;
+		} else {
+			n = can.size () == 1 && pi->strict_io () ? *can.begin () : 0;
+		}
+	}
+	pi->set_preset_out (ChanCount (DataType::AUDIO, n));
+
+	if (old && out.n_audio () > 0 && out.n_audio () == n) {
+		pi->pre_seed (in, out, old->input_map (0), old->output_map (0), old->thru_map ());
+	} else {
+		pi->pre_seed (ChanCount (), ChanCount (), ChanMapping (), ChanMapping (), ChanMapping ());
+	}
+	return ((flags & Route::CanReplace) ? 2 : 0);
 }
 
 bool
@@ -5530,8 +5253,13 @@ Editor::end_track_drag ()
 	}
 
 	DEBUG_TRACE (DEBUG::TrackDrag, string_compose ("ending track drag with %1\n", track_drag));
+	RouteTimeAxisView* const moved = track_drag->first_move ? nullptr : track_drag->track;
+	const double             at    = track_drag->current;
 	delete track_drag;
 	track_drag = nullptr;
+	if (moved) {
+		logic_drop_in_stack (*moved, at);
+	}
 }
 
 bool

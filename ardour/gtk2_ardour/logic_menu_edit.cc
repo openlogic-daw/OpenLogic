@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <functional>
 #include <map>
+#include <memory>
 #include <set>
 
 #include "temporal/tempo.h"
@@ -26,8 +27,12 @@
 #include "ardour/region_factory.h"
 #include "ardour/route.h"
 #include "ardour/session.h"
+#include "ardour/session_playlists.h"
 #include "ardour/solo_control.h"
 #include "ardour/track.h"
+
+#include "pbd/command.h"
+#include "pbd/memento_command.h"
 
 #include "editor.h"
 #include "logic_buses.h"
@@ -38,6 +43,7 @@
 #include "logic_panels.h"
 #include "logic_stacks.h"
 #include "logic_strip.h"
+#include "logic_tracks.h"
 #include "midi_time_axis.h"
 #include "region_view.h"
 #include "route_time_axis.h"
@@ -125,6 +131,153 @@ delete_notes (std::function<bool (MidiRegion const&, std::shared_ptr<Evoral::Not
 	}
 }
 
+/** Separating MIDI events is one step: undoing it also takes away the tracks it made */
+class SeparateCommand : public PBD::Command
+{
+public:
+	SeparateCommand (std::shared_ptr<MidiRegion> r, RouteP from, int by)
+		: PBD::Command (_("separate MIDI events"))
+		, _region (r)
+		, _from (from)
+		, _by (by)
+		, _was_muted (r->muted ())
+	{
+	}
+	~SeparateCommand () { drop_references (); }
+
+	void operator() () { make (); }
+	void undo ();
+	XMLNode& get_state () const { return *new XMLNode ("LogicSeparateCommand"); }
+
+	/** @return how many different pitches or channels there are */
+	size_t parts () const
+	{
+		std::shared_ptr<MidiRegion> r = _region.lock ();
+		return r ? keys (*r).size () : 0;
+	}
+	bool make ();
+
+private:
+	int key (Evoral::Note<Beats> const& n) const { return _by == 0 ? (int) n.note () : (int) n.channel (); }
+
+	std::set<int> keys (MidiRegion& r) const
+	{
+		std::set<int>       all;
+		MidiModel::ReadLock lock (r.model ()->read_lock ());
+		for (auto const& n : r.model ()->notes ()) {
+			all.insert (key (*n));
+		}
+		return all;
+	}
+	void take_away ();
+	void mute (bool yn)
+	{
+		if (std::shared_ptr<MidiRegion> r = _region.lock ()) {
+			r->set_muted (yn);
+			r->clear_changes (); /* not a change of the next command */
+		}
+	}
+
+	std::weak_ptr<MidiRegion>         _region;
+	std::weak_ptr<Route>              _from;
+	int                               _by;
+	bool                              _was_muted;
+	std::vector<std::weak_ptr<Route>> _made;
+};
+
+bool
+SeparateCommand::make ()
+{
+	std::shared_ptr<MidiRegion> r    = _region.lock ();
+	RouteP                      from = _from.lock ();
+	if (!r || !from) {
+		return false;
+	}
+	Session&            s   = r->session ();
+	const std::set<int> all = keys (*r);
+	_made.clear ();
+	{
+		/* one by one: each has its own instrument, and a big one takes seconds */
+		std::unique_ptr<XMLNode> state (&from->get_state ());
+		Progress                 wait (_("Separating MIDI events…"));
+		for (size_t i = 0; i < all.size (); ++i) {
+			wait.at (i + 1, all.size ());
+			const RouteList one = s.new_route_from_template (1, from->presentation_info ().order () + 1 + i, *state, std::string (), NewPlaylist);
+			if (one.empty ()) {
+				break;
+			}
+			_made.push_back (one.front ());
+		}
+	}
+	if (_made.size () < all.size ()) {
+		take_away ();
+		return false;
+	}
+	auto to = _made.begin ();
+	for (int k : all) {
+		std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> ((to++)->lock ());
+		/* its own notes, not those of the original */
+		std::shared_ptr<MidiRegion> c = std::dynamic_pointer_cast<MidiRegion> (RegionFactory::create (std::static_pointer_cast<Region> (r), true, true));
+		if (!t || !c) {
+			continue;
+		}
+		c->set_muted (_was_muted);
+		std::shared_ptr<MidiModel>  m   = c->model ();
+		MidiModel::NoteDiffCommand* cmd = m->new_note_diff_command ("");
+		{
+			MidiModel::ReadLock lock (m->read_lock ());
+			for (auto const& n : m->notes ()) {
+				if (key (*n) != k) {
+					cmd->remove (n);
+				}
+			}
+		}
+		m->apply_diff_command_only (cmd);
+		delete cmd;
+		t->playlist ()->add_region (c, r->position ());
+		t->playlist ()->clear_changes ();
+		t->playlist ()->clear_owned_changes ();
+	}
+	mute (true);
+	return true;
+}
+
+void
+SeparateCommand::undo ()
+{
+	take_away ();
+	mute (_was_muted);
+}
+
+void
+SeparateCommand::take_away ()
+{
+	std::shared_ptr<RouteList>             gone (new RouteList);
+	std::vector<std::shared_ptr<Playlist>> lists;
+	for (auto const& w : _made) {
+		if (RouteP t = w.lock ()) {
+			gone->push_back (t);
+			if (std::shared_ptr<Track> k = std::dynamic_pointer_cast<Track> (t)) {
+				lists.push_back (k->playlist ());
+			}
+		}
+	}
+	_made.clear ();
+	if (gone->empty ()) {
+		return;
+	}
+	Session& session = gone->front ()->session ();
+	{
+		DisplaySuspender ds;
+		session.remove_routes (gone);
+	}
+	/* nobody else has these: they were made for the tracks */
+	for (auto const& p : lists) {
+		p->drop_references ();
+		session.remove_playlist (p);
+	}
+}
+
 void
 Menus::separate_events (int by)
 {
@@ -140,73 +293,20 @@ Menus::separate_events (int by)
 			}
 		}
 	}
+	std::vector<PBD::Command*> done;
 	for (auto const& c : chosen) {
-		std::shared_ptr<MidiRegion> const& r = c.first;
-		auto key = [by] (std::shared_ptr<Evoral::Note<Beats>> const& n) { return by == 0 ? (int) n->note () : (int) n->channel (); };
-		std::set<int> all;
-		{
-			MidiModel::ReadLock lock (r->model ()->read_lock ());
-			for (auto const& n : r->model ()->notes ()) {
-				all.insert (key (n));
-			}
-		}
-		if (all.size () < 2) {
+		std::unique_ptr<SeparateCommand> cmd (new SeparateCommand (c.first, c.second, by));
+		if (cmd->parts () < 2) {
 			notice (by == 0 ? _("There is only one pitch in the region") : _("There is only one MIDI channel in the region"));
-			continue;
-		}
-		RouteP    from = c.second;
-		XMLNode&  state (from->get_state ());
-		/* one by one: each has its own instrument, and a big one takes seconds */
-		RouteList made;
-		{
-			Progress wait (_("Separating MIDI events…"));
-			for (size_t i = 0; i < all.size (); ++i) {
-				wait.at (i + 1, all.size ());
-				const RouteList one = s->new_route_from_template (1, from->presentation_info ().order () + 1 + i, state, std::string (), NewPlaylist);
-				if (one.empty ()) {
-					break;
-				}
-				made.push_back (one.front ());
-			}
-		}
-		delete &state;
-		if (made.size () < all.size ()) {
+		} else if (!cmd->make ()) {
 			notice (_("Some tracks could not be created"));
-			continue;
+		} else {
+			done.push_back (cmd.release ());
 		}
-		auto to = made.begin ();
+	}
+	if (!done.empty ()) {
 		e.begin_reversible_command (_("separate MIDI events"));
-		for (int k : all) {
-			std::shared_ptr<Track> t = to == made.end () ? std::shared_ptr<Track> () : std::dynamic_pointer_cast<Track> (*to++);
-			if (!t) {
-				break;
-			}
-			/* its own notes, not those of the original */
-			std::shared_ptr<MidiRegion> c = std::dynamic_pointer_cast<MidiRegion> (RegionFactory::create (std::static_pointer_cast<Region> (r), true, true));
-			if (!c) {
-				continue;
-			}
-			std::shared_ptr<MidiModel>  m   = c->model ();
-			MidiModel::NoteDiffCommand* cmd = m->new_note_diff_command ("");
-			{
-				MidiModel::ReadLock lock (m->read_lock ());
-				for (auto const& n : m->notes ()) {
-					if (key (n) != k) {
-						cmd->remove (n);
-					}
-				}
-			}
-			m->apply_diff_command_only (cmd);
-			delete cmd;
-			std::shared_ptr<Playlist> pl = t->playlist ();
-			pl->clear_changes ();
-			pl->clear_owned_changes ();
-			pl->add_region (c, r->position ());
-			e.add_command (new StatefulDiffCommand (pl));
-		}
-		r->clear_changes ();
-		r->set_muted (true);
-		e.add_command (new StatefulDiffCommand (std::static_pointer_cast<Region> (r)));
+		s->add_commands (done);
 		e.commit_reversible_command ();
 	}
 }
@@ -580,6 +680,60 @@ sort_tracks (std::function<bool (RouteP const&, RouteP const&)> before)
 	s->set_dirty ();
 }
 
+/** one step of Undo for what @p f does to the playlist of the track */
+static void
+change_alternative (std::shared_ptr<Track> t, std::string const& name, std::function<void ()> f)
+{
+	Session& s = t->session ();
+	if (t->freeze_state () == Track::Frozen || s.actively_recording ()) {
+		return;
+	}
+	XMLNode* before = &t->playlist_state ();
+	f ();
+	s.begin_reversible_command (name);
+	s.commit_reversible_command (new MementoCommand<Track> (*t, before, &t->playlist_state ()));
+}
+
+void
+Menus::alternatives (Gtk::Menu& m, RouteTimeAxisView& v)
+{
+	std::shared_ptr<Track> t = v.track ();
+	Session&               s = t->session ();
+	const bool             ok = t->freeze_state () != Track::Frozen;
+	std::vector<std::shared_ptr<Playlist>> all = s.playlists ()->playlists_for_track (t);
+	std::sort (all.begin (), all.end (), [] (auto const& a, auto const& b) { return a->id () < b->id (); });
+	for (auto const& p : all) {
+		std::weak_ptr<Playlist> w = p;
+		check_item (m, p->name (), p == t->playlist (), [t, w] () {
+			std::shared_ptr<Playlist> p = w.lock ();
+			if (p && p != t->playlist ()) {
+				change_alternative (t, _("select track alternative"), [&] () { t->use_playlist (t->data_type (), p); });
+			}
+		});
+		m.items ().back ().set_sensitive (ok);
+	}
+	separator (m);
+	item (m, _("New"), [t] () { change_alternative (t, _("new track alternative"), [&] () { t->use_new_playlist (t->data_type ()); }); }, ok);
+	item (m, _("Duplicate"), [t] () { change_alternative (t, _("duplicate track alternative"), [&] () { t->use_copy_playlist (); }); }, ok);
+	separator (m);
+	item (m, _("Rename…"), [t] () {
+		std::weak_ptr<Playlist> w = t->playlist ();
+		ask (ARDOUR_UI::instance ()->main_window (), _("Track Alternative Name"), t->playlist ()->name (), [w] (std::string const& n) {
+			std::shared_ptr<Playlist> p = w.lock ();
+			if (p && !n.empty ()) {
+				p->set_name (n);
+			}
+		});
+	}, ok);
+	const RegionSelection& rs = ed ().get_selection ().regions;
+	item (m, _("Rename by Region"), [t] () {
+		const RegionSelection& rs = ed ().get_selection ().regions;
+		if (!rs.empty ()) {
+			t->playlist ()->set_name (rs.front ()->region ()->name ());
+		}
+	}, ok && !rs.empty () && rs.front ()->region ()->playlist () == t->playlist ());
+}
+
 void
 Menus::tracks (Gtk::Menu& m)
 {
@@ -589,8 +743,16 @@ Menus::tracks (Gtk::Menu& m)
 	separator (m);
 	action_item (m, "Editor", "logic-global-tracks", ed ().logic_globals_shown () ? _("Hide Global Tracks") : _("Show Global Tracks"));
 	separator (m);
+	check_item (m, _("Show Track Alternatives"), HeaderConfig::get ().alternatives, [] () {
+		HeaderConfig& c = HeaderConfig::get ();
+		c.alternatives  = !c.alternatives;
+		c.save ();
+		ed ().queue_draw_logic_headers ();
+	});
+	separator (m);
 	action_item (m, "Editor", "logic-to-sampler", _("Convert Regions to New Sampler Track…"));
 	separator (m);
+	action_item (m, "Editor", "find-and-display-stripable", _("Search and Select Track…"));
 	const bool one = !ed ().get_selection ().tracks.empty ();
 	item (m, _("Hide Selected Track"), [] () {
 		const TrackViewList l = ed ().get_selection ().tracks;
@@ -706,6 +868,18 @@ Menus::navigate (Gtk::Menu& m)
 	item (m, _("Move Locators Backwards by Cycle Length"), [] () { move_locators (-1); }, cycle);
 	separator (m);
 	action_item (m, "Common", "add-location-from-playhead", _("Create Marker"));
+	Gtk::Menu& o = part (m, _("Other"), some);
+	item (o, _("Create Marker for Region Selection"), [a] () {
+		if (Session* s = ed ().session ()) {
+			std::string name;
+			s->locations ()->next_available_name (name, "mark");
+			s->begin_reversible_command (_("add marker"));
+			XMLNode& before = s->locations ()->get_state ();
+			s->locations ()->add (new Location (*s, a, a, name, Location::IsMark), true);
+			s->add_command (new MementoCommand<Locations> (*s->locations (), &before, &s->locations ()->get_state ()));
+			s->commit_reversible_command ();
+		}
+	}, some);
 	Location* here = marker_at_playhead ();
 	item (m, _("Rename Marker"), [] () {
 		if (Location* l = marker_at_playhead ()) {

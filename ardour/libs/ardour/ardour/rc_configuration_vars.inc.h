@@ -279,13 +279,6 @@ CONFIG_VARIABLE (std::string, donate_url, "donate-url", "http://community.ardour
 CONFIG_VARIABLE (std::string, resource_index_url, "resource-index-url", "http://ardour.org/libraries.xml")
 CONFIG_VARIABLE (std::string, demo_session_index_url, "demo-session-index-url", "")
 
-/* video timeline configuration */
-CONFIG_VARIABLE (std::string, xjadeo_binary, "xjadeo-binary", "")
-CONFIG_VARIABLE (bool, video_advanced_setup, "video-advanced-setup", false)
-CONFIG_VARIABLE (std::string, video_server_url, "video-server-url", "http://127.0.0.1:1554")
-CONFIG_VARIABLE (std::string, video_server_docroot, "video-server-docroot", "C:\\")
-CONFIG_VARIABLE (bool, show_video_server_dialog, "show-video-server-dialog", false)
-
 /* export */
 CONFIG_VARIABLE (float, export_preroll, "export-preroll", 2.0) // seconds
 CONFIG_VARIABLE (float, export_silence_threshold, "export-silence-threshold", -90) // dB

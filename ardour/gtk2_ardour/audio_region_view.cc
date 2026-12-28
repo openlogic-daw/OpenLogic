@@ -489,20 +489,7 @@ AudioRegionView::region_scale_amplitude_changed ()
 void
 AudioRegionView::region_renamed ()
 {
-	std::string str = RegionView::make_name ();
-
-	if (audio_region()->speed_mismatch (trackview.session()->sample_rate())) {
-		str = string ("*") + str;
-	}
-
-	std::shared_ptr<AudioRegion> ar (audio_region());
-	const gain_t scale_amplitude = ar->scale_amplitude();
-	if (scale_amplitude != 1.0) {
-		char tmp[32];
-		snprintf (tmp, 32, " (%.1fdB%s)", accurate_coefficient_to_dB (fabsf (scale_amplitude)), scale_amplitude < 0 ? " Ø" : "");
-		str += tmp;
-	}
-
+	const std::string str = make_name ();
 	set_item_name (str, this);
 	set_name_text (str);
 }

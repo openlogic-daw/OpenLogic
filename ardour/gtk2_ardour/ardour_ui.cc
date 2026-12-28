@@ -153,7 +153,6 @@
 #include "timers.h"
 #include "utils.h"
 #include "virtual_keyboard_window.h"
-#include "add_video_dialog.h"
 #include "plugin_selector.h"
 
 #include "logic_forms.h"
@@ -271,9 +270,7 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 	, last_key_press_time (0)
 	, about (X_("about"), _("About"))
 	, audio_midi_setup (X_("audio-midi-setup"), _("Audio/MIDI Setup"))
-	, add_video_dialog (X_("add-video"), _("Add Video"), std::bind (&ARDOUR_UI::create_add_video_dialog, this))
 	, virtual_keyboard_window (X_("virtual-keyboard"), _("Virtual Keyboard"), std::bind (&ARDOUR_UI::create_virtual_keyboard_window, this))
-	, video_server_process (0)
 	, have_configure_timeout (false)
 	, last_configure_time (0)
 	, last_peak_grab (0)
@@ -416,7 +413,6 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 
 	if (ui_xml) {
 		about.set_state (*ui_xml, 0);
-		add_video_dialog.set_state (*ui_xml, 0);
 		virtual_keyboard_window.set_state (*ui_xml, 0);
 	}
 
@@ -426,7 +422,6 @@ ARDOUR_UI::ARDOUR_UI (int *argcp, char **argvp[], const char* localedir)
 	/* Separate windows */
 
 	WM::Manager::instance().register_window (&about);
-	WM::Manager::instance().register_window (&add_video_dialog);
 	WM::Manager::instance().register_window (&audio_midi_setup);
 	WM::Manager::instance().register_window (&virtual_keyboard_window);
 
@@ -694,8 +689,6 @@ ARDOUR_UI::~ARDOUR_UI ()
 
 	ARDOUR_UI_UTILS::inhibit_screensaver (false);
 
-	stop_video_server();
-
 	/* unsubscribe from AudioEngine::Stopped */
 
 	InstrumentSelector::DropPluginInfoPtr ();
@@ -848,12 +841,26 @@ ARDOUR_UI::idle_finish ()
 void
 ARDOUR_UI::finish()
 {
+	/* OpenLogic: loading a project runs the main loop now and then, so the window
+	 * can be closed half way. Taking the program down there left the loading
+	 * writing into what was already deleted: it waits until the project is in. */
+	if (_loading_session) {
+		if (!_finish_when_loaded.connected ()) {
+			_finish_when_loaded = Glib::signal_timeout ().connect ([this] () {
+				if (_loading_session) {
+					return true;
+				}
+				queue_finish ();
+				return false;
+			}, 100);
+		}
+		return;
+	}
+
 	bool delete_unnamed_session = false;
 
 	if (_session) {
 		const bool unnamed = _session->unnamed();
-
-		ARDOUR_UI::instance()->video_timeline->sync_session_state();
 
 		if (_session->dirty() || unnamed) {
 			vector<string> actions;
@@ -906,6 +913,7 @@ If you still wish to quit, please use the\n\n\
 	*/
 	save_ardour_state ();
 
+	Logic::project_closing () ();
 	close_all_dialogs ();
 
 	if (_session) {
@@ -930,7 +938,6 @@ If you still wish to quit, please use the\n\n\
 
 	delete ARDOUR_UI::instance()->video_timeline;
 	ARDOUR_UI::instance()->video_timeline = NULL;
-	stop_video_server();
 
 	halt_connection.disconnect ();
 	AudioEngine::instance()->stop ();

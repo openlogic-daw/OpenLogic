@@ -50,7 +50,6 @@
 #include "gtkmm2ext/utils.h"
 
 #include "actions.h"
-#include "add_video_dialog.h"
 #include "ardour_ui.h"
 #include "gui_object.h"
 #include "gui_thread.h"
@@ -108,8 +107,6 @@ ARDOUR_UI::set_session (Session *s)
 
 	if (!_session) {
 		/* Session option editor cannot exist across change-of-session */
-		/* Ditto for AddVideoDialog */
-		add_video_dialog.drop_window ();
 		/* screensaver + layered button sensitivity */
 		map_transport_state ();
 		return;
@@ -219,8 +216,6 @@ int
 ARDOUR_UI::unload_session (bool hide_stuff, bool force_unload)
 {
 	if (_session) {
-		ARDOUR_UI::instance()->video_timeline->sync_session_state();
-
 		/* Unconditionally save session-specific GUI settings:
 		 * Playhead position, zoom/scroll with stationary PH,
 		 * window and pane positions, etc.
@@ -276,6 +271,7 @@ ARDOUR_UI::unload_session (bool hide_stuff, bool force_unload)
 		}
 	}
 
+	Logic::project_closing () ();
 	if (hide_stuff) {
 		close_all_dialogs ();
 		editor->hide ();
@@ -702,12 +698,6 @@ ARDOUR_UI::tabbable_state_change (Tabbable& t)
 			vis_button->set_active_state (Gtkmm2ext::Off);
 			break;
 	}
-}
-
-AddVideoDialog*
-ARDOUR_UI::create_add_video_dialog ()
-{
-	return new AddVideoDialog (_session);
 }
 
 VirtualKeyboardWindow*

@@ -80,12 +80,11 @@ Sin explicar: un cierre dentro de `libwinpthread` al salir, visto una vez.
 - **Flex con una voz real.** Se probó con una melodía sintética; tampoco se probaron Slicing, Rhythmic, Polyphonic, Speed ni Tempophone.
 - Importar AAF; canales y sonidos de Multi-timbral; guardar y borrar en la Library; My Info; acción de arranque; panel de progreso; efecto sonoro de Varispeed; Bounce in Place en Selected Track.
 - VST: probados COFFEEPUN, LA-2A y Serum (abren y procesan sonido). COFFEEPUN calla al reabrir el proyecto; ver arriba. El resto solo se escaneó. Sin probar: `Add VST Folder…`, `Full Reset & Rescan`, `Change Instrument…` y que uno colgado se salte a los 60 s.
-- OTT.dll, Serum.dll, Xpand!2.dll, dblue_Crusher.dll y dblue_TapeStop.dll no cargan en el escáner (VST2, probablemente de 32 bits). De Serum y OTT hay versión VST3, que sí carga.
+- Los cinco VST2 de 32 bits ya se han visto dentro del programa; ver `pendientes.md`.
 - Botón Level Overview, rebote en Browser y loops, brillo al pulsar, y soltar archivos desde el Explorador real.
 
 ## Ventanas pasadas a Logic (26-12-2026)
 Las de Ardour se borraron del código; lista en `docs/ardour-cambios.md`.
 - **Probadas:** Create New Track, MIDI Transform, Transpose, Normalize, Pitch Shift, Remove Silence, Repeat Regions, exportar región (MIDI y audio) y todas las pistas, Save As, aviso de salir, Plug-in Manager, menú de la regla, caja del tempo, insertar silencio entre localizadores.
 - **Sin probar:** hojas Insert Time y Cut Time, Save A Copy As, Save as Template, editar marcador, Clean Up, y las ventanas de tempo, nota, comentarios y About.
-- `Open Movie` necesita el servidor de vídeo de Ardour, que es un programa externo.
-- Los submenús `More` siguen teniendo las órdenes de Ardour: algunas funciones solo están ahí.
+- `Open Movie` ya no necesita el servidor de vídeo de Ardour, y los submenús `More` ya no existen (visto el 27-12-2026).

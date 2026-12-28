@@ -141,8 +141,6 @@ class MidiViewBackground : public virtual ViewBackground
 	uint8_t highest_data_note() const { return _data_note_max; }
 	uint8_t lowest_data_note() const { return _data_note_min; }
 
-	Gtk::Menu* build_key_enforcement_menu ();
-	void toggle_key_enforcement_policy (ARDOUR::KeyEnforcementPolicy kepb, Gtk::CheckMenuItem* item);
 	void setup_note_lines();
 
 	void connect_property_changes ();

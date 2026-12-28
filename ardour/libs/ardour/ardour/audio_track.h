@@ -40,6 +40,8 @@ class LIBARDOUR_API AudioTrack : public Track
 	MonitorState get_input_monitoring_state (bool recording, bool talkback) const;
 
 	void freeze_me (InterThreadInfo&);
+	/** OpenLogic: Freeze Mode of the track */
+	void set_freeze_source_only (bool yn) { _freeze_source_only = yn; }
 	void unfreeze ();
 
 	bool bounceable (std::shared_ptr<Processor>, bool include_endpoint) const;
@@ -59,6 +61,8 @@ class LIBARDOUR_API AudioTrack : public Track
 	int  deprecated_use_diskstream_connections ();
 	void set_state_part_two ();
 	void set_state_part_three ();
+
+	bool _freeze_source_only = false;
 };
 
 } // namespace ARDOUR

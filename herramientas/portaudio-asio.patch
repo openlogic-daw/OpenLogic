@@ -1,0 +1,84 @@
+diff --git a/include/pa_asio.h b/include/pa_asio.h
+index 27cbd3b..70cba8b 100644
+--- a/include/pa_asio.h
++++ b/include/pa_asio.h
+@@ -87,6 +87,10 @@ PaError PaAsio_GetAvailableBufferSizes( PaDeviceIndex device,
+ PaError PaAsio_ShowControlPanel( PaDeviceIndex device, void* systemSpecific );
+ 
+ 
++/** OpenLogic: whether the driver asked to be closed and opened again since the last call. */
++int PaAsio_TakeResetRequest( void );
++
++
+ 
+ 
+ /** Retrieve a pointer to a string containing the name of the specified
+diff --git a/src/hostapi/asio/pa_asio.cpp b/src/hostapi/asio/pa_asio.cpp
+index ad5c3db..958d905 100644
+--- a/src/hostapi/asio/pa_asio.cpp
++++ b/src/hostapi/asio/pa_asio.cpp
+@@ -3170,6 +3170,15 @@ previousTime = paTimeInfo.currentTime;
+ }
+ 
+ 
++/* OpenLogic: the driver wants to be closed and opened again (buffer size or rate changed in its own panel) */
++static volatile LONG resetRequested_ = 0;
++
++int PaAsio_TakeResetRequest( void )
++{
++    return InterlockedExchange( &resetRequested_, 0 ) != 0;
++}
++
++
+ static void sampleRateChanged(ASIOSampleRate sRate)
+ {
+     // TAKEN FROM THE ASIO SDK
+@@ -3180,7 +3189,12 @@ static void sampleRateChanged(ASIOSampleRate sRate)
+     // AES/EBU or S/PDIF digital input at the audio device.
+     // You might have to update time/sample related conversion routines, etc.
+ 
+-    (void) sRate; /* unused parameter */
++    if( theAsioStream && sRate > 0. )
++    {
++        double difference = sRate - theAsioStream->streamRepresentation.streamInfo.sampleRate;
++        if( difference > 1. || difference < -1. )
++            InterlockedExchange( &resetRequested_, 1 );
++    }
+     PA_DEBUG( ("sampleRateChanged : %d \n", sRate));
+ }
+ 
+@@ -3225,6 +3239,7 @@ static long asioMessages(long selector, long value, void* message, double* opt)
+                 http://www.portaudio.com/trac/ticket/108
+             */
+             //asioDriverInfo.stopped;  // In this sample the processing will just stop
++            InterlockedExchange( &resetRequested_, 1 );
+             ret = 1L;
+             break;
+ 
+@@ -4045,6 +4060,26 @@ PaError PaAsio_ShowControlPanel( PaDeviceIndex device, void* systemSpecific )
+     */
+ 
+     asioHostApi = (PaAsioHostApiRepresentation*)hostApi;
++    if( asioHostApi->openAsioDeviceIndex == hostApiDevice )
++    {
++        /* OpenLogic: the driver is loaded already, and its panel may be shown while it plays */
++        asioError = ASIOControlPanel();
++        if( asioError != ASE_OK )
++        {
++            result = paUnanticipatedHostError;
++            PA_ASIO_SET_LAST_ASIO_ERROR( asioError );
++        }
++        else
++        {
++            /* some drivers change the buffer size without telling */
++            long least, most, preferred, step;
++            if( ASIOGetBufferSize( &least, &most, &preferred, &step ) == ASE_OK
++                    && preferred != ((PaAsioDeviceInfo*)hostApi->deviceInfos[hostApiDevice])->preferredBufferSize )
++                InterlockedExchange( &resetRequested_, 1 );
++        }
++        PaWinUtil_CoUninitialize( paASIO, &comInitializationResult );
++        return result;
++    }
+     if( asioHostApi->openAsioDeviceIndex != paNoDevice )
+     {
+         result = paDeviceUnavailable;

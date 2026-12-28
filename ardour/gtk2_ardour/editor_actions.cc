@@ -55,6 +55,7 @@
 #include "luainstance.h"
 #include "main_clock.h"
 #include "logic_dialogs.h"
+#include "logic_movie.h"
 #include "logic_menu.h"
 #include "logic_tracks.h"
 #include "time_axis_view.h"
@@ -230,6 +231,7 @@ Editor::register_actions ()
 	reg_sens (editor_actions, "logic-browser", _("Show/Hide Browser"), sigc::mem_fun (*this, &Editor::logic_toggle_browser));
 	reg_sens (editor_actions, "logic-lists", _("Show/Hide List Editors"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_side), 0));
 	reg_sens (editor_actions, "logic-notes", _("Show/Hide Note Pad"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_side), 1));
+	reg_sens (editor_actions, "logic-movie-window", _("Show/Hide Movie Window"), sigc::ptr_fun (&Logic::toggle_movie_window));
 	reg_sens (editor_actions, "logic-files", _("Show/Hide Project Files"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_side), 2));
 	reg_sens (editor_actions, "logic-marker-list", _("Open Marker List"), sigc::mem_fun (*this, &Editor::logic_marker_list));
 	reg_sens (editor_actions, "logic-flex", _("Show/Hide Flex"), sigc::mem_fun (*this, &Editor::logic_flex));
@@ -643,18 +645,9 @@ Editor::register_actions ()
 	loop_range_action = Glib::RefPtr<RadioAction>::cast_static (ActionManager::register_radio_action (ruler_actions, range_choice_group, X_("show-loop-range"), _("Only Loop Range"), sigc::bind (sigc::mem_fun(*this, &Editor::show_range_type), LoopRange)));
 	other_range_action = Glib::RefPtr<RadioAction>::cast_static (ActionManager::register_radio_action (ruler_actions, range_choice_group, X_("show-other-ranges"), _("Only Named Ranges"), sigc::bind (sigc::mem_fun(*this, &Editor::show_range_type), OtherRange)));
 
-	ActionManager::register_action (editor_menu_actions, X_("VideoMonitorMenu"), _("Video Monitor"));
 
-	ruler_video_action = Glib::RefPtr<ToggleAction>::cast_static (ActionManager::register_toggle_action (ruler_actions, X_("toggle-video-ruler"), _("Video Timeline"), sigc::mem_fun(*this, &Editor::toggle_ruler_visibility)));
-	xjadeo_proc_action = Glib::RefPtr<ToggleAction>::cast_static (ActionManager::register_toggle_action (editor_actions, X_("ToggleJadeo"), _("Video Monitor"), sigc::mem_fun (*this, &Editor::set_xjadeo_proc)));
+	ruler_video_action = Glib::RefPtr<ToggleAction>::cast_static (ActionManager::register_toggle_action (ruler_actions, X_("toggle-video-ruler"), _("Movie"), sigc::mem_fun(*this, &Editor::toggle_ruler_visibility)));
 
-	xjadeo_ontop_action = Glib::RefPtr<ToggleAction>::cast_static (ActionManager::register_toggle_action (editor_actions, X_("toggle-vmon-ontop"), _("Always on Top"), sigc::bind (sigc::mem_fun (*this, &Editor::set_xjadeo_viewoption), (int) 1)));
-	xjadeo_timecode_action = Glib::RefPtr<ToggleAction>::cast_static (ActionManager::register_toggle_action (editor_actions, X_("toggle-vmon-timecode"), _("Timecode"), sigc::bind (sigc::mem_fun (*this, &Editor::set_xjadeo_viewoption), (int) 2)));
-	xjadeo_frame_action = Glib::RefPtr<ToggleAction>::cast_static (ActionManager::register_toggle_action (editor_actions, X_("toggle-vmon-frame"), _("Frame number"), sigc::bind (sigc::mem_fun (*this, &Editor::set_xjadeo_viewoption), (int) 3)));
-	xjadeo_osdbg_action = Glib::RefPtr<ToggleAction>::cast_static (ActionManager::register_toggle_action (editor_actions, X_("toggle-vmon-osdbg"), _("Timecode Background"), sigc::bind (sigc::mem_fun (*this, &Editor::set_xjadeo_viewoption), (int) 4)));
-	xjadeo_fullscreen_action = Glib::RefPtr<ToggleAction>::cast_static (ActionManager::register_toggle_action (editor_actions, X_("toggle-vmon-fullscreen"), _("Fullscreen"), sigc::bind (sigc::mem_fun (*this, &Editor::set_xjadeo_viewoption), (int) 5)));
-	xjadeo_letterbox_action = Glib::RefPtr<ToggleAction>::cast_static (ActionManager::register_toggle_action (editor_actions, X_("toggle-vmon-letterbox"), _("Letterbox"), sigc::bind (sigc::mem_fun (*this, &Editor::set_xjadeo_viewoption), (int) 6)));
-	xjadeo_zoom_100 = reg_sens (editor_actions, "zoom-vmon-100", _("Original Size"), sigc::bind (sigc::mem_fun (*this, &Editor::set_xjadeo_viewoption), (int) 7));
 
 	/* set defaults here */
 
@@ -670,21 +663,6 @@ Editor::register_actions ()
 	ruler_marker_action->set_active (true);
 
 	ruler_video_action->set_active (false);
-	xjadeo_proc_action->set_active (false);
-	xjadeo_proc_action->set_sensitive (false);
-	xjadeo_ontop_action->set_active (false);
-	xjadeo_ontop_action->set_sensitive (false);
-	xjadeo_timecode_action->set_active (false);
-	xjadeo_timecode_action->set_sensitive (false);
-	xjadeo_frame_action->set_active (false);
-	xjadeo_frame_action->set_sensitive (false);
-	xjadeo_osdbg_action->set_active (false);
-	xjadeo_osdbg_action->set_sensitive (false);
-	xjadeo_fullscreen_action->set_active (false);
-	xjadeo_fullscreen_action->set_sensitive (false);
-	xjadeo_letterbox_action->set_active (false);
-	xjadeo_letterbox_action->set_sensitive (false);
-	xjadeo_zoom_100->set_sensitive (false);
 
 	no_ruler_shown_update = false;
 
@@ -1015,124 +993,6 @@ Editor::set_close_video_sensitive (bool onoff)
 {
 	Glib::RefPtr<Action> act = ActionManager::get_action (X_("Main"), X_("CloseVideo"));
 	act->set_sensitive (onoff);
-}
-
-void
-Editor::set_xjadeo_sensitive (bool onoff)
-{
-	xjadeo_proc_action->set_sensitive(onoff);
-}
-
-void
-Editor::toggle_xjadeo_proc (int state)
-{
-	switch(state) {
-		case 1:
-			xjadeo_proc_action->set_active(true);
-			break;
-		case 0:
-			xjadeo_proc_action->set_active(false);
-			break;
-		default:
-			xjadeo_proc_action->set_active(!xjadeo_proc_action->get_active());
-			break;
-	}
-	bool onoff = xjadeo_proc_action->get_active();
-	xjadeo_ontop_action->set_sensitive(onoff);
-	xjadeo_timecode_action->set_sensitive(onoff);
-	xjadeo_frame_action->set_sensitive(onoff);
-	xjadeo_osdbg_action->set_sensitive(onoff);
-	xjadeo_fullscreen_action->set_sensitive(onoff);
-	xjadeo_letterbox_action->set_sensitive(onoff);
-	xjadeo_zoom_100->set_sensitive(onoff);
-}
-
-void
-Editor::set_xjadeo_proc ()
-{
-	if (xjadeo_proc_action->get_active()) {
-		ARDOUR_UI::instance()->video_timeline->open_video_monitor();
-	} else {
-		ARDOUR_UI::instance()->video_timeline->close_video_monitor();
-	}
-}
-
-void
-Editor::toggle_xjadeo_viewoption (int what, int state)
-{
-	Glib::RefPtr<Gtk::ToggleAction> action;
-	switch (what) {
-		case 1:
-			action = xjadeo_ontop_action;
-			break;
-		case 2:
-			action = xjadeo_timecode_action;
-			break;
-		case 3:
-			action = xjadeo_frame_action;
-			break;
-		case 4:
-			action = xjadeo_osdbg_action;
-			break;
-		case 5:
-			action = xjadeo_fullscreen_action;
-			break;
-		case 6:
-			action = xjadeo_letterbox_action;
-			break;
-		case 7:
-			return;
-		default:
-			return;
-	}
-
-	switch(state) {
-		case 1:
-			action->set_active(true);
-			break;
-		case 0:
-			action->set_active(false);
-			break;
-		default:
-			action->set_active(!action->get_active());
-			break;
-	}
-}
-
-void
-Editor::set_xjadeo_viewoption (int what)
-{
-	Glib::RefPtr<Gtk::ToggleAction> action;
-	switch (what) {
-		case 1:
-			action = xjadeo_ontop_action;
-			break;
-		case 2:
-			action = xjadeo_timecode_action;
-			break;
-		case 3:
-			action = xjadeo_frame_action;
-			break;
-		case 4:
-			action = xjadeo_osdbg_action;
-			break;
-		case 5:
-			action = xjadeo_fullscreen_action;
-			break;
-		case 6:
-			action = xjadeo_letterbox_action;
-			break;
-		case 7:
-			ARDOUR_UI::instance()->video_timeline->control_video_monitor(what, 0);
-			return;
-		default:
-			return;
-	}
-	if (action->get_active()) {
-		ARDOUR_UI::instance()->video_timeline->control_video_monitor(what, 1);
-	} else {
-		ARDOUR_UI::instance()->video_timeline->control_video_monitor(what, 0);
-	}
 }
 
 void

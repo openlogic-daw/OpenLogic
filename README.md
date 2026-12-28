@@ -22,6 +22,9 @@
 
 **December 27, 2026**
 
+- **ASIO and WASAPI:** lower latency than before. ASIO is used first when a driver is installed; OpenLogic does not include one. An audio interface with its own ASIO driver works best.
+- **32-bit VST2 plug-ins** run in their own process.
+- **Open Movie:** a video window that follows the playhead, with no external program.
 - **Flex Time and Flex Pitch:** fix the timing and tuning of audio right in the editor.
 - **Mixer:** sends, buses that create their own Aux, and Bounce in Place.
 - **Library:** patches, instruments and SoundFonts.
@@ -60,4 +63,4 @@
 
 ## License
 
-[GNU GPL v2](ardour/COPYING), the same as Ardour. OpenLogic is not affiliated with Apple or the Ardour project, and does not include any Apple sounds or instruments.
+The source code is under the [GNU GPL v2 or later](ardour/COPYING), the same as Ardour. The Windows builds include ASIO support made with the Steinberg ASIO SDK, so they are distributed under the [GNU GPL v3](ardour/COPYING.GPL3). ASIO is a trademark of Steinberg Media Technologies GmbH. OpenLogic is not affiliated with Apple or the Ardour project, and does not include any Apple sounds or instruments.

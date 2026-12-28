@@ -44,7 +44,7 @@ Editor::set_video_timeline_height (const int h, bool force)
 	if (videotl_bar_height == h && !force) { return; }
 	if (h < 2 || h > 8) { return; }
   videotl_bar_height = h;
-	videotl_label.set_size_request (-1, (int)timebar_height * videotl_bar_height);
+	_logic_movie_head->set_size_request (-1, (int)timebar_height * videotl_bar_height);
 	ARDOUR_UI::instance()->video_timeline->set_height(videotl_bar_height * timebar_height);
 	update_ruler_visibility();
 }
@@ -61,24 +61,6 @@ Editor::update_video_timeline (bool flush)
 	}
 	if (!ruler_video_action->get_active()) return;
 	ARDOUR_UI::instance()->video_timeline->update_video_timeline();
-}
-
-bool
-Editor::is_video_timeline_locked ()
-{
-	return ARDOUR_UI::instance()->video_timeline->is_offset_locked();
-}
-
-void
-Editor::set_video_timeline_locked (const bool l)
-{
-	ARDOUR_UI::instance()->video_timeline->set_offset_locked(l);
-}
-
-void
-Editor::toggle_video_timeline_locked ()
-{
-	ARDOUR_UI::instance()->video_timeline->toggle_offset_locked();
 }
 
 void

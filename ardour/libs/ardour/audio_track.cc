@@ -343,8 +343,12 @@ AudioTrack::freeze_me (InterThreadInfo& itt)
 
 	std::shared_ptr<Region> res;
 
+	/* OpenLogic: as Logic, up to the fader (Pre Fader) or without the effects (Source Only) */
+	const std::shared_ptr<Processor> last = _freeze_source_only ? std::shared_ptr<Processor> () : std::shared_ptr<Processor> (_amp);
+
 	if ((res = _session.write_one_track (*this, _session.current_start_sample(), _session.current_end_sample(),
-					true, srcs, itt, main_outs(), false, false, true, "")) == 0) {
+					true, srcs, itt, last, false, false, true, "")) == 0) {
+		_freeze_record.playlist.reset ();
 		return;
 	}
 
@@ -354,6 +358,10 @@ AudioTrack::freeze_me (InterThreadInfo& itt)
 		PBD::RWLock::ReaderLock lm (_processor_lock);
 
 		for (ProcessorList::iterator r = _processors.begin(); r != _processors.end(); ++r) {
+
+			if (_freeze_source_only || *r == _amp) {
+				break; /* from here on it is still heard as it is */
+			}
 
 			if (std::dynamic_pointer_cast<PeakMeter>(*r)) {
 				continue;
@@ -416,10 +424,9 @@ AudioTrack::freeze_me (InterThreadInfo& itt)
 
 	/* reset stuff that has already been accounted for in the freeze process */
 
-	gain_control()->set_value (GAIN_COEFF_UNITY, Controllable::NoGroup);
-	gain_control()->set_automation_state (Off);
-
-	/* XXX need to use _main_outs _panner->set_automation_state (Off); */
+	if (!_freeze_source_only) {
+		trim_control()->set_value (GAIN_COEFF_UNITY, Controllable::NoGroup);
+	}
 
 	_freeze_record.state = Frozen;
 	FreezeChange(); /* EMIT SIGNAL */

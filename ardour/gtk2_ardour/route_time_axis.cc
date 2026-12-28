@@ -122,10 +122,7 @@ RouteTimeAxisView::RouteTimeAxisView (PublicEditor& ed, Session* sess, ArdourCan
 	, automation_action_menu (0)
 	, plugins_submenu_item (0)
 	, route_group_menu (0)
-	, overlaid_menu_item (0)
-	, stacked_menu_item (0)
 	, gm (sess, true, 75, 14)
-	, _ignore_set_layer_display (false)
 	, pan_automation_item(NULL)
 {
 	subplugin_menu.set_name ("ArdourContextMenu");
@@ -352,8 +349,7 @@ void
 RouteTimeAxisView::popup_display_menu (int, guint32)
 {
 	conditionally_add_to_selection ();
-	build_display_menu ();
-	Logic::Menus::track (dynamic_cast<Editor&> (_editor), *this, display_menu);
+	Logic::Menus::track (dynamic_cast<Editor&> (_editor), *this);
 }
 
 RouteTimeAxisView::~RouteTimeAxisView ()
@@ -643,353 +639,6 @@ RouteTimeAxisView::build_automation_action_menu (bool for_selection)
 }
 
 void
-RouteTimeAxisView::edit_scale ()
-{
-	if (!_route || !_route->key()) {
-		return;
-	}
-
-	ScaleDialog sd (_route->name());
-
-	sd.set (_route->key());
-	sd.sensitize_remove (_route->own_scale());
-
-	sd.present ();
-
-	int response = sd.run ();
-
-	switch (response) {
-	case RESPONSE_OK:
-		_route->set_key (sd.get());
-		break;
-	case RESPONSE_REJECT:
-		_route->set_key (nullptr);
-		break;
-	default:
-		return;
-	}
-}
-
-void
-RouteTimeAxisView::build_display_menu ()
-{
-	using namespace Menu_Helpers;
-
-	/* prepare it */
-
-	if (automation_action_menu) {
-		detach_menu (*automation_action_menu);
-	}
-
-	if (route_group_menu) {
-		route_group_menu->detach ();
-	}
-
-	TimeAxisView::build_display_menu ();
-
-	bool active = _route->active ();
-
-	MenuList& items = display_menu->items();
-
-	/* now fill it with our stuff */
-	if (active) {
-		items.push_back (MenuElem (_("Color..."), sigc::bind (sigc::mem_fun (*this, &RouteUI::choose_color), PublicEditor::instance ().current_toplevel())));
-
-		items.push_back (MenuElem (_("Comments..."), sigc::mem_fun (*this, &RouteUI::open_comment_editor)));
-
-		items.push_back (MenuElem (_("Inputs..."), sigc::mem_fun (*this, &RouteUI::edit_input_configuration)));
-
-		items.push_back (MenuElem (_("Outputs..."), sigc::mem_fun (*this, &RouteUI::edit_output_configuration)));
-
-		items.push_back (SeparatorElem());
-
-		{
-			/* OpenLogic: Track Stacks and take folders */
-			std::shared_ptr<Route> r    = _route;
-			Editor*                e    = dynamic_cast<Editor*> (&_editor);
-			const Logic::Stacks::Kind k = Logic::Stacks::kind (r);
-			items.push_back (MenuElem (_("Create Track Stack…"), [e] () { e->logic_create_stack (); }));
-			if (k != Logic::Stacks::None) {
-				items.push_back (MenuElem (k == Logic::Stacks::Summing ? _("Convert to Folder Stack") : _("Convert to Summing Stack"), [e, r] () { Logic::Stacks::convert (*e, r); }));
-				items.push_back (MenuElem (_("Flatten Stack"), [r] () { Logic::Stacks::flatten (r); }));
-			} else {
-				Menu* m = manage (new Menu);
-				m->set_name ("ArdourContextMenu");
-				for (auto const& s : Logic::held (_session->get_routes ())) {
-					if (Logic::Stacks::kind (s) != Logic::Stacks::None && s != Logic::Stacks::parent (r)) {
-						m->items ().push_back (MenuElem (s->name (), [s, r] () { Logic::Stacks::add (s, r); }));
-					}
-				}
-				if (!m->items ().empty ()) {
-					items.push_back (MenuElem (_("Move to Track Stack"), *m));
-				}
-				if (Logic::Stacks::parent (r)) {
-					items.push_back (MenuElem (_("Remove from Track Stack"), [r] () { Logic::Stacks::remove (r); }));
-				}
-			}
-			if (is_track () && !Logic::Takes::of (track ()).empty ()) {
-				items.push_back (MenuElem (logic_takes_shown () ? _("Hide Take Folder") : _("Show Take Folder"), [this] () { logic_show_takes (!logic_takes_shown ()); }));
-			}
-			items.push_back (SeparatorElem ());
-		}
-
-		build_size_menu ();
-		items.push_back (MenuElem (_("Height"), *_size_menu));
-		items.push_back (SeparatorElem());
-
-		/* Hook for derived classes to add type specific stuff */
-		append_extra_display_menu_items ();
-	}
-
-	if (active && is_track()) {
-
-		Menu* layers_menu = manage (new Menu);
-		MenuList &layers_items = layers_menu->items();
-		layers_menu->set_name("ArdourContextMenu");
-
-		RadioMenuItem::Group layers_group;
-
-		/* We're not connecting to signal_toggled() here; in the case where these two items are
-		   set to be in the `inconsistent' state, it seems that one or other will end up active
-		   as well as inconsistent (presumably due to the RadioMenuItem::Group).  Then when you
-		   select the active one, no toggled signal is emitted so nothing happens.
-		*/
-
-		_ignore_set_layer_display = true;
-
-		layers_items.push_back (RadioMenuElem (layers_group, _("Overlaid")));
-		RadioMenuItem* i = dynamic_cast<RadioMenuItem*> (&layers_items.back ());
-		i->set_active (layer_display() == Overlaid);
-		i->signal_toggled().connect (sigc::bind (sigc::mem_fun (*this, &RouteTimeAxisView::layer_display_menu_change), i));
-		overlaid_menu_item = i;
-
-		layers_items.push_back (RadioMenuElem (layers_group, _("Stacked")));
-		i = dynamic_cast<RadioMenuItem*> (&layers_items.back ());
-		i->set_active (layer_display() == Stacked);
-		i->signal_toggled().connect (sigc::bind (sigc::mem_fun (*this, &RouteTimeAxisView::layer_display_menu_change), i));
-		stacked_menu_item = i;
-
-		_ignore_set_layer_display = false;
-
-		items.push_back (MenuElem (_("Layers"), *layers_menu));
-
-		Menu* alignment_menu = manage (new Menu);
-		MenuList& alignment_items = alignment_menu->items();
-		alignment_menu->set_name ("ArdourContextMenu");
-
-		RadioMenuItem::Group align_group;
-
-		int existing = 0;
-		int capture = 0;
-		int automatic = 0;
-		int styles = 0;
-		std::shared_ptr<Track> first_track;
-		TrackSelection const & s = _editor.get_selection().tracks;
-
-		for (TrackSelection::const_iterator t = s.begin(); t != s.end(); ++t) {
-			RouteTimeAxisView* r = dynamic_cast<RouteTimeAxisView*> (*t);
-			if (!r || !r->is_track ()) {
-				continue;
-			}
-
-			if (!first_track) {
-				first_track = r->track();
-			}
-
-			switch (r->track()->alignment_choice()) {
-			case Automatic:
-				++automatic;
-				styles |= 0x1;
-				switch (r->track()->alignment_style()) {
-				case ExistingMaterial:
-					++existing;
-					break;
-				case CaptureTime:
-					++capture;
-					break;
-				}
-				break;
-			case UseExistingMaterial:
-				++existing;
-				styles |= 0x2;
-				break;
-			case UseCaptureTime:
-				++capture;
-				styles |= 0x4;
-				break;
-			}
-		}
-
-		bool inconsistent;
-		switch (styles) {
-		case 1:
-		case 2:
-		case 4:
-			inconsistent = false;
-			break;
-		default:
-			inconsistent = true;
-			break;
-		}
-
-		if (!inconsistent && first_track) {
-
-			alignment_items.push_back (RadioMenuElem (align_group, _("Automatic (based on I/O connections)")));
-			i = dynamic_cast<RadioMenuItem*> (&alignment_items.back());
-			i->set_active (automatic != 0 && existing == 0 && capture == 0);
-			i->signal_activate().connect (sigc::bind (sigc::mem_fun(*this, &RouteTimeAxisView::set_align_choice), i, Automatic, true));
-
-			switch (first_track->alignment_choice()) {
-			case Automatic:
-				switch (first_track->alignment_style()) {
-				case ExistingMaterial:
-					alignment_items.push_back (MenuElem (_("(Currently: Existing Material)")));
-					break;
-				case CaptureTime:
-					alignment_items.push_back (MenuElem (_("(Currently: Capture Time)")));
-					break;
-				}
-				break;
-			default:
-				break;
-			}
-
-			alignment_items.push_back (RadioMenuElem (align_group, _("Align With Existing Material")));
-			i = dynamic_cast<RadioMenuItem*> (&alignment_items.back());
-			i->set_active (existing != 0 && capture == 0 && automatic == 0);
-			i->signal_activate().connect (sigc::bind (sigc::mem_fun(*this, &RouteTimeAxisView::set_align_choice), i, UseExistingMaterial, true));
-
-			alignment_items.push_back (RadioMenuElem (align_group, _("Align With Capture Time")));
-			i = dynamic_cast<RadioMenuItem*> (&alignment_items.back());
-			i->set_active (existing == 0 && capture != 0 && automatic == 0);
-			i->signal_activate().connect (sigc::bind (sigc::mem_fun(*this, &RouteTimeAxisView::set_align_choice), i, UseCaptureTime, true));
-
-			items.push_back (MenuElem (_("Alignment"), *alignment_menu));
-
-		} else {
-			/* show nothing */
-			delete alignment_menu;
-		}
-
-		items.push_back (SeparatorElem());
-
-		build_playlist_menu ();
-		items.push_back (MenuElem (_("Playlist"), *playlist_action_menu));
-		items.back().set_sensitive (_editor.get_selection().tracks.size() <= 1);
-		items.push_back (SeparatorElem());
-	}
-
-	if (active) {
-		items.push_back (MenuElem (_("Scale..."), sigc::mem_fun (*this, &RouteTimeAxisView::edit_scale)));
-		add_scale_related_menu_items (items);
-		items.push_back (SeparatorElem());
-
-		std::shared_ptr<MidiTrack> mt (std::dynamic_pointer_cast<MidiTrack> (_route));
-		if (mt) {
-			items.push_back (CheckMenuElem (_("Chase MIDI notes")));
-			Gtk::CheckMenuItem* c = dynamic_cast<Gtk::CheckMenuItem*> (&items.back());
-			c->set_active (mt->chase_notes());
-			c->signal_activate().connect ([mt]() { mt->set_chase_notes (!mt->chase_notes()); });
-			items.push_back (SeparatorElem());
-		}
-
-		if (!is_midi_track () && _route->the_instrument ()) {
-			/* MIDI Bus */
-			items.push_back (MenuElem (_("Patch Selector..."),
-						sigc::mem_fun(*this, &RouteUI::select_midi_patch)));
-			items.push_back (SeparatorElem());
-		}
-	}
-
-	if (active) {
-		WeakRouteList r;
-		for (TrackSelection::iterator i = _editor.get_selection().tracks.begin(); i != _editor.get_selection().tracks.end(); ++i) {
-			RouteTimeAxisView* rtv = dynamic_cast<RouteTimeAxisView*> (*i);
-			if (rtv) {
-				r.push_back (rtv->route ());
-			}
-		}
-
-		if (r.empty ()) {
-			r.push_back (route ());
-		}
-
-		if (!_route->is_singleton ()) {
-			route_group_menu->build (r);
-			items.push_back (MenuElem (_("Group"), *route_group_menu->menu ()));
-		}
-
-		build_automation_action_menu (true);
-		items.push_back (MenuElem (_("Automation"), *automation_action_menu));
-		items.push_back (SeparatorElem());
-	}
-
-
-	int n_active = 0;
-	int n_inactive = 0;
-	bool always_active = false;
-	TrackSelection const & s = _editor.get_selection().tracks;
-	for (TrackSelection::const_iterator i = s.begin(); i != s.end(); ++i) {
-		RouteTimeAxisView* r = dynamic_cast<RouteTimeAxisView*> (*i);
-		if (!r) {
-			continue;
-		}
-		always_active |= r->route()->is_singleton ();
-#ifdef MIXBUS
-		always_active |= r->route()->mixbus() != 0;
-#endif
-		if (r->route()->active()) {
-			++n_active;
-		} else {
-			++n_inactive;
-		}
-	}
-
-	Gtk::CheckMenuItem* i;
-
-	items.push_back (CheckMenuElem (_("Active")));
-	i = dynamic_cast<Gtk::CheckMenuItem *> (&items.back());
-	bool click_sets_active = true;
-	if (n_active > 0 && n_inactive == 0) {
-		i->set_active (true);
-		click_sets_active = false;
-	} else if (n_active > 0 && n_inactive > 0) {
-		i->set_inconsistent (true);
-	}
-	i->set_sensitive(! _session->transport_rolling() && ! always_active);
-	i->signal_activate().connect (sigc::bind (sigc::mem_fun (*this, &RouteUI::set_route_active), click_sets_active, !_editor.get_selection().tracks.empty ()));
-
-	items.push_back (SeparatorElem());
-	items.push_back (MenuElem (_("Hide"), sigc::bind (sigc::mem_fun(_editor, &PublicEditor::hide_track_in_display), this, !_editor.get_selection().tracks.empty ())));
-
-	if (!_route || _route->is_singleton ()) {
-		return;
-	}
-
-	if (active) {
-		items.push_back (SeparatorElem());
-	}
-	items.push_back (SeparatorElem());
-	items.push_back (MenuElem (_("Remove"), sigc::mem_fun(_editor, &PublicEditor::remove_tracks)));
-}
-
-void
-RouteTimeAxisView::layer_display_menu_change (Gtk::MenuItem* item)
-{
-	/* change only if the item is now active, since this will be called for
-	   both buttons as one becomes active and the other inactive.
-	*/
-
-	if (dynamic_cast<RadioMenuItem*>(item)->get_active()) {
-		if (item == stacked_menu_item) {
-			set_layer_display (Stacked);
-		} else {
-			set_layer_display (Overlaid);
-		}
-	}
-}
-
-void
 RouteTimeAxisView::show_timestretch (timepos_t const & start, timepos_t const & end, int layers, int layer)
 {
 	TimeAxisView::show_timestretch (start, end, layers, layer);
@@ -1126,25 +775,6 @@ RouteTimeAxisView::set_samples_per_pixel (double fpp)
 	}
 
 	StripableTimeAxisView::set_samples_per_pixel (fpp);
-}
-
-void
-RouteTimeAxisView::set_align_choice (RadioMenuItem* mitem, AlignChoice choice, bool apply_to_selection)
-{
-	if (!mitem->get_active()) {
-		/* this is one of the two calls made when these radio menu items change status. this one
-			 is for the item that became inactive, and we want to ignore it.
-			 */
-		return;
-	}
-
-	if (apply_to_selection) {
-		_editor.get_selection().tracks.foreach_route_time_axis (std::bind (&RouteTimeAxisView::set_align_choice, _1, mitem, choice, false));
-	} else {
-		if (track ()) {
-			track()->set_align_choice (choice);
-		}
-	}
 }
 
 void
@@ -2431,32 +2061,16 @@ RouteTimeAxisView::blink_rec_display (bool onoff)
 void
 RouteTimeAxisView::toggle_layer_display ()
 {
-	/* this is a bit of a hack, but we implement toggle via the menu items,
-	   in order to keep them in sync with the visual state.
-	*/
-
 	if (!is_track()) {
 		return;
 	}
 
-	if (!display_menu) {
-		build_display_menu ();
-	}
-
-	if (dynamic_cast<RadioMenuItem*>(overlaid_menu_item)->get_active()) {
-		dynamic_cast<RadioMenuItem*>(stacked_menu_item)->set_active (true);
-	} else {
-		dynamic_cast<RadioMenuItem*>(overlaid_menu_item)->set_active (true);
-	}
+	set_layer_display (layer_display () == Overlaid ? Stacked : Overlaid);
 }
 
 void
 RouteTimeAxisView::set_layer_display (LayerDisplay d)
 {
-	if (_ignore_set_layer_display) {
-		return;
-	}
-
 	if (_view) {
 		_view->set_layer_display (d);
 	}

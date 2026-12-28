@@ -344,7 +344,10 @@ TracksBar::functions_menu ()
 	action_item (*m, "Region", "normalize-region", _("Normalize Region Gain…"));
 	action_item (*m, "Region", "quantize-region", _("Quantize…"));
 	separator (*m);
+	const bool some = !_editor.get_selection ().regions.empty ();
+	item (*m, _("Remove Fades"), [this] () { _editor.logic_remove_fades (); }, some);
 	action_item (*m, "Region", "toggle-region-fades", _("Fades On/Off"));
+	action_item (*m, "Region", "toggle-region-video-lock", _("Lock/Unlock SMPTE Position"));
 	Gtk::Menu* f = submenu (*m, _("Folder"));
 	action_item (*f, "Region", "combine-regions", _("Pack Folder"));
 	action_item (*f, "Region", "uncombine-regions", _("Unpack Folder"));
@@ -467,7 +470,7 @@ HeaderConfig::get ()
 	static HeaderConfig* c = 0;
 	if (!c) {
 		const int v = UIConfiguration::instance ().get_logic_track_header ();
-		c           = new HeaderConfig { (v & 1) != 0, (v & 2) != 0, (v & 4) != 0, (v & 8) != 0 };
+		c           = new HeaderConfig { (v & 1) != 0, (v & 2) != 0, (v & 4) != 0, (v & 8) != 0, (v & 16) != 0, (v & 32) != 0 };
 	}
 	return *c;
 }
@@ -475,7 +478,7 @@ HeaderConfig::get ()
 void
 HeaderConfig::save () const
 {
-	UIConfiguration::instance ().set_logic_track_header ((volume ? 1 : 0) | (icons ? 2 : 0) | (numbers ? 4 : 0) | (record ? 8 : 0));
+	UIConfiguration::instance ().set_logic_track_header ((volume ? 1 : 0) | (icons ? 2 : 0) | (numbers ? 4 : 0) | (record ? 8 : 0) | (freeze ? 16 : 0) | (alternatives ? 32 : 0));
 }
 
 RulerCorner::RulerCorner (Editor& e)
@@ -515,6 +518,7 @@ RulerCorner::configure_menu ()
 	entry (_("Track Icons"), &HeaderConfig::icons);
 	entry (_("Track Numbers"), &HeaderConfig::numbers);
 	entry (_("Record Enable"), &HeaderConfig::record);
+	entry (_("Freeze"), &HeaderConfig::freeze);
 	_right->menu_below (*m);
 }
 
@@ -582,6 +586,21 @@ GlobalHeads::paint (cairo_t* cr, double w, double)
 		}
 	}
 	fill_rect (cr, w - 1, 0, 1, Ruler::globals_height (), 0x0c0c0cff);
+}
+
+MovieHead::MovieHead ()
+	: Area (HeaderWidth, -1)
+{
+	set_background (0x222222ff);
+	set_tip (_("Movie Track\nShows the pictures of the movie of the project."));
+}
+
+void
+MovieHead::paint (cairo_t* cr, double w, double h)
+{
+	fill_rect (cr, 0, 0, w - 1, 1, 0x333333ff);
+	text (cr, _("Movie"), 18, 1 + (h - 1) * .5, 13, 0xecececff);
+	fill_rect (cr, w - 1, 0, 1, h, 0x0c0c0cff);
 }
 
 int

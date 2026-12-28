@@ -39,6 +39,8 @@ using namespace Temporal;
 namespace Logic {
 
 static const double top_h = 32, bar_h = 38, foot_h = 27;
+/* below this there is no room for Copy and Paste, and Logic leaves them out */
+static const double narrow_w = 420;
 
 PluginHeader::Values PluginHeader::_clipboard;
 std::string          PluginHeader::_clipboard_id;
@@ -53,7 +55,7 @@ PluginHeader::PluginHeader (Gtk::Window& w, PlugUIBase& ui, std::shared_ptr<Plug
 	, _comparing (false)
 	, _state (0)
 {
-	set_size_request (px (420), px (top_h + bar_h));
+	set_size_request (px (min_width), px (top_h + bar_h));
 	_original = values ();
 	_timer    = Timers::rapid_connect ([this] () {
 		size_t h = _pi && _pi->enabled ();
@@ -83,14 +85,20 @@ PluginHeader::right (Part p) const
 		case More:
 			return w - 11 - 28;
 		case Paste:
-			return right (More) - 8 - 48;
+			return w < narrow_w ? right (More) : right (More) - 8 - 48;
 		case Copy:
-			return right (Paste) - 46;
+			return w < narrow_w ? right (More) : right (Paste) - 46;
 		case Compare:
 			return right (Copy) - 8 - 72;
 		default:
 			return w;
 	}
+}
+
+double
+PluginHeader::setting_width () const
+{
+	return std::min (150., right (Compare) - 8 - 43);
 }
 
 bool
@@ -168,7 +176,7 @@ PluginHeader::part_at (double x, double y) const
 	if (arrows () && x >= 201 && x < 247) {
 		return x < 224 ? Before : After;
 	}
-	return x >= 11 && x < 35 ? Power : x >= 43 && x < 193 ? Setting : x >= right (More) ? (x < design_width () - 11 ? More : Nothing) : x >= right (Paste) ? (x < right (More) - 8 ? Paste : Nothing) : x >= right (Copy) ? Copy : x >= right (Compare) && x < right (Copy) - 8 ? Compare : Nothing;
+	return x >= 11 && x < 35 ? Power : x >= 43 && x < 43 + setting_width () ? Setting : x >= right (More) ? (x < design_width () - 11 ? More : Nothing) : x >= right (Paste) ? (x < right (More) - 8 ? Paste : Nothing) : x >= right (Copy) ? Copy : x >= right (Compare) && x < right (Copy) - 8 ? Compare : Nothing;
 }
 
 void
@@ -196,15 +204,16 @@ PluginHeader::paint (cairo_t* cr, double w, double)
 	cairo_fill (cr);
 	icon (cr, "encendido", 16, y + 5, 14, 0xffffffff, 0x333333ff);
 
-	fill_rounded (cr, 43, y, 150, 24, 5, _hover == Setting ? 0x404040ff : 0x333333ff);
+	const double sw = setting_width ();
+	fill_rounded (cr, 43, y, sw, 24, 5, _hover == Setting ? 0x404040ff : 0x333333ff);
 	std::string set = _pib->plugin ()->last_preset ().label;
 	if (set.empty ()) {
 		set = _("Manual");
 	} else if (_pib->plugin ()->parameter_changed_since_last_preset ()) {
 		set += "*";
 	}
-	text (cr, set, 51, y + 12, 13, 0xecececff, Left, 300, 120);
-	icon (cr, "sube_baja", 43 + 150 - 20, y + 6, 12, 0xbbbbbbff);
+	text (cr, set, 51, y + 12, 13, 0xecececff, Left, 300, sw - 30);
+	icon (cr, "sube_baja", 43 + sw - 20, y + 6, 12, 0xbbbbbbff);
 
 	auto button = [&] (Part p, std::string const& s, double x, double bw, bool first, bool last, bool lit) {
 		const Color c = lit ? 0x2b64f9ff : _hover == p ? 0x404040ff : 0x333333ff;
@@ -222,9 +231,11 @@ PluginHeader::paint (cairo_t* cr, double w, double)
 		button (After, "\u203a", 224, 23, false, true, false);
 	}
 	button (Compare, _("Compare"), right (Compare), 72, true, true, _comparing);
-	button (Copy, _("Copy"), right (Copy), 46, true, false, false);
-	button (Paste, _("Paste"), right (Paste), 48, false, true, false);
-	fill_rect (cr, right (Paste), y + 5, 1, 14, 0x222222ff);
+	if (w >= narrow_w) {
+		button (Copy, _("Copy"), right (Copy), 46, true, false, false);
+		button (Paste, _("Paste"), right (Paste), 48, false, true, false);
+		fill_rect (cr, right (Paste), y + 5, 1, 14, 0x222222ff);
+	}
 	fill_rounded (cr, right (More), y, 28, 24, 5, _hover == More ? 0x404040ff : 0x333333ff);
 	icon (cr, "ajustes", right (More) + 7, y + 5, 14, 0xecececff, 0x333333ff);
 }

@@ -166,7 +166,7 @@ Mixer_UI::Mixer_UI ()
 	set_widget_bindings (contents(), *bindings, ARDOUR_BINDING_KEY);
 
 	PresentationInfo::Change.connect (*this, invalidator (*this), std::bind (&Mixer_UI::presentation_info_changed, this, _1), gui_context());
-	Route::FanOut.connect (*this, invalidator (*this), std::bind (&Mixer_UI::fan_out, this, _1, false, true), gui_context());
+	Route::FanOut.connect (*this, invalidator (*this), std::bind (&Mixer_UI::fan_out, this, _1, true, false), gui_context());
 
 	scroller.set_can_default (true);
 	// set_default (scroller);
