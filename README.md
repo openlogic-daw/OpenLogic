@@ -1,7 +1,5 @@
 <p align="center"><img src="docs/readme/logo.png" width="200" alt="OpenLogic logo"></p>
 
-<img src="docs/readme/hero.png" alt="A road of piano keys runs between giant mixer faders towards a metal disc rising like a sun.">
-
 # OpenLogic
 
 [![Latest version](https://img.shields.io/github/v/release/zuih01/OpenLogic?include_prereleases&label=version&color=F1833F)](https://github.com/zuih01/OpenLogic/releases)
