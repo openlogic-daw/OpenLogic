@@ -1,66 +1,81 @@
-<div align="center">
-
-<img src="docs/logo-github.png" width="136" alt="OpenLogic icon">
+<img src="docs/readme/hero.png" alt="A road of piano keys runs between giant mixer faders towards a metal disc rising like a sun.">
 
 # OpenLogic
 
-**A recording studio for Windows with the look and workflow of Logic Pro, built on Ardour**
+[![Latest version](https://img.shields.io/github/v/release/zuih01/OpenLogic?include_prereleases&label=version&color=F1833F)](https://github.com/zuih01/OpenLogic/releases)
+[![Windows, 64-bit](https://img.shields.io/badge/windows-64--bit-4A5FD0)](https://github.com/zuih01/OpenLogic/releases)
+[![Based on Ardour 9.11](https://img.shields.io/badge/based_on-ardour_9.11-8C9EFF)](https://ardour.org/)
+[![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/fYT4PQxzkA)
 
-![Based on Ardour 9.11](https://img.shields.io/badge/BASED_ON-ARDOUR_9.11-0a84ff?style=for-the-badge) ![GPL v2 license](https://img.shields.io/badge/LICENSE-GPL_v2-3fb950?style=for-the-badge&logo=gnu&logoColor=white) ![Windows](https://img.shields.io/badge/SYSTEM-WINDOWS-0078d4?style=for-the-badge) ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599c?style=for-the-badge&logo=cplusplus&logoColor=white) ![Status: in development](https://img.shields.io/badge/STATUS-IN_DEVELOPMENT-f97316?style=for-the-badge)
+**OpenLogic** is a free recording studio for Windows with the look and workflow of Logic Pro, built on Ardour. It is an alpha, still in development.
 
-![VST2](https://img.shields.io/badge/VST2-8b5cf6?style=flat-square) ![VST3](https://img.shields.io/badge/VST3-a21caf?style=flat-square) ![LV2](https://img.shields.io/badge/LV2-0d9488?style=flat-square) ![MIDI](https://img.shields.io/badge/MIDI-ca8a04?style=flat-square)
+**[Download for Windows](https://github.com/zuih01/OpenLogic/releases)** · [Features](#features) · [Screenshots](#screenshots) · [Known issues](#known-issues)
 
-[![Join us on Discord](https://img.shields.io/badge/JOIN_US_ON_DISCORD-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/fYT4PQxzkA)
+![Tracks view of a song with fifteen tracks, playing](docs/screenshots/tracks.png)
 
-[What's New](#whats-new) · [Download for Windows](https://github.com/zuih01/OpenLogic/releases)
+## Features
 
-</div>
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="docs/readme/mic.png" alt=""><br><b>Record</b><br>Voice and instruments, through ASIO or WASAPI.</td>
+    <td width="33%" valign="top"><img src="docs/readme/teclas.png" alt=""><br><b>Write</b><br>MIDI notes in the Piano Roll.</td>
+    <td width="33%" valign="top"><img src="docs/readme/faders.png" alt=""><br><b>Mix</b><br>Sends, buses, Track Stacks and Bounce in Place.</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/readme/perilla.png" alt=""><br><b>Plug-ins</b><br>VST2, VST3 and LV2, found at startup. 32-bit VST2 works too.</td>
+    <td valign="top"><img src="docs/readme/onda.png" alt=""><br><b>Flex</b><br>Fix the timing and tuning of audio with Flex Time and Flex Pitch.</td>
+    <td valign="top"><img src="docs/readme/pads.png" alt=""><br><b>Step Sequencer</b><br>Beats, step by step.</td>
+  </tr>
+</table>
 
-![Tracks view](docs/screenshots/tracks.png)
+Also included:
 
-## What's New
-
-**December 27, 2026**
-
-- **ASIO and WASAPI:** lower latency than before. ASIO is used first when a driver is installed; OpenLogic does not include one. An audio interface with its own ASIO driver works best.
-- **32-bit VST2 plug-ins** run in their own process.
-- **Open Movie:** a video window that follows the playhead, with no external program.
-- **Flex Time and Flex Pitch:** fix the timing and tuning of audio right in the editor.
-- **Mixer:** sends, buses that create their own Aux, and Bounce in Place.
-- **Library:** patches, instruments and SoundFonts.
-- **VST:** plug-ins are found automatically at startup, with a new Plug-in Manager.
-- **Its own Settings and Key Commands.** Changing the audio device no longer means stopping and starting it by hand.
-- **Import** MusicXML and Final Cut Pro XML.
-- **Optional Logic 11 look,** in *Settings ▸ View ▸ Appearance*.
-- **Smoother:** 142 to 144 fps on a 144 Hz display while playing, scrolling and zooming.
-- **Less Ardour:** its old windows were removed or replaced with Logic-style ones.
+* A Library with patches, instruments and SoundFonts.
+* Open Movie: a video window that follows the playhead.
+* Freeze and Track Alternatives.
+* MusicXML and Final Cut Pro XML import.
+* An optional Logic 11 look, in *Settings ▸ View ▸ Appearance*.
 
 ## Screenshots
 
 **Mixer**
 
-![Mixer](docs/screenshots/mixer.png)
+![Mixer with the levels of every channel](docs/screenshots/mixer.png)
 
 **Piano Roll**
 
-![Piano Roll](docs/screenshots/piano-roll.png)
+![Piano Roll with the notes of a piano track](docs/screenshots/piano-roll.png)
 
 **Flex Pitch**
 
-![Flex Pitch](docs/screenshots/flex-pitch.png)
+![Flex Pitch with the notes of a vocal track](docs/screenshots/flex-pitch.png)
 
 **Step Sequencer**
 
-![Step Sequencer](docs/screenshots/step-sequencer.png)
+![Step Sequencer with a 64-step drum pattern](docs/screenshots/step-sequencer.png)
 
-**Browser**
+## Install
 
-![Browser](docs/screenshots/browser.png)
+1. Download the `.zip` from [Releases](https://github.com/zuih01/OpenLogic/releases) and extract all of it.
+2. Open `OpenLogic.exe`, in the `OpenLogic\bin` folder.
 
-**Channel EQ**
+SmartScreen may show a warning, because the program is not signed.
 
-<img src="docs/screenshots/channel-eq.png" width="620" alt="Channel EQ">
+## Known issues
+
+* **Record does not arm the track.** Press R on the track before you record.
+* **Recordings can land late with WASAPI:** 56 ms on our test computer.
+* **FL Studio ASIO can record noise.** Choose Windows WASAPI in *Settings ▸ Audio ▸ Audio Driver*.
+* **ASIO has not been tested with a hardware audio interface yet.**
+
+Found something else? [Open an issue](https://github.com/zuih01/OpenLogic/issues/new) or tell us on [Discord](https://discord.gg/fYT4PQxzkA).
+
+## Credits
+
+OpenLogic is based on [Ardour](https://ardour.org/) 9.11, by Paul Davis and its contributors.
 
 ## License
 
-The source code is under the [GNU GPL v2 or later](ardour/COPYING), the same as Ardour. The Windows builds include ASIO support made with the Steinberg ASIO SDK, so they are distributed under the [GNU GPL v3](ardour/COPYING.GPL3). ASIO is a trademark of Steinberg Media Technologies GmbH. OpenLogic is not affiliated with Apple or the Ardour project, and does not include any Apple sounds or instruments.
+The source code is under the [GNU GPL v2 or later](ardour/COPYING), the same as Ardour. The Windows builds include ASIO support made with the Steinberg ASIO SDK, so they are distributed under the [GNU GPL v3](ardour/COPYING.GPL3).
+
+OpenLogic is not affiliated with Apple or the Ardour project, and does not include any Apple sounds or instruments. Logic Pro is a trademark of Apple Inc. ASIO is a trademark of Steinberg Media Technologies GmbH.
