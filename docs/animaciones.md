@@ -6,9 +6,9 @@ Manda lo **medido** en los vídeos del 24-12-2026 (`video-logic13.md`). Lo que n
 
 El usuario probó los rebotes del iPad y los vio excesivos. **Manda Logic de Mac**, con lo medido en `video-workflow-seids.md`, apartado 4. Los tiempos de `logic-ipad.md` quedan solo como consulta.
 
-Escrito en el código y **sin compilar ni probar**: todo lo de la tabla marcado con (D).
+Compilado, **sin comparar con los tiempos medidos**: todo lo de la tabla marcado con (D).
 
-**Corregido el 26-12-2026** con `videos-logic11.md`: `M`, `R`, medidores, avisos y plug-ins. Escrito en el código el mismo día, **sin compilar ni probar**. En la cabecera de pista el medidor baja a la misma velocidad, pero no lleva marca de pico.
+**Corregido el 26-12-2026** con `videos-logic11.md`: `M`, `R`, medidores, avisos y plug-ins. Compilado; falta compararlo con lo medido. En la cabecera de pista el medidor baja a la misma velocidad, pero no lleva marca de pico.
 
 ## Reglas
 
@@ -54,7 +54,7 @@ La maqueta (`maqueta/`) conserva sus animaciones anteriores, inventadas antes de
 **Tipografía.** Se usa la SF Pro instalada en Windows; los archivos no se copian al proyecto (la licencia de Apple no cubre programas para Windows).
 
 - SF Pro Text por debajo de 18 px y SF Pro Display desde 18 px.
-- Grosores: Light (300) en general y Regular (400) para lo destacado (`M S R I`, títulos). Logic usa Medium y Semibold, pero Windows pinta más grueso. Medido en la palabra «Functions»: 208 en Logic, 213 aquí con Light, 268 con Regular. En el port a Ardour hay que volver a medirlo, porque depende del motor de texto.
+- Grosores: **Medium (500) en general y Semibold (600) en lo destacado**, desde el 28-12-2026 (`new_layout`, en `logic_draw.cc`); las cifras grandes siguen finas. Antes era Light, por lo medido en la maqueta: Medido en la palabra «Functions»: 208 en Logic, 213 aquí con Light, 268 con Regular. En el port a Ardour hay que volver a medirlo, porque depende del motor de texto.
 - Idioma: solo inglés por ahora, con los nombres de las capturas de Logic. Decimales con punto.
 - Espaciado entre letras por tamaño: de +0,018 em a 8,5 px hasta −0,024 em a 17 px.
 - Respaldo: Inter y después Segoe UI.

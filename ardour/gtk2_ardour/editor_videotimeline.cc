@@ -73,8 +73,7 @@ Editor::embed_audio_from_video (std::string path, samplepos_t n, bool lock_posit
 	import_status.total = paths.size ();
 	import_status.all_done = false;
 
-	ImportProgressWindow ipw (&import_status, _("Import"), _("Cancel Import"));
-	ipw.show ();
+	import_status.cancel = false;
 
 	std::shared_ptr<ARDOUR::Track> track;
 	std::string const& gid = ARDOUR::Playlist::generate_pgroup_id ();

@@ -8,11 +8,13 @@
   .\compilar.ps1            Compila lo que haya cambiado
   .\compilar.ps1 -Abrir     Compila y abre el programa
   .\compilar.ps1 -Limpio    Borra ardour\build y compila desde cero
+  .\compilar.ps1 -Publico   Para repartir: sin el icono de la carpeta .local
 #>
 param(
   [switch]$Abrir,
   [switch]$Limpio,
   [switch]$Configurar,
+  [switch]$Publico,
   [int]$Tareas = [Environment]::ProcessorCount,
   [string]$Msys = 'D:\msys64'
 )
@@ -67,6 +69,9 @@ try {
   }
   Invoke-Paso 'compilar' 'Compilación'
   Invoke-Paso 'reunir' 'Preparar la carpeta del programa'
+  $env:OPENLOGIC_PUBLICO = if ($Publico) { '1' } else { $null }
+  python (Join-Path $raiz 'herramientas\icono.py') (Join-Path $raiz 'OpenLogic')
+  if ($LASTEXITCODE) { Write-Warning 'El icono no se pudo cambiar.' }
 } finally {
   foreach ($k in $antes.Keys) { [Environment]::SetEnvironmentVariable($k, $antes[$k], 'Process') }
   $propio.PriorityClass = $prioridad

@@ -60,7 +60,7 @@ namespace Logic {
 
 static const int    marks[]   = { 0, 3, 6, 9, 12, 15, 18, 21, 24, 30, 35, 40, 45, 50, 60 };
 static const int    n_marks   = 15;
-static const double narrow_w = 75, wide_w = 104, inspector_w = 118;
+static const double narrow_w = 75, wide_w = 104, inspector_w = 89;
 
 static sigc::signal<void> ResetPeaks;
 
@@ -265,13 +265,29 @@ Strip::set_rows (Count const& n)
 double
 Strip::strip_width () const
 {
-	return _where == Inspector ? inspector_w : StripParts::wide () ? wide_w : narrow_w;
+	return _where == Inspector ? _panel_w : StripParts::wide () ? wide_w : narrow_w;
+}
+
+/** In the inspector the buttons keep their size, in the middle of what each strip has */
+double
+Strip::left () const
+{
+	return _where == Mixer ? 5 : _divider ? floor ((_panel_w - 1 - inner ()) / 2) - 1 : floor ((_panel_w - inner ()) / 2);
+}
+
+void
+Strip::set_panel_width (double w)
+{
+	if (w != _panel_w) {
+		_panel_w = w;
+		set_rows (_count);
+	}
 }
 
 double
 Strip::inner () const
 {
-	return _where == Mixer ? strip_width () - 11 : _divider ? 71 : 72;
+	return _where == Mixer ? strip_width () - 11 : 70;
 }
 
 double

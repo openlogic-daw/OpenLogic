@@ -575,14 +575,25 @@ show_flex (PublicEditor& e, bool yn)
 		return;
 	}
 	shown = yn;
-	if (yn) {
-		/* the menu with the mode needs a place in the header */
-		const uint32_t least = px (76);
-		for (auto const& v : e.get_track_views ()) {
-			RouteTimeAxisView* t = dynamic_cast<RouteTimeAxisView*> (v);
-			if (t && !t->hidden () && t->is_audio_track () && t->current_height () < least) {
+	/* the menu with the mode needs a place in the header. Without Flex they
+	 * have again the height they had, unless it has been changed meanwhile */
+	const uint32_t least = px (76);
+	for (auto const& v : e.get_track_views ()) {
+		RouteTimeAxisView* t = dynamic_cast<RouteTimeAxisView*> (v);
+		if (!t || !t->is_audio_track ()) {
+			continue;
+		}
+		uint32_t before = 0;
+		if (yn) {
+			if (!t->hidden () && t->current_height () < least) {
+				t->set_gui_property ("logic-flex-height", t->current_height ());
 				t->set_height (least);
 			}
+		} else if (t->get_gui_property ("logic-flex-height", before) && before) {
+			if (t->current_height () == least) {
+				t->set_height (before);
+			}
+			t->set_gui_property ("logic-flex-height", 0);
 		}
 	}
 	repaint ();

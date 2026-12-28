@@ -183,6 +183,42 @@ private:
 	Paint _paint;
 };
 
+/** how far beyond its narrowest width a panel is dragged before it goes */
+static constexpr double hide_beyond = 40;
+
+/** The black line at the right of a panel, that is dragged to change its width.
+ * It is 2 wide, and it is taken from a little beyond it */
+class PanelEdge : public Area
+{
+public:
+	/** @param width what the panel measures now
+	 *  @param move the width the pointer asks for: true if the panel has gone
+	 *  @param done it has been released */
+	PanelEdge (std::function<double ()> width, std::function<bool (double)> move, std::function<void ()> done);
+	~PanelEdge ();
+
+protected:
+	void paint (cairo_t*, double, double);
+	void on_realize ();
+	void on_unrealize ();
+	void on_map ();
+	void on_unmap ();
+	void on_size_allocate (Gtk::Allocation&);
+	bool on_button_press_event (GdkEventButton*);
+	bool on_button_release_event (GdkEventButton*);
+	bool on_motion_notify_event (GdkEventMotion*);
+
+private:
+	void place ();
+
+	std::function<double ()>     _width;
+	std::function<bool (double)> _move;
+	std::function<void ()>       _done;
+	GdkWindow*                   _reach = 0; ///< takes the pointer at both sides of the line
+	bool                         _held  = false;
+	double                       _x = 0, _from = 0;
+};
+
 class Bar;
 
 /** What a list gives way when it is pulled beyond its end: less and less, and
@@ -235,6 +271,7 @@ public:
 	void set_offset (double dy) { _dy = dy; }
 	void menu_below (Gtk::Menu&, double x = 0);
 	Bar* bar () const { return _bar; }
+	double x () const { return _x; }
 
 protected:
 	friend class Bar;
@@ -277,6 +314,7 @@ public:
 	void set_painter (int, std::function<void (cairo_t*, double, double, double, Color)>);
 	double left_of (int) const;
 	void   set_visible (int, bool);
+	bool   any_visible () const;
 	/** its buttons as items of a menu, with the first line of their tips */
 	void   menu_items (Gtk::Menu&) const;
 
@@ -386,6 +424,8 @@ public:
 	void set_edges (Color top, Color bottom) { _top = top; _bottom = bottom; }
 	/** the button that is seen while something does not fit */
 	void set_overflow (Piece* p) { _more = p; relayout (); }
+	/** this one is always in the middle of the bar, and what is next to it goes along */
+	void set_middle (Piece* p) { _middle = p; relayout (); }
 	/** natural width without spaces */
 	double natural_width () const;
 
@@ -403,6 +443,7 @@ private:
 	void   push (Piece*);
 	Piece* at (double x);
 	double top_of (Piece*) const;
+	void   centre ();
 
 	std::vector<Piece*> _pieces; /* null: flexible space */
 	double              _pad_l, _pad_r, _gap;
@@ -410,6 +451,7 @@ private:
 	Piece*              _over;
 	Piece*              _grab;
 	Piece*              _more = 0;
+	Piece*              _middle = 0;
 };
 
 /** Dark menu below a widget, @p x in design pixels */

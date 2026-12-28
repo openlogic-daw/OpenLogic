@@ -32,7 +32,7 @@ is_maximized (Gtk::Window& w)
 
 /* 10 + three lights of 13 with gaps of 11 + 12 */
 Caption::Caption (What w)
-	: Area (w == Buttons ? 10 + 61 + 12 : w == Title ? 0 : -1, 32)
+	: Area (w == Buttons ? 10 + 61 + 12 : w == Title ? 0 : -1, 26)
 	, _what (w)
 	, _over (false)
 	, _unsaved (false)
@@ -62,7 +62,7 @@ Caption::set_title (std::string const& s)
 	if (s != _title) {
 		_title = s;
 		/* only what it needs: the menus come after it */
-		set_design_size (s.empty () ? 0 : 18 + std::min (max_title, text_width (s, 13, 500)) + 16, 32);
+		set_design_size (s.empty () ? 0 : 18 + std::min (max_title, text_width (s, 13, 500)) + 16, 26);
 		queue_draw ();
 	}
 }
@@ -89,7 +89,7 @@ Caption::on_realize ()
 int
 Caption::light_at (double x, double y) const
 {
-	if (_what == Buttons && y > 5 && y < 27) {
+	if (_what == Buttons && y > 5 && y < 26) {
 		for (int i = 0; i < 3; ++i) {
 			if (fabs (x - (16.5 + i * 24)) < 10) {
 				return i;

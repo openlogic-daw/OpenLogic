@@ -585,7 +585,7 @@ Library::Library (Editor& e)
 			text (cr, _(names[i]), x + bw / 2, 38.5, 12, can[i] ? 0xecececff : 0x777777ff, Center, 400);
 		}
 	})
-	, _edge (1, 10, [] (cairo_t* cr, double w, double h) { fill_rect (cr, 0, 0, w, h, 0x0a0a0aff); })
+	, _edge (2, 10, [] (cairo_t* cr, double w, double h) { fill_rect (cr, 0, 0, w, h, 0x000000ff); })
 	, _open (0)
 	, _chosen (0)
 	, _midi (false)

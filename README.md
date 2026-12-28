@@ -2,14 +2,14 @@
 
 # What is OpenLogic?
 
-[![Latest version](https://img.shields.io/github/v/release/zuih01/OpenLogic?include_prereleases&label=version&color=F1833F)](https://github.com/zuih01/OpenLogic/releases)
-[![Windows, 64-bit](https://img.shields.io/badge/windows-64--bit-4A5FD0)](https://github.com/zuih01/OpenLogic/releases)
+[![Latest version](https://img.shields.io/github/v/release/openlogic-daw/OpenLogic?include_prereleases&label=version&color=F1833F)](https://github.com/openlogic-daw/OpenLogic/releases)
+[![Windows, 64-bit](https://img.shields.io/badge/windows-64--bit-4A5FD0)](https://github.com/openlogic-daw/OpenLogic/releases)
 [![Based on Ardour 9.11](https://img.shields.io/badge/based_on-ardour_9.11-8C9EFF)](https://ardour.org/)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/fYT4PQxzkA)
 
 **OpenLogic** is a free recording studio for Windows with the look and workflow of Logic Pro, built on Ardour. It is an alpha, still in development.
 
-**[Download for Windows](https://github.com/zuih01/OpenLogic/releases)** · [Features](#features) · [Screenshots](#screenshots) · [Known issues](#known-issues)
+**[Download for Windows](https://github.com/openlogic-daw/OpenLogic/releases)** · [Features](#features) · [Screenshots](#screenshots) · [Known issues](#known-issues)
 
 ![Tracks view of a song with fifteen tracks, playing](docs/screenshots/tracks.png)
 
@@ -56,7 +56,7 @@ Also included:
 
 ## Install
 
-1. Download the `.zip` from [Releases](https://github.com/zuih01/OpenLogic/releases) and extract all of it.
+1. Download the `.zip` from [Releases](https://github.com/openlogic-daw/OpenLogic/releases) and extract all of it.
 2. Open `OpenLogic.exe`, in the `OpenLogic\bin` folder.
 
 SmartScreen may show a warning, because the program is not signed.
@@ -68,7 +68,7 @@ SmartScreen may show a warning, because the program is not signed.
 * **FL Studio ASIO can record noise.** Choose Windows WASAPI in *Settings ▸ Audio ▸ Audio Driver*.
 * **ASIO has not been tested with a hardware audio interface yet.**
 
-Found something else? [Open an issue](https://github.com/zuih01/OpenLogic/issues/new) or tell us on [Discord](https://discord.gg/fYT4PQxzkA).
+Found something else? [Open an issue](https://github.com/openlogic-daw/OpenLogic/issues/new) or tell us on [Discord](https://discord.gg/fYT4PQxzkA).
 
 ## Credits
 

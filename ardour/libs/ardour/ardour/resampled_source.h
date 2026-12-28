@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <vector>
+
 #include <samplerate.h>
 
 #include "ardour/libardour_visibility.h"
@@ -58,6 +60,22 @@ class LIBARDOUR_API ResampledImportableSource : public ImportableSource
 	SRC_STATE*      _src_state;
 	SRC_DATA        _src_data;
 	bool            _end_of_input;
+
+	/* OpenLogic: rates whose ratio is a simple fraction, up/down, are converted with a
+	 * table of filters, one for each place between two samples. Every output
+	 * sample depends only on the input, so all the processors work at once.
+	 */
+	uint32_t                         _up, _down;
+	uint32_t                         _taps;
+	std::vector<float>               _table;   ///< _up filters of _taps
+	std::vector<std::vector<Sample>> _in;      ///< what is needed of each channel
+	int64_t                          _in_from; ///< the sample of the source at _in[][0]
+	int64_t                          _in_end;  ///< length of the source, once it is known
+	int64_t                          _out_pos;
+
+	void        make_table ();
+	bool        fill (int64_t until);
+	samplecnt_t read_table (Sample*, samplecnt_t);
 };
 
 }

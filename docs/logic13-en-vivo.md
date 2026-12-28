@@ -32,7 +32,7 @@ Ordenado por lo que más se nota al trabajar. Programado el 26-12-2026.
 
 **Escrito sin probar uno a uno:** los otros siete filtros, Copy Pan to Send, Paste Sends Only, Group, Bounce con Selected Track, One File per Region, Normalize y cola, Apply Changes, y la mayoría de órdenes de Edit ▸, Track, Navigate, Mix y Select del Piano Roll.
 
-**Falta:** automatización Relative · Create New VCA · Mixer Undo · I/O Labels · Long Faders, Notes y Configure Components · atajos `⇧A`, `⇧S`… del Mixer · Cut del Mixer · Undo History · Shuffle, Slip y Rotate · Similar Regions · opciones de Play y Stop · Auto Set Locators · Alignment Guides · modos nuevos del LCD · filtros de la lista Event · Tempo Variable en Smart Tempo · Binaural Panner · buscador en los menús.
+**Falta:** automatización Relative · Create New VCA · Mixer Undo · I/O Labels · Long Faders, Notes y Configure Components · atajos `⇧A`, `⇧S`… del Mixer · Cut del Mixer · Shuffle, Slip y Rotate de regiones · Similar Regions · opciones de Play y Stop · Auto Set Locators · Alignment Guides · modos nuevos del LCD · filtros de la lista Event · Tempo Variable en Smart Tempo · Binaural Panner · buscador en los menús.
 
 ## 1. Barra de menús
 
@@ -136,7 +136,13 @@ Hide Browser `B` · Show Inspector `I` | Mixer `X` · Smart Controls `Y` · Edit
 - **Help:** Search, Quick Help, Quick Help appears as ▸ | ayuda de Logic Pro, Instruments, Effects, Control Surfaces Support | What's New, Release Notes | Support, on the Web, Discussions, Create Support Profile…
 
 ### Comparación
-No se ha comparado orden por orden con `logic_menu.cc`. Lo que ya se sabe que falta está en `mecanicas-logic.md`, `detalle-fino-logic13.md` y `fallos.md`; esta lista sirve para completarla.
+No se ha comparado orden por orden con `logic_menu.cc`. Lo que ya se sabe que falta está en `pendientes.md`; esta lista sirve para completarla.
+
+### Project Settings, a 1080p [69–75]
+Ventana aparte, de 1049 px de ancho; el alto cambia con la pestaña (General 353, Recording 513, MIDI 384, Movie 329, Synchronization 437, Metronome 570, Assets 325). Fondo `#1e1e1e`, línea `#343434`, azul `#067dff`, filas de 22 px. Título con el icono de documento.
+- **Assets**, de fábrica: *Copy audio files into project* apagado y *Convert audio file sample rate when importing* en gris. Por eso un audio entra al instante.
+- *Settings* no está en File: está en el menú Logic Pro [76].
+- Sin capturas: Audio, Smart Tempo, Score, Tuning y las subpestañas General, Chase y Clip Length de MIDI.
 
 ## 2. Tracks
 
@@ -299,7 +305,7 @@ Edit, View, botón naranja, nombre, **Apply Changes**, BAR BEAT 1.1., TEMPO 120.
 ### Bounce Regions in Place [10]
 Hoja con el fondo oscurecido. Name `X_bip` · Destination ◉ New Track ○ Selected Track · One File · Source ○ Leave ◉ Mute ○ Delete · Include Instrument Multi-Outputs · Bypass Effect Plug-ins · Bounce Second Loop Pass · ✓ Include Audio Tail in File · Include Audio Tail in Region · ✓ Include Volume/Pan Automation · Normalize: Overload Protection Only · Restore Defaults, Cancel, OK.
 
-*OpenLogic* tiene Name, Destination, Source y Bypass Effect Plug-ins.
+*OpenLogic* tiene las mismas opciones; `Include Instrument Multi-Outputs` sale apagado. Qué se ha probado, en `pendientes.md`.
 
 ## 7. Animaciones
 

@@ -62,6 +62,8 @@ public:
 		bool operator== (Count const& o) const { return fx == o.fx && sends == o.sends && midi == o.midi; }
 	};
 	void set_rows (Count const&);
+	/** in the inspector: what it has of the panel */
+	void set_panel_width (double);
 	static void count (std::shared_ptr<ARDOUR::Route>, Count&);
 	static double height_for (Where, Count const&);
 	static void reset_peaks ();
@@ -105,7 +107,7 @@ private:
 	void   draw_fader (cairo_t*, double y);
 	void   draw_meter (cairo_t*, double y);
 	void   help (Hit const&) const;
-	double left () const { return _where == Mixer ? 5 : 23; }
+	double left () const;
 	double inner () const;
 	double fader_left () const;
 	void   mode_menu ();
@@ -147,6 +149,7 @@ private:
 
 	Where                         _where;
 	bool                          _divider, _master;
+	double                        _panel_w = 89;
 	std::weak_ptr<ARDOUR::Route>  _route;
 	Count                         _count;
 	Hit                           _hover, _grab;

@@ -8,7 +8,7 @@ La interfaz está en español en el iPad; en OpenLogic se mantiene el inglés.
 - Se abre debajo de las pistas y conserva la pista elegida arriba, a la vista. El botón del lápiz de la barra inferior queda encendido.
 - Tiene su propia barra: notas o automatización, selección múltiple, Trim, lápiz, pincel, velocidad, copiar y Snap. Su Snap (semicorchea) es distinto del de las pistas (negra).
 - Regla propia y, debajo, una franja con el nombre y el largo de la región.
-- **Se abre aunque la pista no tenga regiones (`58`):** cuadrícula vacía desde el compás 1, teclado y herramientas activas. En OpenLogic solo aparece con una región MIDI, y por eso el usuario no supo abrirlo.
+- **Se abre aunque la pista no tenga regiones (`58`):** cuadrícula vacía desde el compás 1, teclado y herramientas activas. OpenLogic ya hace lo mismo.
 - Al abrirlo, la zona de pistas se encoge y se desplaza hasta la pista elegida; sus botones de región y automatización se atenúan.
 - **Dibujar en una pista vacía crea la región sola (`59`, `60`):** toma el nombre de la pista y crece hasta el final del compás de la última nota. No se vio el instante de la primera nota.
 - La nota recién dibujada queda elegida, en verde muy claro; las demás, verde normal. La última tecla usada queda azul.
@@ -100,7 +100,7 @@ La interfaz está en español en el iPad; en OpenLogic se mantiene el inglés.
 - Sin notas elegidas, el inspector vuelve a la región y se atenúan Functions, cortar, copiar y borrar; pegar queda activo si hay algo copiado (`69`).
 - **Menú a media animación (`71`):** el panel está encogido y casi transparente, pegado al valor de donde salió (esquina superior derecha), con el texto encogido también. El valor nuevo ya se lee debajo. Por el valor cambiado parece el cierre; duración sin medir.
 - **Quantize se aplica al elegir el valor, sin botón de confirmar (`79` antes, `80` después):** las 37 notas pasaron a la blanca más cercana y quedaron apiladas; el inspector sigue contando 37 y la miniatura de la región cambia a la vez.
-- **Quantize no destruye la posición original (`80`, `81`, `82`):** tras pasar por blanca y redonda, con las notas apiladas, elegir corchea las volvió a repartir. OpenLogic debe hacer lo mismo.
+- **Quantize no destruye la posición original (`80`, `81`, `82`):** tras pasar por blanca y redonda, con las notas apiladas, elegir corchea las volvió a repartir. OpenLogic ya lo hace.
 - El resultado se ve mientras el menú todavía se está cerrando (`81`), lo que confirma que `71` era el cierre: encoge hacia el valor y se desvanece.
 - **Arrastrar un número del inspector (Q-Swing, `83`, `85`):** el LCD muestra solo el valor nuevo, más blanco, y el cambio desde donde empezó, en azul: `23 -27` (venía de 50), `5 -84` (venía de 89).
 - Las notas se mueven en vivo al cambiar el swing: solo las pares de la rejilla. Con 50 van rectas; con 89 casi tocan la siguiente (`84`), y con 5 casi se pegan a la anterior.
@@ -231,7 +231,7 @@ La interfaz está en español en el iPad; en OpenLogic se mantiene el inglés.
 ### Pistas y cuadrícula a la vez (`48`, `51`)
 - Tras usar Live Loops, en las pistas sale una columna entre cabeceras y regiones con un `◀▷` por pista, que parece decidir si suena la cuadrícula o la línea de tiempo.
 - Con la flecha izquierda rellena, la región recién grabada sale **gris**, y el usuario confirmó que **no sonaba**. No se vio el cambio de vuelta a pistas.
-- Es confuso: el usuario no entendió por qué no sonaba. En OpenLogic conviene avisarlo mejor.
+- Es confuso: el usuario no entendió por qué no sonaba. OpenLogic lo avisa con una ayuda al pasar por el botón que separa celdas y pistas.
 
 ## Batería y tempo (`49`, `50`)
 - Pad pulsado: resplandor de su propio color desde el centro.

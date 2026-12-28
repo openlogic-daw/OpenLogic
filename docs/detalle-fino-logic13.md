@@ -104,6 +104,6 @@ Calculado con la misma escena con y sin menú: `resultado = t × saturar(desenfo
 ## 8. Pendiente
 
 - Fuerza y ancho de la refracción en los bordes.
-- Animaciones: apertura, parpadeo al elegir, transiciones. **No se ven en imágenes fijas**; haría falta vídeo. Mientras tanto, propuesta propia en `animaciones.md`.
+- Animaciones: resueltas con los vídeos; los tiempos medidos están en `animaciones.md`.
 - Aspecto al pasar el cursor en la mayoría de botones.
 - Una captura sin comprimir (PNG directo de un Mac) reduciría el error de los bordes de 1 px.

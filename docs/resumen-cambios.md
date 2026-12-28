@@ -1,0 +1,157 @@
+# Cambios recientes, correcciones y pendientes
+
+Resumen al 28-12-2026 de lo hecho entre el 26 y el 27-12-2026 (hasta el commit `e70623a`). **Es el documento de estado: si otro lo contradice, manda este.** Contrastado con el código el 28-12-2026, sin abrir el programa. El detalle de cada pendiente está en `pendientes.md`.
+
+## 1. Cambios recientes
+
+### Audio
+- ASIO es la salida de partida; sin ningún ASIO instalado, WASAPI. MME deja de ser el de partida en una instalación nueva, pero se puede elegir en Settings, igual que DirectSound.
+- Si el dispositivo no abre al arrancar, sale Settings ▸ Audio. Al cerrarlo se reintenta y, si vuelve a fallar, se prueba WASAPI.
+- El panel del controlador y la latencia están en Settings.
+
+### Plug-ins
+- Los VST2 de 32 bits funcionan, cada uno en su propio proceso. Vistos: Xpand!2, dblue Crusher y dblue TapeStop.
+- Settings anterior y siguiente con `[` y `]`, y flechas en la cabecera de la ventana.
+- Plug-in Manager.
+
+### Flex
+- **Flex Pitch:** Vibrato sin tocar el portamento, Formants y Create MIDI Track.
+- **Flex Time:** Rhythmic con colas, Slicing por transitorios y Percussive.
+- Freeze Mode y casilla Flex de la región.
+
+### Pistas y edición
+- Freeze y Track Alternatives en el menú de pista.
+- Repetir una región arrastrando la parte alta de su borde derecho.
+- Free Tempo Recording, Flashback Capture (solo MIDI) y Undo History.
+- Audio arrastrado a las pistas y pestaña File.
+- Piano Roll: menú completo de una nota, etiquetas y teclado como en Logic.
+
+### Mixer, ventanas y archivos
+- Envíos y buses, Library, Settings y Key Commands.
+- Browser nuevo y Sound Library.
+- `Open Movie` sin programas externos: pista con miniaturas y ventana que sigue al cabezal.
+- Ventana de archivos de Windows en lugar del Finder de WacOS.
+- Aspecto Logic 11 y adaptación a ventanas pequeñas.
+
+**De lo anterior, no consta que se haya probado:** audio arrastrado a las pistas, menús y edición de la pestaña File, cada orden del menú de una nota y Delete Undo History.
+
+### Limpieza
+- Fuera el servidor de vídeo, los submenús `More` y las ventanas de Ardour ya sustituidas.
+- README en inglés, con logo y capturas nuevas.
+- Los paquetes de Windows se distribuyen bajo GPL v3, por el SDK de ASIO.
+
+### 28-12-2026 (compilado y visto en el programa con *Prueba VST*)
+- **Importar audio es casi inmediato.** `katseye.mp3` (2:12, 44,1 kHz en un proyecto de 48) tardaba 9,3 s, casi todo en convertir la frecuencia. Ahora tarda 0,47 s en total; el conversor nuevo, unos 0,16 s, con el error a −141 dB.
+- La ventana *Import* de Ardour ya no existe. Si algo tarda más de 0,8 s sale el panel de progreso de Logic; no tiene Cancel.
+- **File** como en Logic. *Settings*, *Key Commands*, *Sound Library* y *Quit* pasan al menú **OpenLogic**, delante de File, como el menú *Logic Pro* del Mac.
+- **Project Settings** con las 11 pestañas y las medidas de Logic, en ventana aparte. Lo que aquí no hace nada sale apagado.
+- **Proporciones medidas en el monitor del usuario** (`visual-logic13.md`, 15 bis): cabeceras de 325 px en vez de 492, inspector de 180 en vez de 235, letra *Medium* y fila del título más baja. Sin barras de color en las cabeceras; se encienden en *Configure Track Header*.
+- **El LCD siempre va en el centro de la ventana.** *Rewind* y *Forward* salen de la barra, como en Logic; siguen en `,` y `.`.
+- **Repetir y alargar una región por su borde derecho** funciona también en pistas bajas, donde solo se podía alargar. Era por lo que no salía con MIDI.
+- **Corregido:** un VST2 estéreo que también acepta MIDI dejaba mudo el canal derecho en una pista mono. Medido antes y después con Little Radiator y EchoBoy Jr.
+
+### 28-12-2026, segunda tanda: **compilado y visto en el programa** (copia de *Prueba VST*)
+- **Tiras del inspector:** botones de 70, centrados en la mitad que les toca. Ya no dependen de un inspector de 235.
+- **Líneas negras de 2 px** a la derecha del inspector, del Browser y de la Library, y bajo la barra de control.
+- **Inspector y Browser:** se ensanchan y se estrechan por su borde; 40 px más allá del mínimo, se ocultan. Inspector, de 180 a 360 (el máximo es a criterio).
+- **Regla:** en canciones muy largas, un número cada 64 compases (o los que hagan falta para dejar unos 45 px) y una línea corta en medio. Las líneas de las pistas siguen a las de la regla.
+- **Project Settings:** *When beginning:* cabe, pestañas seguidas y centradas, e iconos propios de General, MIDI, Score, Movie, Synchronization y Assets.
+- **Repetir una región MIDI:** las copias usan el contenido de la original. Salen apagadas y sin nombre, Loop las quita y editar la original las cambia. Las de audio tampoco llevan ya nombre. Las repeticiones MIDI hechas antes siguen siendo regiones sueltas.
+- **Undo tras importar** quita también la pista, y Redo la vuelve a crear.
+- **Flex:** al apagarlo, cada pista vuelve a su altura si no se cambió entretanto.
+- **Número 0** de las pistas al abrir: el número se calcula antes de dibujarlo.
+- **Importar:** barra azul en el LCD. Si, por lo que lleva hecho en ese PC, faltan más de 4 s, sale la ventana de dos barras.
+- **Customize Control Bar and Display…** y clic derecho en el LCD. Replace, Solo, Varispeed y Free Tempo dejan de verse de partida, como en Logic; se encienden ahí. KEEP/ADAPT pasa a ser un clic en esa palabra.
+- **Arrastrar instrumentos** del Browser, y sus ajustes, al hueco bajo la última pista. Visto con un instrumento; con un ajuste, no.
+- **Fluidez:** 144 fps quieto y al reproducir, 143,7 al desplazar, 142–144 en el zoom. **En vertical, 124–130** (el 26-12 daba 142): causa sin buscar.
+
+## 2. Qué se corrigió
+
+### Corregido y visto en el programa
+**Proyectos y cierres**
+- El proyecto no se podía reabrir tras cambiar el modo o el pan de un envío.
+- Al guardar desde el aviso de cierre, y en las copias automáticas, se perdían el modo Flex, la tonalidad, los iconos y Varispeed.
+- El programa se cerraba al salir mientras cargaba un proyecto o tras abrir Track Alternatives.
+- También se cerraba al estirar una nota hacia la izquierda y al mover el ratón durante el arranque.
+
+**Sonido y plug-ins**
+- COFFEEPUN dejaba la pista muda al abrir un proyecto.
+- La ventana de un plug-in se abría con parte fuera de la pantalla.
+- Al cambiar de dispositivo de audio, las pistas perdían su entrada.
+
+**Edición**
+- Separate MIDI Events separa todas las regiones elegidas y muestra su progreso; Undo y Redo incluyen las pistas creadas.
+- La línea de reproducción saltaba al arrastrarla.
+- La región grabada va pegada al cabezal y sale con su nombre final.
+- Las notas graves no se dibujaban en Tracks si otra región usaba otras alturas.
+- `Ctrl A` no elegía nada si la pista elegida estaba vacía.
+- La tecla `Y` activaba un modo de Ardour que estropeaba el ratón.
+
+**Interfaz**
+- Los menús abiertos cerca de abajo quedaban bajo la barra de tareas.
+- La ventana crecía 31 px en cada arranque.
+
+### Corregido, pero sin volver a mirar
+Compilado; falta confirmarlo en el programa.
+- Automatización: mover un punto en vertical recta y arrastrar el tramo entre dos puntos.
+- Carpeta de tomas y aviso de recuperar tras un cierre inesperado.
+- Grabar encima: que el Piano Roll pase a la región nueva y Event no muestre las tapadas.
+- Smart Controls pedía un plug-in cuando ya había uno.
+- Nombres de región como `Take6_Inst 1-4.1`.
+- Teclas heredadas de Ardour: `0`, `9`, `1`, `2`, `8` y `J`.
+- Smart Tempo: ventana en blanco y tempo inventado en regiones en silencio.
+- Cabecera de pista que decía `Latch` estando en `Trim`.
+- Pincel y Step Sequencer se saltaban celdas al arrastrar rápido.
+- Orden de las pistas en MusicXML y Final Cut.
+- Nombres de las categorías de Audio FX.
+
+## 3. Qué falta
+
+### Por arreglar
+#### Visto al probar el 28-12-2026
+- [ ] **Barra de menús:** con uno abierto, pasar el ratón por otro no lo cambia (visto una vez, con el ratón movido por programa). *Los menús claros se quedan así: lo decidió el usuario el 28-12-2026, aunque en su Mac sean oscuros.*
+- [ ] **Avisado por un amigo del usuario:** Voxengo Marvel GEQ dejó la pista sin sonido y, al quitarlo, solo sonaba el lado izquierdo hasta mover el pan a +4. Lo del derecho mudo con el efecto puesto está corregido; **lo de después de quitarlo no se ha reproducido**. Falta saber si era VST2 o VST3 y si el audio era mono o estéreo.
+- [ ] **Record no arma la pista elegida:** sin ninguna `R` encendida, corre sin grabar.
+- [ ] **Lo grabado cae tarde:** 56 ms con WASAPI a 512. Falta `Recording Delay`.
+- [ ] **FL Studio ASIO entrega ruido en vez del micrófono.** Es del controlador; falta decidir si los ASIO genéricos dejan paso a WASAPI.
+- [ ] **Multi-Output de los instrumentos** está apagado. Por eso, en varios kits de MONSTER Drum solo suena el bombo.
+- [ ] **Undo no deshace mover una pista:** deshace la orden anterior.
+- [ ] **Desplazar en vertical:** 124–130 fps con *Prueba VST*, y el 26-12 daba 142. Da lo mismo con el inspector oculto; no se sabe qué cambio lo trajo.
+- [ ] Zoom con un audio largo: 120–129 fps, por debajo de los 144.
+- [ ] Repetir la medida de fluidez con muchas pistas de Serum 2 (dio 100–130 fps mientras se usaba el programa).
+
+### A medias
+- [ ] ASIO: probar una interfaz de verdad, desenchufarla y ver el paso a WASAPI. Si falla con el programa ya abierto solo sale un aviso: no cambia a WASAPI.
+- [ ] `Open Movie`: Export Audio to Movie y sacar la película del proyecto.
+- [ ] Track Alternatives: Show Inactive y Delete Inactive.
+- [ ] Freeze en Source Only, sin probar.
+- [ ] Free Tempo: tres de sus cuatro opciones y una interpretación real.
+- [ ] Sound Library: añadir la carpeta `Samples`.
+- [ ] El menú contextual de una selección de rango sigue siendo el de Ardour.
+
+### Por comprobar
+- [ ] **Proporciones:** vistas y bien las cabeceras normales, con Flex y con automatización, el LCD centrado en modo normal, en Custom y con el Browser abierto, y la letra. Faltan Freeze, Track Stacks y pistas altas. El Piano Roll y el Mixer no se han medido todavía.
+- [ ] **Flex, de oído y con una voz real:** hasta ahora hay medidas, no escucha.
+- [ ] Mixer: filtros, Group, órdenes de envíos y opciones de Bounce in Place.
+- [ ] Órdenes de los menús Edit, Track, Navigate y Mix, y Select del Piano Roll.
+- [ ] VST: Add VST Folder, Full Reset & Rescan, Change Instrument y plug-ins colgados.
+- [ ] Insert Time y Cut Time, Save A Copy As, Save as Template, Clean Up e importar AAF.
+- [ ] Soltar archivos desde el Explorador de Windows.
+- [ ] Dispositivo de audio nuevo que no arranca: que vuelva al anterior.
+- [ ] Detección de Flex Pitch con otras voces.
+- [ ] Library: guardar y borrar.
+- [ ] De oído: Varispeed, Multi-timbral y el glissando del Piano Roll.
+
+### Por programar
+- [ ] **Mixer:** automatización Relative, Create New VCA, Undo propio, atajos y Binaural Panner.
+- [ ] **Edición:** Shuffle, Slip y Rotate de regiones, Similar Regions, Auto Set Locators y Alignment Guides.
+- [ ] **Tempo:** Smart Tempo de la región y Tempo: Variable.
+- [ ] **Plug-ins:** Load, Save As Default, Recall Default, deshacer propio y tamaño de 50 a 200 %.
+- [ ] **Otros:** afinador, buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
+
+## 4. Orden propuesto
+1. Record y el retraso de lo grabado, porque afectan a cualquier grabación.
+2. Multi-Output, por los kits de MONSTER Drum.
+3. Oír Flex con una voz real.
+4. Repasar lo corregido sin volver a mirar.
+5. El resto de comprobaciones y lo que falta por programar.

@@ -7666,7 +7666,7 @@ RegionLoopDrag::motion (GdkEvent* event, bool)
 	} else {
 		tag.set_rows ("", {
 			{ _("Loop Stop:"), Logic::position_text (_end, false), "", true },
-			{ _("Repetitions:"), string_compose ("%1 +", times), "", true },
+			{ _("Repetitions:"), string_compose (at == _end ? "%1" : "%1 +", times + 1), "", true },
 		});
 	}
 	const Duple below = _ghost->item_to_window (Duple (editing_context.sample_to_pixel (_end.samples ()), _rv->height ()));

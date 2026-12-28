@@ -36,7 +36,7 @@ class AutomationTimeAxisView;
 namespace Logic {
 
 /* widths and heights of the design, in pixels */
-static const double HeaderWidth = 492;
+static const double HeaderWidth = 325;
 static const double RulerHeight = 41;
 
 /** Edit, Functions and View menus, tools, snap, drag and zoom */
@@ -93,7 +93,7 @@ private:
 
 /** What the track headers show ("Configure Track Header") */
 struct HeaderConfig {
-	bool volume, icons, numbers, record, freeze, alternatives;
+	bool volume, icons, numbers, record, freeze, alternatives, colors;
 	static HeaderConfig& get ();
 	void save () const;
 };
@@ -226,6 +226,7 @@ private:
 	Layout layout (double w, double h) const;
 	Part   part_at (double x, double y) const;
 	void   update ();
+	int    place () const;
 	void   update_meter ();
 	void   set_volume (double);
 

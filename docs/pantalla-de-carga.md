@@ -1,12 +1,12 @@
 # Pantalla de carga de Logic Pro
 
 Fuente **E**: youtube.com/watch?v=9IXIscxXiKQ (J Media Group, septiembre de 2024, 2:33), más una captura del usuario. Analizado el 25-12-2026.
-Es **Logic Pro 11.0.1** en macOS Sequoia, modo claro. **Estado:** tarjeta oscura y ventanita de progreso escritas en `splash.cc`, **sin compilar ni probar**. El apartado 4 describe cómo era antes.
+Es **Logic Pro 11.0.1** en macOS Sequoia, modo claro. **Estado:** tarjeta oscura y ventanita de progreso hechas en `splash.cc` y compiladas; no consta que se hayan comparado con las capturas.
 
 Fuente **F**: captura del usuario, Logic Pro **11.1** en **modo oscuro**, pantalla de 1920 × 1080 (`f-pantalla-de-carga-oscura.png`, recortada). Añadida el 25-12-2026.
 
 Cómo leerlo:
-- **Visto:** sale en el video. **Código:** leído en `ardour/`, sin abrir el programa. **Propuesta:** pendiente de decidir.
+- **Visto:** sale en el video. **Código:** leído en `ardour/`, sin abrir el programa.
 - Capturas: `referencias/logic13/video/e-SSSS-*.jpg`, donde `SSSS` son segundos. Los números amarillos son el tiempo del video.
 - Medidas de los apartados 2 y 3 en píxeles del video E (1670 × 1080), con error de 1 o 2. No se conoce la escala real de esa pantalla: usar las **proporciones**.
 
@@ -102,32 +102,15 @@ La línea puede quedar vacía: ocurre justo antes del cierre inesperado (segundo
 - La barra apenas avanza: sigue casi al principio cuando se abre el proyecto.
 - Interpretación: es la carga de los plugins del proyecto. No se ha visto un arranque sin proyecto, así que no se sabe si ahí también sale.
 
-## 4. Qué tiene OpenLogic hoy (código)
-
-- `ardour/gtk2_ardour/splash.cc` pinta `resources/OpenLogic-splash.png` (400 × 348, fondo oscuro, icono y nombre) en una ventana centrada y sin bordes.
-- El texto de estado ya existe: `Splash::message` lo escribe en blanco y negrita, abajo a la izquierda (x = 10, a 30 del borde inferior).
-- Los mensajes llegan por `ARDOUR::BootMessage`. Ya hay, entre otros: `Loading configuration`, `Discovering Plugins`, `Scanning VST3 Plugins`, `Indexing Plugins...`, `Connect to engine`, `Loaded track/bus %1`, `Session loading complete`.
-- La ventana se cierra al hacerle clic y, en Windows, se oculta cuando sale un diálogo.
-- `about.cc` usa **la misma imagen** en la ventana «Acerca de»: cambiarla afecta a las dos.
-
-## 5. Propuesta para OpenLogic
-
-1. **Tarjeta oscura**, con las medidas y colores de «Modo oscuro»: icono de OpenLogic a la izquierda; nombre, versión, estado y créditos a la derecha.
-2. **Sin el logo ni el copyright de Apple.** En su lugar, los créditos y la licencia de OpenLogic y Ardour.
-3. **Posición** alta, con la regla de «Modo oscuro». Hoy `splash.cc` la pone en el centro exacto con `WIN_POS_CENTER`: hay que quitarlo y calcular la posición con el monitor donde se abre.
-4. **Estado** en gris pequeño y sin negrita, dentro de la columna. Hay que cambiar en `splash.cc` la posición, el color y la zona que se repinta (hoy, los 30 píxeles de abajo).
-5. **Versión** escrita por el código, no dentro de la imagen, para no rehacerla en cada versión.
-6. **Textos en inglés** al estilo de Logic, diciendo lo que OpenLogic hace de verdad: `Searching for VST3 plug-ins`, no `Audio Unit`.
-7. **Ventanita de progreso** al cargar el proyecto. `Loaded track/bus %1` sirve de base para el texto; falta comprobar si se puede saber el total para la barra.
-8. Imagen propia para «Acerca de», o comprobar que la nueva también queda bien ahí.
-
-### Cómo quedó escrito
+## 4. Cómo está en OpenLogic (código)
+- Tarjeta oscura con las medidas de «Modo oscuro»: icono a la izquierda; nombre, versión, estado y créditos a la derecha. Va alta: a un 25 % del espacio libre.
+- «Acerca de» (`about.cc`) usa una imagen propia del programa, `OpenLogic-splash.png`.
 - Al abrir un proyecto, la tarjeta deja paso a la ventanita. La barra avanza con las pistas cargadas; el total sale de contarlas en el archivo del proyecto. Se ve el nombre de la pista, no el del plug-in.
 - La ventanita en oscuro se hizo a criterio propio. Ya se conoce la real (`videos-logic11.md`, apartado 2): falta comparar los colores.
 - Los créditos dicen que se basa en Ardour y es software libre, sin nada de Apple.
 - La versión que muestra es la de Ardour (`VERSIONSTRING`).
 
-## 6. Falta confirmar
+## 5. Falta confirmar
 
 - **Logic 12 y 13:** no se encontró ninguna imagen de su pantalla de carga. En un hilo de logicprohelp.com sobre la 12.0.1 un usuario habla del número de versión que ve al abrir, lo que apunta a que sigue existiendo. El diseño puede haber cambiado.
 - **Ventanita de progreso en modo oscuro:** vista el 26-12-2026; colores y medidas en `videos-logic11.md`, apartado 2.

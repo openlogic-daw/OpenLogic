@@ -255,6 +255,12 @@ Group::set_arrow (int n, bool yn)
 	resized ();
 }
 
+bool
+Group::any_visible () const
+{
+	return std::any_of (_items.begin (), _items.end (), [] (Item const& i) { return !i.hidden; });
+}
+
 void
 Group::set_visible (int n, bool yn)
 {
@@ -821,7 +827,52 @@ Bar::relayout ()
 			x += p->_w + _gap;
 		}
 	}
+	if (_middle && _middle->_w > 0) {
+		centre ();
+	}
 	queue_draw ();
+}
+
+/** The middle piece and its neighbours up to the next spaces move together.
+ * What is beyond stays at its side, and the free room there is shared again. */
+void
+Bar::centre ()
+{
+	const double W  = design_width ();
+	const size_t at = std::find (_pieces.begin (), _pieces.end (), _middle) - _pieces.begin ();
+	size_t       a  = at, b = at + 1;
+	while (a > 0 && _pieces[a - 1]) {
+		--a;
+	}
+	while (b < _pieces.size () && _pieces[b]) {
+		++b;
+	}
+	auto wide = [this] (size_t from, size_t to) {
+		double w = 0;
+		for (size_t i = from; i < to; ++i) {
+			w += _pieces[i] && _pieces[i]->_w > 0 ? _pieces[i]->_w + _gap : 0;
+		}
+		return w;
+	};
+	const double before = wide (a, at), after = wide (at + 1, b), rest = wide (b, _pieces.size ()), left = _pad_l + wide (0, a);
+	double       x = (W - _middle->_w) / 2;
+	x              = std::min (x, W - _pad_r - rest - after - _middle->_w);
+	x              = std::max (x, left + before);
+
+	auto place = [this] (size_t from, size_t to, double x, double space) {
+		for (size_t i = from; i < to; ++i) {
+			if (!_pieces[i]) {
+				x += space;
+			} else if (_pieces[i]->_w > 0) {
+				_pieces[i]->_x = x;
+				x += _pieces[i]->_w + _gap;
+			}
+		}
+	};
+	place (a, b, x - before, 0);
+	const double end    = x + _middle->_w + _gap + after;
+	const int    spaces = std::count (_pieces.begin () + b, _pieces.end (), (Piece*) 0);
+	place (b, _pieces.size (), end, spaces ? std::max (0., (W - _pad_r + _gap - end - rest) / spaces) : 0);
 }
 
 void

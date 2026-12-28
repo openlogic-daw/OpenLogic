@@ -1,15 +1,26 @@
-# Fallos conocidos
+# Fallos encontrados y sus causas
 
-Encontrados el 25-12-2026. Compilado y probado en el programa real el **26-12-2026**.
+Historial de fallos, del 25 al 27-12-2026: qué pasaba, por qué y cómo se arregló. **Lo que sigue abierto está en `resumen-cambios.md` y `pendientes.md`.**
 
-| Fallo | Estado |
-|---|---|
-| 1 (tecla Y), 6 (Settings y `Ctrl ,`), 7 (menú de zona vacía), 8 (menú de Audio FX) | **Arreglados y vistos** |
-| 9 (ventanas de Windows) | Vistos salir y Musical Typing. Falta ver el aviso de recuperar tras un cierre inesperado |
-| 2, 3, 4, 5, 10, 11, 12 | Corrección compilada, **sin probar** |
+## Los doce primeros (25-12-2026)
+Todos tienen corrección compilada.
+
+| # | Fallo | Estado |
+|---|---|---|
+| 1 | La tecla `Y` activaba el modo Grid de Ardour y estropeaba el ratón: las regiones no respondían y arrastrar cambiaba el tempo | Arreglado y visto. `Y` es Smart Controls |
+| 2 | Un punto de automatización no se movía en vertical recta | Sin volver a mirar |
+| 3 | Arrastrar el tramo entre dos puntos dibujaba una selección | Sin volver a mirar |
+| 4 | Tras un cierre inesperado no reaparecía la carpeta de tomas ni se dibujaba la nota en Tracks | Sin volver a mirar |
+| 5 | Al grabar encima, el Piano Roll seguía en la región antigua y Event mostraba las tapadas | Sin volver a mirar |
+| 6 | Faltaban Settings (`Ctrl ,`) y Key Commands en los menús | Arreglado y visto |
+| 7 | El menú de una zona vacía de pista era el de Ardour | Arreglado y visto |
+| 8 | Menú de Audio FX sin recientes, categorías ni fabricantes | Arreglado y visto |
+| 9 | Diálogos de Ardour con ventana de Windows | Vistos salir y Musical Typing; falta el de recuperar tras un cierre |
+| 10 | Smart Controls pedía un plug-in aunque ya hubiera uno | Sin volver a mirar |
+| 11 | Regiones grabadas con nombres como `Take6_Inst 1-4.1` | Sin volver a mirar |
+| 12 | Teclas heredadas de Ardour (`0`, `9`, `1`, `2`, `8`, `J`) que hacían cosas ocultas | Sin volver a mirar |
 
 ## Prueba de lo programado de Logic 13 (27-12-2026)
-**Sin arreglar**
 - **COFFEEPUN dejaba la pista muda al abrir un proyecto: arreglado y visto el 27-12-2026.** Se perdía la petición de reinicio que el plug-in hace mientras carga su estado (`vst3_plugin.cc`).
 - Separate MIDI Events carga un instrumento por altura: con Serum 2, unos segundos. Ahora se ve el progreso.
 
@@ -52,36 +63,6 @@ Sin explicar: un cierre dentro de `libwinpthread` al salir, visto una vez.
 - Exportar una región MIDI a un archivo que no se podía crear cerraba el programa.
 - Un desplazamiento menor de un píxel congelaba el movimiento de Tracks hasta el siguiente dibujo.
 - La caja para escribir el tempo salía en la esquina de la ventana y no junto al LCD.
-
-## Graves
-1. **La tecla Y estropea el ratón.** En Logic abre la Library; aquí activa el modo Grid de Ardour (`ardour.keys.in:215`, `set-mouse-mode-grid`). Desde ahí:
-   - las regiones no responden a los clics;
-   - arrastrar en las pistas cambia el tempo (pasó de 120 a 72);
-   - la barra sigue mostrando Pointer Tool, y elegirlo no lo arregla;
-   - el modo sigue en un proyecto nuevo y al reabrir, y Deshacer puede traerlo de vuelta.
-   - Salida: elegir Pencil Tool y después Pointer Tool.
-
-## Medianos
-2. **Punto de automatización:** en vertical recta no se mueve; en diagonal, sí. Causa sin averiguar.
-3. **Tramo entre dos puntos:** arrastrarlo dibuja una selección en vez de mover la línea.
-4. **Tomas tras un cierre inesperado:** al recuperar el proyecto no reaparece la carpeta de tomas, y la región no dibuja su nota en Tracks, aunque el Piano Roll sí la muestra. Guardando y abriendo con normalidad las tomas se conservan. Visto una vez.
-5. **Grabar encima:** el Piano Roll se queda en el resto de la región antigua y no pasa a lo recién grabado. La lista Event muestra regiones tapadas por otras.
-
-## Menores
-6. Faltan Settings y Key Commands en los menús (el nombre OpenLogic ya no está en la barra). Alt K y Ctrl , tampoco abren nada.
-7. Menú contextual de una zona vacía de pista: es el de Ardour (Play, Select, Nudge).
-8. (Arreglado) Menú de Audio FX: últimos cinco, categorías de Logic, fabricantes y Plug-in Manager.
-9. Diálogos de Ardour con ventana de Windows: salir, recuperar tras un cierre y teclado virtual, que además tapa las pistas.
-10. Smart Controls dice "Insert a plug-in to control it here" aunque hay instrumento y EQ.
-11. Regiones grabadas con nombres como "Take6_Inst 1-4.1".
-12. Otras teclas sueltas heredadas de Ardour que hacen cosas ocultas (leído en `ardour.keys.in`, sin probar): 0 y 9 cambian el tempo, 1 el modo de edición, 2 el punto de edición, 8 el punch, J recorta.
-
-## Sin probar
-- **Flex con una voz real.** Se probó con una melodía sintética; tampoco se probaron Slicing, Rhythmic, Polyphonic, Speed ni Tempophone.
-- Importar AAF; canales y sonidos de Multi-timbral; guardar y borrar en la Library; My Info; acción de arranque; panel de progreso; efecto sonoro de Varispeed; Bounce in Place en Selected Track.
-- VST: probados COFFEEPUN, LA-2A y Serum (abren y procesan sonido). COFFEEPUN calla al reabrir el proyecto; ver arriba. El resto solo se escaneó. Sin probar: `Add VST Folder…`, `Full Reset & Rescan`, `Change Instrument…` y que uno colgado se salte a los 60 s.
-- Los cinco VST2 de 32 bits ya se han visto dentro del programa; ver `pendientes.md`.
-- Botón Level Overview, rebote en Browser y loops, brillo al pulsar, y soltar archivos desde el Explorador real.
 
 ## Ventanas pasadas a Logic (26-12-2026)
 Las de Ardour se borraron del código; lista en `docs/ardour-cambios.md`.

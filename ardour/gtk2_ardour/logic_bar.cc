@@ -72,6 +72,13 @@ activate (char const* group, char const* action)
 
 Lcd::Mode          Lcd::_mode = Lcd::BeatsProject;
 sigc::signal<void> Lcd::ModeChanged;
+double             Lcd::_work = -1;
+
+Lcd::ModeName const Lcd::modes[] = {
+	{ BeatsProject, N_("Beats & Project") }, { BeatsProjectLarge, N_("Beats & Project (Large)") },
+	{ BeatsTime, N_("Beats & Time") }, { BeatsTimeLarge, N_("Beats & Time (Large)") },
+	{ Beats, N_("Beats") }, { Time, N_("Time") }, { Custom, N_("Custom") }
+};
 
 Lcd::Lcd ()
 	: _shown_tempo (120)
@@ -202,6 +209,7 @@ Lcd::update ()
 			s.state    = _session->actively_recording () ? 0xff4545ff : _session->soloing () ? 0xd3a51aff : 0x3f7fd8ff;
 		}
 	}
+	s.work = _work < 0 ? -1 : rint (std::min (1., _work) * 1194) / 1194;
 	if (s.all () != _s.all ()) {
 		_s = s;
 		redraw ();
@@ -289,6 +297,21 @@ Lcd::paint_small (cairo_t* cr, double w, double h)
 void
 Lcd::paint (cairo_t* cr, double w, double h)
 {
+	static const double thick = 8;
+	if (_s.work >= 0) {
+		/* the display grows a little, for the bar */
+		fill_rounded (cr, 0, 0, w, h + thick, 9, 0x101010ff);
+		paint_mode (cr, w, h);
+		fill_rounded (cr, 0, h, w, thick, thick / 2, 0x1a1a1aff);
+		fill_rounded (cr, 0, h, std::max (thick, w * _s.work), thick, thick / 2, 0x257bd3ff);
+		return;
+	}
+	paint_mode (cr, w, h);
+}
+
+void
+Lcd::paint_mode (cairo_t* cr, double w, double h)
+{
 	fill_rounded (cr, 0, 1, w, h, 9, 0x33383aff);
 	if (_mode == BeatsProject) {
 		paint_small (cr, w, h);
@@ -375,11 +398,11 @@ Lcd::zone (double x, double y) const
 		return 3; /* arrow */
 	}
 	if (_mode == BeatsProject) {
-		return x < 118 ? 2 : x < 182 ? (_s.vari && y > height () * .44 ? 7 : 1) : y < height () / 2 ? 5 : 6;
+		return x < 118 ? 2 : x < 182 ? (y > height () * .44 && !_s.free ? (_s.vari ? 7 : 8) : 1) : y < height () / 2 ? 5 : 6;
 	}
 	const bool low = _s.vari && y > height () * .5;
 	if (_mode == Custom || _mode == BeatsTime) {
-		return x < 146 ? 2 : x < 274 ? 4 : x < 379 ? (low ? 7 : 1) : x < 423 ? 5 : 0;
+		return x < 146 ? 2 : x < 274 ? 4 : x < 379 ? (low ? 7 : y > height () * .5 && !_s.free ? 8 : 1) : x < 423 ? 5 : 0;
 	}
 	return x < 374 ? 2 : x < 480 ? (low && _mode != Beats && _mode != Time ? 7 : 1) : 5;
 }
@@ -394,6 +417,7 @@ Lcd::tip () const
 		case 4: return _("Locators\nLeft and right edge of the cycle area.");
 		case 5: return _("Time Signature\nClick to choose another one.");
 		case 6: return _("Key Signature\nClick to choose another one.");
+		case 8: return _("Project Tempo Mode\nClick to choose what a recording does with the tempo of the project.");
 		case 7: return _("Varispeed\nDrag vertically to play the project faster or slower. Click to choose what changes, double-click to go back to the tempo of the project.");
 	}
 	return "";
@@ -481,44 +505,43 @@ Lcd::press (double x, double y, GdkEventButton* ev)
 	using namespace Gtk::Menu_Helpers;
 	const int z = zone (x, y);
 
-	if (z == 3 || ev->button == 3) {
+	if (ev->button == 3) {
+		if (ev->type == GDK_BUTTON_PRESS) {
+			Gtk::Menu* m = fresh (_menu);
+			item (*m, _("Customize Control Bar and Display…"), [] () { customize_bar (); });
+			item (*m, _("Apply Defaults"), [] () { BarItems::apply_defaults (); });
+			item (*m, _("Save As Defaults"), [] () { BarItems::save_defaults (); });
+			menu_below (*m, x);
+		}
+		return false;
+	}
+	if (z == 3) {
 		if (ev->type != GDK_BUTTON_PRESS) {
 			return false;
 		}
-		_menu.reset (new Gtk::Menu);
-		_menu->set_name ("ArdourContextMenu");
-		static struct { Mode m; char const* t; } const modes[] = {
-			{ BeatsProject, N_("Beats & Project") }, { BeatsProjectLarge, N_("Beats & Project (Large)") },
-			{ BeatsTime, N_("Beats & Time") }, { BeatsTimeLarge, N_("Beats & Time (Large)") },
-			{ Beats, N_("Beats") }, { Time, N_("Time") }, { Custom, N_("Custom") }
-		};
-		Gtk::RadioMenuItem::Group g;
-		for (auto const& i : modes) {
-			_menu->items ().push_back (RadioMenuElem (g, _(i.t)));
-			Gtk::RadioMenuItem* r = dynamic_cast<Gtk::RadioMenuItem*> (&_menu->items ().back ());
-			r->set_active (i.m == _mode);
-			const Mode m = i.m;
-			r->signal_activate ().connect ([this, m, r] () { if (r->get_active ()) { choose_mode (m); } });
+		Gtk::Menu* m = fresh (_menu);
+		for (int i = 0; i < n_modes; ++i) {
+			const Mode k = modes[i].mode;
+			check_item (*m, _(modes[i].name), k == _mode, [k] () { choose_mode (k); });
 		}
-		if (z == 1) {
+		separator (*m);
+		item (*m, _("Open Giant Beats Display"), [] () { giant_display (false); });
+		item (*m, _("Open Giant Time Display"), [] () { giant_display (true); });
+		separator (*m);
+		item (*m, _("Customize Control Bar and Display…"), [] () { customize_bar (); });
+		menu_below (*m, _mode == BeatsProject ? 60 : 420);
+		return false;
+	}
+	if (z == 8 && ev->button == 1) {
+		if (ev->type == GDK_BUTTON_PRESS) {
 			/* Smart Tempo: what a recording does with the tempo */
-			_menu->items ().push_back (SeparatorElem ());
+			Gtk::Menu* m     = fresh (_menu);
 			const bool adapt = PublicEditor::instance ().logic_tempo_adapts ();
 			for (int a = 0; a < 2; ++a) {
-				_menu->items ().push_back (CheckMenuElem (a ? _("ADAPT \u2013 Adapt Project Tempo") : _("KEEP \u2013 Keep Project Tempo")));
-				Gtk::CheckMenuItem* i = dynamic_cast<Gtk::CheckMenuItem*> (&_menu->items ().back ());
-				i->set_active (adapt == (a == 1));
-				i->signal_activate ().connect ([a] () { PublicEditor::instance ().logic_set_tempo_adapts (a); });
+				check_item (*m, a ? _("ADAPT \u2013 Adapt Project Tempo") : _("KEEP \u2013 Keep Project Tempo"), adapt == (a == 1), [a] () { PublicEditor::instance ().logic_set_tempo_adapts (a); });
 			}
+			menu_below (*m, x);
 		}
-		if (z == 3) {
-			_menu->items ().push_back (SeparatorElem ());
-			_menu->items ().push_back (MenuElem (_("Open Giant Beats Display"), [] () { giant_display (false); }));
-			_menu->items ().push_back (MenuElem (_("Open Giant Time Display"), [] () { giant_display (true); }));
-		}
-		_menu->items ().push_back (SeparatorElem ());
-		_menu->items ().push_back (MenuElem (_("Customize Control Bar and Display…"), [] () { settings_dialog (ViewSettings); }));
-		menu_below (*_menu, z != 3 ? x : _mode == BeatsProject ? 60 : 420);
 		return false;
 	}
 	if (ev->button != 1 || !_session) {
@@ -814,7 +837,7 @@ ControlBar::Tools::Tool const ControlBar::Tools::all[] = {
 /* ---- control bar ---- */
 
 ControlBar::ControlBar ()
-	: _bar (54, 10, 10, 10)
+	: _bar (59, 10, 10, 18)
 	, _tools (0)
 	, _have_actions (false)
 	, _level (0)
@@ -831,11 +854,12 @@ ControlBar::ControlBar ()
 	_count     = _bar.add (new Group (Group::Capsule));
 	_bar.add_space ();
 	_master    = _bar.add (new Slider (Slider::Volume, _("Master Volume\nVolume of the Stereo Out. Double-click to reset it to 0 dB.")));
+	_bar.add_space ();
 	_right     = _bar.add (new Group (Group::Capsule));
 	_more      = _bar.add (new Group (Group::Capsule));
 
 	for (auto g : { _panels, _bottom, _transport, _modes, _count, _right, _more }) {
-		g->set_offset (-3);
+		g->set_offset (-5);
 	}
 	/* in a small window nothing gets smaller: some of it goes to a menu, as in Logic */
 	_more->add ("", _("More\nShows the buttons that do not fit in the window."), sigc::mem_fun (*this, &ControlBar::more_menu));
@@ -845,8 +869,10 @@ ControlBar::ControlBar ()
 	_count->set_yield (2);
 	_transport->set_yield (3);
 	_bar.set_overflow (_more);
-	_lcd->set_offset (-1);
-	_master->set_offset (-2);
+	/* in Logic it is in the middle of the window, whatever is around it */
+	_bar.set_middle (_lcd);
+	_lcd->set_offset (-4);
+	_master->set_offset (-5);
 
 	_tools = Gtk::manage (new Tools);
 	_tools->set_background (bg);
@@ -867,6 +893,29 @@ ControlBar::~ControlBar ()
 }
 
 static void set_instance (ControlBar*);
+
+/** a place to go to, or to play from: which one is said by the letter */
+static void
+place_icon (cairo_t* cr, double x, double y, double size, Color fg, bool play, char const* letter)
+{
+	const double u = size / 19, yc = y + size / 2;
+	cairo_new_path (cr);
+	if (play) {
+		cairo_move_to (cr, x - 1 * u, yc - 6 * u);
+		cairo_line_to (cr, x + 9 * u, yc);
+		cairo_line_to (cr, x - 1 * u, yc + 6 * u);
+	} else {
+		fill_rect (cr, x - 1 * u, yc - 6 * u, 2 * u, 12 * u, fg);
+		cairo_new_path (cr);
+		cairo_move_to (cr, x + 10 * u, yc - 6 * u);
+		cairo_line_to (cr, x + 1.5 * u, yc);
+		cairo_line_to (cr, x + 10 * u, yc + 6 * u);
+	}
+	cairo_close_path (cr);
+	set_color (cr, fg);
+	cairo_fill (cr);
+	text (cr, letter, x + 15.5 * u, yc, 11 * u, fg, Center, 600);
+}
 
 void
 ControlBar::actions_ready ()
@@ -891,18 +940,69 @@ ControlBar::actions_ready ()
 	_bottom->add ("perilla", _("Smart Controls\nShows the main controls for the selected track."), act ("Common", "logic-toggle-smart"));
 	_bottom->add ("faders", _("Mixer\nShows all channel strips."), act ("Common", "logic-toggle-mixer"));
 
-	_transport->add ("retroceder", _("Rewind\nMoves the playhead back by one bar."), [this] () { step (-1); }, 0, 43);
-	_transport->add ("avanzar", _("Forward\nMoves the playhead forward by one bar."), [this] () { step (1); }, 0, 43);
-	_transport->add ("inicio", _("Go to Beginning / Stop\nStops playback, or moves the playhead to the beginning."), [this] () {
+	put ("inspector", _panels, 2);
+	put ("help", _panels, 3);
+	put ("toolbar", _panels, 4);
+	put ("editors", _bottom, 0);
+	put ("smart", _bottom, 1);
+	put ("mixer", _bottom, 2);
+
+	/* in the order of Customize Control Bar and Display */
+	auto locate = [this] (bool left, bool play) {
+		if (Location* l = _session ? _session->locations ()->auto_loop_location () : 0) {
+			_session->request_locate (left ? l->start_sample () : l->end_sample (), false, play ? MustRoll : RollIfAppropriate);
+		}
+	};
+	auto chosen = [this] (bool play) {
+		timepos_t a, z;
+		if (_session && PublicEditor::instance ().get_selection_extents (a, z)) {
+			_session->request_locate (a.samples (), false, play ? MustRoll : RollIfAppropriate);
+		}
+	};
+	auto place = [this] (char const* key, bool play, char const* letter, std::string const& tip, std::function<void ()> f) {
+		const int n = _transport->add ("", tip, f, 0, 43);
+		_transport->set_painter (n, [play, letter] (cairo_t* cr, double x, double y, double size, Color fg) { place_icon (cr, x, y, size, fg, play, letter); });
+		put (key, _transport, n);
+	};
+	put ("beginning", _transport, _transport->add ("inicio", _("Go to Beginning\nMoves the playhead to the beginning of the project."), act ("Transport", "GotoZero"), 0, 43));
+	place ("position", false, "#", _("Go to Position\nAsks for a position and moves the playhead there."), [this] () { ask_position (); });
+	place ("left-locator", false, "L", _("Go to Left Locator\nMoves the playhead to the beginning of the cycle area."), [locate] () { locate (true, false); });
+	place ("right-locator", false, "R", _("Go to Right Locator\nMoves the playhead to the end of the cycle area."), [locate] () { locate (false, false); });
+	place ("selection", false, "S", _("Go to Selection Start\nMoves the playhead to the beginning of what is selected."), [chosen] () { chosen (false); });
+	place ("play-beginning", true, "B", _("Play from Beginning\nStarts playback from the beginning of the project."), [this] () {
+		if (_session) {
+			_session->request_locate (0, false, MustRoll);
+		}
+	});
+	place ("play-window", true, "W", _("Play from Left Window Edge\nStarts playback from the first position that is seen."), [this] () {
+		if (_session) {
+			_session->request_locate (PublicEditor::instance ().leftmost_sample (), false, MustRoll);
+		}
+	});
+	place ("play-left", true, "L", _("Play from Left Locator\nStarts playback from the beginning of the cycle area."), [locate] () { locate (true, true); });
+	place ("play-right", true, "R", _("Play from Right Locator\nStarts playback from the end of the cycle area."), [locate] () { locate (false, true); });
+	place ("play-selection", true, "S", _("Play from Selection\nStarts playback from the beginning of what is selected."), [chosen] () { chosen (true); });
+	put ("rewind", _transport, _transport->add ("retroceder", _("Rewind\nMoves the playhead back by one bar."), [this] () { step (-1); }, 0, 43));
+	put ("forward", _transport, _transport->add ("avanzar", _("Forward\nMoves the playhead forward by one bar."), [this] () { step (1); }, 0, 43));
+	_stop = _transport->add ("inicio", _("Go to Beginning / Stop\nStops playback, or moves the playhead to the beginning."), [this] () {
 		if (_session) {
 			Logic::activate ("Transport", _session->transport_state_rolling () ? "Stop" : "GotoZero");
 		}
 	}, 0, 43);
-	_transport->add ("reproducir", _("Play\nStarts playback from the playhead or cycle area."), act ("Transport", "Roll"), 0x0e743aff, 43);
-	_transport->add ("grabar", _("Record\nRecords on the record-enabled tracks."), act ("Transport", "record-roll"), 0xb01f24ff, 43);
-	_transport->set_icon_color (4, 0xff3b3bff, 0xffffffff);
-	_transport->add ("", _("Free Tempo Recording\nRecords on the selected audio track alone, without the metronome. The tempo is found when the recording stops. Right-click to choose what is done with it."), [] () { FreeTempo::toggle (static_cast<Editor&> (PublicEditor::instance ())); }, 0xb01f24ff, 43);
-	_transport->set_painter (5, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+	_play = _transport->add ("reproducir", _("Play\nStarts playback from the playhead or cycle area."), act ("Transport", "Roll"), 0x0e743aff, 43);
+	_pause = _transport->add ("", _("Pause\nStops playback where it is, and goes on from there."), [this] () {
+		if (_session) {
+			_session->transport_state_rolling () ? _session->request_stop () : _session->request_roll ();
+		}
+	}, 0, 43);
+	_transport->set_painter (_pause, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+		fill_rounded (cr, x + size * .2, y + size * .16, size * .2, size * .68, size * .05, fg);
+		fill_rounded (cr, x + size * .6, y + size * .16, size * .2, size * .68, size * .05, fg);
+	});
+	_record = _transport->add ("grabar", _("Record\nRecords on the record-enabled tracks."), act ("Transport", "record-roll"), 0xb01f24ff, 43);
+	_transport->set_icon_color (_record, 0xff3b3bff, 0xffffffff);
+	_free = _transport->add ("", _("Free Tempo Recording\nRecords on the selected audio track alone, without the metronome. The tempo is found when the recording stops. Right-click to choose what is done with it."), [] () { FreeTempo::toggle (static_cast<Editor&> (PublicEditor::instance ())); }, 0xb01f24ff, 43);
+	_transport->set_painter (_free, [] (cairo_t* cr, double x, double y, double size, Color fg) {
 		const double c = size / 2;
 		set_color (cr, fg);
 		for (int i = 0; i < 12; ++i) {
@@ -914,9 +1014,9 @@ ControlBar::actions_ready ()
 		cairo_arc (cr, x + c, y + c, size * .22, 0, 2 * M_PI);
 		cairo_fill (cr);
 	});
-	_transport->set_context (5, sigc::mem_fun (*this, &ControlBar::free_menu));
-	_transport->add ("", _("Flashback Capture\nMakes a region with what was played on the selected track while it was not recording."), act ("Editor", "logic-capture"), 0, 43);
-	_transport->set_painter (6, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+	_transport->set_context (_free, sigc::mem_fun (*this, &ControlBar::free_menu));
+	_capture = _transport->add ("", _("Flashback Capture\nMakes a region with what was played on the selected track while it was not recording."), act ("Editor", "logic-capture"), 0, 43);
+	_transport->set_painter (_capture, [] (cairo_t* cr, double x, double y, double size, Color fg) {
 		const double c = size / 2;
 		set_color (cr, fg);
 		cairo_set_line_width (cr, size * .085);
@@ -925,25 +1025,59 @@ ControlBar::actions_ready ()
 		cairo_arc (cr, x + c, y + c, size * .17, 0, 2 * M_PI);
 		cairo_fill (cr);
 	});
-	_transport->add ("ciclo", _("Cycle\nRepeats the cycle area in the ruler."), act ("Transport", "Loop"), 0x917305ff, 43);
+	_cycle = _transport->add ("ciclo", _("Cycle\nRepeats the cycle area in the ruler."), act ("Transport", "Loop"), 0x917305ff, 43);
 
-	_modes->add ("reemplazar", _("Replace\nNew recordings replace existing material."), [this] () {
+	put ("stop", _transport, _stop);
+	put ("play", _transport, _play);
+	put ("pause", _transport, _pause);
+	put ("record", _transport, _record);
+	put ("free-tempo", _transport, _free);
+	put ("flashback", _transport, _capture);
+	put ("cycle", _transport, _cycle);
+
+	auto letters = [this] (char const* key, char const* s, std::string const& tip, std::function<void ()> f) {
+		const int n = _modes->add ("", tip, f);
+		_modes->set_painter (n, [s] (cairo_t* cr, double x, double y, double size, Color fg) { text (cr, s, x + size / 2, y + size / 2, size * .62, fg, Center, 500); });
+		put (key, _modes, n);
+		return n;
+	};
+	_sync = letters ("sync", "Sync", _("Sync\nFollows the clock of another program or machine."), [this] () {
+		if (_session) {
+			_session->config.set_external_sync (!_session->config.get_external_sync ());
+		}
+	});
+	_replace = _modes->add ("reemplazar", _("Replace\nNew recordings replace existing material."), [this] () {
 		if (_session) {
 			const bool yn = _session->config.get_record_mode () == RecNonLayered;
 			_session->config.set_record_mode (yn ? RecLayered : RecNonLayered);
 		}
 	});
-	/* there is no tuner yet, and the spectrum window that opened here was Ardour's */
-	_modes->add ("", _("Varispeed\nPlays all the project faster or slower. The tempo of the project does not change."), [this] () {
+	put ("replace", _modes, _replace);
+	auto toggle = [&] (char const* key, char const* s, std::string const& tip, char const* action) {
+		const int n = _modes->add ("", tip, act ("Transport", action), 0xb01f24ff);
+		_modes->set_painter (n, [s] (cairo_t* cr, double x, double y, double size, Color fg) { text (cr, s, x + size / 2, y + size / 2, size * .62, fg, Center, 500); });
+		put (key, _modes, n);
+	};
+	toggle ("autopunch", "Punch", _("Autopunch\nRecords only between the punch locators."), "TogglePunch");
+	toggle ("auto-input", "Auto", _("Auto Input Monitoring\nThe input is heard only while it records."), "ToggleAutoInput");
+	letters ("locators-playhead", "[\u2193", _("Set Left Locator by Playhead\nThe cycle area begins at the playhead."), [this] () { locator_here (true); });
+	letters ("locators-playhead", "\u2193]", _("Set Right Locator by Playhead\nThe cycle area ends at the playhead."), [this] () { locator_here (false); });
+	letters ("move-locators", "\u2190[ ]", _("Move Locators Backwards by Cycle Length\nThe cycle area goes to where it began."), [] () { Menus::move_locators (-1); });
+	letters ("move-locators", "[ ]\u2192", _("Move Locators Forward by Cycle Length\nThe cycle area goes to where it ended."), [] () { Menus::move_locators (1); });
+	/* there is no tuner yet */
+	_vari = _modes->add ("", _("Varispeed\nPlays all the project faster or slower. The tempo of the project does not change."), [this] () {
 		if (_session) {
 			Lcd::set_varispeed (*_session, !Varispeed::on (), Varispeed::mode (), Varispeed::ratio ());
 		}
 	}, 0xc26a00ff);
-	_modes->set_painter (1, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+	put ("varispeed", _modes, _vari);
+	_modes->set_painter (_vari, [] (cairo_t* cr, double x, double y, double size, Color fg) {
 		text (cr, "\u2212", x + size * .22, y + size / 2, size * .85, fg, Center, 500);
 		text (cr, "+", x + size * .78, y + size / 2, size * .85, fg, Center, 500);
 	});
-	_modes->add ("solo", _("Clear/Recall Solo\nTurns off all Solo buttons."), act ("Main", "cancel-solo"), 0x947108ff);
+	_solo = _modes->add ("solo", _("Clear/Recall Solo\nTurns off all Solo buttons."), act ("Main", "cancel-solo"), 0x947108ff);
+
+	put ("solo", _modes, _solo);
 
 	_count->add_text ("1234", _("Count In\nPlays one bar before recording starts."), [this] () {
 		if (_session) {
@@ -958,6 +1092,20 @@ ControlBar::actions_ready ()
 	_right->add ("lista", _("List Editors\nEvents, markers, tempo and signature changes in lists."), [] () { PublicEditor::instance ().logic_side (0); });
 	_right->add ("notas", _("Note Pad\nNotes about the project and the selected track."), [] () { PublicEditor::instance ().logic_side (1); });
 	_right->add ("archivos", _("Project Files\nShows the information and files of the project."), [] () { PublicEditor::instance ().logic_side (2); });
+
+	put ("count-in", _count, 0);
+	put ("metronome", _count, 1);
+	put ("lists", _right, 1);
+	put ("notes", _right, 2);
+	put ("files", _right, 3);
+	_browser_at[0] = _panels;
+	_browser_at[1] = _right;
+	UIConfiguration::instance ().ParameterChanged.connect (sigc::track_obj ([this] (std::string const& p) {
+		if (p == "logic-control-bar") {
+			show_chosen ();
+		}
+	}, *this));
+	show_chosen ();
 
 	_timer = Timers::smooth_connect (sigc::mem_fun (*this, &ControlBar::update));
 	update ();
@@ -1066,7 +1214,7 @@ ControlBar::free_menu ()
 		check_item (*m, s, now == n, [n] () { FreeTempo::set_choice (n); });
 		++n;
 	}
-	_transport->menu_below (*m, _transport->left_of (5));
+	_transport->menu_below (*m, _transport->left_of (_free));
 }
 
 /** Logic 11: grey bar, the Library at the left and the Browser at the right */
@@ -1076,11 +1224,76 @@ ControlBar::set_look ()
 	_look = logic11 ();
 	_bar.set_background (bar_color ());
 	_tools->set_background (bar_color ());
-	_panels->set_visible (0, !_look);
-	_panels->set_visible (1, _look);
-	_right->set_visible (0, _look);
+	show_chosen ();
 	_bar.queue_resize ();
 	ARDOUR_UI::instance ()->logic_menus_look ();
+}
+
+/** what has been chosen in Customize Control Bar and Display */
+void
+ControlBar::show_chosen ()
+{
+	if (!_browser_at[0]) {
+		return;
+	}
+	for (auto const& p : _places) {
+		std::get<1> (p)->set_visible (std::get<2> (p), BarItems::shown (std::get<0> (p)));
+	}
+	const bool browser = BarItems::shown ("browser");
+	_panels->set_visible (0, _look != 1 && browser);
+	_panels->set_visible (1, _look == 1);
+	_right->set_visible (0, _look == 1 && browser);
+	for (auto g : { _panels, _bottom, _transport, _modes, _count, _right }) {
+		g->set_shown (g->any_visible ());
+	}
+	_master->set_shown (BarItems::shown ("output"));
+	_bar.relayout ();
+}
+
+void
+ControlBar::locator_here (bool left)
+{
+	Location* l = _session ? _session->locations ()->auto_loop_location () : 0;
+	if (!l) {
+		return;
+	}
+	Beats       a = l->start ().beats (), b = l->end ().beats ();
+	const Beats len = b - a, now = timepos_t (_session->transport_sample ()).beats ();
+	if (left) {
+		a = now;
+		b = b > a ? b : a + len;
+	} else {
+		b = now;
+		a = a < b ? a : std::max (Beats (), b - len);
+	}
+	if (b > a) {
+		PublicEditor::instance ().set_loop_range (timepos_t (a), timepos_t (b), _("set cycle area"));
+	}
+}
+
+double
+ControlBar::lcd_centre ()
+{
+	ControlBar* b = seen_bar ();
+	int         x = 0, y = 0;
+	if (b && b->_bar.get_window ()) {
+		b->_bar.get_window ()->get_origin (x, y);
+		x += b->_bar.get_allocation ().get_x ();
+		return x + (b->_lcd->x () + b->_lcd->width () / 2) * scale ();
+	}
+	return -1;
+}
+
+int
+ControlBar::lcd_bottom ()
+{
+	ControlBar* b = seen_bar ();
+	int         x = 0, y = 0;
+	if (!b || !b->_bar.get_window ()) {
+		return 0;
+	}
+	b->_bar.get_window ()->get_origin (x, y);
+	return y + b->_bar.get_allocation ().get_y () + px (b->_lcd->height () + 2);
 }
 
 void
@@ -1137,17 +1350,18 @@ ControlBar::update ()
 	const bool recording = _session->record_status () != Disabled;
 	const double passed  = _clock.lap ();
 
-	_transport->set_icon (2, rolling ? "parar" : "inicio");
-	_transport->set_active (3, rolling);
-	_transport->set_active (4, recording);
-	_transport->set_on_color (4, 0xb01f24ff);
-	_transport->set_active (5, FreeTempo::on ());
-	_transport->set_enabled (6, Capture::any ());
-	_transport->set_active (7, _session->get_play_loop ());
+	_transport->set_icon (_stop, rolling ? "parar" : "inicio");
+	_transport->set_active (_play, rolling);
+	_transport->set_active (_record, recording);
+	_transport->set_on_color (_record, 0xb01f24ff);
+	_transport->set_active (_free, FreeTempo::on ());
+	_transport->set_enabled (_capture, Capture::any ());
+	_transport->set_active (_cycle, _session->get_play_loop ());
 
-	_modes->set_active (0, _session->config.get_record_mode () == RecNonLayered);
-	_modes->set_active (1, Varispeed::on ());
-	_modes->set_active (2, _session->soloing () || _session->listening ());
+	_modes->set_active (_sync, _session->config.get_external_sync ());
+	_modes->set_active (_replace, _session->config.get_record_mode () == RecNonLayered);
+	_modes->set_active (_vari, Varispeed::on ());
+	_modes->set_active (_solo, _session->soloing () || _session->listening ());
 	_count->set_active (0, _session->config.get_count_in ());
 
 	/* on each beat the metronome lights up and its needle changes side */

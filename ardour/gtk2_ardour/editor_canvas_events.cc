@@ -791,15 +791,15 @@ Editor::canvas_selection_end_trim_event (GdkEvent *event, ArdourCanvas::Item* it
 	return ret;
 }
 
-/** the upper part of the right edge repeats the region. In a low track there is
- * only place to change its length */
+/** the upper half of the right edge repeats the region, and the lower one changes
+ * its length. In low tracks too: Logic does it with regions of 33 pixels */
 bool
 Editor::logic_over_loop_edge (RegionView* rv, double canvas_y) const
 {
-	if (rv->height () < Logic::px (48) || rv->region ()->locked () || !rv->region ()->playlist ()) {
+	if (rv->height () < Logic::px (16) || rv->region ()->locked () || !rv->region ()->playlist ()) {
 		return false;
 	}
-	return rv->get_canvas_group ()->canvas_to_item (ArdourCanvas::Duple (0, canvas_y)).y < rv->height () * .45;
+	return rv->get_canvas_group ()->canvas_to_item (ArdourCanvas::Duple (0, canvas_y)).y < rv->height () * .5;
 }
 
 bool

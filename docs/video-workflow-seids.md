@@ -1,14 +1,14 @@
 # Workflow de Logic Pro: video de SEIDS
 
 Fuente **D**: youtube.com/watch?v=PkMp2mWlb5U (SEIDS, 1-12-2026, 15:28), más tres capturas del usuario. Analizado el 25-12-2026.
-**Estado:** el apartado 1 (LCD, menús, título y orden de botones) y las animaciones de menús y avisos están escritos en el código, **sin compilar ni probar**. Los trucos del apartado 2 siguen sin programar.
+**Estado:** el apartado 1 (LCD, menús, título y orden de botones) y las animaciones de menús y avisos y los trucos del apartado 2 están compilados. **Los trucos no se han probado uno a uno.** Los párrafos «Código» cuentan lo que había antes de programarlos, salvo que digan otra cosa.
 
 Objetivo del usuario: que OpenLogic haga todo lo que se enseña en el video.
 
 Cómo leerlo:
 - **Visto:** sale en el video. Los tiempos van en minutos y segundos.
-- **Código:** leído en `ardour/` sin abrir el programa; falta probarlo.
-- **Propuesta:** idea mía, pendiente de decidir.
+- **Código:** leído en `ardour/` el 25-12-2026, sin abrir el programa.
+- **Propuesta:** idea mía de entonces.
 - Capturas: `referencias/logic13/video/d-SSSS-*.jpg`, donde `SSSS` son segundos.
 - Medidas en píxeles del video a 1920 de ancho. Las cápsulas miden 27 de alto y en OpenLogic 36: **multiplicar por 1,3** (aproximado).
 
@@ -40,11 +40,11 @@ Visto: solo cuatro datos y la flecha. No hay SMPTE, localizadores, `/16`, `No In
 | Punto | 183, arriba | indicador pequeño; parece la actividad MIDI, sin confirmar |
 | Flecha | centro 195 | menú de vistas |
 
-- Equivale a unos **262 × 48** en OpenLogic. El actual mide 597 × 46.
-- Texto en blanco azulado. Con un Solo activo, todo pasa a **amarillo pálido**: cifras, etiquetas, punto, `KEEP` y tonalidad. En OpenLogic hoy no cambia (era el punto 3.5 del plan, descartado; esta captura lo confirma en Mac).
+- En OpenLogic mide **262 × 50**; la vista completa, 597.
+- Texto en blanco azulado. Con un Solo activo, todo pasa a **amarillo pálido**: cifras, etiquetas, punto, `KEEP` y tonalidad. OpenLogic ya lo hace.
 - No hay línea de progreso debajo, ni parado ni reproduciendo.
 
-Código: `Lcd::_mode = Lcd::Custom` en `logic_bar.cc` es la vista completa y es la inicial. Ninguno de los siete modos actuales es este: `Beats & Project` ocupa el mismo ancho y muestra cuatro cifras de posición. Hace falta una vista nueva y que el ancho cambie con ella. La completa debe seguir en la flecha.
+Hecho: es la vista inicial (`Lcd::BeatsProject`, en `logic_bar.cc`) y la completa está en la flecha.
 
 Guía de Apple (10.1 a 10.4): la vista que muestra compás, tiempo y propiedades del proyecto (tempo, tonalidad y compás) se llama **Beats & Project**; la completa, con localizadores, MIDI y CPU, es **Custom**. En OpenLogic se usan esos dos nombres. Fuente: help.apple.com/logicpro/mac/10.4.5/en.lproj/lgcp5bdd6d9d.html
 
@@ -74,19 +74,19 @@ Visto, de izquierda a derecha: tres luces, icono de documento, `End of time  - T
 | Icono de documento | x 69 |
 | Texto | desde x 78, gris medio, grueso intermedio |
 
-- **Cambios sin guardar:** un punto oscuro dentro de la luz roja. OpenLogic pone hoy un `*` en el nombre.
+- **Cambios sin guardar:** un punto oscuro dentro de la luz roja. Hecho igual.
 - **Ventana sin foco:** las tres luces en gris oscuro y el título más apagado (segunda captura del usuario).
 
-Código: `Caption::paint` (`logic_window.cc`) dibuja logo y `OpenLogic` junto a las luces, y el título a la derecha del todo. El texto sale de `ARDOUR_UI::update_title` (`ardour_ui2.cc:381`). El ancho fijo de `Caption::Caption` tendrá que depender del título, con recorte si es largo.
+Hecho en `logic_window.cc`: luces, icono, título recortado si es largo, y gris sin foco.
 
 ### 1.4 Resto de la barra
 
 | Zona | En el video | En OpenLogic |
 |---|---|---|
 | Paneles | Browser, Inspector, Quick Help, Toolbar | igual; al Browser le falta el **punto rojo** de avisos |
-| Editores | **lápiz**, Smart Controls, Mixer | Smart Controls, Mixer, lápiz: cambiar el orden |
+| Editores | **lápiz**, Smart Controls, Mixer | igual que en el video |
 | Transporte | retroceder, avanzar, inicio, play, grabar, ciclo | igual |
-| Modos | Replace, afinador (apagado), Solo | sobra Low Latency por defecto |
+| Modos | Replace, afinador (apagado), Solo | Replace, Varispeed y Solo. Falta el afinador; Low Latency salió de la barra |
 | Cuenta | `1234` encendido: círculo violeta. Metrónomo: icono violeta sin relleno | comprobar que el metrónomo no se rellene al estar así |
 | Volumen | ranura negra sin color, 89 de ancho | igual |
 | Barra de pistas | tres menús de herramienta: puntero, Marquee y **tijeras** | solo dos |
@@ -96,7 +96,7 @@ Código: `Caption::paint` (`logic_window.cc`) dibuja logo y `OpenLogic` junto a 
 
 ## 2. Trucos del video
 
-**25-12-2026:** todos están escritos; ninguno se ha compilado ni probado.
+Todos están compilados. «Por probar» = nadie lo ha comprobado uno a uno en el programa.
 
 Estado: **Hecho** · **Parcial** (el motor existe, falta la forma de Logic) · **Falta**.
 
@@ -194,7 +194,7 @@ Ventana ancha sobre las pistas:
 - Con la automatización visible (`A`), **doble clic dentro de la selección** crea dos puntos en cada borde. El tramo central se arrastra arriba o abajo.
 - Al arrastrar: tramo y puntos blancos, línea guía vertical, etiqueta con `Position` y el parámetro. Cada punto muestra su valor (`100 %`, `46 %`). En reposo, línea naranja.
 - Doble clic en un punto lo borra. Al quitar el inferior derecho queda una rampa recta.
-- Código: está relacionado con los fallos 2 y 3 de `fallos.md` (mover puntos y tramos). Conviene hacerlo todo junto.
+- Código: está relacionado con los fallos 2 y 3 de `fallos.md` (mover puntos y tramos). Compilado, sin volver a mirar.
 
 ### 18. Loop en pads (`d-0730`)
 - Al arrastrar un audio a la zona de cabeceras sale `Create New Track using:` con Quick Sampler (Original), Quick Sampler (Optimized), Drum Machine Designer, Sample Alchemy y Sampler (Zone Per Note). La fila bajo el cursor se ilumina en azul.
@@ -209,18 +209,18 @@ Ventana ancha sobre las pistas:
 - **Balance:** arco verde corto desde el centro. Solo baja un lado.
 - **Stereo Pan:** el arco muestra el ancho, con una marca blanca en cada extremo. Arrastrar un extremo lo estrecha; arrastrar el centro lo mueve entero.
 - `⌘` clic invierte izquierda y derecha: el arco pasa a **naranja**.
-- Código: Ardour tiene control de ancho (`pan_width_control`), y un ancho negativo son canales invertidos. La tira de canal solo dibuja `pan_azimuth_control`. Binaural no existe.
+- Código: Ardour tiene control de ancho (`pan_width_control`), y un ancho negativo son canales invertidos. Hecho en `logic_pan.cc`: Stereo Pan, Balance, ancho e inversión. Binaural no existe.
 
 ---
 
-## 3. Teclas en Windows (propuesta)
+## 3. Teclas en Windows (puestas)
 
 `⌃⌘` no tiene equivalente directo. Uso `Ctrl+Shift` para las tres de secciones porque así solo se pisan atajos heredados de Ardour; con `Ctrl+Alt+X` se perdería el de pista MIDI externa.
 
-| Acción | Propuesta | Qué hay ahora en esa tecla |
+| Acción | Tecla | Qué había antes en ella |
 |---|---|---|
 | Mostrar menús | `Alt+M` | libre |
-| Project Settings | `Alt+P` | Note Pad: moverlo a `Ctrl+Alt+P` |
+| Project Settings | `Alt+P` | Note Pad, que pasó a `Ctrl+Alt+P` |
 | Repetir / cortar sección / insertar silencio | `Ctrl+Shift+R` / `X` / `I` | rango desde regiones / mover sección / invertir selección |
 | Capture as Recording | `Shift+R` | libre |
 | Misma posición | `Shift+P` | propiedades del editor |
@@ -230,7 +230,7 @@ Ventana ancha sobre las pistas:
 | Unir / unir pistas | `J` / `Ctrl+J` | recortar inicio / consolidar rango |
 | Remove Silence | `Alt+X` | libre; `Ctrl+X` es Cortar |
 
-**Flex y Browser:** la autora activa Flex con `F`, como dice `mecanicas-logic.md` (`B` Browser, `Y` Smart Controls, `F` Flex). OpenLogic usa hoy `F` para Browser y `B` para Smart Controls. Cambiarlo arregla también el fallo grave de la tecla `Y`.
+**Flex y Browser:** la autora activa Flex con `F`, como dice `mecanicas-logic.md` (`B` Browser, `Y` Smart Controls, `F` Flex). OpenLogic ya usa las mismas.
 
 ---
 
@@ -255,7 +255,7 @@ Comparación fotograma a fotograma a 30 por segundo: error de ±33 ms. Es la med
 | Automatización (`A`) | cabeceras y curva aparecen al momento; las filas terminan de recolocarse | ~100 | 11:18 |
 | `M` por solo ajeno | alterna turquesa y vacío. Irregular: unos 730 por estado y más tarde unos 420; causa sin averiguar. En `videos-logic11.md` se midieron ~745 estables | – | 3:27 |
 
-**Decidido después:** el usuario prefiere estos tiempos a los del iPad. Falta por programar el fundido de la etiqueta de ayuda y la espera de ~200 ms del submenú.
+**Decidido después:** el usuario prefiere estos tiempos a los del iPad. El fundido de la etiqueta de ayuda y la espera de ~200 ms del submenú no se han encontrado en el código.
 
 Avisos de lectura: el puntero rojo, las flechas, los acercamientos y los textos grandes (`CTRL + M`) son montaje de la autora, no de Logic.
 
@@ -275,19 +275,10 @@ Avisos de lectura: el puntero rojo, las flechas, los acercamientos y los textos 
 
 ---
 
-## 6. Orden propuesto
-
-| Bloque | Contenido | Por qué ahí | Esfuerzo |
-|---|---|---|---|
-| 1 | LCD reducido, menús ocultos, título, orden de botones | lo pidió el usuario y es lo más visible | Medio |
-| 2 | Teclas del apartado 3 y fallo de la `Y` | pequeño y mejora todo | Bajo |
-| 3 | Secciones del ciclo, elegir silenciadas, unir, misma posición | el motor casi está | Medio |
-| 4 | Remove Silence, Stereo Pan, ventana Project Settings con Chase | motor hecho, falta la interfaz | Medio |
-| 5 | Marquee en automatización y fallos 2 y 3 | mismo código | Medio |
-| 6 | Capture as Recording y tomas | función nueva en el motor | Alto |
-| 7 | Editor File con ancla | editor nuevo | Alto |
-| 8 | Audio a MIDI | depende de la calidad del analizador | Alto |
-| 9 | Loop en pads | necesita un sampler; decidir antes | Muy alto |
+## 6. Qué falta
+- Probar los trucos uno a uno.
+- La ventana de 4 × 4 pads del truco 18.
+- Binaural Panner, del truco 19.
 
 ## 7. Sin ver o sin confirmar
 

@@ -66,6 +66,7 @@
 #include "editor_cursors.h"
 #include "utils.h"
 
+#include "logic_bar.h"
 #include "logic_dialogs.h"
 
 #include "pbd/i18n.h"
@@ -79,6 +80,150 @@ using namespace Editing;
 using namespace Temporal;
 
 using std::string;
+
+/* ---- OpenLogic: what is seen while files are imported ---- */
+
+namespace {
+
+/** The LCD has a bar meanwhile. How long it will take is calculated with what
+ * this computer has done so far, and if it is several seconds there is a window,
+ * as in Logic. Meanwhile the clicks are for nobody. */
+class ImportRun
+{
+public:
+	ImportRun ()
+		: _began (g_get_monotonic_time ())
+		, _hold (gtk_invisible_new ())
+		, _outer (_now)
+	{
+		_now = this;
+		gtk_grab_add (_hold);
+		/* something has to wake the loop that waits */
+		_tick = Glib::signal_timeout ().connect ([] () { return true; }, 15);
+	}
+	~ImportRun ()
+	{
+		_tick.disconnect ();
+		gtk_grab_remove (_hold);
+		gtk_widget_destroy (_hold);
+		_now = _outer;
+		if (!_now) {
+			Logic::Lcd::set_work (-1);
+		}
+	}
+	static ImportRun* now () { return _now; }
+
+	void look (ARDOUR::ImportStatus const& s)
+	{
+		const gint64 t = g_get_monotonic_time ();
+		if (t - _last < 15000) {
+			return;
+		}
+		_last             = t;
+		const uint32_t n  = std::max (1u, s.total), i = std::min (n, std::max (1u, s.current));
+		const double part = std::min (1., (i - 1 + (double) s.progress) / n), passed = (t - _began) / 1e6;
+		if (_window) {
+			_window->show (part);
+			return;
+		}
+		Logic::Lcd::set_work (part);
+		if (part <= 0) {
+			/* it is still being opened */
+			_opened = passed;
+		}
+		const double left = part > 0 ? (passed - _opened) * (1 - part) / part : passed;
+		if (passed > .5 && left > (part > 0 ? several : several / 2)) {
+			Logic::Lcd::set_work (-1);
+			_window.reset (new Logic::LongImport);
+			_window->show (part);
+		}
+	}
+
+private:
+	static constexpr double several = 4; ///< seconds
+	gint64            _began, _last = 0;
+	double            _opened = 0;
+	std::unique_ptr<Logic::LongImport> _window;
+	GtkWidget*        _hold;
+	ImportRun*        _outer;
+	sigc::connection  _tick;
+	static ImportRun* _now;
+};
+
+ImportRun* ImportRun::_now = 0;
+
+/** A file on a track of its own: undoing it takes away the track too */
+class ImportTrackCommand : public PBD::Command
+{
+public:
+	/** @param region 0: what it has is in the state of the track */
+	ImportTrackCommand (std::shared_ptr<Track> t, std::shared_ptr<Region> region, timepos_t const& at)
+		: PBD::Command (_("import"))
+		, _session (t->session ())
+		, _track (t)
+		, _region (region)
+		, _at (at)
+	{
+	}
+	~ImportTrackCommand () { drop_references (); }
+
+	void undo ()
+	{
+		std::shared_ptr<Track> t = _track.lock ();
+		if (!t) {
+			return;
+		}
+		_state.reset (&t->get_state ());
+		_name  = t->name ();
+		_order = t->presentation_info ().order ();
+
+		std::shared_ptr<Playlist>  list = t->playlist ();
+		std::shared_ptr<RouteList> gone (new RouteList (1, t));
+		{
+			DisplaySuspender ds;
+			_session.remove_routes (gone);
+		}
+		_track.reset ();
+		/* nobody else has it: it was made for the track */
+		list->drop_references ();
+		_session.remove_playlist (list);
+	}
+
+	/** again */
+	void operator() ()
+	{
+		if (!_state) {
+			return;
+		}
+		const RouteList made = _session.new_route_from_template (1, _order, *_state, std::string (), NewPlaylist);
+		std::shared_ptr<Track> t = made.empty () ? std::shared_ptr<Track> () : std::dynamic_pointer_cast<Track> (made.front ());
+		if (!t) {
+			return;
+		}
+		if (t->name () != _name) {
+			t->set_name (_name);
+		}
+		if (_region) {
+			t->playlist ()->add_region (_region, _at);
+			t->playlist ()->clear_changes ();
+			t->playlist ()->clear_owned_changes ();
+		}
+		_track = t;
+	}
+
+	XMLNode& get_state () const { return *new XMLNode ("LogicImportTrackCommand"); }
+
+private:
+	Session&                  _session;
+	std::weak_ptr<Track>      _track;
+	std::shared_ptr<Region>   _region;
+	timepos_t                 _at;
+	std::unique_ptr<XMLNode>  _state;
+	std::string               _name;
+	PresentationInfo::order_t _order = 0;
+};
+
+} // namespace
 
 /** OpenLogic: files at the playhead, on the selected track if it is of their
  * kind and there is only one, and otherwise each on a new one, as in Logic */
@@ -316,6 +461,15 @@ Editor::do_import (vector<string>           paths,
                    std::shared_ptr<Track> track,
                    bool                     with_markers)
 {
+	if (paths.empty ()) {
+		return;
+	}
+	if (ImportRun::now ()) {
+		/* dropped while others are being read */
+		Logic::notice (_("Wait until the other files have been imported"));
+		return;
+	}
+
 	vector<string> to_import;
 	int nth = 0;
 	bool use_timestamp = (pos == timepos_t::max (pos.time_domain()));
@@ -363,7 +517,9 @@ Editor::do_import (vector<string>           paths,
 	import_status.all_done = false;
 	import_status.midi_track_name_source = midi_track_name_source;
 
-	ImportProgressWindow ipw (&import_status, _("Import"), _("Cancel Import"));
+	import_status.cancel = false;
+
+	ImportRun run;
 
 	if (disposition == Editing::ImportMergeFiles) {
 
@@ -381,7 +537,6 @@ Editor::do_import (vector<string>           paths,
 		}
 
 		if (!cancel) {
-			ipw.show ();
 			import_sndfiles (paths, disposition, mode, quality, pos, 1, 1, track, pgroup_id, false, with_markers, instrument);
 			import_status.clear();
 		}
@@ -415,8 +570,6 @@ Editor::do_import (vector<string>           paths,
 			if (use_timestamp) {
 				pos = timepos_t::max (pos.time_domain());
 			}
-
-			ipw.show ();
 
 			switch (disposition) {
 			case Editing::ImportDistinctFiles:
@@ -578,6 +731,8 @@ Editor::import_sndfiles (vector<string>            paths,
 
 	CursorRAII cr (*this, _cursors->wait);
 
+	std::unique_ptr<ImportRun> own (ImportRun::now () ? 0 : new ImportRun);
+
 	/* start import thread for this spec. this will ultimately call Session::import_files()
 	   which, if successful, will add the files as regions to the region list. its up to us
 	   (the GUI) to direct additional steps after that.
@@ -588,6 +743,7 @@ Editor::import_sndfiles (vector<string>            paths,
 
 	while (!import_status.done && !import_status.cancel) {
 		gtk_main_iteration ();
+		ImportRun::now ()->look (import_status);
 	}
 
 	// wait for thread to terminate
@@ -1072,6 +1228,7 @@ Editor::finish_bringing_in_material (std::shared_ptr<Region> region,
 	[[fallthrough]];
 	case ImportAsTrack:
 	{
+		const bool made = !existing_track;
 		if (!existing_track) {
 			if (ar) {
 				AudioTrackList at (
@@ -1147,11 +1304,20 @@ Editor::finish_bringing_in_material (std::shared_ptr<Region> region,
 					break;
 				}
 			}
+			if (made) {
+				_session->add_command (new ImportTrackCommand (existing_track, std::shared_ptr<Region> (), pos));
+			}
 		} else {
 			std::shared_ptr<Playlist> playlist = existing_track->playlist();
 			playlist->clear_changes ();
 			playlist->add_region (region, pos);
-			_session->add_command (new StatefulDiffCommand (playlist));
+			if (made) {
+				playlist->clear_changes ();
+				playlist->clear_owned_changes ();
+				_session->add_command (new ImportTrackCommand (existing_track, region, pos));
+			} else {
+				_session->add_command (new StatefulDiffCommand (playlist));
+			}
 		}
 		break;
 	}

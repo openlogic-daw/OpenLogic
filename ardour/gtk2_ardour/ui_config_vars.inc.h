@@ -193,6 +193,9 @@ UI_CONFIG_VARIABLE (bool, logic_track_selects_regions, "logic-track-selects-regi
 UI_CONFIG_VARIABLE (bool, logic_marquee_zones, "logic-marquee-zones", false) /* the Pointer is a Marquee on the upper half */
 UI_CONFIG_VARIABLE (std::string, logic_sample_folders, "logic-sample-folders", "") /* with | between them */
 UI_CONFIG_VARIABLE (int, logic_browser_width, "logic-browser-width", 512)
+UI_CONFIG_VARIABLE (int, logic_inspector_width, "logic-inspector-width", 180)
+UI_CONFIG_VARIABLE (std::string, logic_control_bar, "logic-control-bar", "") /* the names of what it shows; empty: as it comes */
+UI_CONFIG_VARIABLE (std::string, logic_control_bar_defaults, "logic-control-bar-defaults", "") /* Save As Defaults */
 UI_CONFIG_VARIABLE (std::string, logic_recent_commands, "logic-recent-commands", "")
 UI_CONFIG_VARIABLE (std::string, logic_info_artist, "logic-info-artist", "")
 UI_CONFIG_VARIABLE (std::string, logic_info_composer, "logic-info-composer", "")

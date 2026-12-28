@@ -114,7 +114,7 @@ Sale sola en el editor, en su sitio, como un **bloque azul liso** (`#2c4463`). H
 - Flex Time Monophonic: una nota movida 0,15 s conserva su altura.
 - Cerrar y reabrir conserva las ediciones.
 
-Falta oírlo con una voz real y probar los demás modos.
+Los demás modos están compilados y medidos en parte. **Falta oírlos con una voz real.**
 
 ### La idea
 Lo que se hace con Flex es **una propiedad más de cada región** (`flex`, un texto). Por eso se guarda con el proyecto, se copia, se parte y se deshace con ella, y el archivo de audio no se toca. Un hilo aparte prepara solo los trozos cambiados; mientras tanto se sigue oyendo lo anterior.
@@ -131,19 +131,19 @@ Lo que se hace con Flex es **una propiedad más de cada región** (`flex`, un te
 | Modo | Cómo suena |
 |---|---|
 | Flex Pitch, Monophonic | Periodo a periodo de la voz (PSOLA); sirve para una sola nota a la vez |
-| Polyphonic, Rhythmic | RubberBand, que ya venía con Ardour; Rhythmic cuida los golpes |
+| Polyphonic | RubberBand; con **Complex**, su motor nuevo (R3) |
+| Rhythmic | Corta en los transitorios, deja el golpe intacto y repite la cola (Loop Length, Decay, Loop Offset) |
 | Slicing | Cada corte a su velocidad; Fill Gaps rellena con la cola |
 | Speed (FX) | Como una cinta: cambia también la altura |
-| Tempophone (FX) | Granos fijos |
+| Tempophone (FX) | Granos, con Grain Size y Crossfade |
 
 ### Diferencias con Logic
-- **Falta:** Percussive (Monophonic), Formants, guardar Freeze Mode, Flex & Follow, elegir otras teclas del editor y *Create MIDI Track from Flex Pitch Data*.
+- **Falta:** Smart Tempo de la región (antes Flex & Follow), con File Tempo, Is a Loop y Speed; *Analyze Audio for Flex Editing*; la caja fantasma de Formant Shift; y elegir otras teclas del editor.
 - En Tracks el `⊗` sale junto al cabezal del marcador, no en el título de la región. En el editor sí sale en el título.
 - En Tracks las notas de Flex Pitch solo se ven; se editan abajo.
 - En vez de los cursores propios de Logic se dibujan las líneas que creará el clic, con su `+`.
 - Doble clic en un punto de la nota lo deja como se cantó. Al mover una nota, el primer movimiento decide si es de tono o de tiempo.
-- Límites elegidos sin verlos en Logic: Pitch Drift ±300 centésimas, Vibrato ±300 %, Gain ±24 dB, Formant Shift ±1200. **Dos ya se saben falsos: ver el apartado 6.**
-- El texto pequeño del aviso *suspend all Flex Pitch edits* es propio.
+- Límites: Pitch Drift ±24 semitonos, Fine Pitch ±50 centésimas, Vibrato de −400 a 600 %, Gain ±30 dB y Formant Shift ±1200.
 - El modo de la pista no se deshace; las ediciones sí.
 
 ### Qué probar primero
@@ -156,35 +156,35 @@ Lo que se hace con Flex es **una propiedad más de cada región** (`flex`, un te
 
 ## 6. Logic 13 en vivo y comparación (26-12-2026)
 
-Probado en Logic con una melodía de cuatro notas con vibrato (ES1, rebotada) y comparado **leyendo** `flex_dsp.cc`, `flex.cc`, `logic_flex.cc` y `logic_flex_editor.cc`. No se ha programado ni escuchado nada. Capturas `20` a `39` de `referencias/logic13-mac/`.
+Probado en Logic con una melodía de cuatro notas con vibrato (ES1, rebotada) y comparado **leyendo** `flex_dsp.cc`, `flex.cc`, `logic_flex.cc` y `logic_flex_editor.cc`. Las columnas de OpenLogic están puestas al día el 28-12-2026, leyendo el código. Capturas `20` a `39` de `referencias/logic13-mac/`.
 
 **El algoritmo de Logic no se puede ver:** no es público. Lo que sigue compara lo que hace, y las mejoras salen de leer el nuestro.
 
 ### Modos y parámetros
-El menú: Flex Pitch | *Flex Time* – Automatic (Polyphonic), Monophonic, Slicing, Rhythmic, Polyphonic, Speed (FX), Tempophone (FX). El modo detectado va **entre paréntesis tras Automatic**; nosotros escribimos `Slicing (automatic)`, como en Logic 11. Elegir un modo enciende Flex. Sin elegir, la cabecera muestra `Monophonic` apagado [20].
+El menú: Flex Pitch | *Flex Time* – Automatic (Polyphonic), Monophonic, Slicing, Rhythmic, Polyphonic, Speed (FX), Tempophone (FX). El modo detectado va **entre paréntesis tras Automatic**; en la cabecera nosotros escribimos `Slicing (automatic)`; en el menú, igual que Logic 13. Elegir un modo enciende Flex. Sin elegir, la cabecera muestra `Monophonic` apagado [20].
 
 | Modo | Parámetros en Logic 13 | OpenLogic |
 |---|---|---|
-| Flex Pitch | Formant Track 0.00, Formant Shift off, Formants Process always | Falta Formants |
-| Monophonic [34] | Percussive ☐ | Falta |
-| Slicing [35] | Fill Gaps ☑, Decay **inf** s, Slice Length 100 % | Decay 0.5 s |
-| Rhythmic [36] | Loop Length 50 %, Decay inf s, Loop Offset 0 ms | Ninguno, y **otro método** |
-| Polyphonic | Complex ☑ | Falta |
+| Flex Pitch | Formant Track 0.00, Formant Shift off, Formants Process always | Igual |
+| Monophonic [34] | Percussive ☐ | Igual |
+| Slicing [35] | Fill Gaps ☑, Decay **inf** s, Slice Length 100 % | Igual |
+| Rhythmic [36] | Loop Length 50 %, Decay inf s, Loop Offset 0 ms | Igual, por oír |
+| Polyphonic | Complex ☑ | Igual, por oír |
 | Speed (FX) | – | Igual |
-| Tempophone (FX) [37] | Grain Size 49.00 ms, Crossfade 100 % | Granos fijos: 30 ms de salto, 60 de ventana |
+| Tempophone (FX) [37] | Grain Size 49.00 ms, Crossfade 100 % | Igual, por oír |
 
 Todos llevan además Freeze Mode: Source Only.
 
 ### Los seis puntos, medidos
 Píxeles de captura; uno vale 1,32 puntos reales. La sensibilidad es aproximada.
 
-| Punto | Unidad y etiqueta | Por píxel | Límite visto | OpenLogic | Cambiar |
-|---|---|---|---|---|---|
-| Pitch Drift [28] | Semitonos, `0,54`, `-1,06` | 0,026 | Llegó a 10,80 sin tope | Semitonos, **±3** | Quitar el tope |
-| Fine Pitch [23] | Cents | ~0,2 | ±50 (sin forzar) | ±50; sigue la altura de la tecla | Revisar sensibilidad |
-| Gain [26] | `Gain +2,6 dB` | 0,13 | **±30 dB** | **±24**, 0,2 por punto, sin signo `+` | Límite, signo |
-| Vibrato [24, 25] | % sobre 100 | ~2,7 | No buscado | ±300, 1 por punto | Más rápido |
-| Formant Shift [27] | Entero, `244`, `−306` | ~2,6 | No buscado | ±1200, 10 por punto | **Mucho más lento** |
+| Punto | Unidad y etiqueta | Por píxel | Límite visto | OpenLogic |
+|---|---|---|---|---|
+| Pitch Drift [28] | Semitonos, `0,54`, `-1,06` | 0,026 | Llegó a 10,80 sin tope | Semitonos, ±24 |
+| Fine Pitch [23] | Cents | ~0,2 | ±50 (sin forzar) | ±50 |
+| Gain [26] | `Gain +2,6 dB` | 0,13 | **±30 dB** | ±30, 0,1 por punto, con signo |
+| Vibrato [24, 25] | % sobre 100 | ~2,7 | **−400 y 600 %** | −400 a 600, 2 por punto |
+| Formant Shift [27] | Entero, `244`, `−306` | ~2,6 | No buscado | ±1200, 2 por punto |
 
 - La etiqueta sale al pasar y viaja con el punto; al arrastrar se esconden los demás.
 - **Pitch Drift** gira sobre el centro de la nota: solo se curva esa mitad. El nuestro usa la misma forma (`1 − 2u` y `2u − 1`).
@@ -196,27 +196,29 @@ Píxeles de captura; uno vale 1,32 puntos reales. La sensibilidad es aproximada.
 | Logic | OpenLogic |
 |---|---|
 | Encontró exactamente 4 notas en 1–2 s, sin partirlas por el vibrato | Mismo objetivo; falta la misma prueba con el mismo audio |
-| Las notas llevan el color de la pista; la elegida, verde vivo en esta | Azul fijo (`0x2c4a73`, `0x5aa5fa`) |
+| Las notas llevan el color de la pista; la elegida, verde vivo en esta | Igual: color de la pista |
 | La curva une las notas con una línea fina de portamento | Curva dentro de la nota |
 | Arrastrar en vertical: globo `Position: 1 2 4 202.` y `Pitch: D#2`, y la curva se queda atrás hasta soltar [31] | Globo igual, sin los dos puntos |
 | Mover o recortar **estira las vecinas** y el final de la región queda fijo [32] | Igual: `move_notes` y `map` |
-| Scale Quantize actúa al elegir la tónica. En Do mayor, Re♯ sube a Mi | En un empate exacto **baja** (`FlexView::nearest` se queda con la primera, la grave), y parte de la altura cantada con decimales |
+| Scale Quantize actúa al elegir la tónica. En Do mayor, Re♯ sube a Mi | Igual: en un empate exacto sube |
 | Pitch Correction corrige el centro y **no aplana el vibrato** | Igual: solo cambia `fine` |
 
-**Menú de una nota** [29]: Set to Original Pitch, Set to Perfect Pitch, Reset Pitch Curve, Reset All. **En vacío** [30]: Set all to Perfect Pitch, Set all to Original Pitch, Reset All. No se han encontrado en el código.
+**Menú de una nota** [29]: Set to Original Pitch, Set to Perfect Pitch, Reset Pitch Curve, Reset All. **En vacío** [30]: Set all to Perfect Pitch, Set all to Original Pitch, Reset All. Los dos están en OpenLogic.
 
 ### Flex Time
-- Marcador: línea blanca con cabeza del color de la pista. Al pasar, un círculo `✕` en el título de la región y **una cápsula gris con lo que se ha movido** desde su sitio [39]. La cápsula nos falta.
+- Marcador: línea blanca con cabeza del color de la pista. Al pasar, un círculo `✕` en el título de la región y **una cápsula gris con lo que se ha movido** desde su sitio [39]. La cápsula también está en OpenLogic.
 - Comprimido **blanco**, estirado **gris**: igual que en `logic_flex.cc:445`.
 - Slicing deja una línea plana en el hueco al estirar.
 - **Menú contextual** [38]: Reset Manual Flex Edits, Reset All Flex Edits, Slice at Flex Markers, Slice at Transient Markers. Después, los submenús normales de región. Reset All Flex Edits se pulsó y no se vio cambio: sin confirmar.
-- Pasar de Pitch a Time [33]: *Do you want to suspend all Flex Pitch edits?* / *Switching to Flex Time mode Flex Pitch will suspend all your pitch edits until you return to Flex Pitch mode.* / ☐ *Don't ask again* / Cancel, OK. El nuestro usa otro texto pequeño y no tiene la casilla.
+- Pasar de Pitch a Time [33]: *Do you want to suspend all Flex Pitch edits?* / *Switching to Flex Time mode Flex Pitch will suspend all your pitch edits until you return to Flex Pitch mode.* / ☐ *Don't ask again* / Cancel, OK. El nuestro es igual; la casilla vale hasta cerrar el programa.
 - Los cambios de **tiempo y de Gain** hechos en Flex Pitch **se conservan** al pasar a Flex Time. Los nuestros se guardan por separado: revisar.
 
 ### El algoritmo: qué hacemos y cómo mejorarlo
 Lo que ya está bien: YIN con camino de menor coste para la afinación, reparto en notas que ignora el vibrato, marcas de periodo por parecido, y PSOLA con formantes independientes. Es el método correcto para una voz sola.
 
-| # | Hoy | Problema | Mejora |
+Los puntos 1, 2, 3, 4, 5, 7, 9 y 10 están programados y **falta oírlos**. El 8 sigue igual (65 a 1050 Hz) y del 6 no consta que se haya hecho. La columna «Antes» es el estado del 26-12-2026.
+
+| # | Antes | Problema | Mejora |
 |---|---|---|---|
 | 1 | Polyphonic y Rhythmic usan el motor **antiguo** de RubberBand | Suena más borroso en acordes | Activar `OptionEngineFiner` (R3). El programa ya se compila con RubberBand 3 y `editor_timefx.cc:296` ya lo usa. Tarda más: ofrecerlo como **Complex** |
 | 2 | Rhythmic estira todo con RubberBand | Logic **repite la cola** de cada golpe: Loop Length, Decay, Loop Offset | Cortar en transitorios, dejar intacto el ataque y repetir el último tramo con fundido. Slicing ya tiene la base |
@@ -229,9 +231,7 @@ Lo que ya está bien: YIN con camino de menor coste para la afinación, reparto 
 | 9 | Tempophone con ventana fija | No tiene sus dos controles | Grain Size y Crossfade; solo cambia `hop` y la ventana |
 | 10 | Slicing: la cola va y viene en 60 ms, con Decay 0,5 s | Puede sonar a temblor en huecos largos | Decay hasta infinito y cola más larga con fundido cruzado |
 
-La detección automática elige Monophonic, Slicing o Polyphonic, **nunca Rhythmic**. En Logic la melodía monofónica salió como `Automatic (Polyphonic)`; la nuestra elegía Monophonic. Con la voz del usuario Logic también eligió Polyphonic, y desde el 27-12-2026 hacemos lo mismo (sin compilar).
-
-> **27-12-2026, después:** compilados, pero sin oír ni probar del todo, el punto 1 del orden de abajo y el 2 (R3 como Complex, Grain Size y Crossfade, Decay inf), más los menús contextuales, los empates de Scale Quantize hacia arriba y el signo de Gain. Fine Pitch no se ha tocado. Las tablas de arriba describen lo anterior.
+La detección automática nunca elige Rhythmic. En Logic la melodía monofónica salió como `Automatic (Polyphonic)`; la nuestra elegía Monophonic. Con la voz del usuario Logic también eligió Polyphonic, y desde el 27-12-2026 hacemos lo mismo.
 
 ### Visto en Logic y programado el 27-12-2026
 Probado en Logic 13 con `Audio 1.wav`, sobre una copia que después se deshizo.
@@ -241,7 +241,7 @@ Probado en Logic 13 con `Audio 1.wav`, sobre una copia que después se deshizo.
 | **Vibrato** solo cambia la onda: con −94 % el portamento queda idéntico. Límites **−400 y 600 %** | Igual. `FlexDSP::Vibrato` busca al menos tres vueltas seguidas de 30 a 170 ms |
 | *Create MIDI Track from Flex Pitch Data* está en **Edit**. La región tiene el sitio, la duración y el nombre del audio, y la velocidad sigue el volumen | Igual, con lo editado. 127 la nota más fuerte y unos 3,5 menos por dB (correlación 0,96 en 23 notas) |
 | **Complex** viene marcado, y **Decay** en `inf` | Igual en lo nuevo |
-| Freeze Mode: Source Only o Pre Fader. Al encender Flex pasa a Source Only | Se elige y se guarda. **Todavía no hay botón Freeze que lo use** |
+| Freeze Mode: Source Only o Pre Fader. Al encender Flex pasa a Source Only | Se elige y se guarda. Lo usa el botón Freeze de la cabecera; visto en Pre Fader, falta Source Only |
 | Casilla **Flex** en la región; en *More*, Smart Tempo, File Tempo, Is a Loop y Speed | Solo la casilla |
 
 Del manual de Apple: Formants (*Process always*, *Keep Unvoiced Formants*), Percussive, Rhythmic (Loop Length, Decay, Loop Offset) y que Slicing corta en los transitorios. Todo programado.
@@ -251,13 +251,6 @@ Del manual de Apple: Formants (*Process always*, *Keep Unvoiced Formants*), Perc
 Criterio propio, sin poder ver el de Logic: 30 ms de paso entre notas ligadas, 30 ms protegidos en Percussive y el fundido de Rhythmic.
 
 El manual dice que Automatic elige Monophonic en audio monofónico, pero en las dos pruebas eligió Polyphonic. Manda lo visto.
-
-### Orden propuesto
-1. **Barato y se nota:** límites y sensibilidad de los seis puntos, menús contextuales, texto del aviso y su casilla, color de la pista.
-2. **Sonido, poco código:** motor R3 (Complex), Grain Size y Crossfade, Decay infinito.
-3. **Sonido, lo que más mejora la voz:** 3, 4, 5 y 7.
-4. **Rhythmic** con colas repetidas.
-5. Cápsula de desplazamiento, fantasma del formante, Create MIDI Track from Flex Pitch Data (las notas ya están encontradas).
 
 ### Cómo saber si mejora
 Con el mismo audio en los dos programas:

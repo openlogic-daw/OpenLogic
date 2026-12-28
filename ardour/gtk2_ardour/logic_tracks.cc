@@ -470,7 +470,7 @@ HeaderConfig::get ()
 	static HeaderConfig* c = 0;
 	if (!c) {
 		const int v = UIConfiguration::instance ().get_logic_track_header ();
-		c           = new HeaderConfig { (v & 1) != 0, (v & 2) != 0, (v & 4) != 0, (v & 8) != 0, (v & 16) != 0, (v & 32) != 0 };
+		c           = new HeaderConfig { (v & 1) != 0, (v & 2) != 0, (v & 4) != 0, (v & 8) != 0, (v & 16) != 0, (v & 32) != 0, (v & 64) != 0 };
 	}
 	return *c;
 }
@@ -478,7 +478,7 @@ HeaderConfig::get ()
 void
 HeaderConfig::save () const
 {
-	UIConfiguration::instance ().set_logic_track_header ((volume ? 1 : 0) | (icons ? 2 : 0) | (numbers ? 4 : 0) | (record ? 8 : 0) | (freeze ? 16 : 0) | (alternatives ? 32 : 0));
+	UIConfiguration::instance ().set_logic_track_header ((volume ? 1 : 0) | (icons ? 2 : 0) | (numbers ? 4 : 0) | (record ? 8 : 0) | (freeze ? 16 : 0) | (alternatives ? 32 : 0) | (colors ? 64 : 0));
 }
 
 RulerCorner::RulerCorner (Editor& e)
@@ -517,6 +517,7 @@ RulerCorner::configure_menu ()
 	entry (_("Volume"), &HeaderConfig::volume);
 	entry (_("Track Icons"), &HeaderConfig::icons);
 	entry (_("Track Numbers"), &HeaderConfig::numbers);
+	entry (_("Color Bars"), &HeaderConfig::colors);
 	entry (_("Record Enable"), &HeaderConfig::record);
 	entry (_("Freeze"), &HeaderConfig::freeze);
 	_right->menu_below (*m);

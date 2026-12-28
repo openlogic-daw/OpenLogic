@@ -1,6 +1,6 @@
 # Pendientes de OpenLogic
 
-Al 27-12-2026 (noche). Todo lo que queda por arreglar, comprobar o programar, reunido de `fallos.md`, `logic13-en-vivo.md`, `logic13-plugins.md`, `flex.md`, `logic13-video-usuario.md`, `logic13-video-explicado.md` y `ardour-cambios.md`. Al terminar algo, se marca aquí y el detalle se anota en su documento.
+Al 28-12-2026. Detalle de lo que queda por arreglar, comprobar o programar. **El estado general y el orden de trabajo están en `resumen-cambios.md`, que manda si algo no coincide.** Reunido de `fallos.md`, `logic13-en-vivo.md`, `logic13-plugins.md`, `flex.md`, `logic13-video-usuario.md`, `logic13-video-explicado.md` y `ardour-cambios.md`. Al terminar algo, se marca aquí y el detalle se anota en su documento.
 
 - **Por arreglar:** falla, visto en el programa.
 - **Por comprobar:** ya está programado y compilado, pero nadie lo ha visto funcionar.
@@ -20,7 +20,7 @@ Al 27-12-2026 (noche). Todo lo que queda por arreglar, comprobar o programar, re
 - [~] **Submenús `More`** borrados, con lo útil en su sitio de Logic. Vistos: Freeze (Pre Fader), Track Alternatives (New y cambiar entre dos) y arrastrar pistas dentro y fuera de un Track Stack. Sin ejecutar una a una: Freeze en Source Only, Remove Fades, Lock SMPTE Position, Search and Select Track, Create Marker for Region Selection. Queda de Ardour el menú contextual de una selección de rango. En Track Alternatives faltan Show Inactive y Delete Inactive.
 - [~] **`Open Movie`** sin programa externo. Visto: abrir, pista con miniaturas, ventana que sigue al cabezal, Import Audio from Movie, Remove Movie y reabrir el proyecto. Faltan Export Audio to Movie y sacar la película del proyecto.
 - [ ] **Multi-Output de los instrumentos** sale apagado en el menú; solo se cargan en estéreo. Al probarlo (MONSTER Drum, 16 salidas) paró el programa más de medio minuto y cargó cada efecto del canal 16 veces. Falta hacerlo como Logic: los efectos solo en las salidas 1-2 y un botón `+` que añade un Aux por clic. **Es necesario:** varios kits de MONSTER Drum (visto en *[POP] 08 Steven's LAS Kit*) mandan cada tambor a una salida, y en estéreo solo suena el bombo.
-- [~] **ASIO y WASAPI en vez de MME.** Hecho: ASIO de partida, WASAPI si no abre, panel del controlador, latencia en Settings. Visto en el programa: arranca en ASIO, el búfer sigue al panel, WASAPI graba limpio. Falta: probar una interfaz de verdad, desenchufarla y el paso a WASAPI cuando ASIO no abre.
+- [~] **ASIO y WASAPI en vez de MME.** Hecho: ASIO de partida, WASAPI si no hay ASIO, panel del controlador, latencia en Settings. Si no abre al arrancar sale Settings ▸ Audio, y al cerrarlo se reintenta y después se prueba WASAPI; con el programa abierto solo hay un aviso. MME y DirectSound se pueden elegir todavía. Visto en el programa: arranca en ASIO, el búfer sigue al panel, WASAPI graba limpio. Falta: probar una interfaz de verdad, desenchufarla y el paso a WASAPI cuando ASIO no abre.
 - [ ] **FL Studio ASIO entrega ruido en vez del micrófono** (fifine, 48 y 44,1 kHz). Es del controlador: pasa también hablándole sin PortAudio. Con él de partida, grabar la voz no sirve. Decidir si los ASIO genéricos (FL Studio ASIO, ASIO4ALL) dejan paso a WASAPI.
 - [ ] **Lo grabado cae tarde:** 56 ms con WASAPI a 512, siempre igual. Windows declara menos retardo del real (unos 105 ms medidos, 49 declarados). Falta el `Recording Delay` de Logic, o medirlo solo.
 - [ ] **Record no arma la pista elegida:** sin ninguna pista con `R`, corre sin grabar. Logic graba en la elegida.
@@ -36,6 +36,18 @@ Detalle en `logic13-video-usuario.md`.
 - [x] Las notas graves no se dibujaban en Tracks si otra región de la pista usaba otras alturas.
 - [x] La ventana de un plug-in se abría con parte fuera de la pantalla.
 - [x] Los menús abiertos cerca de abajo quedaban bajo la barra de tareas.
+
+### Pedido por el usuario el 28-12-2026
+Capturas 81 a 86 de `referencias/logic13-mac/`. Compilado y visto en el programa. Lo que se ha hecho está en `resumen-cambios.md`; aquí, lo que falta.
+
+- [x] **Líneas negras y bordes arrastrables.**
+- [x] **Regla de una canción muy larga:** igual que [82]. El control de zoom solo llega a 8 px por compás; para ver la canción entera, `Z`.
+- [~] **Customize Control Bar and Display…** Apagado, porque aquí no hace nada: Skip Cycle, Set Punch In/Out Locator by Playhead, Software Monitoring, Pre-Fader Metering, Low Latency Monitoring Mode, Set Left/Right Locator Numerically, Tuner, las casillas del LCD y el menú *Output Meter*. Los iconos de los botones nuevos son propios: no hay captura de los de Logic.
+  - Nombres sin comprobar en inglés: *Skip Cycle*, *Output Meter* y *Restore* (aquí deja la barra como estaba al abrir el panel).
+  - La elección es del programa, no de cada proyecto.
+- [~] **Progreso al importar.** Visto: 55 minutos sacan la ventana y `katseye.mp3` no. Textos sin comprobar en inglés: *Importing large audio file.* y *Converting…*. En Logic la barra del LCD sale también mientras trabaja por detrás; aquí, solo al importar.
+- [~] **Arrastrar instrumentos.** Solo se crea la pista al soltar bajo la última. Texto sin comprobar en inglés: *Drag here to create a new track.* Sin ver en Logic, y por eso sin hacer: soltar sobre una pista que ya existe o en el Mixer, y arrastrar efectos.
+- [ ] **LCD con dos cifras más** [84]: con sitio, *Beats & Project* enseña también división y tic, y el compás y la tonalidad por separado. Ver de qué depende.
 
 ### Sin explicar
 - [ ] Con unas ocho pistas más de Serum 2 (6,8 GB de memoria) la fluidez bajó a 100–130 fps, pero esa medida se hizo mientras se usaba el programa. En una copia limpia del proyecto: 144 fps. Repetirla sin tocar nada.
@@ -117,7 +129,7 @@ Compilado el 27-12. Detalle en `logic13-video-explicado.md`.
 - [ ] Include Instrument Multi-Outputs en Bounce in Place (sale apagado).
 
 ### Pistas y edición
-- [ ] Shuffle, Slip y Rotate.
+- [ ] Shuffle, Slip y Rotate de regiones. Rotate ya existe para notas y para el Step Sequencer.
 - [~] Undo History: visto, y saltar a un paso anterior también. Sin probar Delete Undo History.
 - [ ] Similar Regions en Select.
 - [ ] Auto Set Locators y Alignment Guides.
@@ -156,11 +168,16 @@ Detalle y orden en `flex.md`, apartado 6.
 - [ ] **Smart Tempo de la región** (antes Flex & Follow), File Tempo, Is a Loop y Speed. Pide regiones más largas que su archivo.
 - [~] Botón **Freeze** en la cabecera, con Freeze Mode. Visto congelar y descongelar en Pre Fader; falta Source Only.
 - [ ] *Analyze Audio for Flex Editing* en Edit.
+- [ ] Caja fantasma al arrastrar Formant Shift.
+- [ ] Detectar notas por debajo de 65 Hz y por encima de 1050 Hz.
 
-## 4. Orden recomendado
-1. Oír Flex con una voz real, y Free Tempo con una interpretación de verdad.
-2. Las correcciones compiladas sin mirar: es rápido y puede destapar fallos.
-3. Mixer, menús y bounce sin comprobar.
-4. Lo que falta por programar.
+### Animaciones
+- [ ] Fundido de la etiqueta de ayuda al soltar (~270 ms) y espera de ~200 ms al cambiar de submenú. No se han encontrado en el código.
 
-No se incluyen las fases de `plan-openlogic.md`: es del 25-12-2026 y buena parte ya está hecha, así que habría que contrastarla antes de usarla.
+## 4. Orden de trabajo
+El de `resumen-cambios.md`:
+1. Record y el retraso de lo grabado.
+2. Multi-Output, por los kits de MONSTER Drum.
+3. Oír Flex con una voz real, y Free Tempo con una interpretación de verdad.
+4. Repasar lo corregido sin volver a mirar.
+5. El resto de comprobaciones y lo que falta por programar.

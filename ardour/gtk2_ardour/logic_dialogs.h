@@ -61,6 +61,21 @@ private:
 	std::unique_ptr<Gtk::Window> _window;
 };
 
+/** The window for an audio file that takes long: two bars, one that comes and goes
+ * and one with the part that is done */
+class LongImport
+{
+public:
+	LongImport ();
+	~LongImport ();
+	void show (double part);
+
+private:
+	double                       _part = 0;
+	gint64                       _began;
+	std::unique_ptr<Gtk::Window> _window;
+};
+
 void import_musicxml (Editor&);
 void import_final_cut (Editor&);
 void import_aaf (Editor&);
@@ -203,7 +218,7 @@ char const* key_name (int); /* "Cmaj" to "Bmin", 0 when there are no more */
 /** Question of the system. @return the number of the button; the first is the usual one */
 int ask_buttons (std::string const& title, std::string const& text, std::vector<std::string> const& buttons, int cancel, bool* dont_ask = 0);
 
-enum ProjectPage { GeneralPage, AudioPage, RecordingPage, SmartTempoPage, MidiPage, MetronomePage, SyncPage };
+enum ProjectPage { GeneralPage, AudioPage, RecordingPage, SmartTempoPage, MidiPage, ScorePage, MoviePage, SyncPage, MetronomePage, TuningPage, AssetsPage };
 void project_settings (Editor&, ProjectPage = GeneralPage);
 
 /** Settings of the program. The names of its pages end with 0 */

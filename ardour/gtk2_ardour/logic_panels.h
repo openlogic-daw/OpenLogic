@@ -112,6 +112,11 @@ public:
 	void set_session (ARDOUR::Session*);
 	std::shared_ptr<ARDOUR::Route> route () const { return _left.route (); }
 
+	/** with the line at its right; design pixels */
+	double width () const { return _width; }
+	void   set_width (double);
+	bool   drag_width (double);
+
 private:
 	void poll ();
 	void show_help (std::string const&);
@@ -125,6 +130,7 @@ private:
 	Sections         _sections;
 	Strip            _left, _right;
 	std::string      _help_text;
+	double           _width = 180;
 	sigc::connection _timer;
 };
 

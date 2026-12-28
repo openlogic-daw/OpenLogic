@@ -291,7 +291,8 @@ Ruler::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx
 	}
 
 	if (_session) {
-		/* one number per bar, two or eight, as space permits */
+		/* one number per bar, two or eight, as space permits. In a very long
+		 * song, as few as it takes: every 64 bars, with 50 between them */
 		TempoMap::SharedPtr map (TempoMap::use ());
 		const samplepos_t   first = _editor.pixel_to_sample (std::max (0., (a - ox) * s - 60));
 		BBT_Argument        bbt (map->bbt_at (timepos_t (first)));
@@ -299,9 +300,10 @@ Ruler::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx
 		const TempoMetric   m0   = map->metric_at (timepos_t (first));
 		const double        barw = std::max (.01, q * m0.meter ().divisions_per_bar () * 4 / m0.meter ().note_value ());
 		int                 step = q < 7 ? 8 : q < 14 ? 2 : 1;
-		while (barw * step < 26) {
+		while (barw * step < 45) {
 			step *= 2;
 		}
+		const bool far_away = q < 7 && barw * step < 100;
 		int bar = std::max (1, bbt.bars);
 		if (step > 1) {
 			bar = ((bar - 1) / step) * step + 1;
@@ -313,6 +315,11 @@ Ruler::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx
 				break;
 			}
 			fill_rect (cr, x, 0, 1, 40, 0xffffff55);
+			if (far_away) {
+				/* the half of it, only below */
+				const Beats half = map->quarters_at (BBT_Argument (bar + step / 2, 1, 0));
+				fill_rect (cr, ox + rint (x_of (timepos_t (half))) / s, 20, 1, 20, 0xffffff55);
+			}
 			char buf[16];
 			snprintf (buf, sizeof (buf), "%d", bar);
 			text (cr, buf, x + 6, 11, 13, 0xecececff);

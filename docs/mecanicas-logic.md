@@ -2,6 +2,8 @@
 
 Investigación del 23-12-2026, actualizada con Logic Pro 13.0.1. Uso personal. Aspecto visual: [visual-logic13.md](visual-logic13.md). Base: Ardour 9.11 (diciembre de 2026).
 
+> **Es la investigación de partida, de antes de programar.** Los «Falta», «Nueva» y «Base en Ardour» describen Ardour sin modificar, no OpenLogic. Lo que ya está hecho, en [ardour-cambios.md](ardour-cambios.md); lo que falta, en [resumen-cambios.md](resumen-cambios.md).
+
 **Fuera de alcance:** bibliotecas de samples, loops y sonidos. Flex Pitch ya entra: [flex.md](flex.md).
 **Obligatorio:** conservar el soporte VST2/VST3 de Ardour.
 
@@ -40,7 +42,7 @@ Muchos tutoriales usan atajos antiguos. En la guía vigente:
 
 Apple lo confirma en las notas de Logic 13: `B` abre el Browser e `Y` pasa a Smart Controls. También cambian `⌘F` (buscar en el Browser) y `F` (mostrar Flex).
 
-**Decisión:** seguimos la versión actual. Además se descartó la lista de Unison, porque no coincide con las otras dos (por ejemplo, da `⌥⌘S` para Smart Controls, que hoy crea una pista de instrumento).
+**Decisión:** seguimos la versión actual. Además se descartó la lista de Unison, porque no coincide con las otras dos (por ejemplo, da `⌥⌘S` para Smart Controls, que en Logic 13 crea una pista de instrumento).
 
 ---
 
@@ -149,8 +151,8 @@ Slip y Rotate también están en el menú, sin tecla asignada (captura 17).
 |---|---|
 | Overlap | Capas de regiones |
 | No Overlap | Escrito (`ardour-cambios.md`); el código cubre los cuatro casos, falta probarlo (`videos-logic11.md`, apartado 4) |
-| X-Fade | Falta: fundido automático al solapar |
-| Shuffle L/R | Ripple, parcial: falta el intercambio de posiciones |
+| X-Fade | Escrito: fundido automático al solapar |
+| Shuffle L/R | Falta |
 
 ### 5.6 Automatización
 - Read, Touch y Latch existen en ambos programas; Write casi nunca se usa. [A]
@@ -175,26 +177,7 @@ Panel de perillas asignables a parámetros de cualquier plugin de la pista, incl
 
 ---
 
-## 6. Prioridades
-
-| Orden | Bloque | Valor | Esfuerzo |
-|---|---|---|---|
-| 1 | Compilar Ardour 9.11 sin cambios | Imprescindible | Medio |
-| 2 | Tema, iconos propios y atajos con equivalente directo | Alto | Bajo |
-| 3 | Ventana única: LCD, Inspector, mezclador inferior | Muy alto | Alto |
-| 4 | Menú `T`, segunda herramienta y Marquee | Muy alto | Medio |
-| 5 | Quick Swipe Comping | Muy alto | Alto |
-| 6 | Track Stacks | Alto | Alto |
-| 7 | Modos de arrastre y automatización | Medio | Medio |
-| 8 | Piano Roll y tecla `V` | Alto | Medio |
-| 9 | Smart Controls | Alto | Alto |
-| 10 | Live Loops y Step Sequencer | Medio | Muy alto |
-
-La tecla `V` puede adelantarse al bloque 4: es pequeña y muy valorada.
-
----
-
-## 7. Sin verificar
+## 6. Sin verificar
 
 - Equivalencias con Ardour: los nombres de las acciones existen en el código, pero no se ha probado su comportamiento en el programa.
 - Medidas y colores: resueltos en gran parte con las capturas de Logic 13. Faltan las zonas listadas en [visual-logic13.md](visual-logic13.md).
@@ -203,7 +186,7 @@ La tecla `V` puede adelantarse al bloque 4: es pequeña y muy valorada.
 
 ---
 
-## 8. Fuentes
+## 7. Fuentes
 
 **Apple**
 - [Atajos globales](https://support.apple.com/guide/logicpro/lgcp02bf31b6/mac)

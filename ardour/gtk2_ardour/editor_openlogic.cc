@@ -97,8 +97,21 @@ Editor::logic_setup ()
 	content_tabbables.set_no_show_all ();
 	content_tabbables.hide ();
 
-	content_att_left.add (*Gtk::manage (_logic_inspector));
-	_logic_inspector->show ();
+	/* black lines of 2 at the right of the panels, and below the control bar */
+	Gtk::HBox* left = Gtk::manage (new Gtk::HBox);
+	left->pack_start (*Gtk::manage (_logic_inspector), true, true);
+	left->pack_start (*Gtk::manage (new Logic::PanelEdge (sigc::mem_fun (*_logic_inspector, &Logic::Inspector::width), sigc::mem_fun (*_logic_inspector, &Logic::Inspector::drag_width),
+		[this] () { UIConfiguration::instance ().set_logic_inspector_width ((int) _logic_inspector->width ()); })), false, false);
+	content_att_left.add (*left);
+	left->show_all ();
+
+	Gtk::Widget* line = Gtk::manage (new Logic::Painter (-1, 2, [] (cairo_t* cr, double w, double h) { Logic::fill_rect (cr, 0, 0, w, h, 0x000000ff); }));
+	content_header_hbox.get_parent ()->add (*line);
+	if (Gtk::Box* b = dynamic_cast<Gtk::Box*> (content_header_hbox.get_parent ())) {
+		b->set_child_packing (*line, false, false);
+		b->reorder_child (*line, 1);
+	}
+	line->show ();
 
 	/* the Browser is at the left of everything */
 	_logic_browser = Gtk::manage (new Logic::Browser (*this));

@@ -277,6 +277,74 @@ Progress::show (double part, std::string const& count)
 	gdk_flush ();
 }
 
+/* ---- a long import ---- */
+
+LongImport::LongImport ()
+	: _began (g_get_monotonic_time ())
+{
+}
+
+LongImport::~LongImport ()
+{
+}
+
+void
+LongImport::show (double part)
+{
+	static const double wide = 415, high = 187;
+	_part = std::max (_part, std::min (1., part));
+	if (!_window) {
+		_window.reset (new Gtk::Window (Gtk::WINDOW_POPUP));
+		plain_window (*_window);
+		Painter* p = Gtk::manage (new Painter (wide, high, [this] (cairo_t* cr, double w, double h) {
+			const Color bg = 0x1e1e1eff, track = 0x2e2e2eff, blue = 0x0a7affff;
+			fill_rect (cr, 0, 0, w, h, bg);
+			fill_rect (cr, 0, 0, w, 31, 0x222428ff);
+			static Color const lights[] = { 0x4b4b4bff, 0x4b4b4bff, 0x28c840ff };
+			for (int i = 0; i < 3; ++i) {
+				cairo_new_path (cr);
+				cairo_arc (cr, 16 + 23 * i, 16, 7, 0, 2 * M_PI);
+				set_color (cr, lights[i]);
+				cairo_fill (cr);
+			}
+			text (cr, PROGRAM_NAME, 84, 16, 13, 0x9a9a9aff, Left, 600);
+
+			text (cr, _("Importing large audio file."), 22, 51, 13, 0xececf0ff, Left, 600);
+			fill_rounded (cr, 20, 67, w - 40, 6, 3, track);
+			/* it goes and comes back, with a tail that fades behind it */
+			const double t     = fmod ((g_get_monotonic_time () - _began) / 1e6 / 1.6, 2);
+			const bool   back  = t > 1;
+			const double f     = back ? 2 - t : t, s = f * f * (3 - 2 * f), len = (w - 40) * .5;
+			const double x     = 20 + (w - 40 - len) * s;
+			cairo_pattern_t* g = cairo_pattern_create_linear (x, 0, x + len, 0);
+			cairo_pattern_add_color_stop_rgba (g, back ? 0 : 1, 10 / 255., 122 / 255., 1, 1);
+			cairo_pattern_add_color_stop_rgba (g, back ? .45 : .55, 10 / 255., 122 / 255., 1, 1);
+			cairo_pattern_add_color_stop_rgba (g, back ? 1 : 0, 10 / 255., 122 / 255., 1, 0);
+			rounded (cr, x, 67, len, 6, 3);
+			cairo_set_source (cr, g);
+			cairo_fill (cr);
+			cairo_pattern_destroy (g);
+
+			fill_rect (cr, 0, 109, w, 1, 0x4a4a4aff);
+			text (cr, _("Converting…"), 22, 129, 13, 0xececf0ff, Left, 600);
+			fill_rounded (cr, 20, 145, w - 40, 6, 3, track);
+			fill_rounded (cr, 20, 145, std::max (6., (w - 40) * _part), 6, 3, blue);
+		}));
+		_window->add (*p);
+		p->show ();
+		Gtk::Window& main = ARDOUR_UI::instance ()->main_window ();
+		int          x, y, w, h;
+		main.get_position (x, y);
+		main.get_size (w, h);
+		_window->set_transient_for (main);
+		_window->resize (px (wide), px (high));
+		/* in the middle, and rather high, where the system puts its alerts */
+		_window->move (x + (w - px (wide)) / 2, y + (h - px (high)) / 4);
+		_window->show ();
+	}
+	_window->get_child ()->queue_draw ();
+}
+
 /* ---- sheet ---- */
 
 

@@ -86,6 +86,7 @@ gtk2_ardour_sources = [
         'editor_mouse.cc',
         'editor_logic_edit.cc',
         'logic_capture.cc',
+        'logic_customize.cc',
         'logic_chooser.cc',
         'logic_sampler.cc',
         'logic_silence.cc',

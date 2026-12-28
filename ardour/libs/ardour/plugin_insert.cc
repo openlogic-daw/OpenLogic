@@ -2633,11 +2633,14 @@ PluginInsert::automatic_can_support_io_configuration (ChanCount const& inx, Chan
 	   plugin inputs?  Let me count the ways ...
 	*/
 
-	bool can_split = true;
+	/* OpenLogic: many stereo effects take MIDI too. On an audio track there is none
+	 * for them, and that must not leave their right input without sound.
+	 */
+	bool can_split = in.n_audio () == 1 && ns_inputs.n_audio () > 1;
 	for (DataType::iterator t = DataType::begin(); t != DataType::end(); ++t) {
 
 		bool const can_split_type = (in.get (*t) == 1 && ns_inputs.get (*t) > 1);
-		bool const nothing_to_do_for_type = (in.get (*t) == 0 && inputs.get (*t) == 0);
+		bool const nothing_to_do_for_type = (in.get (*t) == 0 && (inputs.get (*t) == 0 || *t == DataType::MIDI));
 
 		if (!can_split_type && !nothing_to_do_for_type) {
 			can_split = false;

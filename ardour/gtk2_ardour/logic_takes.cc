@@ -658,7 +658,7 @@ TakesHeader::paint (cairo_t* cr, double w, double h)
 	const double lh = TakesView::lane_height ();
 	fill_rect (cr, 0, 0, w, h, 0x1e1e1eff);
 	fill_rect (cr, w - 1, 0, 1, h, 0x0c0c0cff);
-	fill_rect (cr, 24, 0, 11, h, 0x333333ff);
+	fill_rect (cr, 20, 0, 8, h, 0x333333ff);
 	std::shared_ptr<Track> t = _view.track ();
 	if (!t) {
 		return;
@@ -666,11 +666,11 @@ TakesHeader::paint (cairo_t* cr, double w, double h)
 	for (size_t i = 0; i < _view.takes ().size (); ++i) {
 		const double y = i * lh, yc = y + lh / 2 - 1;
 		if (_hover == (int) i) {
-			fill_rect (cr, 35, y, w - 36, lh - 1, 0x272727ff);
+			fill_rect (cr, 28, y, w - 29, lh - 1, 0x272727ff);
 		}
-		fill_rect (cr, 35, y + lh - 1, w - 36, 1, 0x353535ff);
-		icon (cr, _view.takes ()[i]->data_type () == DataType::MIDI ? "midi" : "onda", 58, yc - 9, 18, 0x8f8f8fff, 0x1e1e1eff);
-		text (cr, Takes::name (t, _view.takes ()[i]), 87, yc, 12.5, 0xecececff, Left, 300, w - 150);
+		fill_rect (cr, 28, y + lh - 1, w - 29, 1, 0x353535ff);
+		icon (cr, _view.takes ()[i]->data_type () == DataType::MIDI ? "midi" : "onda", 38, yc - 9, 18, 0x8f8f8fff, 0x1e1e1eff);
+		text (cr, Takes::name (t, _view.takes ()[i]), 70, yc, 12.5, 0xecececff, Left, 300, w - 106);
 		text (cr, "\u00d7", w - 18, yc, 14, _hover == (int) i ? 0xffffffff : 0x777777ff, Center);
 	}
 }

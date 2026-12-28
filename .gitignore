@@ -5,3 +5,9 @@
 /ardour/build/
 __pycache__/
 .claude/settings.local.json
+# Icono propio de esta copia: no se publica
+/.local/
+# Capturas de Logic y banners: solo en este PC
+/referencias/
+/docs/banner/
+/docs/vidrio-real-y-calculado.png

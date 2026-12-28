@@ -47,6 +47,7 @@ public:
 
 	static void edit (Gtk::Menu&);
 	static void count_in_items (Gtk::Menu&);
+	static void move_locators (int by);
 
 private:
 	static void select_tracks (std::function<bool (std::shared_ptr<ARDOUR::Route> const&)>);
@@ -54,9 +55,9 @@ private:
 	static void hide_unselected ();
 	static bool any_hidden ();
 	static void unhide_all ();
-	static void move_locators (int by);
 	static void automation_items (Gtk::Menu&);
 	static void remove_redundant_points ();
+	static void application (Gtk::Menu&);
 	static void file (Gtk::Menu&);
 	static void tracks (Gtk::Menu&);
 	static void navigate (Gtk::Menu&);

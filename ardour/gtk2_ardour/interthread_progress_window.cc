@@ -21,7 +21,6 @@
 #include <glibmm/main.h>
 #include <ytkmm/stock.h>
 #include "gtkmm2ext/utils.h"
-#include "ardour/import_status.h"
 #include "interthread_progress_window.h"
 #include "pbd/i18n.h"
 
@@ -77,42 +76,4 @@ InterthreadProgressWindow::update ()
 {
 	_bar.set_fraction (_interthread_info->progress);
 	return !(_interthread_info->done || _interthread_info->cancel);
-}
-
-/** @param i Status information.
- *  @param t Window title.
- *  @param c Label to use for Cancel button.
- */
-ImportProgressWindow::ImportProgressWindow (ARDOUR::ImportStatus* s, string const & t, string const & c)
-	: InterthreadProgressWindow (s, t, c)
-	, _import_status (s)
-{
-	_label.set_alignment (0, 0.5);
-	_label.set_use_markup (true);
-
-	get_vbox()->pack_start (_label, false, false);
-
-	_label.show ();
-}
-
-bool
-ImportProgressWindow::update ()
-{
-	_cancel_button.set_sensitive (!_import_status->freeze);
-	_label.set_markup ("<i>" + Gtkmm2ext::markup_escape_text (_import_status->doing_what) + "</i>");
-
-	/* use overall progress for the bar, rather than that for individual files */
-	_bar.set_fraction ((_import_status->current - 1 + _import_status->progress) / _import_status->total);
-
-	/* some of the code which sets up _import_status->current may briefly increment it too far
-	   at the end of an import, so check for that to avoid a visual glitch
-	*/
-	uint32_t c = _import_status->current;
-	if (c > _import_status->total) {
-		c = _import_status->total;
-	}
-
-	_bar.set_text (string_compose (_("Importing file: %1 of %2"), c, _import_status->total));
-
-	return !(_import_status->all_done || _import_status->cancel);
 }

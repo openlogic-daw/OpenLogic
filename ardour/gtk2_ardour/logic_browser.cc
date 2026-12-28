@@ -21,6 +21,8 @@
 #include "ardour/file_source.h"
 #include "ardour/location.h"
 #include "ardour/midi_model.h"
+#include "ardour/monitor_control.h"
+#include "ardour/record_enable_control.h"
 #include "ardour/midi_region.h"
 #include "ardour/playlist.h"
 #include "ardour/plugin_insert.h"
@@ -38,6 +40,7 @@
 #include "logic_editors.h"
 #include "logic_menus.h"
 #include "logic_samples.h"
+#include "logic_track_drop.h"
 #include "region_view.h"
 #include "route_time_axis.h"
 #include "selection.h"
@@ -142,8 +145,12 @@ RowList::on_button_press_event (GdkEventButton* ev)
 }
 
 bool
-RowList::on_button_release_event (GdkEventButton*)
+RowList::on_button_release_event (GdkEventButton* ev)
 {
+	if (_carried) {
+		_carried = false;
+		Carried ((int) ev->x_root, (int) ev->y_root, true); /* EMIT SIGNAL */
+	}
 	_pressed = -1;
 	_bar     = false;
 	return true;
@@ -152,6 +159,10 @@ RowList::on_button_release_event (GdkEventButton*)
 bool
 RowList::on_motion_notify_event (GdkEventMotion* ev)
 {
+	if (_carried) {
+		Carried ((int) ev->x_root, (int) ev->y_root, false); /* EMIT SIGNAL */
+		return true;
+	}
 	if (_bar) {
 		const double h = design_height ();
 		_top           = (ev->y / scale ()) / h * _count * _rh - h / 2;
@@ -635,57 +646,6 @@ private:
 	bool                _shown = false;
 };
 
-/** The right edge, that changes the width */
-class Browser::Edge : public Area
-{
-public:
-	Edge (Browser& b) : Area (5, 10), _b (b)
-	{
-		signal_realize ().connect ([this] () {
-			GdkCursor* c = gdk_cursor_new (GDK_SB_H_DOUBLE_ARROW);
-			gdk_window_set_cursor (get_window ()->gobj (), c);
-			gdk_cursor_unref (c);
-		});
-	}
-
-private:
-	void paint (cairo_t* cr, double w, double h)
-	{
-		fill_rect (cr, 0, 0, w, h, 0x262626ff);
-		fill_rect (cr, w - 1, 0, 1, h, _held ? 0x3f79b4ff : 0x0a0a0aff);
-	}
-	bool on_button_press_event (GdkEventButton* ev)
-	{
-		if (ev->button == 1 && ev->type == GDK_BUTTON_PRESS) {
-			_held = true;
-			_x    = ev->x_root;
-			_from = _b.get_width () / scale ();
-			queue_draw ();
-		}
-		return true;
-	}
-	bool on_motion_notify_event (GdkEventMotion* ev)
-	{
-		if (_held) {
-			_b.set_width (_from + (ev->x_root - _x) / scale ());
-		}
-		return true;
-	}
-	bool on_button_release_event (GdkEventButton*)
-	{
-		if (_held) {
-			_held = false;
-			UIConfiguration::instance ().set_logic_browser_width ((int) rint (_b._width));
-			queue_draw ();
-		}
-		return true;
-	}
-
-	Browser& _b;
-	bool     _held = false;
-	double   _x = 0, _from = 0;
-};
-
 /** What each thing is, in a square of 17 */
 static void
 kind_icon (cairo_t* cr, int kind, double x, double y)
@@ -772,7 +732,15 @@ Browser::Browser (Editor& e)
 	_cats  = new Categories (*this);
 	_tags  = new Tags (*this);
 	_kinds = new Kinds (*this);
-	_edge  = new Edge (*this);
+	_edge  = new PanelEdge ([this] () { return get_width () / scale (); }, [this] (double w) {
+		/* beyond the narrowest one, it goes */
+		if (w < 320 - hide_beyond) {
+			hide ();
+			return true;
+		}
+		set_width (w);
+		return false;
+	}, [this] () { UIConfiguration::instance ().set_logic_browser_width ((int) rint (_width)); });
 	_chips = new Chips (*this);
 	_hints.reset (new Hints (*this));
 	_width = std::max (320, UIConfiguration::instance ().get_logic_browser_width ());
@@ -886,11 +854,33 @@ Browser::Browser (Editor& e)
 	_list.Activated.connect (sigc::mem_fun (*this, &Browser::put));
 	_list.Dragged.connect ([this] (int i, GdkEventMotion* ev) {
 		if (_shown[i].kind < 3) {
+			/* an instrument, or one of its sounds */
+			if (_shown[i].info && _shown[i].info->is_instrument () && _editor._logic_drop && _editor.session ()) {
+				_instrument = i;
+				_list.carry ();
+				_editor._logic_drop->carry ((int) ev->x_root, (int) ev->y_root, _shown[i].name, [kind = _shown[i].kind] (cairo_t* cr, double x, double y) { kind_icon (cr, kind, x, y); });
+			}
 			return;
 		}
 		_dragged = _shown[i].path;
 		std::vector<Gtk::TargetEntry> t (1, Gtk::TargetEntry ("text/uri-list"));
 		_list.drag_begin (Gtk::TargetList::create (t), Gdk::ACTION_COPY, 1, (GdkEvent*) ev);
+	});
+	_list.Carried.connect ([this] (int x, int y, bool done) {
+		const int i = _instrument;
+		if (!_editor._logic_drop || i < 0 || i >= (int) _shown.size ()) {
+			return;
+		}
+		if (!done) {
+			_editor._logic_drop->carry_to (x, y);
+			return;
+		}
+		_instrument = -1;
+		if (_editor._logic_drop->let_go (x, y)) {
+			/* not from inside of the release: some instruments take seconds */
+			const Entry e = _shown[i];
+			Glib::signal_idle ().connect_once ([this, e] () { put_in_new_track (e); });
+		}
 	});
 	_list.signal_drag_data_get ().connect ([this] (Glib::RefPtr<Gdk::DragContext> const&, Gtk::SelectionData& d, guint, guint) {
 		if (!_dragged.empty ()) {
@@ -1206,6 +1196,40 @@ audition_file (Editor& editor, std::string const& path)
 		r->set_scale_amplitude (1);
 		r->set_position (timepos_t (0));
 		s->audition_region (r);
+	}
+}
+
+/** The last track, with this instrument, its name and ready to be played */
+void
+Browser::put_in_new_track (Entry const& e)
+{
+	if (!_editor.session ()) {
+		return;
+	}
+	/* a new one goes below the selected one, and this goes at the end */
+	TimeAxisView* last = 0;
+	for (auto const& t : _editor.get_track_views ()) {
+		if (!t->hidden () && dynamic_cast<RouteTimeAxisView*> (t)) {
+			last = t;
+		}
+	}
+	if (last) {
+		_editor.get_selection ().set (last);
+	}
+	for (auto const& r : create_tracks (_editor, InstrumentTracks, 1, &e.info, e.name.c_str ())) {
+		if (e.kind == 2) {
+			if (std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (r->the_instrument ())) {
+				pi->load_preset (e.preset);
+			}
+		}
+		if (std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (r)) {
+			t->rec_enable_control ()->set_value (1, Controllable::NoGroup);
+			t->monitoring_control ()->set_value (MonitorInput, Controllable::NoGroup);
+		}
+		if (TimeAxisView* v = static_cast<PublicEditor&> (_editor).time_axis_view_from_stripable (r)) {
+			_editor.get_selection ().set (v);
+			_editor.ensure_time_axis_view_is_visible (*v, false);
+		}
 	}
 }
 

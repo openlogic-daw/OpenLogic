@@ -54,8 +54,13 @@ update_bar_lines (Editor& e)
 		const double        end  = e.sample_to_pixel (to);
 		auto                x_of = [&] (int bar) { return e.time_to_pixel_unrounded (timepos_t (map->quarters_at (BBT_Argument (bar, 1, 0)))); };
 		int                 bar  = std::max (1, map->bbt_at (timepos_t (from)).bars);
-		/* with less than 4 px between them the lines would fill the lane */
-		const int           step = std::max (1, (int) ceil (4 / std::max (.05, x_of (bar + 1) - x_of (bar))));
+		/* at least 20 px between them. Very far away that is each 32 bars, half
+		 * of what the ruler numbers, as in Logic */
+		const double        wide = std::max (.05, (x_of (bar + 1) - x_of (bar)) / scale ());
+		int                 step = 1;
+		while (wide * step < 20) {
+			step *= 2;
+		}
 		for (bar = (bar - 1) / step * step + 1; v.size () < 4000; bar += step) {
 			const double x = rint (x_of (bar));
 			if (x > end) {
@@ -194,7 +199,8 @@ RegionFrame::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Contex
 	/* the name stays visible while the start is scrolled out */
 	const double tx  = (std::max (self.x0, 0.) - L) / s + 5;
 	const double max = w - tx - 5 - (look.icon ? 20 : 0);
-	if (max > 6 && h >= 12) {
+	/* the repetitions have no name */
+	if (max > 6 && h >= 12 && (!look.copy || look.recording)) {
 		const std::string name = (look.recording && !look.name.empty () ? "*" : "") + look.name;
 		const double      used = text (cr, name, tx, title / 2, 12, letter, Left, 300, max);
 		if (look.icon) {

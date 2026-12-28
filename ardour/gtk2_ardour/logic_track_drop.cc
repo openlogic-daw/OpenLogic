@@ -11,6 +11,7 @@
 #include <cmath>
 
 #include <glibmm/miscutils.h>
+#include <ytkmm/window.h>
 
 #include "ardour/audiofilesource.h"
 #include "ardour/session.h"
@@ -19,6 +20,7 @@
 #include "audio_time_axis.h"
 #include "editor.h"
 #include "editor_cursors.h"
+#include "logic_dialogs.h"
 #include "logic_panels.h"
 #include "logic_track_drop.h"
 #include "logic_widgets.h"
@@ -127,6 +129,15 @@ public:
 		}
 	}
 	int now () const { return _open ? _now : -1; }
+	/** the two lines of the hint */
+	void say (std::string const& a, std::string const& b)
+	{
+		if (a != _said[0] || b != _said[1]) {
+			_said[0] = a;
+			_said[1] = b;
+			queue_draw ();
+		}
+	}
 	static double tall () { return head + 2 * pad + n_kinds * row + 6; }
 
 protected:
@@ -134,8 +145,8 @@ protected:
 	{
 		if (!_open) {
 			fill_rect (cr, 0, 0, w, h, 0x262626ff);
-			text (cr, _("Drag audio files here"), w / 2, h / 2 - 8, 12, 0x6c6c6cff, Center);
-			text (cr, _("to create instrument tracks."), w / 2, h / 2 + 8, 12, 0x6c6c6cff, Center);
+			text (cr, _said[0], w / 2, h / 2 - 8, 12, 0x6c6c6cff, Center);
+			text (cr, _said[1], w / 2, h / 2 + 8, 12, 0x6c6c6cff, Center);
 			return;
 		}
 		fill_rect (cr, 0, 0, w, h, 0x3a3a3aff);
@@ -151,8 +162,9 @@ protected:
 	}
 
 private:
-	bool _open = false;
-	int  _now  = -1;
+	bool        _open = false;
+	int         _now  = -1;
+	std::string _said[2];
 };
 
 /* ---- */
@@ -220,6 +232,7 @@ TrackDrop::over_canvas (int x, int y)
 	const double top = _editor.vertical_adjustment.get_value (), room = _editor.controls_layout.get_height () - (end - top);
 	if (audio && room > px (44)) {
 		_list->set (false, 0);
+		_list->say (_("Drag audio files here"), _("to create instrument tracks."));
 		_list->set_size_request (_editor.controls_layout.get_width (), std::min<double> (room, px (92)));
 		_editor.controls_layout.move (*_list, 0, end);
 		_list->show ();
@@ -326,6 +339,117 @@ TrackDrop::drop (int x, int y, std::vector<std::string> const& paths)
 		}
 		_editor.logic_files_to_sampler (audio, kind);
 	}
+}
+
+/* ---- an instrument of the Browser ---- */
+
+/** 0: not in the Tracks area, 1: over a track, 2: below the last one */
+int
+TrackDrop::zone_at (int x, int y) const
+{
+	Gtk::Widget* const parts[] = { &_editor.controls_layout, _editor._track_canvas };
+	for (Gtk::Widget* w : parts) {
+		if (!w->get_mapped () || !w->get_window ()) {
+			continue;
+		}
+		int ox = 0, oy = 0;
+		w->get_window ()->get_origin (ox, oy);
+		const Gtk::Allocation a = w->get_allocation ();
+		if (x < ox || y < oy || x >= ox + a.get_width () || y >= oy + a.get_height ()) {
+			continue;
+		}
+		/* the canvas has the ruler above */
+		int sx = 0, sy = 0;
+		_editor.controls_layout.get_window ()->get_origin (sx, sy);
+		if (y < sy) {
+			return 0;
+		}
+		return y - sy + _editor.vertical_adjustment.get_value () >= end_of_tracks () ? 2 : 1;
+	}
+	return 0;
+}
+
+/** the blue border of the Tracks area: whatever is carried would fall there */
+void
+TrackDrop::show_frame (bool yn)
+{
+	if (!yn) {
+		for (auto& f : _frame) {
+			f.reset ();
+		}
+		return;
+	}
+	/* from the menus of the area to its end, without the editors below */
+	Gtk::VBox& all = _editor.content_main_vbox;
+	if (_frame[0] || !all.get_window ()) {
+		return;
+	}
+	int x = 0, y = 0;
+	all.get_window ()->get_origin (x, y);
+	const Gtk::Allocation a = all.get_allocation ();
+	const int             t = px (2), w = a.get_width (), h = a.get_height ();
+	x += a.get_x ();
+	y += a.get_y ();
+	const int box[4][4] = { { x, y, w, t }, { x, y + h - t, w, t }, { x, y, t, h }, { x + w - t, y, t, h } };
+	for (int i = 0; i < 4; ++i) {
+		_frame[i].reset (new Gtk::Window (Gtk::WINDOW_POPUP));
+		_frame[i]->modify_bg (Gtk::STATE_NORMAL, Gdk::Color ("#3f79b4"));
+		_frame[i]->set_size_request (box[i][2], box[i][3]);
+		_frame[i]->resize (box[i][2], box[i][3]);
+		_frame[i]->move (box[i][0], box[i][1]);
+		_frame[i]->show ();
+	}
+}
+
+void
+TrackDrop::carry (int x, int y, std::string const& name, std::function<void (cairo_t*, double, double)> picture)
+{
+	const double w = std::min (260., 32 + text_width (name, 13, 600) + 10);
+	_pill.reset (new Gtk::Window (Gtk::WINDOW_POPUP));
+	plain_window (*_pill);
+	Painter* p = Gtk::manage (new Painter (w, 26, [name, picture] (cairo_t* cr, double w, double h) {
+		fill_rect (cr, 0, 0, w, h, 0x0c4a7bff);
+		picture (cr, 6, 4.5);
+		text (cr, name, 32, h / 2, 13, 0xd6e6f4ff, Left, 600, w - 38);
+	}));
+	_pill->add (*p);
+	p->show ();
+	_pill->resize (px (w), px (26));
+	_pill->set_opacity (.85);
+	carry_to (x, y);
+	_pill->show ();
+}
+
+void
+TrackDrop::carry_to (int x, int y)
+{
+	if (!_pill) {
+		return;
+	}
+	_pill->move (x + px (8), y - px (13));
+	const bool in = zone_at (x, y) > 0;
+	show_frame (in);
+
+	const double end = end_of_tracks (), top = _editor.vertical_adjustment.get_value (), room = _editor.controls_layout.get_height () - (end - top);
+	if (in && room > px (44)) {
+		_list->set (false, 0);
+		_list->say (_("Drag here to create"), _("a new track."));
+		_list->set_size_request (_editor.controls_layout.get_width (), std::min<double> (room, px (92)));
+		_editor.controls_layout.move (*_list, 0, end);
+		_list->show ();
+	} else {
+		_list->hide ();
+	}
+}
+
+bool
+TrackDrop::let_go (int x, int y)
+{
+	const bool there = _pill && zone_at (x, y) == 2;
+	_pill.reset ();
+	show_frame (false);
+	_list->hide ();
+	return there;
 }
 
 } // namespace Logic

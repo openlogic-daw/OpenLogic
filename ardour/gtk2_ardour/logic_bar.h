@@ -11,6 +11,7 @@
 
 #include <string>
 #include <tuple>
+#include <vector>
 
 #include <ytkmm/box.h>
 
@@ -20,12 +21,40 @@
 
 namespace Logic {
 
+/** What Customize Control Bar and Display offers */
+struct BarItems
+{
+	struct Item {
+		char const* key;
+		char const* name;
+		int         column, row;
+		bool        works; ///< if not, it is shown switched off
+		bool        usual; ///< as it comes
+	};
+	static std::vector<Item> const& all ();
+	static bool shown (std::string const& key);
+	static void show (std::string const& key, bool);
+	static void apply_defaults ();
+	static void save_defaults ();
+};
+
+/** The panel with all of it, below the LCD */
+void customize_bar ();
+
 class Lcd : public Piece, public ARDOUR::SessionHandlePtr
 {
 public:
 	Lcd ();
 
 	enum Mode { Custom, BeatsProjectLarge, BeatsTime, BeatsTimeLarge, Beats, Time, BeatsProject };
+	struct ModeName {
+		Mode        mode;
+		char const* name;
+	};
+	static ModeName const modes[];
+	static const int      n_modes = 7;
+	static Mode mode () { return _mode; }
+	static void choose_mode (Mode);
 
 	void   update ();
 	double width () const { return _mode == BeatsProject ? 262 : 597; }
@@ -38,6 +67,9 @@ public:
 	std::string tip () const;
 
 	void ask_position ();
+
+	/** something long goes on: a blue bar below it. Less than 0: nothing */
+	static void set_work (double part) { _work = part; }
 
 	/** Varispeed: kept with the project */
 	static void load_varispeed (ARDOUR::Session*);
@@ -58,12 +90,13 @@ private:
 	std::string  bbt (Temporal::timepos_t const&) const;
 	int          zone (double x, double y) const;
 	void         paint_small (cairo_t*, double w, double h);
+	void         paint_mode (cairo_t*, double w, double h);
 	void         key_menu ();
-	void         choose_mode (Mode);
 	void         set_position (std::string const&);
 	void         signature_menu ();
 
 	static Mode                 _mode;
+	static double               _work;
 	static sigc::signal<void>   ModeChanged;
 	/** All that the LCD shows: it is painted again when any of it changes. What
 	 * the current mode does not show stays as it is */
@@ -71,10 +104,10 @@ private:
 		std::string smpte = "|00:|00:00:00.00", pos = "|000|1 1 1 |00|1", left = pos, right = pos, meter = "4/4", key = "Cmaj";
 		int         bar = 1, beat = 1;
 		bool        keep = true, solo = false, midi = false, free = false;
-		double      tempo = 120, cpu = 0, hd = 0, progress = 0;
+		double      tempo = 120, cpu = 0, hd = 0, progress = 0, work = -1;
 		Color       state = 0x3f7fd8ff;
 		bool        vari = false; double ratio = 1; int vari_mode = 1;
-		auto        all () const { return std::tie (free, vari, ratio, vari_mode, smpte, pos, left, right, meter, key, bar, beat, keep, solo, midi, tempo, cpu, hd, progress, state); }
+		auto        all () const { return std::tie (work, free, vari, ratio, vari_mode, smpte, pos, left, right, meter, key, bar, beat, keep, solo, midi, tempo, cpu, hd, progress, state); }
 	};
 	Shown                       _s;
 	Every                       _tenth { .1 };
@@ -98,6 +131,10 @@ public:
 	void ask_position () { _lcd->ask_position (); }
 	static bool toolbar_shown ();
 	static void toggle_toolbar ();
+	/** middle of the LCD in the screen, less than 0 if it is not seen */
+	static double lcd_centre ();
+	/** below it, where its panel begins; 0 if it is not seen */
+	static int lcd_bottom ();
 
 private:
 	class Tools;
@@ -108,6 +145,9 @@ private:
 	void metronome_menu ();
 	void more_menu ();
 	void free_menu ();
+	void show_chosen ();
+	void locator_here (bool left);
+	void put (char const* key, Group* g, int n) { _places.push_back (std::make_tuple (std::string (key), g, n)); }
 
 	Bar     _bar;
 	Tools*  _tools;
@@ -118,6 +158,9 @@ private:
 	Stopwatch _clock;
 	double  _level;
 	int     _look       = -1;
+	std::vector<std::tuple<std::string, Group*, int> > _places; ///< of each item, which button
+	Group*  _browser_at[2] = { 0, 0 };
+	int     _stop = 0, _play = 0, _pause = 0, _record = 0, _free = 0, _capture = 0, _cycle = 0, _sync = 0, _replace = 0, _vari = 0, _solo = 0;
 	void    set_look ();
 	double  _beat_light = 0, _needle = 0;
 

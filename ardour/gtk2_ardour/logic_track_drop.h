@@ -9,13 +9,21 @@
 
 #pragma once
 
+#include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "ardour/types.h"
 
+typedef struct _cairo cairo_t;
+
 class Editor;
+
+namespace Gtk {
+	class Window;
+}
 
 namespace Logic {
 
@@ -36,12 +44,21 @@ public:
 	/** they have been left over the headers */
 	void drop (int x, int y, std::vector<std::string> const& paths);
 
+	/** An instrument of the Browser goes with the pointer, in a blue pill with its
+	 * name; @p icon paints its picture, of 17. The places are of the screen */
+	void carry (int x, int y, std::string const& name, std::function<void (cairo_t*, double, double)> icon);
+	void carry_to (int x, int y);
+	/** @return true if it has been left where a new track is made */
+	bool let_go (int x, int y);
+
 private:
 	class Ghost;
 	class List;
 
 	void   over_canvas (int x, int y);
 	void   over_side (int x, int y);
+	int    zone_at (int x, int y) const;
+	void   show_frame (bool);
 	double end_of_tracks () const;
 	/** of the first file, at the rate of the project; 0 if it is not known */
 	ARDOUR::samplecnt_t length_of (std::string const&);
@@ -49,6 +66,7 @@ private:
 	Editor&                                    _editor;
 	Ghost*                                     _ghost;
 	List*                                      _list;
+	std::unique_ptr<Gtk::Window>               _pill, _frame[4];
 	std::vector<std::string>                   _paths;
 	std::map<std::string, ARDOUR::samplecnt_t> _lengths;
 };

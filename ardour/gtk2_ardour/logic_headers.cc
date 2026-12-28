@@ -153,6 +153,8 @@ state_menu (Gtk::Menu& m, AutomationTimeAxisView& v)
 	}
 }
 
+static const double NumberWidth = 20;
+
 Header::Layout
 Header::layout (double w, double h) const
 {
@@ -162,75 +164,70 @@ Header::layout (double w, double h) const
 	const bool au   = _auto && !min;
 	const bool fx   = _flex && !min && !au;
 	const bool menu = fx && h >= 66;
-	const bool tall = h >= 110 && !au && !fx;
-	const bool two  = tall || au || fx || h >= 54 || w < 430;
+	/* places measured in Logic at 1920 x 1080 */
+	const bool tall = h >= 150 && !au && !fx;
+	const bool two  = tall || au || fx || h >= 54;
 	const double in = w - 1; /* border */
 	const Box  none = { 0, 0, 0, 0 };
 
 	l.volume = l.pan = l.track = l.mode = l.param = l.flex = l.flex_mode = l.freeze = l.alternatives = none;
-	l.number         = { 0, 0, 24, h };
+	l.number         = { 0, 0, NumberWidth, h };
 	l.text_size      = min ? 11.5 : 13;
 
-	double by, bh = min ? 15 : 20, bx;
+	const double bx = 71, bh = min ? 15 : 20, right = in - 11;
+	double       by;
+	l.arrow     = { NumberWidth, (h - 1 - 22) / 2, 14, 22 };
+	l.icon      = { 32, 0, 28, h - 1 };
+	l.icon_size = min ? 16 : 28;
 	if (min) {
-		l.arrow     = { 31, (h - 22) / 2, 18, 22 };
-		l.icon      = { 56, 0, 24, h };
-		l.icon_size = 16;
-		bx          = 87;
-		by          = (h - 1 - bh) / 2;
+		by = (h - 1 - bh) / 2;
 	} else if (tall) {
-		l.arrow     = { 31, 7, 18, 22 };
-		l.icon_size = h - 78;
-		l.icon      = { 31, 56, in - 11 - 31, h - 56 };
-		bx          = 56;
-		by          = 32;
+		l.arrow.y   = 1;
+		l.icon_size = std::min (h - 92, 120.);
+		l.icon      = { NumberWidth, 54, in - NumberWidth, h - 58 };
+		by          = 26;
 	} else {
-		l.arrow     = { 31, (h - 1 - 22) / 2, 18, 22 };
-		l.icon      = { 56, 0, 48, h - 1 };
-		l.icon_size = 31;
-		bx          = 111;
-		by          = au || menu ? floor ((h - 1 - 24) / 2) + 2 : two ? floor (h * .5) + 2 : 12 + (h - 44) / 2;
+		by = au || menu ? floor ((h - 1 - 24) / 2) + 2 : two ? floor (h * .5) + 2 : floor ((h - 1 - bh) / 2);
 	}
 	l.mute  = { bx, by, 20, bh };
 	l.solo  = { bx + 20, by, 20, bh };
-	l.rec   = { bx + 46, by, 20, bh };
-	l.input = { bx + 66, by, 20, bh };
+	l.rec   = { bx + 47, by, 20, bh };
+	l.input = { bx + 67, by, 20, bh };
 
 	/* only audio tracks: the engine cannot freeze an instrument */
 	const double fz = HeaderConfig::get ().freeze && _view.is_audio_track () ? 26 : 0;
 	if (fz) {
-		l.freeze = { bx + 92, by, 20, bh };
+		l.freeze = { bx + 93, by, 20, bh };
 	}
 
-	const double right = in - 11;
-	if (min) {
-		l.name = { bx + 93 + fz, 0, right - bx - 93 - fz, h - 1 };
-	} else if (two) {
-		const double ny = tall ? 6 : std::max (0., floor (h * .5) - 19);
-		l.name          = { bx, ny, right - bx, tall ? 22. : 17. };
-		l.pan           = { right - 24, by, 20, 20 };
-		l.volume        = { bx + 93 + fz, by + .5, right - 24 - 7 - bx - 93 - fz, 19 };
+	const double x = bx + 94 + fz; /* what comes after the buttons */
+	if (!two) {
+		/* a small volume, of which there is little more than its knob */
+		l.volume = { right - 40, (h - 1 - (min ? 15 : 19)) / 2, 40, min ? 15. : 19. };
+		l.name   = { x + 3, 0, l.volume.x - 6 - x - 3, h - 1 };
+	} else {
+		const double ny = tall ? 3 : std::max (0., floor (h * .5) - 21);
+		l.name          = { bx - 1, ny, right - bx, 19 };
+		l.pan           = { right - 25, by - 2, 24, 24 };
+		l.volume        = { x, by + .5, l.pan.x - 8 - x, 19 };
 		if (au) {
 			const double r = (h - 1 - 24) / 2;
-			l.name   = { bx, floor ((r - 17) / 2), right - bx, 17 };
-			l.track  = { bx + 92 + fz, by, text_width (_("Track"), 12.5) + 16, 20 };
-			l.volume = { l.track.x + l.track.w + 7, by + .5, right - 24 - 7 - l.track.x - l.track.w - 7, 19 };
+			l.name   = { bx - 1, floor ((r - 17) / 2), right - bx, 17 };
+			l.track  = { x - 1, by, text_width (_("Track"), 12.5) + 14, 20 };
+			l.volume = { l.track.x + l.track.w + 6, by + .5, l.pan.x - 8 - l.track.x - l.track.w - 6, 19 };
 			const double ay = floor (h - 1 - r + (r - 17) / 2);
 			l.mode   = { bx, ay, text_width (curve_state (_view), 12) + 18, 17 };
-			l.param  = { bx + l.mode.w + 9, ay, right - 70 - bx - l.mode.w - 9, 17 };
+			l.param  = { bx + l.mode.w + 9, ay, right - 66 - bx - l.mode.w - 9, 17 };
 		}
 		if (fx) {
 			const double r = (h - 1 - 24) / 2;
-			l.flex   = { bx + 92 + fz, by, 24, 20 };
-			l.volume = { bx + 123 + fz, by + .5, right - 24 - 7 - bx - 123 - fz, 19 };
+			l.flex   = { x - 1, by, 24, 20 };
+			l.volume = { x + 29, by + .5, l.pan.x - 8 - x - 29, 19 };
 			if (menu) {
-				l.name      = { bx, floor ((r - 17) / 2), right - bx, 17 };
+				l.name      = { bx - 1, floor ((r - 17) / 2), right - bx, 17 };
 				l.flex_mode = { bx, floor (h - 1 - r + (r - 17) / 2), std::min (190., right - bx), 17 };
 			}
 		}
-	} else {
-		l.volume = { right - 127, 12.5 + (h - 44) / 2, 127, 19 };
-		l.name   = { bx + 93 + fz, 0, right - 127 - 7 - bx - 93 - fz, h - 1 };
 	}
 	if (!HeaderConfig::get ().volume) {
 		l.volume = none;
@@ -302,6 +299,23 @@ Header::update_meter ()
 	}
 }
 
+/** its number: which one it is of those that are seen */
+int
+Header::place () const
+{
+	int n = 0;
+	for (auto const& t : _view._editor.get_track_views ()) {
+		if (t->hidden () || !dynamic_cast<RouteTimeAxisView*> (t)) {
+			continue;
+		}
+		++n;
+		if (t == &_view) {
+			break;
+		}
+	}
+	return n;
+}
+
 void
 Header::update ()
 {
@@ -328,17 +342,7 @@ Header::update ()
 			_view.logic_restore_takes ();
 		}
 		_view.logic_poll_takes ();
-		int n = 0;
-		for (auto const& t : _view._editor.get_track_views ()) {
-			if (t->hidden () || !dynamic_cast<RouteTimeAxisView*> (t)) {
-				continue;
-			}
-			++n;
-			if (t == &_view) {
-				break;
-			}
-		}
-		_number = n;
+		_number = place ();
 	}
 
 	std::shared_ptr<AutomationTimeAxisView> curve = _view.logic_curve ();
@@ -441,12 +445,22 @@ Header::paint (cairo_t* cr, double w, double h)
 	fill_rect (cr, 0, h - 1, w, 1, 0x353535ff);
 	fill_rect (cr, w - 1, 0, 1, h, 0x0c0c0cff);
 
-	fill_rect (cr, 0, 0, 24, h, t.body);
-	fill_rect (cr, 0, h - 1, 24, 1, 0x00000066);
+	if (cfg.colors) {
+		fill_rect (cr, 0, 0, NumberWidth, h, t.body);
+		fill_rect (cr, 0, h - 1, NumberWidth, 1, 0x00000066);
+	} else {
+		fill_rect (cr, NumberWidth, 0, 1, h - 1, sel ? 0x5c5c5cff : 0x3c3c3cff);
+	}
 	if (cfg.numbers) {
+		if (!_number) {
+			/* it is painted before the first look at what there is */
+			_number = place ();
+		}
 		char buf[16];
 		snprintf (buf, sizeof (buf), "%d", _number);
-		text (cr, buf, 12, h / 2, 12.5, 0xecececff, Center, 400);
+		if (_number) {
+			text (cr, buf, NumberWidth / 2, h / 2 - .5, 12.5, 0xecececff, Center, 500);
+		}
 	}
 
 	/* a stack or a take folder has an arrow, and so have the automation
@@ -467,13 +481,13 @@ Header::paint (cairo_t* cr, double w, double h)
 	}
 	const bool child = Stacks::parent (r) != 0;
 	if (child) {
-		fill_rect (cr, 24, 0, 11, h, 0x333333ff);
+		fill_rect (cr, NumberWidth, 0, 8, h, 0x333333ff);
 	}
 	if (lanes) {
-		icon (cr, "derecha", l.arrow.x + 3.5 + (child ? 4 : 0), l.arrow.y + 5.5, 11, _hover == Arrow ? 0xffffffff : 0xecececff, bg, 0, open ? 90 : 0);
+		icon (cr, "derecha", l.arrow.x + 1.5 + (child ? 4 : 0), l.arrow.y + 5.5, 11, _hover == Arrow ? 0xffffffff : 0xecececff, bg, 0, open ? 90 : 0);
 	}
-	if (cfg.icons && stack != Stacks::None && h >= 32 && h < 110) {
-		fill_rounded (cr, l.icon.x + 3, l.icon.y + (l.icon.h - 38) / 2, l.icon.w - 6, 38, 6, 0xffffff12);
+	if (cfg.icons && stack != Stacks::None && h >= 40 && h < 150) {
+		fill_rounded (cr, l.icon.x - 2, l.icon.y + (l.icon.h - 32) / 2, l.icon.w + 4, 32, 6, 0xffffff12);
 	}
 
 	if (cfg.icons) {
@@ -567,7 +581,7 @@ Header::paint (cairo_t* cr, double w, double h)
 	}
 
 	if (l.pan.w > 0 && r->pan_azimuth_control ()) {
-		_pan.paint (cr, r, l.pan.x, l.pan.y, 20, _hover == Pan || _pan.grabbed ());
+		_pan.paint (cr, r, l.pan.x, l.pan.y, l.pan.w, _hover == Pan || _pan.grabbed ());
 	}
 }
 
@@ -704,7 +718,7 @@ Header::on_button_press_event (GdkEventButton* ev)
 	case Pan:
 		if (r->pan_azimuth_control ()) {
 			const Box b = layout (design_width (), design_height ()).pan;
-			_pan.press (r, ev, x - b.x - 10, y - b.y - 10, 20);
+			_pan.press (r, ev, x - b.x - b.w / 2, y - b.y - b.h / 2, b.w);
 			queue_draw ();
 		}
 		return true;
@@ -796,7 +810,7 @@ Header::on_motion_notify_event (GdkEventMotion* ev)
 	}
 	if (_pan.grabbed ()) {
 		const Box b = layout (design_width (), design_height ()).pan;
-		_pan.drag (x - b.x - 10, y - b.y - 10, Keyboard::modifier_state_contains (ev->state, Keyboard::TertiaryModifier));
+		_pan.drag (x - b.x - b.w / 2, y - b.y - b.h / 2, Keyboard::modifier_state_contains (ev->state, Keyboard::TertiaryModifier));
 		gdk_event_request_motions (ev);
 		return true;
 	}
@@ -876,11 +890,11 @@ AutomationHeader::paint (cairo_t* cr, double w, double h)
 	fill_rect (cr, 0, 0, w, h, 0x1e1e1eff);
 	fill_rect (cr, 0, h - 1, w, 1, 0x353535ff);
 	fill_rect (cr, w - 1, 0, 1, h, 0x0c0c0cff);
-	fill_rect (cr, 24, 0, 11, h, 0x333333ff);
+	fill_rect (cr, NumberWidth, 0, 8, h, 0x333333ff);
 
 	std::shared_ptr<AutomationControl> c  = _view.control ();
 	const double                       yc = floor (h / 2);
-	double                             x  = 56;
+	double                             x  = 34;
 	if (c) {
 		const AutoState   st = c->automation_state ();
 		const std::string s  = state_name (st);
@@ -888,8 +902,8 @@ AutomationHeader::paint (cairo_t* cr, double w, double h)
 		fill_rounded (cr, x, yc - 10, pw, 20, 4.5, st == Off ? 0x333333ff : st == Play ? 0x007136ff : 0x947108ff);
 		text (cr, s, x + pw / 2, yc, 12, _hover == 1 ? 0xffffffff : 0xecececff, Center);
 	}
-	x = 124;
-	text (cr, _view.name (), x, yc, 12, 0xecececff, Left, 300, 210);
+	x = 100;
+	text (cr, _view.name (), x, yc, 12, 0xecececff, Left, 300, 118);
 	if (c) {
 		text (cr, c->get_user_string (), w - 40, yc, 12, 0xe4d86aff, Right, 300, 0, Tabular);
 	}

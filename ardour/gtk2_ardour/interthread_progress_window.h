@@ -26,7 +26,6 @@
 
 namespace ARDOUR {
 	class InterThreadInfo;
-	class ImportStatus;
 }
 
 /** A progress dialogue which gets its status from an
@@ -53,17 +52,3 @@ private:
 
 	ARDOUR::InterThreadInfo* _interthread_info;
 };
-
-/** Progress dialogue for importing sound files */
-class ImportProgressWindow : public InterthreadProgressWindow
-{
-public:
-	ImportProgressWindow (ARDOUR::ImportStatus *, std::string const &, std::string const &);
-
-private:
-	bool update ();
-
-	Gtk::Label _label;
-	ARDOUR::ImportStatus* _import_status;
-};
-

@@ -6,7 +6,7 @@ Sirve para dos cosas: hacer versiones propias con la misma cara y los mismos par
 
 ## 1. Qué tiene OpenLogic
 
-- **Channel EQ**, con 6 bandas (a-EQ de Ardour).
+- **Channel EQ**, con 8 bandas y espectro (a-EQ de Ardour, ampliado).
 - De Ardour: a-Compressor, a-Delay, a-Expander, a-Reverb, a-EQ, a-FluidSynth y Reasonable Synth. Se abren con los controles genéricos de `logic_plugins`.
 - **VST** del usuario. Es su prioridad y es lo que hoy cubre todo lo demás.
 
@@ -15,7 +15,7 @@ Ningún otro plug-in de esta lista existe. Marco de la ventana comparado en el a
 ### Orden propuesto
 | Orden | Plug-in | Por qué |
 |---|---|---|
-| 1 | Channel EQ con 8 bandas y espectro | Ya está a medias y sale en cada canal |
+| – | Channel EQ con 8 bandas y espectro | **Hecho** |
 | 2 | Compressor, con el modelo Platinum | El más usado; a-Compressor ya hace el trabajo de base |
 | 3 | Gain, Limiter, Noise Gate, Tremolo | Pequeños y muy usados |
 | 4 | Stereo Delay, Tape Delay, ChromaVerb | Los envíos a Aux casi siempre llevan uno de estos |
@@ -36,7 +36,7 @@ Ningún otro plug-in de esta lista existe. Marco de la ventana comparado en el a
 
 **Menú View** (`ventana-menu-view`): Controls, ✓ Editor | 50, 75, 100, 125, 150, 175, 200 %.
 
-*OpenLogic* (`logic_plugins.cc`): tiene Compare, Copy, Paste, y en el menú Save Setting, Save Setting As…, Delete Setting, Reset Setting. Faltan Next/Previous con `]` y `[`, Load…, Save As Default, Recall Default, deshacer y rehacer propios y el tamaño en porcentaje. `Send Keyboard to Plug-in`, `Inputs and Outputs…` y `Latency…` no están en Logic.
+*OpenLogic* (`logic_plugins.cc`): tiene Compare, Copy, Paste, y en el menú Save Setting, Save Setting As…, Delete Setting, Reset Setting. También Next y Previous, con `]` y `[` y flechas en la cabecera. Faltan Load…, Save As Default, Recall Default, deshacer y rehacer propios y el tamaño en porcentaje. `Send Keyboard to Plug-in`, `Inputs and Outputs…` y `Latency…` no están en Logic.
 
 ### Los estilos
 | Estilo | Aspecto | Quién |
@@ -132,7 +132,7 @@ Presets: 01 Drums, 02 Keyboards, 03 Guitars, 04 Voice, 05 Compressor Tools, 06 C
 | **Vintage Graphic EQ** | Tune 0 · 31 Hz–16 kHz, ±12 dB · Drive 0–11 · modelo Punchy |
 | **Vintage Tube EQ** | Low Boost y Atten, High Boost y Atten 0–10 · Low Freq 20, 30, 60, 100 · High Bandwidth · High Freq 1–16 kHz · Atten Sel 5, 10, 20 · segunda unidad: Low Freq 0,2–1,0, Low Peak, Dip Freq 0,2–7, Dip, High Freq 1,5–5, High Peak · Drive, modelo Silky |
 
-**Channel EQ frente a OpenLogic:** faltan dos bandas (High Pass y Low Pass propios además de las seis), el espectro detrás de la curva, Q-Couple, Processing y los valores bajo cada banda con su icono. El texto de ayuda *Frequency, Gain / Slope and Q: drag up or down* no sale en Logic.
+**Channel EQ frente a OpenLogic:** tiene las ocho bandas y el espectro. Faltan Q-Couple, Processing y HQ. El texto de ayuda *Frequency, Gain / Slope and Q: drag up or down* no sale en Logic.
 
 ## 8. Filter
 | Plug-in | Parámetros |
@@ -284,4 +284,4 @@ FM de dos operadores. Modulator: Harmonic 1, Fine, Wave · Carrier: Harmonic 0, 
 Los tres textos de ES E, ES M y ES P son pequeños en la captura: algún rótulo puede no ser literal.
 
 ## 18. MIDI FX
-Solo visto el menú: Arpeggiator, Chord Trigger, Modifier, Modulator, Note Repeater, Randomizer, Scripter, Transposer, Velocity Processor | Record MIDI to Track Here. En OpenLogic no hay ranura MIDI FX.
+Solo visto el menú: Arpeggiator, Chord Trigger, Modifier, Modulator, Note Repeater, Randomizer, Scripter, Transposer, Velocity Processor | Record MIDI to Track Here. OpenLogic tiene la ranura, pero ninguno de estos plug-ins.

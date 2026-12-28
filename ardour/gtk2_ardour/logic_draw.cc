@@ -336,6 +336,11 @@ tracking (double size)
 static PangoLayout*
 new_layout (cairo_t* cr, std::string const& str, double size, int weight, unsigned flags)
 {
+	/* the text of macOS is as dense as Medium is here: measured in Logic on this
+	 * same screen. Large figures stay thin. */
+	if (weight < 500 && size < 18 && !(flags & Display)) {
+		weight = 500;
+	}
 	PangoLayout*          l  = pango_cairo_create_layout (cr);
 	PangoFontDescription* fd = pango_font_description_new ();
 	pango_font_description_set_family (fd, (flags & Display) ? "SF Pro Display,SF Pro Text,Segoe UI" : "SF Pro Text,Segoe UI");

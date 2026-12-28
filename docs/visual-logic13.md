@@ -193,13 +193,34 @@ Play Surface es interesante, pero no prioritario.
 | Piano Roll | Resuelto con capturas de Logic 11.2 (sección 17) |
 | Carpeta de tomas abierta y Quick Swipe | Sí para el gesto |
 | Automatización sobre las pistas | Resuelto con capturas de Logic 13 (sección 22) |
-| Smart Controls | En parte |
+| Smart Controls | Visto en Logic 13 en vivo (`logic13-en-vivo.md`, apartado 5) |
 | Mezclador completo con inserciones | Resuelto con capturas de Logic 13 (sección 18) |
-| Editor de audio, pestaña Archivo | No (el marco se ve en la sección 22) |
+| Editor de audio, pestaña Archivo | Resuelto en `logic13-en-vivo.md`, apartado 6 |
 | Ventana de un plugin con su cabecera | Resuelto con capturas de Logic 13 (sección 19) |
 | Diálogo de nuevas pistas | Resuelto con capturas de Logic 13 (sección 19) |
 
 La columna del iPad es una estimación: no he visto capturas de tu iPad.
+
+## 15 bis. Proporciones a 1920 × 1080 (28-12-2026)
+Medidas en el vídeo del usuario, con Logic a pantalla completa en su propio monitor [78–80]. **Mandan sobre las anteriores de anchos y grosores.** Píxeles reales, desde el borde izquierdo de cada zona.
+
+| Zona | Medida |
+|---|---|
+| **LCD** | 264 × 48, de 828 a 1092: **siempre en el centro de la ventana** (960), con cualquier panel abierto. Transporte y Count In van pegados a sus lados, a 18 |
+| Fila del título y barra de control | 86 en total; las cápsulas, de 35, centradas a 50 |
+| Volumen general | En el centro del hueco entre el metrónomo y el grupo derecho |
+| Inspector | 180 de ancho; tiras de 90 |
+| **Cabecera de pista** | **325** de ancho; número en los primeros 20, sin barra de color |
+| Pista baja (33–41) | Icono de 28 centrado en 46; `M S` en 71, `R I` en 118, nombre en 168, volumen de 40 en 273 |
+| Pista media (130) | Nombre en 70 y botones debajo; volumen de 116 en 165; pan de 26 centrado en 301 |
+| Pista alta (188) | Nombre y botones arriba, icono grande centrado debajo |
+| Menús de la barra de pistas, listas y nombres | 13 px |
+| Líneas entre paneles y bajo la barra de control | 2 px, negro puro [81] |
+| Regla muy alejada | Un número cada 64 compases, a 49 px; línea entera en cada uno y otra corta, solo en la mitad de abajo, a medio camino [82] |
+
+**Grosor de la letra.** Comparando la tinta de las mismas palabras: Logic, 1,9 veces la de SF Pro Light; OpenLogic, 1,3 con Light. Le corresponde *Medium* (500) en lo normal y *Semibold* (600) en lo destacado. Corrige lo que decía `animaciones.md`.
+
+**Repetir y alargar.** La mitad de arriba del borde derecho repite y la de abajo alarga, también en regiones de 33 px y en MIDI. `Repetitions` cuenta la original: una de 4 compases hasta el 9 dice `2`, sin `+` si acaba justa.
 
 ## 16. Fuentes
 

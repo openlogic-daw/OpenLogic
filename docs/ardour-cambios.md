@@ -42,7 +42,10 @@ Los controles de Ardour a los que sustituyen siguen existiendo sin mostrarse: me
 | `X` | Mixer en el panel inferior |
 | `E` | Editores en el panel inferior |
 | `I` / `D` | Inspector / List Editors |
-| `F` / `O` / `Alt+P` | Browser / Project Files / Note Pad |
+| `B` / `O` / `Ctrl+Alt+P` | Browser / Project Files / Note Pad |
+| `Alt+P` / `Ctrl+,` | Project Settings / Settings |
+| `F` / `P` | Flex / Piano Roll |
+| `Shift+Y` | Library |
 | `Alt+B` | Rejilla de Live Loops |
 | `Ctrl+Shift+D` / `Ctrl+Shift+U` | Crear / deshacer Track Stack |
 | `Ctrl+F` / `Alt+Q` | Carpeta de tomas / Quick Swipe Comping |
@@ -52,10 +55,14 @@ Los controles de Ardour a los que sustituyen siguen existiendo sin mostrarse: me
 | `C` | Ciclo; si no hay ninguno, crea compases 1 a 5 |
 | `U` | Ciclo según la selección, redondeado a compases |
 | `Z` | Zoom a la selección y vuelta atrás |
-| `G` / `B` | Pistas globales / Smart Controls |
+| `G` / `Y` | Pistas globales / Smart Controls |
 | `M` / `S` | Mute de regiones / solo de pista |
 | `R` / `K` / `Shift+K` | Grabar / metrónomo / grabar con cuenta previa |
-| `Ctrl+T` / `Ctrl+J` / `Ctrl+R` | Dividir / unir / repetir |
+| `Ctrl+J` / `Ctrl+R` | Unir regiones de todas las pistas / repetir |
+| `J` / `Alt+X` | Unir por pista / Remove Silence |
+| `Shift+R` | Flashback Capture |
+| `Shift+I` / `Shift+P` / `Shift+M` | Invertir selección / misma posición / elegir silenciadas |
+| `Ctrl+Shift+R` / `X` / `I` | Repetir / cortar la sección del ciclo / insertar silencio |
 | `Q` | Cuantizar |
 | `Alt+←` / `Alt+→` | Nudge |
 | `A` | Mostrar u ocultar la automatización |
@@ -69,13 +76,14 @@ Los controles de Ardour a los que sustituyen siguen existiendo sin mostrarse: me
 El resto está en `ardour/gtk2_ardour/ardour.keys.in`, bloque de OpenLogic.
 
 - Modo de arrastre (barra de pistas): Overlap, No Overlap y X-Fade. Los recortes van en el mismo paso de deshacer que el arrastre.
-- Loop en el inspector: repite la región hasta la siguiente, u ocho compases; al quitarlo borra esas copias.
+- Loop en el inspector: repite la región hasta la siguiente, u ocho compases; al quitarlo borra esas copias. Las copias, también las MIDI, usan el contenido de la original.
+- Iconos: los nuevos están en `maqueta/iconos.js` y en `logic_icons_data.h`. **No volver a generar el segundo con `herramientas/iconos.mjs`:** borra los que solo están allí (organo, cuerdas, viento, disco, altavoz, estrella) y escribe números como `2f`, que no compilan.
 
 ## Cómo funciona cada función nueva
 - **Summing Stack:** un bus por el que pasan las subpistas. **Folder Stack:** un bus sin señal cuyos Mute, Solo y Volume mueven un VCA oculto.
 - **Tomas:** cada toma es una playlist de la pista y el comp es la playlist activa. Al parar una grabación que pisa material, las pasadas se separan solas en tomas.
 - **Automatización:** la curva se dibuja encima de las regiones y la cabecera muestra modo, parámetro y valor. Se elige otro parámetro en su menú. Las pistas bajas crecen a 64 px mientras se ve y vuelven a su altura.
-- **Channel EQ:** un clic en el hueco EQ inserta el EQ de Ardour y lo abre.
+- **Channel EQ:** un clic en el hueco EQ inserta el EQ y lo abre. Es el a-EQ de Ardour ampliado: ocho bandas, con cortes de graves y agudos, y espectro con el botón Analyzer.
 - **Stereo Out:** solo aparece en el Mixer y el Inspector, no entre las pistas.
 - **Screensets (1–9):** guardan qué paneles se ven, mientras el programa esté abierto.
 - **Step Sequencer:** escribe en una región MIDI normal, marcada como patrón en el estado del proyecto.
@@ -86,17 +94,17 @@ El resto está en `ardour/gtk2_ardour/ardour.keys.in`, bloque de OpenLogic.
 - **Create New Track** (`logic_create.cc`): cuatro tarjetas con variantes y `Details`. Las teclas numéricas cambian la cantidad.
 - **Session Players:** versión propia y sencilla. Crea ocho compases de notas MIDI editables a partir de la pista de acordes (o Do–La m–Fa–Sol) con 4 estilos de batería, 4 de bajo y 7 de teclado. No es el motor de Apple ni incluye sus sonidos.
 - **Choose a Project** (`logic_chooser.cc`): New Project, Recent y plantillas. `Details` muestra rejilla musical, tempo (con `Tap Tempo`), tonalidad, compás y fotogramas; con el audio en marcha, también los dispositivos. `Name` y `Location` son propios: Ardour guarda en disco desde el principio y Logic los pide al guardar.
-- **Proyecto nuevo:** `Snap` empieza encendido y `Empty Project` abre Create New Track. El audio arranca solo con los últimos dispositivos; Audio/MIDI Setup solo sale si fallan o la primera vez.
+- **Proyecto nuevo:** `Snap` empieza encendido y `Empty Project` abre Create New Track. El audio arranca solo con los últimos dispositivos; Settings ▸ Audio solo sale si fallan o la primera vez.
 - **Cambios sin guardar:** aviso al estilo de macOS (`ask_buttons` en `logic_dialogs.cc`). `Don’t Save` en un proyecto sin nombre lo manda a la Papelera de Windows, no lo borra.
 - **Diálogos de nombre** (`libs/widgets/prompter.cc`): sin barra de título de Windows.
 
-## Escrito el 25-12-2026, sin compilar ni probar
+## Barra superior, fluidez y ancla (25-12-2026, compilado)
 - **LCD:** empieza en la vista reducida de Logic; la completa es `Custom`, en su flecha. La elección no se guarda entre sesiones.
 - **Barra superior:** luces, título del proyecto y menús solo con `Alt+M`. Con cambios sin guardar, punto en la luz roja.
 - **Low Latency** sale de la barra; sigue en los menús.
 - **Menús y avisos:** ver `animaciones.md`.
 - **Pantalla de carga** (`splash.cc`): ver `pantalla-de-carga.md`.
-- **Fluidez:** iconos y textos se preparan una vez y se reutilizan (`logic_widgets.cc`); Live Loops y el EQ solo se repintan si algo cambia; el medidor de cada pista repinta su trozo; cabezal, LCD, metrónomo y desplazamiento van una vez por fotograma de la pantalla (`Timers::smooth_connect`). El lienzo recorre sus objetos una vez por dibujo, no dos. Falta medir cuánto tarda cada dibujo: a 144 Hz hay 6,9 ms.
+- **Fluidez:** iconos y textos se preparan una vez y se reutilizan (`logic_widgets.cc`); Live Loops y el EQ solo se repintan si algo cambia; el medidor de cada pista repinta su trozo; cabezal, LCD, metrónomo y desplazamiento van una vez por fotograma de la pantalla (`Timers::smooth_connect`). El lienzo recorre sus objetos una vez por dibujo, no dos. Medido después: ver «Ventanas de Ardour borradas y fluidez a 144 Hz».
 - **Panorama** (`logic_pan.cc`): la misma perilla en el Mixer y las cabeceras. Clic derecho, `Stereo Pan` o `Balance`; un extremo cambia el ancho; `Ctrl` clic invierte y el arco sale naranja.
 - **Ancla:** fila `Anchor` bajo la onda, en el editor de audio. Es la *sync position* de Ardour, y es lo que se ajusta a la rejilla. Doble clic la quita.
 - **Archivos nuevos:** `logic_bounce`, `logic_capture`, `logic_chooser`, `logic_pan`, `logic_project_settings`, `logic_sampler`, `logic_silence` y `editor_logic_edit`. Ningún archivo propio pasa de 1000 líneas.
@@ -109,7 +117,7 @@ El resto está en `ardour/gtk2_ardour/ardour.keys.in`, bloque de OpenLogic.
 - **Más ligeros:** List Editors, los Track Stacks cerrados y las tomas ya no rehacen su contenido en cada dibujo o consulta.
 
 ## Lo que faltaba de los videos (26-12-2026)
-- **Library** (`logic_library`): tecla `⇧Y` (en Logic 13, `Y` es Smart Controls). Patches con los efectos de Ardour, instrumentos y sus presets, SoundFonts de `<config>/soundfonts` y patches guardados en `<config>/patches`. No trae sonidos de Apple.
+- **Library** (`logic_library`): tecla `⇧Y` (`Y` es Smart Controls, como en Logic 13). Patches con los efectos de Ardour, instrumentos y sus presets, SoundFonts de `<config>/soundfonts` y patches guardados en `<config>/patches`. No trae sonidos de Apple.
 - **Settings** (`logic_settings`): las 11 pestañas. Solo hay opciones que hacen algo; Score no tiene ninguna. Ya no existe *More Settings…*. El modo de grabación al solapar se guarda en el proyecto, no en el programa.
 - **Varispeed**, **Step Sequencer** y herramientas del **Piano Roll** (`logic_note_tools`).
 - **Menú de región** en el orden de Logic, con las cinco últimas órdenes arriba. **Audio FX** empieza por los cinco últimos plug-ins.
@@ -183,17 +191,27 @@ Con una voz de 12 s, Flex Pitch y su editor abiertos, en fps:
 ## ASIO (27-12-2026)
 - **PortAudio propio:** `herramientas/portaudio.sh` lo descarga y compila con el SDK de ASIO (licencia GPLv3) en `.terceros/portaudio`. Ya no se usan el de MSYS2 ni JACK. El SDK no va en el repositorio y no se incluye ningún controlador.
 - **`portaudio-asio.patch`:** avisa cuando el controlador pide reabrirse o cambia el búfer en su panel, y deja abrir el panel con el audio en marcha.
-- **De partida:** `EngineControl::logic_first_asio` pasa a ASIO una sola vez (`asio-offered` en la configuración). Si no abre, WASAPI.
+- **De partida:** `EngineControl::logic_first_asio` pasa a ASIO una sola vez (`asio-offered` en la configuración); si no abre, se queda el que había. Los controladores salen en orden: ASIO, WASAPI y después MME y DirectSound.
+- **Si no abre al arrancar:** sale Settings ▸ Audio; al cerrarlo, `logic_ask` reintenta y después prueba WASAPI. Si falla con el programa abierto, solo hay un aviso.
 - **Reapertura:** `logic_watch_driver` mira cada 500 ms, con un máximo de 4 veces en 10 s.
 - **Panel de FL Studio ASIO:** al cerrarse deja desactivada la ventana de debajo; `PortAudioIO::launch_control_app` la reactiva.
 
+## Importar, Project Settings e icono local (28-12-2026)
+- **`resampled_source.cc`:** tabla de filtros (Kaiser, 140 dB, plana hasta el 93 % del límite) en lugar de libsamplerate, que queda para frecuencias raras. Cada muestra depende solo de la entrada, así que se reparte entre todos los núcleos; usa AVX2 si lo hay.
+- **`plugin_insert.cc`:** con una entrada mono, que el efecto acepte MIDI ya no impide repartirla a sus dos canales (`can_split`).
+- **`ImportRun`** (`editor_audio_import.cc`): retiene los clics mientras importa y enseña el progreso solo si tarda.
+- **Icono local:** `.local/icono.png` no va en git. `herramientas/icono.py` lo pone en la carpeta del programa después de compilar. **Para repartir el programa: `compilar.ps1 -Publico`**, que deja el del repositorio.
+
 ## Diferencias con Logic
-- Choose a Project: sin `Sound Library` (no hay biblioteca); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.
+- Choose a Project: sin la sección `Sound Library` (la ventana sí existe, aparte); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.
 - Create New Track: `Load Default Patch` pone el patch propio *Natural Vocal*. Sin `Use External Instrument plug-in`.
-- Channel EQ tiene 6 bandas (las de a-EQ, el EQ de Ardour), no 8, y no muestra el espectro.
+- Channel EQ no tiene Q-Couple, Processing ni HQ.
 - Bounce ofrece FLAC en lugar de AAC.
+- Assets: aquí el audio siempre se copia al proyecto y se convierte a su frecuencia; en Logic las dos cosas vienen apagadas.
 - El botón `Track` de la automatización no cambia a automatización de región.
 - Los elementos sin función están apagados (Page Setup, Print) o no aparecen (Dolby Atmos).
 - Las esquinas de los diálogos las redondea Windows 11, a 8 px y no a 15.
 - Las ventanas propias de los VST se ven como las hizo cada fabricante; solo el marco es de OpenLogic.
-- Fuera de alcance: samples, loops, sonidos, afinación, el motor real de los Session Players y separación de pistas.
+- Fuera de alcance: sonidos, loops, dibujos e iconos de Apple, el motor real de los Session Players, la separación de pistas, y los teclados y pads en pantalla del iPad.
+- El LCD no se tiñe de rojo al grabar: Logic 13 lo deja normal. Con Solo sí pasa a amarillo pálido.
+- Cuantizar guarda la posición tocada de cada nota: cambiar de valor siempre parte de ella.

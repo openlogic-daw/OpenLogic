@@ -48,6 +48,10 @@ public:
 	sigc::signal<void, int, GdkEventButton*> Context;
 	/** a row has been pressed and the pointer goes away with it */
 	sigc::signal<void, int, GdkEventMotion*> Dragged;
+	/** from Dragged: what is carried is ours, and not of the system. @p Carried has
+	 * the place in the screen, and when the button is released the third is true */
+	void carry () { _carried = true; }
+	sigc::signal<void, int, int, bool> Carried;
 	std::function<void (cairo_t*, int, double y, double w, bool hover)> paint_row;
 
 	void set_count (int);
@@ -65,6 +69,7 @@ protected:
 private:
 	void   clamp (double h);
 	int    _pressed = -1;
+	bool   _carried = false;
 	double _px = 0, _py = 0;
 	bool   _bar     = false; ///< the scroll bar is held
 	double _rh, _top;
@@ -93,7 +98,6 @@ private:
 	class Categories;
 	class Tags;
 	class Kinds;
-	class Edge;
 	class Chips;
 	class Hints;
 	/** one of the things that are searched for: all of them have to be there */
@@ -111,6 +115,7 @@ private:
 	void window_size (Gtk::Allocation&);
 	void fit_window ();
 	void put (int);
+	void put_in_new_track (Entry const&);
 	void head_press (double x);
 	void folder_menu ();
 	void more_menu ();
@@ -127,7 +132,7 @@ private:
 	Categories*           _cats;
 	Tags*                 _tags;
 	Kinds*                _kinds;
-	Edge*                 _edge;
+	PanelEdge*            _edge;
 	Chips*                _chips;
 	std::unique_ptr<Hints> _hints;
 	std::vector<Term>     _terms;
@@ -137,6 +142,7 @@ private:
 	std::vector<Entry>    _all, _shown;
 	std::set<std::string> _on;
 	std::string           _cat, _dragged;
+	int                   _instrument = -1; ///< the one that is being carried
 	bool                  _loops = false, _shots = false; ///< only those
 	bool                  _with_tags = false, _by_kind = true, _listen = true;
 	double                _width = 512;

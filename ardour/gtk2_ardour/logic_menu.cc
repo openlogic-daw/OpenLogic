@@ -39,6 +39,7 @@
 #include "logic_flex.h"
 #include "logic_menu.h"
 #include "logic_menus.h"
+#include "logic_samples.h"
 #include "logic_movie.h"
 #include "ui_config.h"
 #include "logic_strip.h"
@@ -206,21 +207,15 @@ Menus::file (Gtk::Menu& m)
 		char const* name;
 		ProjectPage page;
 	} const pages[] = {
-		{ N_("General…"), GeneralPage }, { N_("Smart Tempo…"), SmartTempoPage }, { N_("Recording…"), RecordingPage }, { N_("Audio…"), AudioPage }, { N_("MIDI…"), MidiPage },
+		{ N_("General…"), GeneralPage }, { N_("Audio…"), AudioPage }, { N_("Recording…"), RecordingPage }, { N_("Smart Tempo…"), SmartTempoPage }, { N_("MIDI…"), MidiPage }, { N_("Score…"), ScorePage },
+		{ N_("Movie…"), MoviePage }, { N_("Synchronization…"), SyncPage }, { N_("Metronome…"), MetronomePage }, { N_("Tuning…"), TuningPage }, { N_("Assets…"), AssetsPage },
 	};
 	for (auto const& i : pages) {
 		const ProjectPage page = i.page;
 		item (p, _(i.name), [page] () { project_settings (ed (), page); });
 	}
-	item (p, _("Metronome…"), [] () { ed ().logic_metronome_settings (); });
-	item (p, _("Synchronization…"), [] () { project_settings (ed (), SyncPage); });
-	Gtk::Menu& o = submenu (m, _("Settings"));
-	for (int i = 0; settings_pages[i]; ++i) {
-		item (o, _(settings_pages[i]), [i] () { settings_dialog (i); });
-	}
-	separator (o);
-	item (o, _("Plug-in Manager…"), [] () { plugin_manager (); });
-	action_item (o, "Common", "logic-key-commands", _("Key Commands…"));
+	separator (p);
+	missing (p, _("Import Project Settings…"));
 	separator (m);
 	missing (m, _("Page Setup…"));
 	missing (m, _("Print…"));
@@ -244,9 +239,29 @@ Menus::file (Gtk::Menu& m)
 	Gtk::Menu& b = submenu (m, _("Bounce"));
 	action_item (b, "Region", "bounce-regions-processed", _("Regions in Place…"));
 	action_item (b, "Main", "ExportAudio", _("Project or Section…"));
-	/* in the menu of the application on a Mac */
+	Gtk::Menu& h = submenu (m, _("Share"));
+	missing (h, _("Song to Music…"));
+	missing (h, _("Mail…"));
+}
+
+/** The menu with the name of the program, which macOS puts before File */
+void
+Menus::application (Gtk::Menu& m)
+{
+	action_item (m, "Window", "toggle-about", _("About OpenLogic"));
 	separator (m);
-	action_item (m, "Common", "Quit", _("Quit"));
+	Gtk::Menu& o = submenu (m, _("Settings"));
+	for (int i = 0; settings_pages[i]; ++i) {
+		item (o, _(settings_pages[i]), [i] () { settings_dialog (i); });
+	}
+	separator (o);
+	item (o, _("Plug-in Manager…"), [] () { plugin_manager (); });
+	Gtk::Menu& k = submenu (m, _("Key Commands"));
+	action_item (k, "Common", "logic-key-commands", _("Edit Assignments…"));
+	separator (m);
+	item (m, _("Sound Library…"), [] () { sound_library (ed (), [] () {}); }, ed ().session () != 0);
+	separator (m);
+	action_item (m, "Common", "Quit", _("Quit OpenLogic"));
 }
 
 void
@@ -476,8 +491,6 @@ Menus::help (Gtk::Menu& m)
 {
 	check_item (m, _("Quick Help"), ed ().logic_quick_help_shown (), [] () { ed ().logic_toggle_quick_help (); });
 	action_item (m, "Common", "logic-key-commands", _("Keyboard Shortcuts"));
-	separator (m);
-	action_item (m, "Window", "toggle-about", _("About OpenLogic"));
 }
 
 /* ---- menu bar ---- */
@@ -507,6 +520,7 @@ Gtk::MenuBar*
 Menus::bar ()
 {
 	static Top const tops[] = {
+		{ PROGRAM_NAME, &Menus::application },
 		{ N_("File"), &Menus::file },
 		{ N_("Edit"), &Menus::edit },
 		{ N_("Track"), &Menus::tracks },
@@ -563,6 +577,7 @@ header_items (Editor& e, Gtk::Menu& m)
 	part (_("Show Volume Control"), &HeaderConfig::volume);
 	part (_("Show Track Icons"), &HeaderConfig::icons);
 	part (_("Show Track Numbers"), &HeaderConfig::numbers);
+	part (_("Show Color Bars"), &HeaderConfig::colors);
 	part (_("Show Freeze Buttons"), &HeaderConfig::freeze);
 	action_item (m, "Editor", "logic-configure-header", _("Configure Track Header…"));
 }

@@ -13,6 +13,8 @@
 
 #include "pbd/stateful_diff_command.h"
 
+#include "gtkmm2ext/actions.h"
+
 #include "ardour/audioregion.h"
 #include "ardour/automation_control.h"
 #include "ardour/dB.h"
@@ -23,6 +25,7 @@
 #include "ardour/plugin_insert.h"
 #include "ardour/quantize.h"
 #include "ardour/region.h"
+#include "ardour/region_factory.h"
 #include "ardour/route.h"
 #include "ardour/session.h"
 #include "ardour/tempo.h"
@@ -39,6 +42,7 @@
 #include "route_time_axis.h"
 #include "selection.h"
 #include "timers.h"
+#include "ui_config.h"
 
 #include "pbd/i18n.h"
 
@@ -50,7 +54,7 @@ namespace Logic {
 
 static const Color fg_text = 0xecececff;
 static const Color fg_dim  = 0xa3a3a3ff;
-static const double panel_w = 235;
+static const double panel_min = 180, panel_max = 360;
 
 RouteTimeAxisView*
 selected_track (Editor& e)
@@ -120,7 +124,7 @@ static NamedColor const palette[] = {
 };
 
 Sections::Sections (Editor& e)
-	: Area (panel_w, 300)
+	: Area (-1, 300)
 	, _editor (e)
 	, _split (0)
 	, _open_region (true)
@@ -163,22 +167,38 @@ Sections::for_audio (std::string const& what, std::function<void (std::shared_pt
 /** what the repetitions of a loop have, and a copy that was pasted has not */
 static char const* const loop_tag = "logic-loop";
 
+/** a length has also its position in it, and that is not what is asked here */
+static bool
+same_size (std::shared_ptr<Region> const& a, std::shared_ptr<Region> const& b)
+{
+	return a->start () == b->start () && a->length ().distance () == b->length ().distance ();
+}
+
 /** @p o is a repetition of @p r, or of its beginning */
 static bool
 is_copy (std::shared_ptr<Region> const& o, std::shared_ptr<Region> const& r)
 {
-	return o->tags () == loop_tag && o->source_equivalent (r) && (o->size_equivalent (r) || (o->start () == r->start () && o->length_samples () < r->length_samples ()));
+	return o->tags () == loop_tag && o->source_equivalent (r) && (same_size (o, r) || (o->start () == r->start () && o->length ().distance () < r->length ().distance ()));
 }
 
-/** all that begins there until @p end was made by the loop */
+/** It is repeated from its end until @p end. The copies play the same source, the
+ * MIDI ones too: what is changed in the region is heard in all of them */
 static void
-mark_loop (std::shared_ptr<Playlist> pl, std::shared_ptr<Region> r, timepos_t const& end)
+repeat (std::shared_ptr<Playlist> pl, std::shared_ptr<Region> r, timepos_t const& end)
 {
-	for (auto const& o : *pl->region_list ()) {
-		if (o != r && o->position () >= r->end_position () && o->position () < end && o->source_equivalent (r)) {
-			o->set_tags (loop_tag);
-		}
+	timepos_t at = r->end_position ();
+	pl->freeze ();
+	/* what is left by the rounding is not a copy */
+	while (at < end && at.distance (end).samples () > 1 && r->length_samples () > 1) {
+		PropertyList plist (r->derive_properties ());
+		plist.add (Properties::length, std::min (r->length (), at.distance (end)));
+		plist.add (Properties::whole_file, false);
+		std::shared_ptr<Region> c = RegionFactory::create (r, plist, true);
+		c->set_tags (loop_tag);
+		pl->add_region (c, at);
+		at += r->length ();
 	}
+	pl->thaw ();
 }
 
 /** the copies that follow a region without a gap */
@@ -199,7 +219,7 @@ copies_after (std::shared_ptr<Region> r)
 				v.push_back (o);
 				at    = o->end_position ();
 				/* a shorter one is where the loop stops */
-				found = o->size_equivalent (r);
+				found = same_size (o, r);
 				break;
 			}
 		}
@@ -256,11 +276,7 @@ loop_until (Editor& e, std::shared_ptr<Region> r, timepos_t const& end)
 	for (auto const& c : copies_after (r)) {
 		pl->remove_region (c);
 	}
-	timepos_t at = r->end_position ();
-	if (at < end) {
-		pl->duplicate_until (r, at, r->length (), end);
-		mark_loop (pl, r, end);
-	}
+	repeat (pl, r, end);
 	e.add_command (new StatefulDiffCommand (pl));
 	e.commit_reversible_command ();
 }
@@ -313,8 +329,12 @@ toggle_region_loop (Editor& _editor)
 			}
 			const double times = floor ((double) at.distance (stop).samples () / std::max<samplecnt_t> (1, r->length_samples ()) + .001);
 			if (times >= 1) {
-				pl->duplicate (r, at, times);
-				mark_loop (pl, r, stop);
+				/* whole ones */
+				timepos_t last (at);
+				for (int n = 0; n < (int) times; ++n) {
+					last += r->length ();
+				}
+				repeat (pl, r, last);
 			}
 		}
 		_editor.add_command (new StatefulDiffCommand (pl));
@@ -649,7 +669,7 @@ Sections::build ()
 		y += 8;
 	}
 	y += 1;
-	set_design_size (panel_w, y);
+	set_design_size (-1, y);
 }
 
 void
@@ -706,8 +726,9 @@ Sections::paint (cairo_t* cr, double w, double h)
 			continue;
 		}
 
-		text (cr, r.title, 16, yc, 12, fg_text);
 		const double right = w - 9 - 8;
+		/* narrow: a long name gives way to its value, and then the other way round */
+		const double named = text (cr, r.title, 16, yc, 12, fg_text, Left, 300, right - 16 - (r.kind == Choice ? 62 : r.kind == Number ? 66 : 28));
 		switch (r.kind) {
 		case Check:
 			fill_rounded (cr, right - 15, yc - 7.5, 15, 15, 4, r.on ? 0x3b7cf5ff : 0x333333ff);
@@ -735,16 +756,17 @@ Sections::paint (cairo_t* cr, double w, double h)
 			break;
 		}
 		case Choice: {
-			const double tw = text_width (r.value, 12);
+			const double room = right - 21 - 16 - named - 6;
+			const double tw = std::min (room, text_width (r.value, 12));
 			if (hv && r.click) {
 				fill_rounded (cr, right - 5 - 11 - 5 - tw - 5, yc - 10.5, tw + 26, 21, 4, 0xffffff18);
 			}
 			icon (cr, "sube_baja", right - 5 - 11, yc - 5.5, 11, hv && r.click ? 0xffffffff : fg_dim, box);
-			text (cr, r.value, right - 5 - 11 - 5, yc, 12, hv && r.click ? 0xffffffff : fg_dim, Right);
+			text (cr, r.value, right - 5 - 11 - 5, yc, 12, hv && r.click ? 0xffffffff : fg_dim, Right, 300, room);
 			break;
 		}
 		case Fixed:
-			text (cr, r.value, right, yc, 12, fg_dim, Right, 300, 0, Tabular);
+			text (cr, r.value, right, yc, 12, fg_dim, Right, 300, right - 16 - named - 6, Tabular);
 			break;
 		case IconRow:
 			icon (cr, r.value.c_str (), right - 24, yc - 12, 24, tones ((Color) t->route ()->presentation_info ().color () | 0xff).icon, box);
@@ -884,8 +906,8 @@ Inspector::Inspector (Editor& e)
 	, _editor (e)
 	, _h (0, 0, 0)
 	, _v (0, 0, 0)
-	, _help (panel_w, 126, [this] (cairo_t* cr, double w, double h) { paint_help (cr, w, h, _help_text); })
-	, _gap (panel_w, 14, [] (cairo_t* cr, double w, double h) { fill_rect (cr, 0, 0, w, h, 0x222222ff); })
+	, _help (-1, 126, [this] (cairo_t* cr, double w, double h) { paint_help (cr, w, h, _help_text); })
+	, _gap (-1, 14, [] (cairo_t* cr, double w, double h) { fill_rect (cr, 0, 0, w, h, 0x222222ff); })
 	, _sections (e)
 	, _left (Strip::Inspector, true)
 	, _right (Strip::Inspector)
@@ -894,7 +916,7 @@ Inspector::Inspector (Editor& e)
 	set_vadjustment (_v);
 	set_shadow_type (Gtk::SHADOW_NONE);
 	set_name ("LogicPanel");
-	set_size_request (px (panel_w), px (100));
+	set_width (UIConfiguration::instance ().get_logic_inspector_width ());
 	_channels.pack_start (_left, false, false);
 	_channels.pack_start (_right, false, false);
 	_box.pack_start (_help, false, false);
@@ -914,6 +936,29 @@ Inspector::Inspector (Editor& e)
 Inspector::~Inspector ()
 {
 	_timer.disconnect ();
+}
+
+void
+Inspector::set_width (double w)
+{
+	_width = std::max (panel_min, std::min (panel_max, rint (w)));
+	/* the black line at its right is part of it */
+	const double in = _width - 2, half = floor (in / 2);
+	set_size_request (px (in), px (100));
+	_left.set_panel_width (half);
+	_right.set_panel_width (in - half);
+}
+
+/** its right edge is dragged there. Beyond the narrowest one, it goes */
+bool
+Inspector::drag_width (double w)
+{
+	if (w < panel_min - hide_beyond) {
+		ActionManager::uncheck_toggleaction ("Editor/show-editor-mixer");
+		return true;
+	}
+	set_width (w);
+	return false;
 }
 
 void

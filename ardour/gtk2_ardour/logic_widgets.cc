@@ -146,6 +146,127 @@ Area::on_expose_event (GdkEventExpose* ev)
 	return Gtk::EventBox::on_expose_event (ev);
 }
 
+/* ---- edge of a panel ---- */
+
+static const double edge_reach = 3;
+
+PanelEdge::PanelEdge (std::function<double ()> width, std::function<bool (double)> move, std::function<void ()> done)
+	: Area (2, -1)
+	, _width (width)
+	, _move (move)
+	, _done (done)
+{
+}
+
+PanelEdge::~PanelEdge ()
+{
+	if (_reach) {
+		gdk_window_set_user_data (_reach, 0);
+		gdk_window_destroy (_reach);
+	}
+}
+
+void
+PanelEdge::paint (cairo_t* cr, double w, double h)
+{
+	fill_rect (cr, 0, 0, w, h, 0x000000ff);
+}
+
+void
+PanelEdge::on_realize ()
+{
+	Area::on_realize ();
+	GdkWindowAttr a;
+	memset (&a, 0, sizeof (a));
+	a.window_type = GDK_WINDOW_CHILD;
+	a.wclass      = GDK_INPUT_ONLY;
+	a.width       = a.height = 1;
+	a.event_mask  = GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK;
+	a.cursor      = gdk_cursor_new (GDK_SB_H_DOUBLE_ARROW);
+	_reach        = gdk_window_new (get_window ()->gobj (), &a, GDK_WA_X | GDK_WA_Y | GDK_WA_CURSOR);
+	gdk_cursor_unref (a.cursor);
+	gdk_window_set_user_data (_reach, gobj ());
+	place ();
+}
+
+void
+PanelEdge::on_unrealize ()
+{
+	if (_reach) {
+		gdk_window_set_user_data (_reach, 0);
+		gdk_window_destroy (_reach);
+		_reach = 0;
+	}
+	Area::on_unrealize ();
+}
+
+void
+PanelEdge::on_map ()
+{
+	Area::on_map ();
+	if (_reach) {
+		gdk_window_show (_reach);
+	}
+}
+
+void
+PanelEdge::on_unmap ()
+{
+	_held = false;
+	if (_reach) {
+		gdk_window_hide (_reach);
+	}
+	Area::on_unmap ();
+}
+
+void
+PanelEdge::place ()
+{
+	if (_reach) {
+		const Gtk::Allocation a = get_allocation ();
+		const int             r = px (edge_reach);
+		gdk_window_move_resize (_reach, a.get_x () - r, a.get_y (), a.get_width () + 2 * r, std::max (1, a.get_height ()));
+		gdk_window_raise (_reach);
+	}
+}
+
+void
+PanelEdge::on_size_allocate (Gtk::Allocation& a)
+{
+	Area::on_size_allocate (a);
+	place ();
+}
+
+bool
+PanelEdge::on_button_press_event (GdkEventButton* ev)
+{
+	if (ev->button == 1 && ev->type == GDK_BUTTON_PRESS) {
+		_held = true;
+		_x    = ev->x_root;
+		_from = _width ();
+	}
+	return true;
+}
+
+bool
+PanelEdge::on_motion_notify_event (GdkEventMotion* ev)
+{
+	if (_held && _move (_from + (ev->x_root - _x) / scale ())) {
+		_held = false;
+	}
+	return true;
+}
+
+bool
+PanelEdge::on_button_release_event (GdkEventButton*)
+{
+	if (_held) {
+		_held = false;
+		_done ();
+	}
+	return true;
+}
+
 /* ---- menus and questions ---- */
 
 struct MenuPlace {
