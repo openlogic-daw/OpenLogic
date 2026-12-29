@@ -19,7 +19,7 @@ Al 28-12-2026. Detalle de lo que queda por arreglar, comprobar o programar. **El
 - [x] **OTT.dll, Serum.dll, Xpand!2.dll, dblue_Crusher.dll y dblue_TapeStop.dll.** Los detecta solos. Vistos en el programa: Xpand!2 suena, también al reabrir; por dblue Crusher y TapeStop pasa el sonido; OTT mueve sus medidores; Serum abre y pide su número de serie. De OTT y Serum se usa la versión de 64 bits.
 - [~] **Submenús `More`** borrados, con lo útil en su sitio de Logic. Vistos: Freeze (Pre Fader), Track Alternatives (New y cambiar entre dos) y arrastrar pistas dentro y fuera de un Track Stack. Sin ejecutar una a una: Freeze en Source Only, Remove Fades, Lock SMPTE Position, Search and Select Track, Create Marker for Region Selection. Queda de Ardour el menú contextual de una selección de rango. En Track Alternatives faltan Show Inactive y Delete Inactive.
 - [~] **`Open Movie`** sin programa externo. Visto: abrir, pista con miniaturas, ventana que sigue al cabezal, Import Audio from Movie, Remove Movie y reabrir el proyecto. Faltan Export Audio to Movie y sacar la película del proyecto.
-- [ ] **Multi-Output de los instrumentos** sale apagado en el menú; solo se cargan en estéreo. Al probarlo (MONSTER Drum, 16 salidas) paró el programa más de medio minuto y cargó cada efecto del canal 16 veces. Falta hacerlo como Logic: los efectos solo en las salidas 1-2 y un botón `+` que añade un Aux por clic. **Es necesario:** varios kits de MONSTER Drum (visto en *[POP] 08 Steven's LAS Kit*) mandan cada tambor a una salida, y en estéreo solo suena el bombo.
+- [~] **Multi-Output de los instrumentos:** MONSTER Drum funciona bien, dicho por el usuario el 29-12-2026: ya no es un fallo. La opción *Multi-Output* del menú sigue apagada; queda como función por hacer, sin prioridad. Si se hace, como Logic: los efectos solo en las salidas 1-2 y un botón `+` que añade un Aux por clic. La prueba anterior, con 16 salidas, paró el programa más de medio minuto.
 - [~] **ASIO y WASAPI en vez de MME.** Hecho: ASIO de partida, WASAPI si no hay ASIO, panel del controlador, latencia en Settings. Si no abre al arrancar sale Settings ▸ Audio, y al cerrarlo se reintenta y después se prueba WASAPI; con el programa abierto solo hay un aviso. MME y DirectSound se pueden elegir todavía. Visto en el programa: arranca en ASIO, el búfer sigue al panel, WASAPI graba limpio. Falta: probar una interfaz de verdad, desenchufarla y el paso a WASAPI cuando ASIO no abre.
 - [x] **FL Studio ASIO:** cerrado por el usuario (28 y 29-12-2026). El ruido del micrófono (fifine) era del controlador; ASIO sigue de partida.
 - [~] **Lo grabado cae tarde:** 56 ms con WASAPI a 512, siempre igual. Windows declara menos retardo del real (unos 105 ms medidos, 49 declarados). `Recording Delay` hecho y medido el 29-12-2026; falta que se ajuste solo. Sin prioridad.
@@ -202,7 +202,7 @@ Compilado y probado con el plug-in de prueba de Celemony. Detalle en `ara.md`.
 ## 4. Orden de trabajo
 El de `resumen-cambios.md`:
 1. ~~Record~~: hecho el 29-12-2026.
-2. Multi-Output, por los kits de MONSTER Drum.
+2. ~~Multi-Output~~: sin prioridad.
 3. Oír Flex con una voz real, y Free Tempo con una interpretación de verdad.
 4. Repasar lo corregido sin volver a mirar.
 5. El resto de comprobaciones y lo que falta por programar.

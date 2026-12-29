@@ -135,7 +135,7 @@ Compilado; falta confirmarlo en el programa.
 - [x] **Record sin ninguna `R` encendida** graba en la pista elegida, y su `R` se apaga al parar. Si ya hay una armada, graba solo esa. Compilado y probado el 29-12-2026 con audio y MIDI, sin tocar notas.
 - [~] **Lo grabado cae tarde** (56 ms con WASAPI a 512; sin prioridad para el usuario). Ya existe *Settings ▸ Audio ▸ Recording Delay*, de −5000 a 5000 samples: con −1000 y +1000 lo grabado se mueve exactamente eso. Viene en 0: hay que ajustarlo a mano. Sin ver: el control en la ventana.
 - [x] **FL Studio ASIO:** cerrado por el usuario (28 y 29-12-2026). ASIO sigue siendo el de partida. El ruido del micrófono medido el 28-12 es del controlador; no se ha vuelto a medir.
-- [ ] **Multi-Output de los instrumentos** está apagado. Por eso, en varios kits de MONSTER Drum solo suena el bombo.
+- [~] **Multi-Output de los instrumentos:** MONSTER Drum funciona bien, dicho por el usuario el 29-12-2026: ya no es un fallo. La opción *Multi-Output* del menú sigue apagada; queda como función por hacer, sin prioridad.
 - [ ] **Undo no deshace mover una pista:** deshace la orden anterior.
 - [ ] **Desplazar en vertical:** 124–130 fps con *Prueba VST*, y el 26-12 daba 142. Da lo mismo con el inspector oculto; no se sabe qué cambio lo trajo.
 - [ ] Zoom con un audio largo: 120–129 fps, por debajo de los 144.
@@ -175,7 +175,7 @@ Compilado; falta confirmarlo en el programa.
 
 ## 4. Orden propuesto
 1. ~~Record~~: hecho el 29-12-2026. El retraso y la fluidez, sin prioridad (dicho por el usuario).
-2. Multi-Output, por los kits de MONSTER Drum.
+2. ~~Multi-Output~~: sin prioridad, MONSTER Drum funciona bien (dicho por el usuario).
 3. Oír Flex con una voz real.
 4. Repasar lo corregido sin volver a mirar.
 5. El resto de comprobaciones y lo que falta por programar.
