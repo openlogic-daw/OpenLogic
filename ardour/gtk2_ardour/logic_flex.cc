@@ -468,7 +468,7 @@ flex_menu (Gtk::Menu& m, PublicEditor& e, std::shared_ptr<Route> r, bool in_edit
 
 typedef std::vector<std::shared_ptr<AudioRegion> > FlexRegions;
 
-static void
+void
 flex_reset (PublicEditor& e, FlexRegions const& all, bool both)
 {
 	FlexEdit edit (e);

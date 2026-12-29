@@ -37,6 +37,7 @@
 #include "pbd/windows_special_dirs.h"
 #include <shlobj.h> // CSIDL_*
 
+#include "ardour/ara_host.h"
 #include "ardour/audio_buffer.h"
 #include "ardour/audioengine.h"
 #include "ardour/debug.h"
@@ -80,6 +81,12 @@ VST3Plugin::VST3Plugin (const VST3Plugin& other)
 
 VST3Plugin::~VST3Plugin ()
 {
+	if (_ara) {
+		_plug->set_owner (0);
+		VST3PI* p = _plug;
+		ARAPlugin::bury (_ara, [p] () { delete p; });
+		return;
+	}
 	delete _plug;
 }
 
@@ -352,7 +359,25 @@ VST3Plugin::has_editor () const
 Steinberg::IPlugView*
 VST3Plugin::view ()
 {
-	return _plug->view ();
+	const bool             fresh = !_plug->viewing ();
+	Steinberg::IPlugView* v      = _plug->view ();
+	if (_ara && fresh && v) {
+		_ara->shown ();
+	}
+	return v;
+}
+
+bool
+VST3Plugin::enable_ara ()
+{
+	if (!_ara) {
+		Steinberg::VST3PI* p = _plug;
+		_ara = ARAPlugin::bind (_session, p->component (), [p] (std::function<void ()> f, bool deactivated) { p->pause (f, deactivated); });
+		if (_ara) {
+			_ara->set_owner (_owner);
+		}
+	}
+	return (bool) _ara;
 }
 
 void
@@ -577,6 +602,9 @@ VST3Plugin::add_state (XMLNode* root) const
 		g_free (data);
 		root->add_child_nocopy (*chunk_node);
 	}
+	if (_ara) {
+		root->add_child_nocopy (*_ara->state ());
+	}
 }
 
 int
@@ -587,6 +615,15 @@ VST3Plugin::set_state (const XMLNode& node, int version)
 	if (node.name () != state_node_name ()) {
 		error << string_compose (_("VST3<%1>: Bad node sent to VST3Plugin::set_state"), name ()) << endmsg;
 		return -1;
+	}
+
+	/* OpenLogic: before anything else of its state */
+	if (XMLNode* a = node.child (X_("ARA"))) {
+		if (enable_ara ()) {
+			_ara->set_state (*a);
+		} else {
+			error << string_compose (_("%1 was used with ARA, which it does not have now"), name ()) << endmsg;
+		}
 	}
 
 	const Plugin::PresetRecord* r = 0;
@@ -660,6 +697,9 @@ VST3Plugin::set_owner (ARDOUR::SessionObject* o)
 {
 	Plugin::set_owner (o);
 	_plug->set_owner (o);
+	if (_ara) {
+		_ara->set_owner (o);
+	}
 }
 
 int
@@ -712,7 +752,21 @@ VST3Plugin::connect_and_run (BufferSet&  bufs,
                              pframes_t n_samples, samplecnt_t offset)
 {
 	PBD::Mutex::Lock tm (_plug->process_lock (), PBD::Mutex::TryLock);
+	if (_ara && _ara->passes_through ()) {
+		/* OpenLogic: it would not let the input be heard */
+		return 0;
+	}
 	if (!tm.locked ()) {
+		if (_ara) {
+			/* the original sound is not what has to be heard meanwhile */
+			for (int32_t i = 0; i < (int32_t)_plug->n_audio_outputs (); ++i) {
+				bool           valid = false;
+				const uint32_t index = out_map.get (DataType::AUDIO, i, &valid);
+				if (valid) {
+					memset (bufs.get_audio (index).data (offset), 0, n_samples * sizeof (Sample));
+				}
+			}
+		}
 		return 0;
 	}
 
@@ -828,6 +882,10 @@ VST3Plugin::connect_and_run (BufferSet&  bufs,
 
 	_plug->process (ins, outs, n_samples);
 
+	if (_ara && speed > 0) {
+		_ara->adjust (outs, _plug->n_audio_outputs (), start, n_samples);
+	}
+
 	/* handle outgoing MIDI events */
 	if (_plug->n_midi_outputs () > 0 && bufs.count ().n_midi () > 0) {
 		/* clear valid in-place MIDI buffers (forward MIDI otherwise) */
@@ -901,6 +959,27 @@ VST3Plugin::load_preset (PresetRecord r)
 		Plugin::load_preset (r);
 	}
 	return ok;
+}
+
+bool
+VST3Plugin::load_parts (std::string const& component, std::string const& controller)
+{
+	bool ok;
+	{
+		PBD::Mutex::Lock    lx (_plug->process_lock ());
+		PBD::Unwinder<bool> uw (_plug->component_is_synced (), true);
+		ok = _plug->load_parts (component, controller);
+	}
+	if (ok) {
+		clear_preset ();
+	}
+	return ok;
+}
+
+bool
+VST3Plugin::save_parts (std::string& component, std::string& controller)
+{
+	return _plug->save_parts (component, controller);
 }
 
 std::string
@@ -1863,6 +1942,33 @@ VST3PI::activate ()
 	return true;
 }
 
+/** OpenLogic: runs @p f while nothing is processed. What the plug-in asks for
+ * meanwhile is done afterwards, as in restartComponent () */
+void
+VST3PI::pause (std::function<void ()> f, bool deactivated)
+{
+	int32_t again = 0;
+	{
+		PBD::Mutex::Lock pl (_process_lock);
+		const bool       was_active = deactivated && _is_processing;
+		const bool       nested     = _is_restarting.exchange (true);
+		if (was_active) {
+			deactivate ();
+		}
+		f ();
+		if (was_active) {
+			activate ();
+		}
+		_is_restarting.store (nested);
+		if (!nested) {
+			again = _pending_restart_flags.exchange (0);
+		}
+	}
+	if (again) {
+		restartComponent (again);
+	}
+}
+
 bool
 VST3PI::update_processor ()
 {
@@ -2776,6 +2882,57 @@ VST3PI::load_state (RAMStream& stream)
 		update_shadow_data ();
 	}
 	return rv;
+}
+
+bool
+VST3PI::load_parts (std::string const& component, std::string const& controller)
+{
+	RAMStream        out;
+	Vst::ChunkEntry  c;
+	ChunkEntryVector entries;
+	auto             put = [&] (Vst::ChunkType t, std::string const& data) {
+                if (!data.empty ()) {
+                        c.start_chunk (getChunkID (t), out);
+                        int32 n = 0;
+                        out.write (const_cast<char*> (data.data ()), data.size (), &n);
+                        c.end_chunk (out);
+                        entries.push_back (c);
+                }
+	};
+	out.write_ChunkID (Vst::getChunkID (Vst::kHeader));
+	out.write_int32 (Vst::kFormatVersion);
+	out.write_TUID (_fuid.toTUID ());
+	out.write_int64 (0);
+	put (Vst::kComponentState, component);
+	put (Vst::kControllerState, controller);
+
+	int64 pos = 0;
+	out.tell (&pos);
+	out.seek (Vst::kListOffsetPos, IBStream::kIBSeekSet, NULL);
+	out.write_int64 (pos);
+	out.seek (pos, IBStream::kIBSeekSet, NULL);
+	out.write_ChunkID (Vst::getChunkID (Vst::kChunkList));
+	out.write_int32 (entries.size ());
+	for (auto const& i : entries) {
+		out.write_ChunkID (i._id);
+		out.write_int64 (i._offset);
+		out.write_int64 (i._size);
+	}
+	RAMStream in (const_cast<uint8_t*> (out.data ()), out.size ());
+	return !entries.empty () && load_state (in);
+}
+
+bool
+VST3PI::save_parts (std::string& component, std::string& controller)
+{
+	RAMStream a, b;
+	if (_component->getState (&a) == kResultTrue) {
+		component.assign ((char const*) a.data (), a.size ());
+	}
+	if (_controller->getState (&b) == kResultTrue) {
+		controller.assign ((char const*) b.data (), b.size ());
+	}
+	return !component.empty () || !controller.empty ();
 }
 
 bool

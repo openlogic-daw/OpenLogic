@@ -2187,6 +2187,15 @@ Editor::snap_to_grid (timepos_t const & presnap, Temporal::RoundMode direction, 
 	timepos_t ret(presnap);
 
 	if (grid_musical()) {
+		if (direction == Temporal::RoundNearest) {
+			/* OpenLogic: what is moved goes to the lines of Snap, whatever the
+			 * ruler shows. Smart does the same as with the playhead */
+			if (logic_smart_snap ()) {
+				const Beats q = Temporal::TempoMap::use ()->quarters_at (presnap);
+				return timepos_t (logic_grid_line (q, -1, logic_quarter_width (q)));
+			}
+			gpref = SnapToGrid_Unscaled;
+		}
 		ret = snap_to_bbt (presnap, direction, gpref);
 	}
 
@@ -5345,7 +5354,10 @@ Editor::snap_to_internal (timepos_t& start, Temporal::RoundMode direction, SnapP
 	 */
 	samplecnt_t snap_threshold_s = pixel_to_sample (uic.get_snap_threshold ());
 
-	if (!ensure_snap && ::llabs (best.distance (presnap).samples()) > snap_threshold_s) {
+	/* OpenLogic: the lines of Snap are the only places, however far they are */
+	const bool only_lines = grid_musical () && direction == Temporal::RoundNearest && uic.get_snap_target () == SnapTargetGrid;
+
+	if (!ensure_snap && !only_lines && ::llabs (best.distance (presnap).samples()) > snap_threshold_s) {
 		return;
 	}
 

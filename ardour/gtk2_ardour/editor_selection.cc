@@ -27,6 +27,7 @@
 
 #include "pbd/unwind.h"
 
+#include "ardour/ara_host.h"
 #include "ardour/control_protocol_manager.h"
 #include "ardour/midi_region.h"
 #include "ardour/midi_track.h"
@@ -1683,6 +1684,17 @@ Editor::region_selection_changed ()
 
 	/* propagate into backend */
 	assert (_session);
+
+#ifdef VST3_SUPPORT
+	{
+		/* OpenLogic: the windows of the plug-ins with ARA show what is chosen */
+		std::list<std::shared_ptr<Region> > chosen;
+		for (auto const& r : selection->regions) {
+			chosen.push_back (r->region ());
+		}
+		ARAPlugin::select (*_session, chosen);
+	}
+#endif
 
 	if (!selection->regions.empty()) {
 		_session->set_object_selection (selection->regions.start_time(), selection->regions.end_time());

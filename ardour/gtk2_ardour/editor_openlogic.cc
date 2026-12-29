@@ -52,6 +52,7 @@
 #include "logic_region.h"
 #include "logic_stacks.h"
 #include "logic_takes.h"
+#include "logic_tracks.h"
 #include "mixer_ui.h"
 #include "mouse_cursors.h"
 #include "region_view.h"
@@ -783,6 +784,63 @@ Editor::logic_toggle_globals ()
 {
 	UIConfiguration::instance ().set_logic_global_tracks (!logic_globals_shown ());
 	update_ruler_visibility ();
+}
+
+Beats
+Editor::logic_grid_line (Beats const& at, double step, double quarter) const
+{
+	TempoMap::SharedPtr tmap (TempoMap::use ());
+	const BBT_Argument  bbt (tmap->bbt_at (timepos_t (std::max (Beats (), at))));
+	const TempoMetric   m    = tmap->metric_at (bbt);
+	const double        beat = 4. / m.note_value ();
+	const double        bar  = beat * m.divisions_per_bar ();
+	if (step < 0) {
+		/* measured in Logic: the shortest part of a beat that takes 6 pixels */
+		step = beat * quarter < 6 ? 0 : beat;
+		while (step > 1 / 256. && step / 2 * quarter >= 6) {
+			step /= 2;
+		}
+	}
+	/* from its bar on: with 7/8, the bars are not on the quarter notes */
+	const double from = DoubleableBeats (tmap->quarters_at (BBT_Argument (bbt.reference (), bbt.bars, 1, 0))).to_double ();
+	const double by   = std::max (0., DoubleableBeats (at).to_double () - from);
+	const double to   = step > 0 ? std::min (bar, rint (by / step) * step) : by * 2 < bar ? 0 : bar;
+	return Beats::from_double (from + to);
+}
+
+samplepos_t
+Editor::logic_playhead_line (samplepos_t s, double step, double quarter) const
+{
+	if (!_session || s <= 0) {
+		return std::max<samplepos_t> (0, s);
+	}
+	TempoMap::SharedPtr tmap (TempoMap::use ());
+	return std::max<samplepos_t> (0, tmap->sample_at (logic_grid_line (tmap->quarters_at_sample (s), step, quarter)));
+}
+
+double
+Editor::logic_quarter_width (Beats const& at) const
+{
+	const TempoMetric m (TempoMap::use ()->metric_at (std::max (Beats (), at)));
+	return m.tempo ().samples_per_quarter_note (_session->sample_rate ()) / get_current_zoom () / Logic::scale ();
+}
+
+bool
+Editor::logic_smart_snap () const
+{
+	return !_logic_tracks_bar || _logic_tracks_bar->smart_snap ();
+}
+
+samplepos_t
+Editor::logic_snap_playhead (samplepos_t s) const
+{
+	s = std::max<samplepos_t> (0, s);
+	if (!_session || snap_mode () == SnapOff) {
+		return s;
+	}
+	timepos_t t (s);
+	snap_to (t, Temporal::RoundNearest, SnapToGrid_Scaled, true);
+	return std::max<samplepos_t> (0, t.samples ());
 }
 
 void

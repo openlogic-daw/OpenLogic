@@ -302,6 +302,19 @@ Edit, View, botón naranja, nombre, **Apply Changes**, BAR BEAT 1.1., TEMPO 120.
 - **Lápiz:** la nota nueva hereda la longitud de la anterior; seguir arrastrando la alarga; suena al crearla y su tecla se pone azul. La región crece sola.
 - Con varias notas elegidas dice el acorde: `4 Notes (Amadd 11)`.
 
+### Automation/MIDI y Collapse Mode (28-12-2026) [87, 88, 89]
+Del video del usuario y probado en su Logic. El carril va bajo las notas y su borde de arriba cambia la altura.
+
+- **Panel:** encendido (Bypass de toda la automatización: la línea queda gris), `Region`/`Track`, flecha (pasa al siguiente parámetro **usado**) y menú de parámetro. En Track, además, deslizador y valor.
+- **Menú:** Display Off, Bypass | *Automation:* Smart Controls ▸, Volume, Main ▸, `1 Alchemy` ▸ | *MIDI:* MIDI Channel ▸ (Any, 1–16), MIDI Volume, MIDI Pan, Modulation, Expression, Sustain, MIDI Control 0-63 ▸, 64-127 ▸, Note Velocity, Pitch Bend, Aftertouch, Program Change | *Used:* `Ch. 1: 7 = MIDI Volume`… Si lo elegido no se usa aún, sale el primero.
+- **Dibujo:** línea con puntos y valores (debajo si es un mínimo); desde el último punto, línea fina hasta el final de la región. Volumen amarillo, velocidad y Pitch Bend verdes, Sustain naranja. Detrás, muy tenues, las notas y los otros parámetros usados. En Track, relleno bajo la línea.
+- **Puntero:** mover un punto (no pasa de sus vecinos); doble clic en vacío lo crea y en un punto lo borra; un tramo sube y baja entero; en vacío, recuadro de toda la altura; `Supr` borra. Con varios puntos, los valores cambian en proporción y la etiqueta dice `129.0%`.
+- **Lápiz:** dibuja la línea y borra lo que pisa. En Note Velocity traza una recta y las notas toman su altura.
+- El primer punto de Pitch Bend crea otro en 0 al empezar la región; en Track, otro al empezar el proyecto. MIDI Volume, no.
+- **Collapse Mode** (botón naranja): solo las filas de las notas usadas, con su nombre en vez del teclado.
+
+*OpenLogic:* igual, desde el 28-12-2026. Diferencias en `pendientes.md`.
+
 ### Bounce Regions in Place [10]
 Hoja con el fondo oscurecido. Name `X_bip` · Destination ◉ New Track ○ Selected Track · One File · Source ○ Leave ◉ Mute ○ Delete · Include Instrument Multi-Outputs · Bypass Effect Plug-ins · Bounce Second Loop Pass · ✓ Include Audio Tail in File · Include Audio Tail in Region · ✓ Include Volume/Pan Automation · Normalize: Overload Protection Only · Restore Defaults, Cancel, OK.
 

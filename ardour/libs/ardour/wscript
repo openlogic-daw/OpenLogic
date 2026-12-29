@@ -194,6 +194,7 @@ libardour_sources = [
         'record_safe_control.cc',
         'region_factory.cc',
         'region_fx_plugin.cc',
+        'remote.cc',
         'resampled_source.cc',
         'region.cc',
         'return.cc',
@@ -400,7 +401,7 @@ def build(bld):
         obj.defines      = []
 
     obj.export_includes = ['.']
-    obj.includes     = ['.', '../vst3/', '../ctrl-interface/control_protocol', '..']
+    obj.includes     = ['.', '../vst3/', '../ara/', '../ctrl-interface/control_protocol', '..']
     obj.name         = 'libardour'
     obj.target       = 'ardour'
     obj.uselib       = ['GLIBMM','GTHREAD','AUBIO','SIGCPP','XML','UUID', 'LO', 'USB',
@@ -423,7 +424,7 @@ def build(bld):
         obj.features = Utils.to_list (obj.features) + ['pch'] # OpenLogic
         obj.pch       = 'logic_pch.h'
         # these see the VAMP plug-ins, whose names are the same as ours
-        obj.no_pch    = ['audioanalyser.cc', 'onset_detector.cc', 'transient_detector.cc', 'session_midi.cc']
+        obj.no_pch    = ['audioanalyser.cc', 'onset_detector.cc', 'transient_detector.cc', 'session_midi.cc', 'ARAHostDispatch.cpp']
     else: # MSVC
         obj.defines +=  ['NOMINMAX']
         obj.lib      =  ['OLE32']
@@ -454,7 +455,7 @@ def build(bld):
         obj.uselib += ['GDI32']
 
     if bld.is_defined('VST3_SUPPORT'):
-        obj.source += [ 'vst3_plugin.cc', 'vst3_module.cc', 'vst3_host.cc', 'vst3_scan.cc' ]
+        obj.source += [ 'vst3_plugin.cc', 'vst3_module.cc', 'vst3_host.cc', 'vst3_scan.cc', 'ara_host.cc', '../ara/ARA_Library/Dispatch/ARAHostDispatch.cpp' ]
         obj.defines += [ 'VST3_SUPPORT' ]
 
     lua_cxxflags = bld.env['compiler_flags_dict']['pic']

@@ -1154,6 +1154,7 @@ public:
 
 private:
 	void fake_locate (samplepos_t);
+	samplepos_t line_at (GdkEvent*, samplepos_t) const;
 
 	EditorCursor& _cursor;
 	bool _stop; ///< true to stop the transport on starting the drag, otherwise false

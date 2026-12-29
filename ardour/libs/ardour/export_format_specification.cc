@@ -264,6 +264,7 @@ ExportFormatSpecification::ExportFormatSpecification (ExportFormatSpecification 
 	set_trim_beginning (other.trim_beginning());
 	set_trim_end (other.trim_end());
 	set_normalize (other.normalize());
+	set_only_reduce (other.only_reduce());
 	set_normalize_loudness (other.normalize_loudness());
 	set_use_tp_limiter (other.use_tp_limiter());
 	set_normalize_dbfs (other.normalize_dbfs());

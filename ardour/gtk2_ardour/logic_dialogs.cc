@@ -36,6 +36,7 @@
 #include "logic_glass.h"
 #include "logic_menus.h"
 #include "logic_panels.h"
+#include "logic_remote.h"
 #include "route_time_axis.h"
 #include "selection.h"
 #include "timers.h"
@@ -517,9 +518,42 @@ Sheet::open_window ()
 	set_opacity (1);
 }
 
+std::vector<std::string>
+Sheet::button_labels () const
+{
+	std::vector<std::string> v;
+	for (Button const& b : _buttons) {
+		v.push_back (b.label);
+	}
+	return v;
+}
+
+bool
+Sheet::press_button (std::string const& label)
+{
+	for (Button const& b : _buttons) {
+		if (b.label == label) {
+			const std::function<void ()> f = b.run;
+			f ();
+			return true;
+		}
+	}
+	return false;
+}
+
+std::string
+Sheet::set_field (std::string const&, std::string const&)
+{
+	return "This dialog has no fields that can be set from here";
+}
+
+bool Sheet::_fading = false;
+
 int
 Sheet::run ()
 {
+	_fading = true;
+	remote_waits (_title);
 	Gtk::Window& main = ARDOUR_UI::instance ()->main_window ();
 	int          x = 0, y = 0, w, h;
 	const bool   over = main.get_mapped ();
@@ -567,11 +601,14 @@ Sheet::run ()
 	}
 	/* the main window may have been still settling after loading a project */
 	veil_below (*_veil, *this);
+	_fading     = false;
 	const int r = Gtk::Dialog::run ();
+	_fading     = true;
 	if (!_grows) {
 		fade (1, 0, 230);
 	}
 	hide ();
+	_fading = false;
 	_veil.reset ();
 	if (over) {
 		main.present ();

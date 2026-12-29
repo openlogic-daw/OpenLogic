@@ -284,6 +284,7 @@ MidiEditor::poll ()
 		}
 		mix (h, _editor.logic_key ());
 	}
+	mix_state (h);
 	if (h != _state) {
 		_state = h;
 		prune ();

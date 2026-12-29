@@ -1518,6 +1518,7 @@ void
 PluginManager::vst3_plugin (string const& module_path, string const& bundle_path, VST3Info const& i)
 {
 	PluginInfoPtr info (new VST3PluginInfo ());
+	std::static_pointer_cast<VST3PluginInfo> (info)->has_ara = i.has_ara;
 
 	info->path      = module_path;
 	info->index     = i.index;

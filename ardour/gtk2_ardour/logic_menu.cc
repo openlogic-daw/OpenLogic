@@ -224,7 +224,7 @@ Menus::file (Gtk::Menu& m)
 	movie_items (f);
 	separator (m);
 	Gtk::Menu& i = submenu (m, _("Import"));
-	action_item (i, "Main", "ImportStrips", _("Logic Projects…"));
+	item (i, _("Logic Projects…"), [] () { import_logic_project (ed ()); }, s != 0);
 	action_item (i, "Common", "addExistingAudioFiles", _("Audio File…"));
 	item (i, _("MIDI File…"), [] () { activate ("Common", "addExistingAudioFiles"); }, s != 0);
 	item (i, _("MusicXML…"), [] () { import_musicxml (ed ()); }, s != 0);
@@ -232,6 +232,8 @@ Menus::file (Gtk::Menu& m)
 	item (i, _("Final Cut Pro XML…"), [] () { import_final_cut (ed ()); }, s != 0);
 	item (i, _("AAF…"), [] () { import_aaf (ed ()); }, s != 0);
 	Gtk::Menu& x = submenu (m, _("Export"));
+	item (x, _("Logic Project…"), [] () { export_logic_project (ed ()); }, s != 0);
+	separator (x);
 	const RegionSelection& chosen_regions = ed ().get_selection ().regions;
 	const bool             notes          = !chosen_regions.empty () && chosen_regions.front ()->region ()->data_type () == DataType::MIDI;
 	action_item (x, "Region", "export-region", notes ? _("Selection as MIDI File…") : _("Region as Audio File…"));
@@ -514,7 +516,20 @@ struct Holder {
 	}
 };
 
+static std::vector<std::pair<std::string, Holder*> > holders;
+
 } // namespace
+
+void
+Menus::every (std::function<void (std::string const&, Gtk::Menu&)> f)
+{
+	for (auto const& h : holders) {
+		if (!h.second->menu->is_visible ()) { /* it is open: its orders must not go */
+			h.second->show ();
+		}
+		f (h.first, *h.second->menu);
+	}
+}
 
 Gtk::MenuBar*
 Menus::bar ()
@@ -545,6 +560,7 @@ Menus::bar ()
 			_set_item = &b->items ().back ();
 		}
 		h->menu->items ().push_back (SeparatorElem ());
+		holders.push_back (std::make_pair (t.fill == &Menus::screensets ? std::string ("Screensets") : std::string (_(t.name)), h));
 	}
 	b->show_all ();
 	return b;

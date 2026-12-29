@@ -25,6 +25,7 @@
 #include <utime.h>
 
 #include "vst3/vst3.h"
+#include "ARA_API/ARAVST3.h" // OpenLogic
 
 #include "pbd/basename.h"
 #include "pbd/error.h"
@@ -39,7 +40,7 @@
 using namespace std;
 using namespace Steinberg;
 
-#define ARDOUR_VST3_CACHE_FILE_VERSION 3
+#define ARDOUR_VST3_CACHE_FILE_VERSION 4
 
 static const char* fmt_media (Vst::MediaType m) {
 	switch (m) {
@@ -259,6 +260,11 @@ discover_vst3 (std::shared_ptr<ARDOUR::VST3PluginModule> m, std::vector<ARDOUR::
 				set_speaker_arrangement (component, processor);
 				count_all_count_channels (nfo, component, verbose, true);
 			}
+
+			/* OpenLogic: some have the interface and nothing behind it (Magma StressBox) */
+			FUnknownPtr<ARA::IPlugInEntryPoint>  ara (component);
+			FUnknownPtr<ARA::IPlugInEntryPoint2> ara2 (component);
+			nfo.has_ara = ara && ara2 && ara->getFactory ();
 
 			component->setActive (true);
 			component->setActive (false);
@@ -497,6 +503,7 @@ VST3Info::VST3Info (XMLNode const& node)
 	, n_aux_outputs (0)
 	, n_midi_inputs (0)
 	, n_midi_outputs (0)
+	, has_ara (false)
 {
 	bool err = false;
 
@@ -518,6 +525,7 @@ VST3Info::VST3Info (XMLNode const& node)
 	err |= !node.get_property ("n_aux_outputs", n_aux_outputs);
 	err |= !node.get_property ("n_midi_inputs", n_midi_inputs);
 	err |= !node.get_property ("n_midi_outputs", n_midi_outputs);
+	node.get_property ("ara", has_ara);
 
 	if (err) {
 		throw failed_constructor ();
@@ -543,5 +551,6 @@ VST3Info::state () const
 	node->set_property ("n_aux_outputs",  n_aux_outputs);
 	node->set_property ("n_midi_inputs",  n_midi_inputs);
 	node->set_property ("n_midi_outputs", n_midi_outputs);
+	node->set_property ("ara",            has_ara);
 	return *node;
 }

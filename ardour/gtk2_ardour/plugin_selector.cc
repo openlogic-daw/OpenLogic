@@ -53,6 +53,9 @@
 
 #include "ardour/utils.h"
 #include "ardour/rc_configuration.h"
+#ifdef VST3_SUPPORT
+#include "ardour/vst3_plugin.h"
+#endif
 
 #include "ardour_message.h"
 #include "plugin_scan_dialog.h"
@@ -1149,6 +1152,7 @@ PluginSelector::create_favs_menu (PluginInfoList& all_plugs)
 			MenuElem elem ((*i)->name + typ, (sigc::bind (sigc::mem_fun (*this, &PluginSelector::plugin_chosen_from_menu), *i)));
 			elem.get_child()->set_use_underline (false);
 			favs->items().push_back (elem);
+			ara_item (favs->items (), *i);
 		}
 	}
 	return favs;
@@ -1208,6 +1212,7 @@ PluginSelector::create_by_creator_menu (ARDOUR::PluginInfoList& all_plugs)
 		MenuElem elem ((*i)->name+typ, (sigc::bind (sigc::mem_fun (*this, &PluginSelector::plugin_chosen_from_menu), *i)));
 		elem.get_child()->set_use_underline (false);
 		submenu->items().push_back (elem);
+		ara_item (submenu->items (), *i);
 	}
 
 	return by_creator;
@@ -1302,6 +1307,7 @@ PluginSelector::add_tag_menus (Gtk::Menu_Helpers::MenuList& by_tags_items, ARDOU
 				MenuElem elem ((*i)->name + typ, (sigc::bind (sigc::mem_fun (*this, &PluginSelector::plugin_chosen_from_menu), *i)));
 				elem.get_child()->set_use_underline (false);
 				submenu->items().push_back (elem);
+				ara_item (submenu->items (), *i);
 			}
 		}
 	}
@@ -1318,6 +1324,39 @@ PluginSelector::plugin_chosen_from_menu (const PluginInfoPtr& pi)
 		interested_object->use_plugins (plugins);
 	}
 
+	interested_object = 0;
+}
+
+/** OpenLogic: a plug-in with ARA is twice in the menu, as in Logic: as any other
+ * one, and reading the regions of its track by itself */
+void
+PluginSelector::ara_item (Gtk::Menu_Helpers::MenuList& items, PluginInfoPtr const& pi)
+{
+#ifdef VST3_SUPPORT
+	std::shared_ptr<VST3PluginInfo> v = std::dynamic_pointer_cast<VST3PluginInfo> (pi);
+	if (!v || !v->has_ara) {
+		return;
+	}
+	Gtk::Menu_Helpers::MenuElem elem (pi->name + " (ARA)", sigc::bind (sigc::mem_fun (*this, &PluginSelector::ara_chosen_from_menu), pi));
+	elem.get_child ()->set_use_underline (false);
+	items.push_back (elem);
+#endif
+}
+
+void
+PluginSelector::ara_chosen_from_menu (PluginInfoPtr const& pi)
+{
+#ifdef VST3_SUPPORT
+	PluginPtr                   p = load_plugin (pi);
+	std::shared_ptr<VST3Plugin> v = std::dynamic_pointer_cast<VST3Plugin> (p);
+	if (v && !v->enable_ara ()) {
+		Logic::notice (string_compose (_("\u201c%1\u201d could not be opened with ARA"), pi->name));
+	} else if (v && interested_object) {
+		SelectedPlugins plugins;
+		plugins.push_back (p);
+		interested_object->use_plugins (plugins);
+	}
+#endif
 	interested_object = 0;
 }
 

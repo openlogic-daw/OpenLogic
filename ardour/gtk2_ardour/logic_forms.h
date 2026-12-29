@@ -73,6 +73,9 @@ public:
 	/** the fields show the variables again */
 	void refresh ();
 
+	std::vector<Field> fields ();
+	std::string        set_field (std::string const& label, std::string const& value);
+
 protected:
 	void body (cairo_t*, double, double);
 	void body_press (double, double);

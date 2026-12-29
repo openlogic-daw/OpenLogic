@@ -61,6 +61,7 @@
 #include "keyboard.h"
 #include "logic_dialogs.h"
 #include "logic_menu.h"
+#include "logic_remote.h"
 #include "logic_window.h"
 #include "monitor_section.h"
 #include "engine_dialog.h"
@@ -719,6 +720,7 @@ ARDOUR_UI::install_dependent_actions ()
 
 	ActionManager::register_action (common_actions, X_("logic-settings"), _("Settings"), [] () { Logic::settings_dialog (); });
 	ActionManager::register_action (common_actions, X_("menu-show-preferences"), _("Preferences"), [] () { Logic::settings_dialog (); });
+	Logic::remote_start ();
 	ActionManager::register_action (common_actions, X_("logic-key-commands"), _("Key Commands"), [] () { Logic::key_commands (); });
 
 	ActionManager::register_action (common_actions, X_("hide-editor"), _("Hide"), sigc::bind (sigc::mem_fun (*this, &ARDOUR_UI::hide_tabbable), editor));

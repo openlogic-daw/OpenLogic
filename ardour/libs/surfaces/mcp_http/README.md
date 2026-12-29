@@ -283,6 +283,22 @@ In Copilot CLI:
   - JSON-serialized `content[].text` fallback for text-only clients
 - This is intentional for broader interoperability across CLI clients.
 
+## OpenLogic: what only the interface can do
+
+`tools_interface_json.inc` has these tools; `gtk2_ardour/logic_remote.cc` does them, in the thread of the interface.
+The orders go through `ARDOUR::Remote` (`libs/ardour/ardour/remote.h`).
+
+- Actions and menus: `action_list`, `action_run`, `menu_list`, `menu_run`
+- Dialogs: `dialog_get`, `dialog_set`, `dialog_press`, `files_next`
+- Flex: `flex_get`, `flex_set_track`, `flex_set_options`, `flex_set_markers`, `flex_set_notes`, `flex_quantize`, `flex_scale_quantize`, `flex_reset`
+- Files: `import_files`, `import_project` (`musicxml`, `finalcut`, `aaf` or `logic`), `export_project`, `export_logic`, `export_tracks`, `export_region`
+- `region_select` and `job_status`
+
+Every answer has a job number. If it says `finished: false`, ask `job_status`. If the result has `waitingFor`,
+a window is waiting: `dialog_get` and `dialog_press`.
+
+The server only listens on 127.0.0.1, and it refuses requests that come from a web page.
+
 ## Known Limitations
 
 - Tooling is currently ID-based for most edit operations.

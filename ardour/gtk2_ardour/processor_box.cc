@@ -72,6 +72,9 @@
 #include "ardour/surround_send.h"
 #include "ardour/types.h"
 #include "ardour/value_as_string.h"
+#ifdef VST3_SUPPORT
+#include "ardour/vst3_plugin.h"
+#endif
 
 #include "control_protocol/control_protocol.h"
 
@@ -99,7 +102,9 @@
 #include "timers.h"
 #include "new_plugin_preset_dialog.h"
 
+#include "logic_dialogs.h"
 #include "logic_forms.h"
+#include "logic_strip.h"
 
 #include "ardour_message.h"
 #include "pbd/i18n.h"
@@ -2836,11 +2841,24 @@ ProcessorBox::use_plugins (const SelectedPlugins& plugins)
 {
 	for (SelectedPlugins::const_iterator p = plugins.begin(); p != plugins.end(); ++p) {
 
+#ifdef VST3_SUPPORT
+		/* OpenLogic: with ARA it plays the regions of its track, so that what
+		 * is before it would not be heard */
+		std::shared_ptr<VST3Plugin> vst3 = std::dynamic_pointer_cast<VST3Plugin> (*p);
+		if (vst3 && vst3->ara ()) {
+			if (!std::dynamic_pointer_cast<AudioTrack> (_route)) {
+				Logic::notice (_("Plug-ins with ARA can only be used on audio tracks"));
+				return true;
+			}
+			_placement = 0;
+		}
+#endif
 		std::shared_ptr<Processor> processor (new PluginInsert (*_session, *_route, *p));
 
 		Route::ProcessorStreams err_streams;
 
-		int rv =_route->add_processor_by_index (processor, _placement, &err_streams, Config->get_new_plugins_active ());
+		/* OpenLogic: an instrument goes where there is one that is not available */
+		int rv = Logic::replace_absent (_route, processor) ? 0 : _route->add_processor_by_index (processor, _placement, &err_streams, Config->get_new_plugins_active ());
 
 		if (rv == -1) {
 			ArdourMessageDialog am (_("Cannot add plugin while recording"));

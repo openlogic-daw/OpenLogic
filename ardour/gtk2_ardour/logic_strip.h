@@ -122,6 +122,8 @@ private:
 	void   run_trim ();
 	void   stop_trim ();
 	void   fx_menu (std::shared_ptr<ARDOUR::Processor>);
+	void   absent_menu (std::shared_ptr<ARDOUR::Processor>);
+	void   draw_absent (cairo_t*, double y, double w, std::shared_ptr<ARDOUR::Processor>, bool hover);
 	void   plugin_menu (guint32 time, bool instruments = false);
 	/** @p at is where it goes, and @p instead_of what it takes the place of */
 	void   plugin_menu_at (guint32 time, std::shared_ptr<ARDOUR::Processor> at, bool instead_of);
@@ -188,6 +190,14 @@ struct StripParts
 	/** entries to show and hide them */
 	static void menu (Gtk::Menu&);
 };
+
+/** A plug-in that is not in this computer: it has its slot, in dark grey, and
+ * the sound goes through it as it is */
+bool is_absent (std::shared_ptr<ARDOUR::Processor>);
+/** the instrument of a track, if it is not in this computer */
+std::shared_ptr<ARDOUR::Processor> absent_instrument (std::shared_ptr<ARDOUR::Route>);
+/** @p p goes in its place, if @p p is an instrument. @return false if there is nothing to replace */
+bool replace_absent (std::shared_ptr<ARDOUR::Route>, std::shared_ptr<ARDOUR::Processor> p);
 
 /** Trim, chosen in the Automation slot. The mode of the engine is Touch or Latch */
 bool trim_mode (std::shared_ptr<ARDOUR::Route>);

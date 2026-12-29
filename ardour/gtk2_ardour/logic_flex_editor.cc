@@ -444,20 +444,19 @@ FlexView::select_all ()
 	queue_draw ();
 }
 
-bool
-FlexView::in_scale (int key) const
+static bool
+fits (int key, int root, int scale)
 {
-	return _root < 0 || (scales[_scale].degrees >> ((key - _root + 120) % 12) & 1);
+	return root < 0 || (scales[scale].degrees >> ((key - root + 120) % 12) & 1);
 }
 
-/** the key of the scale that is nearest */
 int
-FlexView::nearest (float key) const
+flex_nearest (float key, int root, int scale)
 {
 	int   best = (int) rintf (key);
 	float dist = 1000;
 	for (int k = best - 6; k <= best + 6; ++k) {
-		if (k >= 0 && k <= 127 && in_scale (k) && fabsf (k - key) <= dist) { /* the upper one if it is halfway */
+		if (k >= 0 && k <= 127 && fits (k, root, scale) && fabsf (k - key) <= dist) { /* the upper one if it is halfway */
 			dist = fabsf (k - key);
 			best = k;
 		}
@@ -465,44 +464,64 @@ FlexView::nearest (float key) const
 	return best;
 }
 
+bool
+FlexView::in_scale (int key) const
+{
+	return fits (key, _root, _scale);
+}
+
+/** the key of the scale that is nearest */
+int
+FlexView::nearest (float key) const
+{
+	return flex_nearest (key, _root, _scale);
+}
+
+void
+flex_quantize (FlexState& f, std::vector<int> const& which, std::shared_ptr<AudioRegion> r, double grid, double strength)
+{
+	typedef FlexState::Note Note;
+	const samplecnt_t least = 64;
+	const size_t      count = f.notes.size ();
+	std::vector<char> touch (count, 0);
+	for (size_t i = 0; i + 1 < count; ++i) {
+		touch[i] = f.notes[i + 1].at - f.notes[i].end < 256;
+	}
+	for (int i : which) {
+		Note&             n   = f.notes[i];
+		const samplecnt_t len = n.until - n.from;
+		samplepos_t       at  = n.from;
+		if (grid > 0) {
+			const samplepos_t now = (samplepos_t) (n.from - r->start ().samples () + r->position_sample ());
+			const double      b   = DoubleableBeats (timepos_t (std::max<samplepos_t> (0, now)).beats ()).to_double ();
+			const samplepos_t to  = timepos_t (Beats::from_double (rint (b / grid) * grid)).samples ();
+			at += (samplepos_t) rint ((to - now) * strength);
+		}
+		n.at  = at;
+		n.end = at + len;
+	}
+	/* in order, and in their place: what is between them stretches */
+	samplepos_t last = f.lo;
+	for (size_t i = 0; i < count; ++i) {
+		Note& n = f.notes[i];
+		n.at    = std::min (std::max (n.at, last + (i ? least : 0)), f.hi - (samplecnt_t) (count - i) * 2 * least);
+		if (i && (touch[i - 1] || f.notes[i - 1].end > n.at)) {
+			f.notes[i - 1].end = n.at;
+		}
+		n.end = std::max (n.end, n.at + least);
+		last  = n.at;
+	}
+	if (count) {
+		f.notes.back ().end = std::min (f.notes.back ().end, f.hi);
+	}
+}
+
 void
 FlexView::quantize ()
 {
 	const double grid = grids[_q].beats, strength = _strength / 100;
 	change ([grid, strength] (FlexState& f, std::vector<int> const& which, RegionPtr r) {
-		const samplecnt_t least = 64;
-		const size_t      count = f.notes.size ();
-		std::vector<char> touch (count, 0);
-		for (size_t i = 0; i + 1 < count; ++i) {
-			touch[i] = f.notes[i + 1].at - f.notes[i].end < 256;
-		}
-		for (int i : which) {
-			Note&             n   = f.notes[i];
-			const samplecnt_t len = n.until - n.from;
-			samplepos_t       at  = n.from;
-			if (grid > 0) {
-				const samplepos_t now = (samplepos_t) sample_of (r, n.from);
-				const double      b   = DoubleableBeats (timepos_t (std::max<samplepos_t> (0, now)).beats ()).to_double ();
-				const samplepos_t to  = timepos_t (Beats::from_double (rint (b / grid) * grid)).samples ();
-				at += (samplepos_t) rint ((to - now) * strength);
-			}
-			n.at  = at;
-			n.end = at + len;
-		}
-		/* in order, and in their place: what is between them stretches */
-		samplepos_t last = f.lo;
-		for (size_t i = 0; i < count; ++i) {
-			Note& n = f.notes[i];
-			n.at    = std::min (std::max (n.at, last + (i ? least : 0)), f.hi - (samplecnt_t) (count - i) * 2 * least);
-			if (i && (touch[i - 1] || f.notes[i - 1].end > n.at)) {
-				f.notes[i - 1].end = n.at;
-			}
-			n.end = std::max (n.end, n.at + least);
-			last  = n.at;
-		}
-		if (count) {
-			f.notes.back ().end = std::min (f.notes.back ().end, f.hi);
-		}
+		flex_quantize (f, which, r, grid, strength);
 		return true;
 	});
 }

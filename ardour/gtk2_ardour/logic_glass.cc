@@ -828,6 +828,12 @@ item_expose (GtkWidget* w, GdkEventExpose* ev, gboolean (*orig) (GtkWidget*, Gdk
 		} else if (gpointer name = g_object_get_data (G_OBJECT (w), "logic-icon")) {
 			icon (cr, (char const*) name, 9 + col, H / 2 - 8, 16, fg, 0x333333ff);
 		}
+		if (g_object_get_data (G_OBJECT (w), "logic-heading")) {
+			/* the name of a part of the menu */
+			text (cr, gtk_label_get_text (GTK_LABEL (l)), 10, H / 2 + 1, 11, light ? 0x00000070 : 0xffffff70, Left, 600);
+			cairo_destroy (cr);
+			return FALSE;
+		}
 		text (cr, gtk_label_get_text (GTK_LABEL (l)), 9 + col + picture (w), H / 2, 13, fg);
 		const std::string k = keys_of (l);
 		if (!k.empty ()) {

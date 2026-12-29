@@ -452,4 +452,73 @@ TrackDrop::let_go (int x, int y)
 	return there;
 }
 
+/* ---- a sound of the Browser ---- */
+
+bool
+TrackDrop::place_in (int& x, int& y, bool& side) const
+{
+	Gtk::Widget* const parts[] = { &_editor.controls_layout, _editor._track_canvas };
+	for (int i = 0; i < 2; ++i) {
+		if (!parts[i]->get_mapped () || !parts[i]->get_window ()) {
+			continue;
+		}
+		int ox = 0, oy = 0;
+		parts[i]->get_window ()->get_origin (ox, oy);
+		const Gtk::Allocation a = parts[i]->get_allocation ();
+		if (x >= ox && y >= oy && x < ox + a.get_width () && y < oy + a.get_height ()) {
+			x -= ox;
+			y -= oy;
+			side = i == 0;
+			return true;
+		}
+	}
+	return false;
+}
+
+void
+TrackDrop::carry_sound (int x, int y, std::string const& path)
+{
+	if (!_pill) {
+		return;
+	}
+	int        cx = x, cy = y;
+	bool       side = false;
+	const bool in   = place_in (cx, cy, side);
+	in ? over (cx, cy, side, std::vector<std::string> (1, path)) : leave ();
+	show_frame (in);
+	/* over the tracks there is already the region, with its name */
+	_pill->set_opacity (in && !side ? .01 : .85);
+	_pill->move (x + px (8), y - px (13));
+}
+
+void
+TrackDrop::let_sound_go (int x, int y, std::string const& path)
+{
+	const bool carried = _pill != 0;
+	_pill.reset ();
+	show_frame (false);
+	bool side = false;
+	if (!carried || !place_in (x, y, side) || !_editor.session ()) {
+		leave ();
+		return;
+	}
+	const std::vector<std::string> paths (1, path);
+	if (side) {
+		drop (x, y, paths);
+		return;
+	}
+	GdkEvent ev;
+	double   cx, cy;
+	ev.type         = GDK_MOTION_NOTIFY;
+	ev.motion.x     = x;
+	ev.motion.y     = y;
+	ev.motion.state = Gdk::BUTTON1_MASK;
+	timepos_t where (_editor.window_event_sample (&ev, &cx, &cy));
+	_editor.snap_to (where);
+	leave ();
+	Editor* e = &_editor;
+	/* not from inside of the release: an import can show its progress */
+	Glib::signal_idle ().connect_once ([e, paths, where, cy] () { e->drop_paths_part_two (paths, where, cy, true, false); });
+}
+
 } // namespace Logic

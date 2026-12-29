@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <set>
 
 #include <windows.h>
 #include <shellapi.h>
@@ -77,6 +78,13 @@ sample_folders ()
 	const std::string        own = Glib::build_filename (user_config_directory (), "Sound Library");
 	if (Glib::file_test (own, Glib::FILE_TEST_IS_DIR)) {
 		v.push_back (own);
+	}
+	/* the library of Logic, if it is where it is usually kept */
+	for (char const* n : { "Logic-Pro-Library-bundle", "Logic Pro Library.bundle" }) {
+		const std::string f = Glib::build_filename (Glib::get_user_special_dir (G_USER_DIRECTORY_DOCUMENTS), n);
+		if (is_logic_library (f) && std::find (v.begin (), v.end (), f) == v.end ()) {
+			v.push_back (f);
+		}
 	}
 	return v;
 }
@@ -190,6 +198,9 @@ look_into (std::string const& dir, std::vector<Sample>& to, int depth)
 	}
 }
 
+/** the packs of the library of Logic, that are read with the sounds */
+static std::vector<Pack> logic_packs;
+
 std::vector<Sample> const&
 samples (bool again)
 {
@@ -198,8 +209,17 @@ samples (bool again)
 	if (!read || again) {
 		read = true;
 		all.clear ();
+		logic_packs.clear ();
 		for (auto const& f : sample_folders ()) {
-			look_into (f, all, 0);
+			if (is_logic_library (f)) {
+				std::vector<Sample> s;
+				logic_library_samples (f, s);
+				const std::vector<Pack> p = logic_library_packs (f, s);
+				logic_packs.insert (logic_packs.end (), p.begin (), p.end ());
+				all.insert (all.end (), s.begin (), s.end ());
+			} else {
+				look_into (f, all, 0);
+			}
 		}
 	}
 	return all;
@@ -210,7 +230,16 @@ packs ()
 {
 	std::vector<Pack>             v;
 	std::map<std::string, size_t> at;
+	std::set<std::string>         in_logic;
+	samples ();
+	v = logic_packs;
+	for (auto const& p : v) {
+		in_logic.insert (p.files.begin (), p.files.end ());
+	}
 	for (auto const& s : samples ()) {
+		if (in_logic.count (s.path)) {
+			continue;
+		}
 		auto i = at.find (s.folder);
 		if (i == at.end ()) {
 			Pack p;
@@ -253,6 +282,8 @@ packs ()
 
 /* ---- window ---- */
 
+static const Color back = 0x21292bff, tile = 0x242c2eff;
+static const double banner_w = 392, banner_h = 219, banner_step = 413, hero_h = banner_h + 26;
 static const double card = 124, card_step = 144, card_h = 176, margin = 48;
 
 class LibrarySheet : public Sheet
@@ -269,6 +300,7 @@ public:
 
 	~LibrarySheet ()
 	{
+		_watch.disconnect ();
 		quiet ();
 		for (auto const& c : _covers) {
 			if (c.second) {
@@ -328,6 +360,12 @@ protected:
 			}
 			return true;
 		}
+		if (_manage && ev->keyval == GDK_Escape) {
+			_manage = false;
+			redraw ();
+			return true;
+		}
+		std::string& find = _manage ? _manage_find : _find;
 		if (ev->keyval == GDK_Escape) {
 			if (!_find.empty ()) {
 				_find.clear ();
@@ -338,9 +376,10 @@ protected:
 		}
 		/* what is typed is searched */
 		if (ev->keyval == GDK_BackSpace) {
-			if (!_find.empty ()) {
-				_find.erase (g_utf8_find_prev_char (_find.c_str (), _find.c_str () + _find.size ()) - _find.c_str ());
-				arrange ();
+			if (!find.empty ()) {
+				find.erase (g_utf8_find_prev_char (find.c_str (), find.c_str () + find.size ()) - find.c_str ());
+				_manage_y = 0;
+				_manage ? redraw () : arrange ();
 			}
 			return true;
 		}
@@ -348,8 +387,9 @@ protected:
 		if (u >= 32 && !(ev->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK))) {
 			char b[8] = { 0 };
 			b[g_unichar_to_utf8 (u, b)] = 0;
-			_find += b;
-			arrange ();
+			find += b;
+			_manage_y = 0;
+			_manage ? redraw () : arrange ();
 			return true;
 		}
 		return Sheet::on_key_press_event (ev);
@@ -357,11 +397,16 @@ protected:
 
 	void body (cairo_t* cr, double w, double h)
 	{
-		fill_rect (cr, 0, title_h, w, h - title_h, 0x1e1e1eff);
+		fill_rect (cr, 0, 0, w, h, back);
+		text (cr, _("Sound Library"), w / 2, 20, 13, 0xf0f0f0ff, Center, 700);
 		cairo_save (cr);
 		cairo_rectangle (cr, 0, title_h, w, h - title_h);
 		cairo_clip (cr);
 		double y = title_h + 12 - _y;
+		if (!_hero.empty ()) {
+			paint_hero (cr, title_h + 1 - _y, w);
+			y += hero_h;
+		}
 		for (size_t i = 0; i < _sections.size (); ++i) {
 			Section& s = _sections[i];
 			s.top      = y;
@@ -371,7 +416,7 @@ protected:
 			}
 			y += s.height + 14;
 			if (i + 1 < _sections.size ()) {
-				fill_rect (cr, margin, rint (y - 8), w - 2 * margin, 1, 0x333333ff);
+				fill_rect (cr, margin, rint (y - 8), w - 2 * margin, 1, 0x313639ff);
 			}
 		}
 		_total = y + _y - title_h;
@@ -386,10 +431,10 @@ protected:
 
 		/* bar */
 		const double mw = text_width (_("Manage Packs"), 13, 500) + 24;
-		fill_rounded (cr, left_mw, 6, mw, 28, 14, over (left_mw, 6, mw, 28) && _open < 0 ? 0x3c3c3cff : 0x2a2a2aff);
+		fill_rounded (cr, left_mw, 6, mw, 28, 14, _manage || (over (left_mw, 6, mw, 28) && _open < 0) ? 0x3c4446ff : 0x2b3335ff);
 		text (cr, _("Manage Packs"), left_mw + mw / 2, 20, 13, 0xffffffff, Center, 500);
-		fill_rounded (cr, w - 274, 6, 260, 28, 14, 0x2a2a2aff);
-		icon (cr, "lupa", w - 264, 13, 14, 0x9a9a9aff, 0x2a2a2aff);
+		fill_rounded (cr, w - 274, 6, 260, 28, 14, tile);
+		icon (cr, "lupa", w - 264, 13, 14, 0x9a9a9aff, tile);
 		text (cr, _find.empty () ? _("Search") : _find, w - 243, 20, 13, _find.empty () ? 0x8a8a8aff : 0xffffffff, Left, 400, 220);
 		static Color const lights[] = { 0xff5f57ff, 0xfebc2eff, 0x28c840ff };
 		for (int i = 0; i < 3; ++i) {
@@ -399,8 +444,11 @@ protected:
 			cairo_fill (cr);
 		}
 
+		if (_manage) {
+			paint_manage (cr, w, h);
+		}
 		if (_open >= 0) {
-			fill_rect (cr, 0, 0, w, h, 0x141414d0);
+			fill_rect (cr, 0, 0, w, h, 0x141a1bd0);
 			paint_pack (cr, w, h);
 		}
 	}
@@ -410,6 +458,10 @@ protected:
 		_x = x;
 		_yy = y;
 		const double w = sheet_width (), h = sheet_height ();
+		if (_manage && _open < 0) {
+			press_manage (w, h);
+			return;
+		}
 		if (_open >= 0) {
 			const double x0 = (w - pack_w) / 2, y0 = pack_y (h), py = y0 + 220;
 			Pack const&  p = _packs[_open];
@@ -420,8 +472,18 @@ protected:
 					quiet ();
 				} else {
 					/* another one each time */
-					audition_file (_editor, p.files[_next++ % p.files.size ()]);
-					_played = true;
+					std::vector<std::string> const& v = p.previews.empty () ? p.files : p.previews;
+					if (!v.empty ()) {
+						/* far from each other in the list, or they would be the same thing */
+						audition_file (_editor, v[(_next++ * 37) % v.size ()]);
+						_played = true;
+						/* it begins and ends by itself, and the button has to say so */
+						_watch.disconnect ();
+						_watch = Glib::signal_timeout ().connect ([this] () {
+							redraw ();
+							return _played && _open >= 0;
+						}, 200);
+					}
 				}
 				redraw ();
 			} else if (over (_remove_x, py, _remove_w, 32)) {
@@ -430,6 +492,12 @@ protected:
 			return;
 		}
 		if (y < title_h + 1) {
+			return;
+		}
+		if (const int i = hero_at (x, y); i >= 0) {
+			_open = _hero[i];
+			_next = 0;
+			redraw ();
 			return;
 		}
 		for (auto& s : _sections) {
@@ -482,8 +550,9 @@ private:
 
 	void load ()
 	{
-		_packs = packs ();
-		_open  = -1;
+		_packs  = packs ();
+		_open   = -1;
+		_manage = false;
 		arrange ();
 
 		/* the title bar moves the window, so its buttons have to be real ones */
@@ -504,7 +573,7 @@ private:
 		_sections.clear ();
 		for (size_t i = 0; i < _packs.size (); ++i) {
 			Pack const& p = _packs[i];
-			if (!q.empty () && Glib::ustring (p.name + " " + p.section).casefold ().raw ().find (q) == std::string::npos) {
+			if (!q.empty () && Glib::ustring (p.name + " " + p.section + " " + p.kind).casefold ().raw ().find (q) == std::string::npos) {
 				continue;
 			}
 			auto s = std::find_if (_sections.begin (), _sections.end (), [&] (Section const& k) { return k.name == p.section; });
@@ -515,6 +584,18 @@ private:
 			}
 			s->packs.push_back (i);
 		}
+		/* the large ones: first those of people, as Logic does */
+		_hero.clear ();
+		_hero_x = 0;
+		if (q.empty ()) {
+			for (int pass = 0; pass < 2; ++pass) {
+				for (size_t i = 0; i < _packs.size () && _hero.size () < 6; ++i) {
+					if (_packs[i].logic && (_packs[i].section == _("Artist and Producer Packs")) == (pass == 0)) {
+						_hero.push_back (i);
+					}
+				}
+			}
+		}
 		_y = 0;
 		redraw ();
 	}
@@ -524,33 +605,207 @@ private:
 		if (_open >= 0) {
 			return;
 		}
-		std::vector<std::string>       names (1, _("Add Folder\u2026"));
-		const std::vector<std::string> all = added_folders ();
-		for (auto const& f : all) {
-			names.push_back (string_compose (_("Take \u201c%1\u201d out of the Browser"), Glib::path_get_basename (f)));
+		_manage   = !_manage;
+		_manage_y = 0;
+		_manage_find.clear ();
+		redraw ();
+	}
+
+	/** it has changed what there is */
+	void folders_changed ()
+	{
+		_changed = true;
+		load ();
+		_manage = true;
+		redraw ();
+	}
+
+	/* ---- the list of Manage Packs ---- */
+
+	static constexpr double manage_w = 450, manage_x = 14, manage_top = 48, manage_head = 92;
+
+	double manage_h (double h) const { return std::min (750., h - manage_top - 12); }
+
+	static std::string size_text (uint64_t b)
+	{
+		char s[32];
+		snprintf (s, sizeof (s), b < 1000000000 ? "%.0f MB" : "%.2f GB", b < 1000000000 ? std::max (1., b / 1e6) : b / 1e9);
+		return s;
+	}
+
+	void paint_manage (cairo_t* cr, double w, double h)
+	{
+		const double x = manage_x, y0 = manage_top, mh = manage_h (h), r = x + manage_w - 28;
+		fill_rounded (cr, x - 1, y0 - 1, manage_w + 2, mh + 2, 17, 0x4b5355ff);
+		const double tip = left_mw + text_width (_("Manage Packs"), 13, 500) / 2 + 12;
+		cairo_new_path (cr);
+		cairo_move_to (cr, tip - 9, y0);
+		cairo_line_to (cr, tip, y0 - 9);
+		cairo_line_to (cr, tip + 9, y0);
+		set_color (cr, 0x4b5355ff);
+		cairo_fill (cr);
+		fill_rounded (cr, x, y0, manage_w, mh, 16, 0x262c2efa);
+		text (cr, _("Manage Packs"), x + manage_w / 2, y0 + 24, 13, 0xf0f0f0ff, Center, 700);
+		fill_rounded (cr, x + 12, y0 + 48, manage_w - 40, 26, 6, 0x353c3eff);
+		icon (cr, "lupa", x + 20, y0 + 54, 13, 0x9a9a9aff, 0x353c3eff);
+		text (cr, _manage_find.empty () ? _("Search") : _manage_find, x + 40, y0 + 61, 13, _manage_find.empty () ? 0x8f9698ff : 0xffffffff, Left, 400, 300);
+
+		cairo_save (cr);
+		cairo_rectangle (cr, x, y0 + manage_head - 8, manage_w, mh - manage_head);
+		cairo_clip (cr);
+		_hits.clear ();
+		double            y = y0 + manage_head - _manage_y;
+		const std::string q = Glib::ustring (_manage_find).casefold ();
+		auto heading = [&] (std::string const& s) {
+			text (cr, Glib::ustring (s).uppercase (), x + 14, y + 12, 10.5, 0xa9b0b2ff, Left, 500);
+			y += 28;
+		};
+		auto button = [&] (std::string const& s, double yc, std::function<void ()> f) {
+			const double bw = 95;
+			fill_rounded (cr, r - bw, yc - 12, bw, 24, 12, over (r - bw, yc - 12, bw, 24) ? 0x4a5254ff : 0x3a4143ff);
+			text (cr, s, r - bw / 2, yc, 12.5, 0x0a84ffff, Center, 600);
+			_hits.push_back ({ r - bw, yc - 12, bw, 24, f });
+		};
+		if (q.empty ()) {
+			uint64_t all = 0;
+			for (auto const& p : _packs) {
+				all += p.bytes;
+			}
+			heading (_("Sound Library"));
+			text (cr, _("All Installed Packs"), x + 16, y + 22, 13, 0xf0f0f0ff, Left, 500);
+			text (cr, size_text (all), r, y + 22, 13, 0x8f9698ff, Right, 400);
+			y += 48;
+			fill_rect (cr, x + 16, y - 2, r - x - 16, 1, 0x3b4244ff);
+			text (cr, _("Folders with Sounds"), x + 16, y + 22, 13, 0xf0f0f0ff, Left, 500);
+			button (_("Add\u2026"), y + 22, [this] () {
+				if (ask_sample_folder ()) {
+					folders_changed ();
+				}
+			});
+			y += 46;
+			for (auto const& f : added_folders ()) {
+				text (cr, Glib::path_get_basename (f), x + 28, y + 14, 12.5, 0xc6cbccff, Left, 400, r - x - 140);
+				button (_("Take Out"), y + 14, [this, f] () {
+					remove_sample_folder (f);
+					samples (true);
+					folders_changed ();
+				});
+				y += 32;
+			}
+			y += 10;
 		}
-		popup (names, -1, 14, 38, [this, all] (int i) {
-			if (i > 0) {
-				remove_sample_folder (all[i - 1]);
-				samples (true);
-			} else if (!ask_sample_folder ()) {
+		std::string section;
+		for (size_t i = 0; i < _packs.size (); ++i) {
+			Pack const& p = _packs[i];
+			if (!q.empty () && Glib::ustring (p.name + " " + p.kind).casefold ().raw ().find (q) == std::string::npos) {
+				continue;
+			}
+			if (p.section != section) {
+				section = p.section;
+				y += 6;
+				heading (section);
+			}
+			if (y > y0 && y < y0 + mh) {
+				paint_cover (cr, p, x + 16, y + 7, 41, 41, 4, false, 20);
+				text (cr, p.name, x + 72, y + 19, 13, 0xf0f0f0ff, Left, 500, 180);
+				text (cr, p.kind.empty () ? _("Sounds") : p.kind, x + 72, y + 36, 11.5, 0x9aa1a3ff, Left, 400, 180);
+				text (cr, size_text (p.bytes), r - 108, y + 27, 12.5, 0x8f9698ff, Right, 400);
+				button (_("Remove"), y + 27, [this, p] () {
+					remove (p);
+					_manage = true;
+					redraw ();
+				});
+				fill_rect (cr, x + 72, y + 54, r - x - 72, 1, 0x3b4244ff);
+			}
+			y += 55;
+		}
+		_manage_total = y + _manage_y - y0 - manage_head + 12;
+		cairo_restore (cr);
+		const double room = mh - manage_head - 8;
+		if (_manage_total > room) {
+			const double l = std::max (30., (room - 8) * room / _manage_total);
+			fill_rounded (cr, x + manage_w - 13, y0 + manage_head + (room - 8 - l) * _manage_y / (_manage_total - room), 8, l, 4, 0x9fa3a4ff);
+		}
+	}
+
+	void press_manage (double, double h)
+	{
+		if (!over (manage_x, manage_top, manage_w, manage_h (h))) {
+			_manage = false;
+			redraw ();
+			return;
+		}
+		if (_yy < manage_top + manage_head - 8) {
+			return;
+		}
+		for (auto const& k : _hits) {
+			if (over (k.x, k.y, k.w, k.h)) {
+				/* it can change the list */
+				const std::function<void ()> f = k.run;
+				f ();
 				return;
 			}
-			_changed = true;
-			load ();
-		});
+		}
+	}
+
+	/* ---- the large ones ---- */
+
+	int hero_at (double x, double y) const
+	{
+		const double dx = x - 9 + _hero_x, dy = y - (title_h + 1 - _y);
+		if (_hero.empty () || dx < 0 || dy < 0 || dy >= banner_h || fmod (dx, banner_step) > banner_w) {
+			return -1;
+		}
+		const int i = (int) (dx / banner_step);
+		return i < (int) _hero.size () ? i : -1;
+	}
+
+	double hero_room (double w) const { return std::max (0., _hero.size () * banner_step - (banner_step - banner_w) + 18 - w); }
+
+	void paint_hero (cairo_t* cr, double y, double w)
+	{
+		if (y + hero_h < title_h) {
+			return;
+		}
+		const int hot = _open < 0 && !_manage ? hero_at (_x, _yy) : -1;
+		for (size_t i = 0; i < _hero.size (); ++i) {
+			const double x = 9 + i * banner_step - _hero_x;
+			if (x > w || x + banner_w < 0) {
+				continue;
+			}
+			Pack const& p = _packs[_hero[i]];
+			paint_cover (cr, p, x, y, banner_w, banner_h, 14, false, 90, .28);
+			if (hot == (int) i) {
+				fill_rounded (cr, x, y, banner_w, banner_h, 14, 0xffffff14);
+			}
+			text (cr, p.name, x + banner_w * .72, y + 102, 21, 0xffffffff, Center, 700, banner_w * .52);
+			text (cr, p.kind, x + banner_w * .72, y + 124, 11, 0xffffffc0, Center, 500, banner_w * .52);
+		}
+		if (hero_room (w) > 0) {
+			const double all = w - 16, l = all * w / (w + hero_room (w));
+			fill_rounded (cr, 2, y + banner_h + 7, all, 8, 4, 0x2a3234ff);
+			fill_rounded (cr, 2 + (all - l) * _hero_x / hero_room (w), y + banner_h + 7, l, 8, 4, 0xa0a1a3ff);
+		}
 	}
 
 	/** to the Recycle Bin, after asking. Only its sounds: there may be other
 	 * packs in folders inside */
-	void remove (Pack const& p)
+	void remove (Pack const p)
 	{
 		quiet ();
-		if (ask_buttons (string_compose (_("Do you want to remove \u201c%1\u201d?"), p.name), string_compose (_("Its %1 files will go to the Recycle Bin."), p.files.size ()), { _("Remove"), _("Cancel") }, 1) != 0) {
+		/* of the library of Logic, also its patches and its settings, but not what other packs use */
+		std::vector<std::string> gone;
+		for (auto const& f : p.logic ? p.all : p.files) {
+			if (Glib::file_test (f, Glib::FILE_TEST_EXISTS)) {
+				gone.push_back (f);
+			}
+		}
+		if (ask_buttons (string_compose (_("Do you want to remove \u201c%1\u201d?"), p.name), string_compose (_("Its %1 files will go to the Recycle Bin."), gone.size ()), { _("Remove"), _("Cancel") }, 1) != 0) {
 			return;
 		}
 		std::wstring from;
-		for (auto const& f : p.files) {
+		for (auto f : gone) {
+			std::replace (f.begin (), f.end (), '/', '\\');
 			if (gunichar2* u = g_utf8_to_utf16 (f.c_str (), -1, 0, 0, 0)) {
 				from += (wchar_t*) u;
 				from += L'\0';
@@ -578,6 +833,16 @@ private:
 		const double w = sheet_width (), y = ev->y / scale ();
 		const bool   side = (ev->state & GDK_SHIFT_MASK) || ev->direction == GDK_SCROLL_LEFT || ev->direction == GDK_SCROLL_RIGHT;
 		const double d    = (ev->direction == GDK_SCROLL_UP || ev->direction == GDK_SCROLL_LEFT ? -1 : 1) * 90;
+		if (_manage) {
+			_manage_y = std::max (0., std::min (_manage_total - (manage_h (sheet_height ()) - manage_head - 8), _manage_y + d));
+			redraw ();
+			return true;
+		}
+		if (side && !_hero.empty () && y < title_h + 1 - _y + hero_h) {
+			_hero_x = std::max (0., std::min (hero_room (w), _hero_x + d * 2));
+			redraw ();
+			return true;
+		}
 		if (side) {
 			for (auto& s : _sections) {
 				if (y >= s.top && y < s.top + s.height && !s.all) {
@@ -608,9 +873,9 @@ private:
 	void paint_section (cairo_t* cr, Section const& s, double w)
 	{
 		text (cr, s.name, margin, s.top + 16, 17, 0xecececff, Left, 600);
-		fill_rounded (cr, w - margin - 74, s.top + 2, 74, 28, 14, over (w - margin - 74, s.top + 2, 74, 28) ? 0x404040ff : 0x323232ff);
+		fill_rounded (cr, w - margin - 74, s.top + 2, 74, 28, 14, over (w - margin - 74, s.top + 2, 74, 28) ? 0x3e4c55ff : 0x303e47ff);
 		text (cr, s.all ? _("Show Less") : _("See All"), w - margin - 37, s.top + 16, 12, 0x0a84ffff, Center, 600);
-		const int n = in_row (w), hot = _open < 0 ? card_at (s, _x, _yy) : -1;
+		const int n = in_row (w), hot = _open < 0 && !_manage ? card_at (s, _x, _yy) : -1;
 		cairo_save (cr);
 		cairo_rectangle (cr, margin - 4, s.top + 36, w - 2 * margin + 8, s.height);
 		cairo_clip (cr);
@@ -630,14 +895,14 @@ private:
 		const double all = s.packs.size () * card_step - (card_step - card), room = w - 2 * margin;
 		if (!s.all && all > room) {
 			const double l = room * room / all;
-			fill_rounded (cr, margin, s.top + 44 + card_h, room, 8, 4, 0x2c2c2cff);
-			fill_rounded (cr, margin + (room - l) * s.x / (all - room), s.top + 44 + card_h, l, 8, 4, 0x9f9d9eff);
+			fill_rounded (cr, margin, s.top + 44 + card_h, room, 8, 4, 0x2a3234ff);
+			fill_rounded (cr, margin + (room - l) * s.x / (all - room), s.top + 44 + card_h, l, 8, 4, 0xa0a1a3ff);
 		}
 		cairo_restore (cr);
 	}
 
 	/** the picture of the folder, or one made from its name */
-	void paint_cover (cairo_t* cr, Pack const& p, double x, double y, double w, double h, double r, bool banner)
+	void paint_cover (cairo_t* cr, Pack const& p, double x, double y, double w, double h, double r, bool banner, double mark = 46, double at = .5)
 	{
 		cairo_save (cr);
 		if (banner) {
@@ -680,9 +945,26 @@ private:
 			const double d = h * (.35 + (seed >> 8 & 255) / 255. * .6);
 			fill_rounded (cr, x + (seed >> 16 & 255) / 255. * w - d / 2, y + (seed >> 24) / 255. * h - d / 2, d, d, d / 2, i % 2 ? 0xffffff20 : 0x00000028);
 		}
-		const double k = banner ? 74 : 46;
-		icon (cr, track_icon (p.name + " " + p.section, false, false, false), x + (banner ? w * .25 : w / 2) - k / 2, y + (h - k) / 2, k, 0xffffffe0, c[0]);
+		const double k = banner ? 74 : mark;
+		icon (cr, pack_icon (p), x + w * (banner ? .25 : at) - k / 2, y + (h - k) / 2, k, 0xffffffe0, c[0]);
 		cairo_restore (cr);
+	}
+
+	static char const* pack_icon (Pack const& p)
+	{
+		if (!p.logic) {
+			return track_icon (p.name + " " + p.section, false, false, false);
+		}
+		static struct { char const *in, *icon; } const all[] = {
+			{ "Vocal", "voz" }, { "Synthesizer", "sinte" }, { "Breakbeat", "bateria" }, { "Drum", "bateria" }, { "808", "bombo" }, { "Hip Hop", "bombo" }, { "Beat", "caja" }, { "Afro", "percusion" }, { "Reggaeton", "percusion" },
+			{ "Sergio", "piano" }, { "Producer", "sinte" }, { "Ambient", "onda" }, { "Disco", "disco" }, { "Chiptune", "cuadros" }, { "Garage", "charles" }
+		};
+		for (auto const& i : all) {
+			if ((p.name + " " + p.kind).find (i.in) != std::string::npos && have_icon (i.icon)) {
+				return i.icon;
+			}
+		}
+		return "onda";
 	}
 
 	cairo_surface_t* picture (std::string const& path)
@@ -723,10 +1005,10 @@ private:
 		Pack const&  p = _packs[_open];
 		const double x = (w - pack_w) / 2, y = pack_y (h), l = x + 40, r = x + pack_w - 40;
 		fill_rounded (cr, x - 1, y - 1, pack_w + 2, pack_h + 2, 23, 0x4a4a4aff);
-		fill_rounded (cr, x, y, pack_w, pack_h, 22, 0x222222ff);
+		fill_rounded (cr, x, y, pack_w, pack_h, 22, 0x232323ff);
 		paint_cover (cr, p, x, y, pack_w, 190, 22, true);
 		text (cr, p.name, x + pack_w * .73, y + 88, 22, 0xffffffff, Center, 700, pack_w * .5);
-		text (cr, p.section, x + pack_w * .73, y + 110, 11, 0xffffffc0, Center, 500, pack_w * .5);
+		text (cr, p.logic ? p.kind : p.section, x + pack_w * .73, y + 110, 11, 0xffffffc0, Center, 500, pack_w * .5);
 		close_mark (cr, x + pack_w - 31, y + 31);
 
 		auto button = [&] (double bx, double by, double bw, std::string const& s) {
@@ -744,7 +1026,7 @@ private:
 
 		yy += 60;
 		text (cr, p.name, l, yy, 14, 0xf2f2f2ff, Left, 600, r - l);
-		text (cr, p.section, l, yy + 23, 13, 0xb0b0b0ff, Left, 400, r - l);
+		text (cr, p.logic ? p.kind : p.section, l, yy + 23, 13, 0xb0b0b0ff, Left, 400, r - l);
 		fill_rect (cr, l, yy + 48, r - l, 1, 0x3c3c3cff);
 		yy += 76;
 		text (cr, _("Description"), l, yy, 14, 0xf2f2f2ff, Left, 600);
@@ -761,18 +1043,33 @@ private:
 		yy += 34;
 		text (cr, _("Contents"), l, yy, 14, 0xf2f2f2ff, Left, 600);
 		yy += 23;
-		size_t loops = 0;
+		size_t loops = p.loops;
 		for (auto const& s : samples ()) {
-			loops += s.folder == p.path && s.loop;
+			loops += !p.logic && s.folder == p.path && s.loop;
 		}
+		const double first = yy;
+		double       cx    = l + 30;
 		auto count = [&] (size_t n, char const* one, char const* many) {
 			if (n) {
-				text (cr, "\u2022 " + std::to_string (n) + " " + (n == 1 ? one : many), l + 30, yy, 13, 0xb0b0b0ff);
+				if (yy > first + 3 * 18) {
+					/* a second column */
+					yy = first;
+					cx = l + 290;
+				}
+				text (cr, "\u2022 " + std::to_string (n) + " " + (n == 1 ? one : many), cx, yy, 13, 0xb0b0b0ff);
 				yy += 18;
 			}
 		};
-		count (loops, _("loop"), _("loops"));
+		count (loops, p.logic ? _("Apple Loop") : _("loop"), p.logic ? _("Apple Loops") : _("loops"));
 		count (p.files.size () - loops, _("one-shot"), _("one-shots"));
+		count (p.instruments, _("instrument patch"), _("instrument patches"));
+		count (p.effects, _("audio patch"), _("audio patches"));
+		count (p.settings, _("plug-in setting"), _("plug-in settings"));
+		count (p.spaces, _("impulse response"), _("impulse responses"));
+		count (p.grids, _("Live Loops grid"), _("Live Loops grids"));
+		if (cx > l + 30) {
+			yy = first + 4 * 18;
+		}
 		fill_rect (cr, l, yy + 8, r - l, 1, 0x3c3c3cff);
 		yy += 34;
 		text (cr, _("Information"), l, yy, 14, 0xf2f2f2ff, Left, 600);
@@ -807,13 +1104,23 @@ private:
 	std::vector<Pack>                       _packs;
 	std::vector<Section>                    _sections;
 	std::map<std::string, cairo_surface_t*> _covers;
-	std::string                             _find;
+	std::string                             _find, _manage_find;
+	std::vector<int>                        _hero; ///< those that are seen large, above
+	double                                  _hero_x = 0;
+	bool                                    _manage = false; ///< its list is open
+	double                                  _manage_y = 0, _manage_total = 0;
+	struct Hit {
+		double                 x, y, w, h;
+		std::function<void ()> run;
+	};
+	std::vector<Hit>                        _hits; ///< buttons of that list
 	double                                  _y = 0, _total = 0, _x = -1, _yy = -1;
 	int                                     _open = -1;
 	double                                  _small_w = 0, _small_h = 0;
 	int                                     _small_x = 0, _small_y = 0;
 	size_t                                  _next = 0;
 	bool                                    _played = false, _changed = false;
+	sigc::connection                        _watch;
 	double                                  _preview_x = 0, _preview_w = 0, _remove_x = 0, _remove_w = 0;
 };
 

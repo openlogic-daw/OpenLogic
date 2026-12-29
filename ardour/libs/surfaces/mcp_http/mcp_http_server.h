@@ -20,6 +20,8 @@
 #define _ardour_surface_mcp_http_server_h_
 
 #include <atomic>
+#include <map>
+#include <memory>
 #include <stdint.h>
 #include <string>
 #include <thread>
@@ -34,6 +36,7 @@ class EventLoop;
 
 namespace ARDOUR
 {
+class RemoteJob;
 class Session;
 }
 
@@ -70,7 +73,11 @@ private:
 	struct lws_context_creation_info _info;
 	ClientMap                        _clients;
 	std::thread                      _service_thread;
-	bool                             _running;
+	std::atomic<bool>                _running;
+
+	/* orders for the interface; only used in the thread of the service */
+	std::map<int, std::shared_ptr<ARDOUR::RemoteJob> > _jobs;
+	int                                                _last_job;
 
 	void run ();
 
@@ -87,7 +94,9 @@ private:
 	int send_http_status (struct lws*, unsigned int);
 	int write_json_response (struct lws*, ClientContext&);
 
-	std::string dispatch_jsonrpc (const std::string&) const;
+	std::string dispatch_jsonrpc (const std::string&);
+	std::string interface_tool (std::string name, const std::string& arguments, const std::string& id, double seconds);
+	std::string job_answer (int job, const std::string& id, double seconds);
 
 	static int lws_callback (struct lws*, enum lws_callback_reasons, void*, void*, size_t);
 };

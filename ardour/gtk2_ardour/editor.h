@@ -1485,6 +1485,16 @@ private:
 	void logic_playhead_color (uint32_t);
 	/** the playhead goes with the pointer; the engine goes there when it is @p done */
 	void logic_drag_playhead (samplepos_t, bool done);
+	/** the line of the grid next to @p q. @p step is in quarter notes; 0 is a bar,
+	 * and less than 0 is what Smart does if a quarter note takes @p quarter pixels
+	 * of the design */
+	Temporal::Beats logic_grid_line (Temporal::Beats const& q, double step, double quarter) const;
+	samplepos_t     logic_playhead_line (samplepos_t s, double step, double quarter) const;
+	/** pixels of the design that a quarter note takes there in the Tracks area */
+	double logic_quarter_width (Temporal::Beats const&) const;
+	bool   logic_smart_snap () const;
+	/** the same with the Snap of the Tracks area */
+	samplepos_t logic_snap_playhead (samplepos_t) const;
 	void logic_hush ();
 	void logic_unhush (bool roll);
 	void logic_ruler_cursor (bool);

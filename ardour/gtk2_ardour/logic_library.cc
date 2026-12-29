@@ -38,6 +38,7 @@
 #include "logic_library.h"
 #include "logic_menus.h"
 #include "logic_panels.h"
+#include "logic_strip.h"
 #include "route_time_axis.h"
 #include "timers.h"
 
@@ -226,6 +227,9 @@ put_in (std::shared_ptr<Route> r, std::shared_ptr<Processor> p, bool pre = true)
 	}
 	std::shared_ptr<PluginInsert> pi  = std::dynamic_pointer_cast<PluginInsert> (p);
 	std::shared_ptr<Processor>    now = r->the_instrument ();
+	if (replace_absent (r, p)) {
+		return true;
+	}
 	if (pi && pi->plugin () && pi->plugin ()->get_info ()->is_instrument () && now) {
 		return r->replace_processor (now, p) == 0;
 	}

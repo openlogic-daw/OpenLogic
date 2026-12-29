@@ -330,7 +330,7 @@ AudioFileSource::safe_audio_file_extension(const string& file)
 
 	for (size_t n = 0; n < sizeof(suffixes)/sizeof(suffixes[0]); ++n) {
 		size_t pos = file.rfind (suffixes[n]);
-		if (pos > 0 && pos == file.length() - strlen(suffixes[n])) {
+		if (pos != string::npos && pos > 0 && pos == file.length() - strlen(suffixes[n])) {
 			return true;
 		}
 	}

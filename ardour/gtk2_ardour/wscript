@@ -93,6 +93,7 @@ gtk2_ardour_sources = [
         'logic_plugin_manager.cc',
         'logic_key_commands.cc',
         'logic_project_settings.cc',
+        'logic_remote.cc',
         'editor_openlogic.cc',
         'logic_audio_file.cc',
         'logic_bar.cc',
@@ -114,7 +115,9 @@ gtk2_ardour_sources = [
         'logic_free_tempo.cc',
         'logic_flex_editor.cc',
         'logic_library.cc',
+        'logic_library_apple.cc',
         'logic_note_tools.cc',
+        'logic_lane.cc',
         'logic_glass.cc',
         'logic_drop.cc',
         'logic_sound_library.cc',
@@ -148,6 +151,10 @@ gtk2_ardour_sources = [
         'logic_tracks.cc',
         'logic_headers.cc',
         'logic_import.cc',
+        'logic_project_file.cc',
+        'logic_project_export.cc',
+        'logic_project_import.cc',
+        'logic_project_write.cc',
         'logic_ruler.cc',
         'logic_widgets.cc',
         'logic_window.cc',
@@ -559,7 +566,7 @@ def build(bld):
         ]
     obj.install_path = bld.env['DLLDIR']
     obj.linkflags    = [ bld.env['compiler_flags_dict']['execstack'] ]
-    obj.uselib       = 'UUID FLAC FONTCONFIG GTHREAD OGG PANGOMM CURL DL CANVAS FFTW3F LO TAGLIB XML LILV RUBBERBAND AUBIO LRDF ARCHIVE VAMPSDK VAMPHOSTSDK GLIBMM GIOMM PANGOFT2 LIBPNG LIBJPEG'
+    obj.uselib       = 'UUID FLAC FONTCONFIG GTHREAD OGG PANGOMM CURL DL CANVAS FFTW3F LO TAGLIB XML LILV RUBBERBAND AUBIO LRDF ARCHIVE VAMPSDK VAMPHOSTSDK GLIBMM GIOMM PANGOFT2 LIBPNG LIBJPEG SNDFILE'
 
     if bld.env['build_target'] == 'msvc':
         obj.use += ['liblua']

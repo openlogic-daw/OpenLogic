@@ -88,6 +88,21 @@ first_free (Session& s)
 }
 
 int
+free_number (Session& s)
+{
+	for (auto const& r : held (s.get_routes ())) {
+		number (r);
+	}
+	return first_free (s);
+}
+
+void
+set_number (std::shared_ptr<Route> r, int bus)
+{
+	set_prop (r->id (), X_("bus"), string_compose ("%1", bus));
+}
+
+int
 number (std::shared_ptr<Route> r)
 {
 	if (!can_have_bus (r)) {
@@ -268,6 +283,22 @@ output_to (std::shared_ptr<Route> r, int bus)
 	out->disconnect ();
 	for (uint32_t i = 0; i < std::max (n, have); ++i) {
 		out->connect (out->audio (std::min (i, have - 1)), in->audio (std::min (i, n - 1))->name ());
+	}
+	r->session ().set_dirty ();
+}
+
+void
+output_to_master (std::shared_ptr<Route> r)
+{
+	std::shared_ptr<Route> m = r->session ().master_out ();
+	std::shared_ptr<IO>    o = r->output ();
+	if (!m || m == r) {
+		return;
+	}
+	o->disconnect ();
+	const uint32_t n = m->input ()->n_ports ().n_audio (), have = o->n_ports ().n_audio ();
+	for (uint32_t i = 0; n && have && i < std::max (n, have); ++i) {
+		o->connect (o->audio (std::min (i, have - 1)), m->input ()->audio (std::min (i, n - 1))->name ());
 	}
 	r->session ().set_dirty ();
 }

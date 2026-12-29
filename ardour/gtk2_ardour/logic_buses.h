@@ -36,6 +36,9 @@ static const int count = 256;
 
 /** number of the bus a channel listens to, 0 if it does not have one */
 int number (std::shared_ptr<ARDOUR::Route>);
+/** the first number that no channel has, 0 if there is none */
+int free_number (ARDOUR::Session&);
+void set_number (std::shared_ptr<ARDOUR::Route>, int bus);
 /** the channel that listens to a bus, if there is one */
 std::shared_ptr<ARDOUR::Route> aux (ARDOUR::Session&, int bus);
 /** the same, creating it if it does not exist */
@@ -57,6 +60,9 @@ void menu (Gtk::Menu&, std::shared_ptr<ARDOUR::Route> from, std::shared_ptr<ARDO
 
 /** the output of a channel goes to a bus, which gets its channel if needed */
 void output_to (std::shared_ptr<ARDOUR::Route>, int bus);
+
+/** the output of a channel goes to the Stereo Out, or nowhere */
+void output_to_master (std::shared_ptr<ARDOUR::Route>);
 
 /* ---- sends ---- */
 

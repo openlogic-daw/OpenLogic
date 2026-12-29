@@ -68,6 +68,7 @@
 #include "editor_cursors.h"
 #include "mouse_cursors.h"
 #include "note_base.h"
+#include "logic_dialogs.h"
 #include "region_peak_cursor.h"
 #include "timers.h"
 #include "ui_config.h"
@@ -537,6 +538,12 @@ Editor::drop_paths_part_two (const vector<string>& paths, timepos_t const & p, d
 	vector<string> audio_paths;
 
 	for (vector<string>::const_iterator i = paths.begin(); i != paths.end(); ++i) {
+		if (Logic::is_logic_project (*i)) {
+			/* not from inside of the drop: it asks and shows its progress */
+			const string project = *i;
+			Glib::signal_idle ().connect_once ([this, project] () { Logic::import_logic_project (*this, project); });
+			continue;
+		}
 		if (SMFSource::safe_midi_file_extension (*i)) {
 			midi_paths.push_back (*i);
 		} else {

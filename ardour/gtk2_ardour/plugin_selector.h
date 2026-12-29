@@ -176,6 +176,8 @@ private:
 	bool in_row_change;
 
 	void plugin_chosen_from_menu (const ARDOUR::PluginInfoPtr&);
+	void ara_chosen_from_menu (const ARDOUR::PluginInfoPtr&);
+	void ara_item (Gtk::Menu_Helpers::MenuList&, const ARDOUR::PluginInfoPtr&);
 
 	void plugin_status_changed ( ARDOUR::PluginType t, std::string unique_id, ARDOUR::PluginManager::PluginStatusType s );
 

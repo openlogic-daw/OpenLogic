@@ -94,6 +94,9 @@ private:
 		ARDOUR::PluginInfoPtr        info;
 		ARDOUR::Plugin::PresetRecord preset;
 		std::string                  path, pack;
+		std::vector<std::string>     tags, more; ///< of a sound: its instruments, and the rest that can be searched
+		int                          type = 0;   ///< Sample::Type
+		int                          beats = 0;  ///< of a loop
 	};
 	class Categories;
 	class Tags;
@@ -108,6 +111,9 @@ private:
 
 	void load ();
 	void filter ();
+	void set_tags ();
+	std::vector<std::string> tags_of (Entry const&) const;
+	std::string sound_of (Entry const&, bool fine) const;
 	void add_term (Term const&);
 	std::vector<Term> suggestions () const;
 	static void term_icon (cairo_t*, Term::What, double x, double y, uint32_t color, uint32_t bg);

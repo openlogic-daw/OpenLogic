@@ -230,12 +230,12 @@ remove (std::shared_ptr<Route> r)
 	r->session ().set_dirty ();
 }
 
-static void
+static std::shared_ptr<Route>
 make (Editor& e, Kind k, Routes const& in, std::string name, int color)
 {
 	Session* s = e.session ();
 	if (!s || in.empty ()) {
-		return;
+		return std::shared_ptr<Route> ();
 	}
 	int n = 1;
 	for (auto const& r : held (s->get_routes ())) {
@@ -248,7 +248,7 @@ make (Editor& e, Kind k, Routes const& in, std::string name, int color)
 
 	RouteList made = s->new_audio_route (2, 2, std::shared_ptr<RouteGroup> (), 1, name, PresentationInfo::AudioBus, order);
 	if (made.empty ()) {
-		return;
+		return std::shared_ptr<Route> ();
 	}
 	std::shared_ptr<Route> bus = made.front ();
 	set_prop (bus, X_("stack"), k == Summing ? X_("sum") : X_("folder"));
@@ -270,6 +270,13 @@ make (Editor& e, Kind k, Routes const& in, std::string name, int color)
 	sort (*s);
 	s->selection ().select_stripable_and_maybe_group (bus, SelectionSet);
 	s->set_dirty ();
+	return bus;
+}
+
+std::shared_ptr<Route>
+create (Editor& e, Kind k, Routes const& in, std::string const& name)
+{
+	return make (e, k, in, name, 0x2f9b5bff);
 }
 
 void

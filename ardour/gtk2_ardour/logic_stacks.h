@@ -48,6 +48,8 @@ bool implicitly_muted (std::shared_ptr<ARDOUR::Route>);
 /** asks for the kind, and makes a stack with the selected tracks */
 void create_dialog (Editor&);
 void create (Editor&, Kind);
+/** the same with these tracks. @return its main track */
+std::shared_ptr<ARDOUR::Route> create (Editor&, Kind, Routes const&, std::string const& name);
 void flatten (std::shared_ptr<ARDOUR::Route>);
 void convert (Editor&, std::shared_ptr<ARDOUR::Route>);
 void add (std::shared_ptr<ARDOUR::Route> stack, std::shared_ptr<ARDOUR::Route>);

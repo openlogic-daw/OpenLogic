@@ -1,5 +1,5 @@
 /*
- * OpenLogic - what the menus of the Piano Roll do to the notes, and its velocity lane
+ * OpenLogic - what the menus of the Piano Roll do to the notes
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -476,72 +476,6 @@ drum_name (int pitch)
 		"Mute Cuica", "Open Cuica", "Mute Triangle", "Open Triangle"
 	};
 	return pitch >= 35 && pitch <= 81 ? names[pitch - 35] : "";
-}
-
-/* ---- the lane with the velocities ---- */
-
-void
-NoteGrid::paint_velocities (cairo_t* cr, double w, double h)
-{
-	const double x0 = grid_x (), y0 = h - lane_h;
-	cairo_save (cr);
-	cairo_rectangle (cr, ins_w, y0, w - ins_w, lane_h);
-	cairo_clip (cr);
-	fill_rect (cr, ins_w, y0, w - ins_w, lane_h, 0x1a1a1aff);
-	fill_rect (cr, ins_w, y0, w - ins_w, 1, 0x000000ff);
-	text (cr, "127", x0 - 6, y0 + 10, 9.5, 0x888888ff, Right);
-	text (cr, "0", x0 - 6, h - 8, 9.5, 0x888888ff, Right);
-	cairo_rectangle (cr, x0, y0, w - x0, lane_h);
-	cairo_clip (cr);
-	text (cr, _("Note Velocity"), x0 + 8, y0 + 11, 10.5, 0x777777ff);
-	fill_rect (cr, x0, y0 + lane_h / 2, w - x0, 1, 0xffffff10);
-	for (int pass = 0; pass < 2; ++pass) {
-		for (auto const& n : notes ()) {
-			const bool sel = _selected.count (n);
-			if (sel != (pass == 1)) {
-				continue;
-			}
-			int v = n->velocity ();
-			for (auto const& p : _velocities) {
-				if (p.first == n && (_grab == VelocitySlider || _grab == VelocityTool || _grab == VelocityLane)) {
-					v = (int) limit (p.second + _dn, 1, 127);
-				}
-			}
-			const double x = x0 + at (n) * _z - _sx, y = velocity_y (v);
-			if (x < x0 - 6 || x > w + 6) {
-				continue;
-			}
-			const Color c = note_color (n, v, sel, false);
-			fill_rect (cr, x - .75, y, 1.5, h - y, c);
-			fill_rect (cr, x, y - .5, std::max (3., length_of (n) * _z - 1), 1, (c & 0xffffff00) | 0x60);
-			cairo_arc (cr, x, y, sel ? 4.5 : 3.8, 0, 2 * M_PI);
-			set_color (cr, c);
-			cairo_fill (cr);
-		}
-	}
-	cairo_restore (cr);
-}
-
-double
-NoteGrid::velocity_y (int v) const
-{
-	return design_height () - 5 - (lane_h - 14) * v / 127.;
-}
-
-NoteGrid::Note
-NoteGrid::velocity_at (double x, double y) const
-{
-	Note   found;
-	double best = 7;
-	for (auto const& n : notes ()) {
-		const double dx = fabs (grid_x () + at (n) * _z - _sx - x), top = velocity_y (n->velocity ());
-		const double d = y >= top - 6 ? dx + (y < top + 6 ? 0 : 2) : 99;
-		if (d < best || (d == best && _selected.count (n))) {
-			best  = d;
-			found = n;
-		}
-	}
-	return found;
 }
 
 /* ---- time handles ---- */

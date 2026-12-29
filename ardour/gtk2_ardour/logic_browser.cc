@@ -369,6 +369,7 @@ private:
 				_b._on.insert (_names[i]);
 			}
 			_b.filter ();
+			_b.set_tags ();
 			queue_draw ();
 		}
 		return true;
@@ -648,11 +649,18 @@ private:
 
 /** What each thing is, in a square of 17 */
 static void
-kind_icon (cairo_t* cr, int kind, double x, double y)
+kind_icon (cairo_t* cr, int kind, double x, double y, int type = 0)
 {
 	const bool sound = kind == 3 || kind == 4;
-	fill_rounded (cr, x, y, 17, 17, 4, sound ? 0x0064b3ff : 0x363537ff);
+	fill_rounded (cr, x, y, 17, 17, 4, sound ? type == Sample::Pattern ? 0x6a45c8ff : type == Sample::Midi ? 0x1f8a3bff : type == Sample::Player ? 0xb98a12ff : 0x0064b3ff : 0x363537ff);
 	cairo_new_path (cr);
+	if (kind == 3 && type == Sample::Pattern) {
+		/* the steps */
+		for (int i = 0; i < 9; ++i) {
+			fill_rect (cr, x + 4 + i % 3 * 3.4, y + 4 + i / 3 * 3.4, 2.3, 2.3, i % 2 ? 0xd9ccffff : 0xd9ccff80);
+		}
+		return;
+	}
 	switch (kind) {
 		case 0:
 			fill_rounded (cr, x + 3, y + 4, 11, 9, 1.5, 0x18c541ff);
@@ -839,14 +847,15 @@ Browser::Browser (Editor& e)
 	_list.paint_row = [this] (cairo_t* cr, int i, double y, double w, bool hover) {
 		Entry const& x = _shown[i];
 		fill_rect (cr, 0, y, w, 24, i == _selected ? 0x003a62ff : hover ? 0x2a2a2aff : i % 2 ? 0x131313ff : 0x181818ff);
-		kind_icon (cr, x.kind, 11, y + 3.5);
+		kind_icon (cr, x.kind, 11, y + 3.5, x.type);
 		text (cr, x.name, 38, y + 12, 13, 0xecececff, Left, 600, w - 56);
 	};
 	_list.Clicked.connect ([this] (int i) {
 		_selected = i;
 		_list.queue_draw ();
 		if (i >= 0 && _shown[i].kind >= 3 && _listen) {
-			audition_file (_editor, _shown[i].path);
+			const std::string p = sound_of (_shown[i], false);
+			p.empty () ? notice (_("This file could not be read")) : audition_file (_editor, p);
 		} else if (_editor.session () && _editor.session ()->is_auditioning ()) {
 			_editor.session ()->cancel_audition ();
 		}
@@ -862,11 +871,38 @@ Browser::Browser (Editor& e)
 			}
 			return;
 		}
-		_dragged = _shown[i].path;
-		std::vector<Gtk::TargetEntry> t (1, Gtk::TargetEntry ("text/uri-list"));
-		_list.drag_begin (Gtk::TargetList::create (t), Gdk::ACTION_COPY, 1, (GdkEvent*) ev);
+		/* as the instruments: what the system does with files does not get to our own window */
+		if (!_editor._logic_drop || !_editor.session ()) {
+			return;
+		}
+		if (_editor.session ()->is_auditioning ()) {
+			_editor.session ()->cancel_audition ();
+		}
+		/* the quick one, that has the same length: the good one, when it is let go */
+		_dragged    = sound_of (_shown[i], false);
+		_instrument = i;
+		if (_dragged.empty ()) {
+			return;
+		}
+		_list.carry ();
+		_editor._logic_drop->carry ((int) ev->x_root, (int) ev->y_root, _shown[i].name, [kind = _shown[i].kind, type = _shown[i].type] (cairo_t* cr, double x, double y) { kind_icon (cr, kind, x, y, type); });
 	});
 	_list.Carried.connect ([this] (int x, int y, bool done) {
+		if (!_dragged.empty ()) {
+			if (_editor._logic_drop) {
+				if (done) {
+					const std::string good = _editor._logic_drop->would_take (x, y) && _instrument >= 0 && _instrument < (int) _shown.size () ? sound_of (_shown[_instrument], true) : "";
+					_editor._logic_drop->let_sound_go (x, y, good.empty () ? _dragged : good);
+				} else {
+					_editor._logic_drop->carry_sound (x, y, _dragged);
+				}
+			}
+			if (done) {
+				_dragged.clear ();
+				_instrument = -1;
+			}
+			return;
+		}
 		const int i = _instrument;
 		if (!_editor._logic_drop || i < 0 || i >= (int) _shown.size ()) {
 			return;
@@ -882,13 +918,6 @@ Browser::Browser (Editor& e)
 			Glib::signal_idle ().connect_once ([this, e] () { put_in_new_track (e); });
 		}
 	});
-	_list.signal_drag_data_get ().connect ([this] (Glib::RefPtr<Gdk::DragContext> const&, Gtk::SelectionData& d, guint, guint) {
-		if (!_dragged.empty ()) {
-			d.set_uris (std::vector<std::string> (1, Glib::filename_to_uri (_dragged)));
-		}
-	});
-	_list.signal_drag_end ().connect ([this] (Glib::RefPtr<Gdk::DragContext> const&) { _dragged.clear (); });
-
 	Gtk::VBox* left = Gtk::manage (new Gtk::VBox);
 	left->pack_start (*Gtk::manage (_cats), true, true);
 	left->pack_start (_plus, false, false);
@@ -1029,14 +1058,34 @@ Browser::load ()
 	if (all || snd) {
 		std::map<std::string, std::string> from;
 		_pack_names.clear ();
+		std::set<std::string> of_logic;
 		for (auto const& p : packs ()) {
 			_pack_names.push_back (p.name);
+			if (p.logic) {
+				of_logic.insert (p.name);
+			}
 			for (auto const& f : p.files) {
 				from[f] = p.name;
 			}
 		}
 		for (auto const& s : samples ()) {
-			_all.push_back ({ s.name, Glib::path_get_basename (s.folder), s.loop ? 3 : 4, PluginInfoPtr (), Plugin::PresetRecord (), s.path, from[s.path] });
+			Entry e = { s.name, Glib::path_get_basename (s.folder), s.loop ? 3 : 4, PluginInfoPtr (), Plugin::PresetRecord (), s.path, from[s.path] };
+			if (!s.tags.empty ()) {
+				/* what Apple says of it is better than the name of its folder */
+				e.tags = s.tags;
+				e.more = s.genres;
+				e.tag  = s.tags.front ();
+				if (!s.key.empty ()) {
+					e.more.push_back (s.key);
+				}
+			}
+			if (s.tags.empty () && of_logic.count (e.pack)) {
+				/* its folder is that of its pack, and not what it is */
+				e.tag.clear ();
+			}
+			e.type  = s.type;
+			e.beats = s.loop ? s.beats : 0;
+			_all.push_back (e);
 		}
 	} else {
 		_pack_names.clear ();
@@ -1073,18 +1122,89 @@ Browser::load ()
 		return kinds && ka != kb ? ka < kb : g_ascii_strcasecmp (a.name.c_str (), b.name.c_str ()) < 0;
 	});
 
-	std::vector<std::string> tags;
-	for (auto const& e : _all) {
-		if (e.kind != 2 && (e.kind < 3 || snd) && !e.tag.empty () && std::find (tags.begin (), tags.end (), e.tag) == tags.end ()) {
-			tags.push_back (e.tag);
+	filter ();
+	set_tags ();
+}
+
+/** the instruments, as the filters of Logic have them: each one, and what it has inside */
+static std::vector<std::pair<char const*, std::vector<char const*> > > const&
+instrument_tags ()
+{
+	static const std::vector<std::pair<char const*, std::vector<char const*> > > v = {
+		{ N_("Piano"), {} }, { N_("Guitar"), {} }, { N_("Bass"), {} },
+		{ N_("Drums"), { N_("Kick"), N_("Snare"), N_("Hi-Hat"), N_("Cymbal"), N_("Tom"), N_("Ride"), N_("Crash") } },
+		{ N_("Percussion"), { N_("Agogo"), N_("Block"), N_("Bongo"), N_("Cabasa"), N_("Cajon"), N_("Claps"), N_("Clave"), N_("Conga"), N_("Cowbell"), N_("Djembe"), N_("Guiro"), N_("Maracas"), N_("Shaker"), N_("Snap"), N_("Tambourine"), N_("Timbale"), N_("Triangle") } },
+		{ N_("Mallets"), { N_("Bells"), N_("Glockenspiel"), N_("Kalimba"), N_("Marimba"), N_("Steel Drum"), N_("Vibraphone"), N_("Xylophone") } },
+		{ N_("Synth"), {} }, { N_("Keyboard"), { N_("Accordion"), N_("Clavinet"), N_("Celesta"), N_("Harpsichord"), N_("Mellotron"), N_("Organ") } },
+		{ N_("Strings"), { N_("Double Bass"), N_("Cello"), N_("Viola"), N_("Violin") } }, { N_("Other Strings"), {} },
+		{ N_("Brass"), { N_("Trombone"), N_("Trumpet"), N_("Tuba") } }, { N_("Woodwinds"), { N_("Clarinet"), N_("Flute"), N_("Saxophone") } }, { N_("Other Winds"), {} },
+		{ N_("Voice"), { N_("Choir"), N_("Female"), N_("Male") } }, { N_("Soundscapes"), {} },
+		{ N_("Sound Effects"), { N_("Foley"), N_("Futuristic"), N_("Impacts"), N_("Mechanical"), N_("Nature"), N_("Noise"), N_("People"), N_("Riser") } }, { N_("Full Band"), {} }
+	};
+	return v;
+}
+
+std::vector<std::string>
+Browser::tags_of (Entry const& e) const
+{
+	return e.tags.empty () ? std::vector<std::string> (1, e.tag) : e.tags;
+}
+
+/** the buttons of the filter: of the sounds that are left, so that none gives nothing */
+void
+Browser::set_tags ()
+{
+	const bool               snd = _cat == kind_samples;
+	std::set<std::string>    have;
+	std::vector<std::string> tags, other;
+	for (auto const& e : snd ? _shown : _all) {
+		if (e.kind == 2 || (e.kind >= 3 && !snd)) {
+			continue;
+		}
+		for (auto const& t : tags_of (e)) {
+			if (!t.empty () && have.insert (t).second) {
+				other.push_back (t);
+			}
 		}
 	}
-	/* those of the samples are their folders, and there may be hundreds */
-	if (tags.size () > 40) {
-		tags.resize (40);
+	if (snd) {
+		for (auto const& g : instrument_tags ()) {
+			if (!have.count (g.first)) {
+				continue;
+			}
+			tags.push_back (g.first);
+			for (char const* s : g.second) {
+				if (_on.count (g.first) && have.count (s)) {
+					tags.push_back (s);
+				}
+			}
+		}
+		/* the folders of the user's own sounds */
+		std::set<std::string> known;
+		for (auto const& g : instrument_tags ()) {
+			known.insert (g.first);
+			known.insert (g.second.begin (), g.second.end ());
+		}
+		std::set<std::string> folders;
+		for (auto const& e : _shown) {
+			if (e.kind >= 3 && e.tags.empty () && !e.tag.empty () && !known.count (e.tag)) {
+				folders.insert (e.tag);
+			}
+		}
+		tags.insert (tags.end (), folders.begin (), folders.end ());
+	} else {
+		tags = other;
+	}
+	/* what is chosen can always be left */
+	for (auto const& t : _on) {
+		if (std::find (tags.begin (), tags.end (), t) == tags.end ()) {
+			tags.push_back (t);
+		}
+	}
+	if (tags.size () > 60) {
+		tags.resize (60);
 	}
 	_tags->set (tags);
-	filter ();
 }
 
 void
@@ -1094,15 +1214,23 @@ Browser::filter ()
 	_chips->queue_draw ();
 	_shown.clear ();
 	for (auto const& e : _all) {
-		if ((_loops && e.kind != 3) || (_shots && e.kind != 4) || (!_on.empty () && !_on.count (e.tag))) {
+		if ((_loops && e.kind != 3) || (_shots && e.kind != 4)) {
 			continue;
+		}
+		if (!_on.empty ()) {
+			const std::vector<std::string> t = tags_of (e);
+			auto                           has = [&t] (std::string const& s) { return std::find (t.begin (), t.end (), s) != t.end (); };
+			/* a sound can have several, and then it needs all of those that are chosen */
+			if (e.kind >= 3 ? !std::all_of (_on.begin (), _on.end (), has) : !std::any_of (_on.begin (), _on.end (), has)) {
+				continue;
+			}
 		}
 		/* all of them, and the text of a name as it was written */
 		if (!std::all_of (_terms.begin (), _terms.end (), [&e] (Term const& t) {
 			    const std::string k = Glib::ustring (t.text).casefold ();
 			    switch (t.what) {
 				    case Term::Name:     return Glib::ustring (e.name).casefold ().raw ().find (k) != std::string::npos;
-				    case Term::Property: return e.tag == t.text;
+				    case Term::Property: return e.tag == t.text || std::find (e.tags.begin (), e.tags.end (), t.text) != e.tags.end () || std::find (e.more.begin (), e.more.end (), t.text) != e.more.end ();
 				    default:             return e.pack == t.text;
 			    }
 		    })) {
@@ -1147,6 +1275,8 @@ Browser::suggestions () const
 	for (auto const& e : _all) {
 		if (e.kind != 2) {
 			tags.insert (e.tag);
+			tags.insert (e.tags.begin (), e.tags.end ());
+			tags.insert (e.more.begin (), e.more.end ());
 		}
 	}
 	with (Term::Property, tags);
@@ -1154,11 +1284,28 @@ Browser::suggestions () const
 	return v;
 }
 
+/** the file that is heard or goes to the project: a loop, at the tempo of the project */
+std::string
+Browser::sound_of (Entry const& e, bool fine) const
+{
+	Session* s = _editor.session ();
+	if (!s || e.beats <= 0) {
+		return readable_sound (e.path);
+	}
+	const double bpm = Temporal::TempoMap::use ()->metric_at (timepos_t (s->transport_sample ())).tempo ().quarter_notes_per_minute ();
+	return fitted_sound (e.path, e.beats, bpm, fine);
+}
+
 void
-audition_file (Editor& editor, std::string const& path)
+audition_file (Editor& editor, std::string const& file)
 {
 	Session* s = editor.session ();
-	if (!s || !AudioFileSource::safe_audio_file_extension (path)) {
+	if (!s || !AudioFileSource::safe_audio_file_extension (file)) {
+		return;
+	}
+	const std::string path = readable_sound (file);
+	if (path.empty ()) {
+		notice (_("This file could not be read"));
 		return;
 	}
 	SoundFileInfo info;
@@ -1248,7 +1395,11 @@ Browser::put (int i)
 	RouteTimeAxisView* t = selected_track (_editor);
 	if (e.kind >= 3) {
 		timepos_t                at (s->transport_sample ());
-		std::vector<std::string> paths (1, e.path);
+		std::vector<std::string> paths (1, sound_of (e, true));
+		if (paths[0].empty ()) {
+			notice (_("This file could not be read"));
+			return;
+		}
 		std::shared_ptr<Track>   to = t ? t->track () : std::shared_ptr<Track> ();
 		const bool               midi = SMFSource::safe_midi_file_extension (e.path);
 		if (to && (to->data_type () == DataType::MIDI) != midi) {

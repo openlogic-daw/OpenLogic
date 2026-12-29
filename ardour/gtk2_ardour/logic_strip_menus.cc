@@ -389,6 +389,9 @@ Strip::group_menu ()
 	item (*m, string_compose (_("Group %1: (new)"), n + 1), [s, n, join] () {
 		std::shared_ptr<RouteGroup> g = s->new_route_group (string_compose (_("Group %1"), n + 1));
 		if (g) {
+			if (std::find (s->route_groups ().begin (), s->route_groups ().end (), g) == s->route_groups ().end ()) {
+				s->add_route_group (g); /* without this it is not saved */
+			}
 			g->set_active (true, 0);
 			g->set_gain (true);
 			g->set_mute (true);
@@ -414,13 +417,13 @@ Strip::setting_menu ()
 	auto       to    = sends ();
 	fx.insert (fx.end (), notes.begin (), notes.end ());
 	auto some = [] (std::vector<std::shared_ptr<Processor> > const& v, bool on) {
-		return std::any_of (v.begin (), v.end (), [on] (std::shared_ptr<Processor> const& p) { return p->enabled () == on; });
+		return std::any_of (v.begin (), v.end (), [on] (std::shared_ptr<Processor> const& p) { return !is_absent (p) && p->enabled () == on; });
 	};
 	auto take = [r] (std::vector<std::shared_ptr<Processor> > const& v, bool only_off) {
 		return [r, v, only_off] () {
 			Settings::change (r, [&] () {
 				for (auto const& p : v) {
-					if (!only_off || !p->enabled ()) {
+					if (!only_off || (!is_absent (p) && !p->enabled ())) {
 						r->remove_processor (p);
 					}
 				}
@@ -437,7 +440,9 @@ Strip::setting_menu ()
 	separator (*m);
 	item (*m, _("Bypass All Effect Plug-ins"), [fx] () {
 		for (auto const& p : fx) {
-			p->enable (false);
+			if (!is_absent (p)) {
+				p->enable (false);
+			}
 		}
 	}, some (fx, true));
 	item (*m, _("Remove Bypassed Plug-ins"), take (fx, true), some (fx, false));

@@ -158,6 +158,10 @@ Strip::help (Hit const& h) const
 		case Name: s = _("Channel Strip\nClick to select it, double-click the name to rename it."); break;
 		default: break;
 	}
+	std::vector<std::shared_ptr<Processor> > const v = h.part == Fx ? effects () : h.part == MidiFx ? midi_effects () : std::vector<std::shared_ptr<Processor> > ();
+	if ((h.index < (int) v.size () && is_absent (v[h.index])) || (h.part == Input && absent_instrument (_route.lock ()))) {
+		s = _("Not available\nThis plug-in is not in this computer. It keeps its place, and the sound goes through it without changes. Click to choose another one, right-click for more options.");
+	}
 	set_help (s);
 }
 
@@ -385,6 +389,36 @@ Strip::fx_menu (std::shared_ptr<Processor> p)
 	m->popup (3, gtk_get_current_event_time ());
 }
 
+/** of a plug-in that is not in this computer: it can be moved, changed for
+ * another one or removed */
+void
+Strip::absent_menu (std::shared_ptr<Processor> p)
+{
+	std::shared_ptr<Route> r = _route.lock ();
+	if (!r) {
+		return;
+	}
+	Gtk::Menu* m = fresh (_menu);
+	item (*m, string_compose (_("%1 is not available"), p->display_name ()), [] () {}, false);
+	separator (*m);
+	auto fx = effects ();
+	for (size_t i = 0; i < fx.size (); ++i) {
+		if (fx[i] != p) {
+			continue;
+		}
+		auto swap = [r, fx] (size_t a, size_t c) {
+			auto order = fx;
+			std::swap (order[a], order[c]);
+			put_in_order (r, order);
+		};
+		item (*m, _("Move Up"), [swap, i] () { swap (i - 1, i); }, i > 0);
+		item (*m, _("Move Down"), [swap, i] () { swap (i, i + 1); }, i + 1 < fx.size ());
+		separator (*m);
+	}
+	item (*m, _("No Plug-in"), [r, p] () { r->remove_processor (p); });
+	m->popup (3, gtk_get_current_event_time ());
+}
+
 bool
 Strip::on_button_press_event (GdkEventButton* ev)
 {
@@ -420,7 +454,9 @@ Strip::on_button_press_event (GdkEventButton* ev)
 			return true;
 		}
 		std::shared_ptr<Processor> p = fx[h.index];
-		if (right) {
+		if (is_absent (p)) {
+			right ? absent_menu (p) : midi_menu (ev->time, p);
+		} else if (right) {
 			fx_menu (p);
 		} else if (alt || slot_zone (x) == 0) {
 			p->enable (!p->enabled ());
@@ -468,7 +504,9 @@ Strip::on_button_press_event (GdkEventButton* ev)
 		}
 		if (r->presentation_info ().flags () & PresentationInfo::MidiTrack) {
 			std::shared_ptr<Processor> i = r->the_instrument ();
-			if (i && right) {
+			if (!i && right && absent_instrument (r)) {
+				absent_menu (absent_instrument (r));
+			} else if (i && right) {
 				fx_menu (i);
 			} else if (i && (alt || slot_zone (x) == 0)) {
 				i->enable (!i->enabled ());
@@ -493,8 +531,8 @@ Strip::on_button_press_event (GdkEventButton* ev)
 		}
 		std::shared_ptr<Processor> p = fx[h.index];
 		if (right) {
-			fx_menu (p);
-		} else if (alt) {
+			is_absent (p) ? absent_menu (p) : fx_menu (p);
+		} else if (alt && !is_absent (p)) {
 			p->enable (!p->enabled ());
 		} else if (ev->button == 1) {
 			/* it is a click if it is not dragged: see the release */
@@ -694,7 +732,7 @@ Strip::on_button_release_event (GdkEventButton* ev)
 			drop_fx ();
 		} else if (h.index < (int) fx.size ()) {
 			std::shared_ptr<Processor> p = fx[h.index];
-			switch (slot_zone (_press_x)) {
+			switch (is_absent (p) ? 2 : slot_zone (_press_x)) {
 				case 0: p->enable (!p->enabled ()); break;
 				case 1: b->processor_box.edit_processor (p); break;
 				default: plugin_menu_at (ev->time, p, true); break;

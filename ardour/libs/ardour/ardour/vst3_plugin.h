@@ -35,6 +35,7 @@
 
 namespace ARDOUR
 {
+class ARAPlugin;
 class VST3PluginModule;
 class AutomationList;
 }
@@ -172,6 +173,11 @@ public:
 	PBD::Mutex& process_lock () { return _process_lock; }
 	bool& component_is_synced () { return _restart_component_is_synced; }
 
+	/* OpenLogic: for ARA, see ara_host.h */
+	FUnknown* component () const { return _component; }
+	bool      viewing () const { return _view != 0; }
+	void      pause (std::function<void ()>, bool deactivated);
+
 
 	enum ParameterChange { BeginGesture,
 	                       EndGesture,
@@ -195,6 +201,9 @@ public:
 
 	/* State */
 	bool save_state (RAMStream& stream);
+	/** OpenLogic: only what the parts of the plug-in wrote, without the rest of a preset */
+	bool load_parts (std::string const& component, std::string const& controller);
+	bool save_parts (std::string& component, std::string& controller);
 	bool load_state (RAMStream& stream);
 
 	Vst::ProcessContext& context ()
@@ -410,6 +419,10 @@ public:
 	bool parameter_is_input (uint32_t) const;
 	bool parameter_is_output (uint32_t) const;
 
+	/** OpenLogic: what the plug-in itself writes, that is the same in other formats */
+	bool load_parts (std::string const& component, std::string const& controller);
+	bool save_parts (std::string& component, std::string& controller);
+
 	uint32_t designated_bypass_port ();
 
 	std::set<Evoral::Parameter> automatable () const;
@@ -433,6 +446,11 @@ public:
 
 	void add_state (XMLNode*) const;
 	int  set_state (const XMLNode&, int version);
+
+	/** OpenLogic: it reads the regions of its track by itself from now on. Only
+	 * for a plug-in that has just been loaded. @return false if it has no ARA */
+	bool enable_ara ();
+	bool ara () const { return (bool) _ara; }
 
 	bool        load_preset (PresetRecord);
 	std::string do_save_preset (std::string);
@@ -478,6 +496,8 @@ private:
 
 	Steinberg::VST3PI* _plug;
 
+	std::shared_ptr<ARAPlugin> _ara;
+
 	PBD::ScopedConnectionList _connections;
 
 	std::map<std::string, std::string> _preset_uri_map;
@@ -511,6 +531,7 @@ public:
 	bool variable_bus_layout () const { return true; }
 
 	std::optional<bool>             has_editor;
+	bool                            has_ara = false; ///< OpenLogic
 
 	std::shared_ptr<VST3PluginModule> m;
 };

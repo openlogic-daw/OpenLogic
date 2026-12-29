@@ -26,6 +26,7 @@
 #endif
 
 #include "ardour/vst3_host.h"
+#include "ARA_API/ARAVST3.h" // OpenLogic
 
 #include "pbd/atomic.h"
 
@@ -42,6 +43,8 @@
 using namespace Steinberg;
 
 DEF_CLASS_IID (FUnknown)
+DEF_CLASS_IID (ARA::IPlugInEntryPoint)
+DEF_CLASS_IID (ARA::IPlugInEntryPoint2)
 DEF_CLASS_IID (IBStream)
 DEF_CLASS_IID (IPluginBase)
 DEF_CLASS_IID (IPluginFactory)

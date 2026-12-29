@@ -111,10 +111,25 @@ NoteGrid::on_button_press_event (GdkEventButton* ev)
 	_grab = Nothing;
 	_held.reset ();
 
+	if (ev->button == 1 && y > h - 11 && x > grid_x () && (high () - low ()) * _z > view_w ()) {
+		_grab = HBar;
+		return true;
+	}
+	_in_lane = _lane && y > bottom ();
+	if (_lane && ev->button == 1 && fabs (y - bottom ()) < 4) {
+		/* its edge changes its height */
+		_grab = LaneEdge;
+		return true;
+	}
+	if (_in_lane) {
+		press_lane (ev, x, y);
+		return true;
+	}
 	if (x < ins_w) {
-		if (ev->button != 1) {
+		if (ev->button != 1 || y < 51) {
 			return true;
 		}
+		const double y = ev->y / scale () + _iy;
 		if (fabs (y - y_quant - 1) < 13) {
 			if (x < 184) {
 				quantize_menu ();
@@ -137,39 +152,13 @@ NoteGrid::on_button_press_event (GdkEventButton* ev)
 		}
 		return true;
 	}
-	if (_lane && y > bottom ()) {
-		if (ev->button != 1 || x < grid_x ()) {
-			return true;
-		}
-		if (Note n = velocity_at (x, y)) {
-			if (!_selected.count (n)) {
-				_selected.clear ();
-				_selected.insert (n);
-				Changed ();
-			}
-			_velocities.clear ();
-			for (auto const& s : selected ()) {
-				_velocities.push_back ({ s, s->velocity () });
-			}
-			_grab = VelocityLane;
-		} else {
-			_selected.clear ();
-			Changed ();
-		}
-		queue_draw ();
-		return true;
-	}
 	double ha, hb;
-	if (_handles && ev->button == 1 && y > grid_y () && handles_at (ha, hb)) {
+	if (_handles && ev->button == 1 && y < bottom () && y > grid_y () && handles_at (ha, hb)) {
 		const double xa = grid_x () + ha * _z - _sx, xb = grid_x () + hb * _z - _sx;
 		if ((x > xa - 9 && x < xa + 1) || (x > xb - 1 && x < xb + 9)) {
 			_grab = x < xa + 1 ? HandleLeft : HandleRight;
 			return true;
 		}
-	}
-	if (ev->button == 1 && y > h - 11 && x > grid_x () && (high () - low ()) * _z > view_w ()) {
-		_grab = HBar;
-		return true;
 	}
 	if (ev->button == 1 && x > w - 11 && y > grid_y ()) {
 		_grab = VBar;
@@ -351,7 +340,11 @@ NoteGrid::on_motion_notify_event (GdkEventMotion* ev)
 		bool        edge = false;
 		const Note  n    = note_at (x, y, &edge);
 		GdkCursor*  c    = 0;
-		if (x > grid_x () && y > grid_y ()) {
+		if (_lane && fabs (y - bottom ()) < 4) {
+			c = gdk_cursor_new (GDK_SB_V_DOUBLE_ARROW);
+		} else if (_lane && y > bottom ()) {
+			c = x > grid_x () && _tool == Pencil && (lane_velocity () || lane_has_points ()) ? gdk_cursor_new (GDK_PENCIL) : 0;
+		} else if (x > grid_x () && y > grid_y ()) {
 			c = n && edge ? gdk_cursor_new (GDK_SB_H_DOUBLE_ARROW) : !n && _tool == Pencil ? gdk_cursor_new (GDK_PENCIL) : 0;
 		}
 		if (get_window ()) {
@@ -363,19 +356,36 @@ NoteGrid::on_motion_notify_event (GdkEventMotion* ev)
 		queue_draw ();
 		return false;
 	}
-	if (_moved || _grab == Keys || _grab == Locate || hypot (x - _gx, y - _gy) >= 3) {
+	if (_moved || _grab == Keys || _grab == Locate || _grab == LaneValue || hypot (x - _gx, y - _gy) >= 3) {
 		_copy = _grab == Move && (ev->state & GDK_MOD1_MASK);
 		drag ();
 	}
 	return true;
 }
 
-/** the line goes with the pointer, not from line to line of the grid */
+/** where the line goes with the pointer: from line to line of the grid, as in
+ * Logic. With Control and Shift, or without Snap, wherever it is */
+samplepos_t
+NoteGrid::playhead_target () const
+{
+	const samplepos_t s = timepos_t (Beats::from_double (std::max (0., region_position () + std::max (low (), beat_at (_x))))).samples ();
+	int               x, y;
+	Gdk::ModifierType keys = Gdk::ModifierType (0);
+	if (Glib::RefPtr<Gdk::Window> w = const_cast<NoteGrid*> (this)->get_window ()) {
+		w->get_pointer (x, y, keys);
+	}
+	const guint free = GDK_CONTROL_MASK | GDK_SHIFT_MASK;
+	if (_snap == SnapNone || (guint (keys) & free) == free) {
+		return s;
+	}
+	return _editor.logic_playhead_line (s, _snap == SnapSmart ? -1 : _snap == SnapBar ? 0 : grid (), _z);
+}
+
 void
 NoteGrid::move_playhead (bool done)
 {
 	if (session ()) {
-		_editor.logic_drag_playhead (timepos_t (Beats::from_double (std::max (0., region_position () + std::max (low (), beat_at (_x))))).samples (), done);
+		_editor.logic_drag_playhead (playhead_target (), done);
 		frame ();
 	}
 }
@@ -385,6 +395,10 @@ void
 NoteGrid::drag ()
 {
 	const double x = _x, y = _y;
+	if (lane_grabbed () || _grab == LaneEdge || _grab == LaneValue) {
+		drag_lane ();
+		return;
+	}
 	if ((_grab == Move || _grab == Resize) && !_held) {
 		return;
 	}
@@ -401,7 +415,10 @@ NoteGrid::drag ()
 				bottom = std::min<int> (bottom, n->note ());
 			}
 			_db         = std::max (snapped_move (at (_held), (x - _gx) / _z), -low);
-			const int d = (int) limit (-rint ((y - _gy) / key_h), -bottom, 127 - top);
+			/* by rows: in Collapse Mode, to the next key that is used */
+			const int row = row_of (_held->note ()) + (int) rint ((y - _gy) / key_h);
+			const int to  = _rows.empty () ? 127 - row : pitch_of_row (row);
+			const int d   = (int) limit (to - _held->note (), -bottom, 127 - top);
 			if (d != _dn) {
 				_dn = d;
 				audition (_held->note () + _dn, _held->velocity ());
@@ -434,7 +451,7 @@ NoteGrid::drag ()
 			_selected = _before;
 			const double a = std::min (_gx, x), b = std::max (_gx, x), t = std::min (_gy, y), u = std::max (_gy, y);
 			for (auto const& n : notes ()) {
-				const double nx = at (n) * _z - _sx + grid_x (), ny = (127 - n->note ()) * key_h - _sy + grid_y ();
+				const double nx = at (n) * _z - _sx + grid_x (), ny = row_of (n->note ()) * key_h - _sy + grid_y ();
 				if (nx < b && nx + length_of (n) * _z > a && ny < u && ny + key_h > t) {
 					_selected.insert (n);
 				}
@@ -447,10 +464,6 @@ NoteGrid::drag ()
 			_moved = true;
 			slider_to (x);
 			break;
-		case VelocityLane:
-			_moved = true;
-			_dn    = (int) rint ((_gy - y) * 127 / (lane_h - 14));
-			break;
 		case VelocityTool:
 			_moved = true;
 			_dn    = (int) rint (_gy - y);
@@ -461,7 +474,7 @@ NoteGrid::drag ()
 			break;
 		case VBar:
 			_moved = true;
-			_sy    = _sy0 + (y - _gy) * 128 * key_h / view_h ();
+			_sy    = _sy0 + (y - _gy) * n_rows () * key_h / view_h ();
 			break;
 		case Keys:
 			if (pitch_at (y) != _key) {
@@ -488,6 +501,8 @@ NoteGrid::drag ()
 		case Locate:
 			move_playhead (false);
 			return;
+		default:
+			break;
 	}
 	queue_draw ();
 }
@@ -542,9 +557,9 @@ NoteGrid::commit ()
 			const double a = beat_at (std::min (_x, _gx)), b = beat_at (std::max (_x, _gx));
 			const int    hi = pitch_at (std::min (_y, _gy)), lo = pitch_at (std::max (_y, _gy));
 			_z    = limit (view_w () / std::max (.1, b - a), 24, 260);
-			key_h = rint (limit (view_h () / (hi - lo + 1), 8, 32));
+			key_h = rint (limit (view_h () / (row_of (lo) - row_of (hi) + 1), 8, 32));
 			_sx   = a * _z;
-			_sy   = (127 - hi) * key_h;
+			_sy   = row_of (hi) * key_h;
 			clamp ();
 		}
 		return;
@@ -841,6 +856,7 @@ NoteGrid::on_button_release_event (GdkEventButton*)
 		move_playhead (true);
 	}
 	commit ();
+	release_lane ();
 	stop_audition ();
 	_grab  = Nothing;
 	_moved = false;
@@ -866,6 +882,12 @@ NoteGrid::on_scroll_event (GdkEventScroll* ev)
 {
 	const bool alt = ev->state & GDK_MOD1_MASK, shift = ev->state & GDK_SHIFT_MASK, ctrl = ev->state & GDK_CONTROL_MASK;
 	const int  d   = ev->direction == GDK_SCROLL_UP || ev->direction == GDK_SCROLL_LEFT ? -1 : 1;
+	if (ev->x / scale () < ins_w && ev->y / scale () < bottom () && !alt && !ctrl && !shift) {
+		/* what the lane covers of the inspector */
+		_iy = limit (_iy + d * 24, 0, 244 - bottom ());
+		queue_draw ();
+		return true;
+	}
 	if ((alt && shift) || ctrl) {
 		/* zoom around the pointer */
 		const double x = ev->x / scale () - grid_x (), b = (x + _sx) / _z;
@@ -875,7 +897,7 @@ NoteGrid::on_scroll_event (GdkEventScroll* ev)
 	} else if (shift || ev->direction == GDK_SCROLL_LEFT || ev->direction == GDK_SCROLL_RIGHT) {
 		_ex.scroll (_sx, d * 60, low () * _z, high () * _z - view_w ());
 	} else {
-		_ey.scroll (_sy, d * 48, 0, 128 * key_h - view_h ());
+		_ey.scroll (_sy, d * 48, 0, std::max (0., n_rows () * key_h - view_h ()));
 	}
 	clamp ();
 	queue_draw ();
@@ -885,6 +907,9 @@ NoteGrid::on_scroll_event (GdkEventScroll* ev)
 bool
 NoteGrid::key (GdkEventKey* ev)
 {
+	if (lane_key (ev)) {
+		return true;
+	}
 	if (MidiEditor::key (ev)) {
 		return true;
 	}
@@ -951,6 +976,31 @@ PianoRoll::PianoRoll (Editor& e)
 	_menus->add_text (_("Edit"), "", sigc::mem_fun (*this, &PianoRoll::edit_menu), true);
 	_menus->add_text (_("Functions"), "", sigc::mem_fun (*this, &PianoRoll::functions_menu), true);
 	_menus->add_text (_("View"), "", sigc::mem_fun (*this, &PianoRoll::view_menu), true);
+	_lanes = _bar.add (new Group (Group::Segments));
+	_lanes->add ("", _("Collapse Mode\nShows only the keys that have notes."), [this] () {
+		_grid.set_collapse (!_grid.collapsed ());
+		_lanes->set_active (0, _grid.collapsed ());
+	}, 0xc96a12ff);
+	_lanes->set_painter (0, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+		/* two arrows that go to a line */
+		const double m = x + size / 2, c = y + size / 2, a = size * .17;
+		set_color (cr, fg);
+		cairo_set_line_width (cr, 1.3);
+		cairo_new_path (cr);
+		cairo_move_to (cr, x + size * .12, c);
+		cairo_line_to (cr, x + size * .88, c);
+		for (int s : { -1, 1 }) {
+			cairo_move_to (cr, m - a, c + s * size * .4);
+			cairo_line_to (cr, m, c + s * size * .2);
+			cairo_line_to (cr, m + a, c + s * size * .4);
+		}
+		cairo_stroke (cr);
+	});
+	_lanes->add ("automatizacion", _("Automation/MIDI\nShows and edits the velocities, the controllers and the automation below the notes."), [this] () {
+		_grid._lane = !_grid._lane;
+		_lanes->set_active (1, _grid._lane);
+		_grid.show_lane ();
+	}, c_on);
 	_catch = _bar.add (new Group (Group::Segments));
 	_catch->add ("catch", _("Catch Playhead"), [this] () {
 		_catch->set_active (0, !_catch->get_active (0));
@@ -967,11 +1017,6 @@ PianoRoll::PianoRoll (Editor& e)
 		_grid._auto_zoom = !_grid._auto_zoom;
 		_view->set_active (0, _grid._auto_zoom);
 		_grid._auto_zoom ? _grid.fit () : _grid.reset_zoom ();
-	}, c_on);
-	_view->add ("automatizacion", _("Automation/MIDI\nShows the velocity of the notes below them."), [this] () {
-		_grid._lane = !_grid._lane;
-		_view->set_active (1, _grid._lane);
-		_grid.changed_options ();
 	}, c_on);
 	_snap = _bar.add (new Group (Group::Segments));
 	_snap->add_text (_("Smart"), _("Snap Mode"), sigc::mem_fun (*this, &PianoRoll::snap_menu), true, 110);
@@ -1201,10 +1246,10 @@ PianoRoll::tool_menu ()
 		char const *icon, *name;
 	} static const tools[] = {
 		{ "puntero", N_("Pointer Tool") }, { "lapiz", N_("Pencil Tool") }, { "borrador", N_("Eraser Tool") }, { "mas", N_("Brush Tool") }, { "ganancia", N_("Velocity Tool") },
-		{ "deslizar", N_("Finger Tool") }, { "tijeras", N_("Scissors Tool") }, { "unir", N_("Glue Tool") }, { "rejilla", N_("Quantize Tool") }, { "lupa", N_("Zoom Tool") }
+		{ "deslizar", N_("Finger Tool") }, { "tijeras", N_("Scissors Tool") }, { "unir", N_("Glue Tool") }, { "rejilla", N_("Quantize Tool") }, { "lupa", N_("Zoom Tool") }, { "autosel", N_("Automation Select Tool") }
 	};
 	Gtk::Menu* m = fresh (_menu);
-	for (int i = 0; i < 10; ++i) {
+	for (int i = 0; i < 11; ++i) {
 		char const* ic = tools[i].icon;
 		tool_item (*m, ic, _(tools[i].name), _grid.tool () == i, [this, i, ic] () {
 			_grid.set_tool ((NoteGrid::Tool) i);

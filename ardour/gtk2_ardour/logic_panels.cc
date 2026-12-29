@@ -264,13 +264,15 @@ is_loop_copy (std::shared_ptr<Region> r)
 }
 
 void
-loop_until (Editor& e, std::shared_ptr<Region> r, timepos_t const& end)
+loop_until (Editor& e, std::shared_ptr<Region> r, timepos_t const& end, bool own_step)
 {
 	std::shared_ptr<Playlist> pl = r->playlist ();
 	if (!pl || r->length_samples () < 1) {
 		return;
 	}
-	e.begin_reversible_command (_("Loop"));
+	if (own_step) {
+		e.begin_reversible_command (_("Loop"));
+	}
 	pl->clear_changes ();
 	pl->clear_owned_changes ();
 	for (auto const& c : copies_after (r)) {
@@ -278,7 +280,9 @@ loop_until (Editor& e, std::shared_ptr<Region> r, timepos_t const& end)
 	}
 	repeat (pl, r, end);
 	e.add_command (new StatefulDiffCommand (pl));
-	e.commit_reversible_command ();
+	if (own_step) {
+		e.commit_reversible_command ();
+	}
 }
 
 bool

@@ -3662,6 +3662,11 @@ Route::set_processor_state (XMLNode const& node, int version, XMLProperty const*
 				send->output()->changed.connect_same_thread (*send, std::bind (&Route::output_change_handler, this, _1));
 			}
 
+		} else if (prop->value() == "logic") {
+			/* OpenLogic: a plug-in of a project of Logic */
+			new_order.push_back (std::shared_ptr<Processor> (new UnknownProcessor (_session, node, this)));
+			must_configure = true;
+			return true;
 		} else if (prop->value() == "sursend") {
 			_surround_send.reset (new SurroundSend (_session, _mute_master));
 			_surround_send->set_owner (this);
@@ -5494,7 +5499,8 @@ Route::unknown_processors () const
 
 	PBD::RWLock::ReaderLock lm (_processor_lock);
 	for (auto & proc : _processors) {
-		if (std::dynamic_pointer_cast<UnknownProcessor const> (proc)) {
+		std::shared_ptr<UnknownProcessor const> u = std::dynamic_pointer_cast<UnknownProcessor const> (proc);
+		if (u && !u->from_logic ()) {
 			p.push_back (proc->name ());
 		}
 	}

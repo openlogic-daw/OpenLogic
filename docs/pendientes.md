@@ -21,7 +21,7 @@ Al 28-12-2026. Detalle de lo que queda por arreglar, comprobar o programar. **El
 - [~] **`Open Movie`** sin programa externo. Visto: abrir, pista con miniaturas, ventana que sigue al cabezal, Import Audio from Movie, Remove Movie y reabrir el proyecto. Faltan Export Audio to Movie y sacar la película del proyecto.
 - [ ] **Multi-Output de los instrumentos** sale apagado en el menú; solo se cargan en estéreo. Al probarlo (MONSTER Drum, 16 salidas) paró el programa más de medio minuto y cargó cada efecto del canal 16 veces. Falta hacerlo como Logic: los efectos solo en las salidas 1-2 y un botón `+` que añade un Aux por clic. **Es necesario:** varios kits de MONSTER Drum (visto en *[POP] 08 Steven's LAS Kit*) mandan cada tambor a una salida, y en estéreo solo suena el bombo.
 - [~] **ASIO y WASAPI en vez de MME.** Hecho: ASIO de partida, WASAPI si no hay ASIO, panel del controlador, latencia en Settings. Si no abre al arrancar sale Settings ▸ Audio, y al cerrarlo se reintenta y después se prueba WASAPI; con el programa abierto solo hay un aviso. MME y DirectSound se pueden elegir todavía. Visto en el programa: arranca en ASIO, el búfer sigue al panel, WASAPI graba limpio. Falta: probar una interfaz de verdad, desenchufarla y el paso a WASAPI cuando ASIO no abre.
-- [ ] **FL Studio ASIO entrega ruido en vez del micrófono** (fifine, 48 y 44,1 kHz). Es del controlador: pasa también hablándole sin PortAudio. Con él de partida, grabar la voz no sirve. Decidir si los ASIO genéricos (FL Studio ASIO, ASIO4ALL) dejan paso a WASAPI.
+- [x] **FL Studio ASIO:** cerrado por el usuario (28 y 29-12-2026). El ruido del micrófono (fifine) era del controlador; ASIO sigue de partida.
 - [ ] **Lo grabado cae tarde:** 56 ms con WASAPI a 512, siempre igual. Windows declara menos retardo del real (unos 105 ms medidos, 49 declarados). Falta el `Recording Delay` de Logic, o medirlo solo.
 - [ ] **Record no arma la pista elegida:** sin ninguna pista con `R`, corre sin grabar. Logic graba en la elegida.
 - [ ] **Undo no deshace mover una pista**, tampoco al meterla o sacarla de un Track Stack: deshace la orden anterior.
@@ -113,7 +113,9 @@ Compilado el 27-12. Detalle en `logic13-video-explicado.md`.
 - [ ] Arrastrar un audio: *Create New Track using:* y región fantasma.
 - [ ] Repeticiones de un loop más apagadas y con pico. Mirar que no baje la fluidez.
 - [~] Browser: vistas la búsqueda con etiqueta y las categorías. Sin probar el borde arrastrable.
-- [~] Sound Library: la ventana se abre, vacía. Falta añadir la carpeta `Samples` del usuario.
+- [x] Sound Library, con los 16 paquetes de Logic del usuario.
+- [ ] De esos paquetes, lo que usa instrumentos que aún no existen (aplazado por el usuario): 2441 patches, ajustes de Alchemy, Sampler, Quick Sampler y Sample Alchemy, 92 respuestas de Space Designer y las cuadrículas de Live Loops.
+- [ ] Loops MIDI y de patrón: entran como audio; en Logic son notas con su instrumento.
 - [ ] Detección de Flex Pitch, ajustada con `Audio 1.wav` contra Logic: verla en el programa y con otras voces.
 
 ## 3. Por programar
@@ -147,6 +149,10 @@ Detalle en `logic13-video-usuario.md`.
 - [x] Botón Flashback Capture en la barra. Solo MIDI. Sin el atajo `⇧R`.
 - [x] **Ventana pequeña:** `»`, `…` y el Browser en iconos. Al ensanchar vuelve todo.
 - [~] Menú completo de una nota en el Piano Roll: se abre completo; sus órdenes no se han probado una a una. Faltan Articulation y los recortes con hueco de 8 ticks o solape de 4.
+- [~] Automation/MIDI y Collapse Mode del Piano Roll: hechos y vistos el 28-12-2026 (puntos, tramos, lápiz, velocidad, Bypass, Track, deshacer, guardar y reabrir). Sin probar: Pitch Bend, Program Change, copiar y pegar puntos, y oír los controladores. Diferencias con Logic:
+  - Volume, Pan, Mute y plug-ins solo se automatizan en la pista, y los controladores MIDI solo en la región; en Logic valen en las dos.
+  - Faltan Smart Controls en el menú, Solo, *Automation Curve Tool* y las barras de los controladores en las regiones de Tracks.
+  - A criterio: el azul de los demás controladores, y Sustain en escalones, que es como suena.
 - [x] Teclado del Piano Roll: tecla gris con punto, y sumar notas a la selección al arrastrar.
 - [x] Etiqueta de las notas: pico, diferencia de posición y duración, línea vertical y fundido. Más nombres de acordes.
 
@@ -174,10 +180,30 @@ Detalle y orden en `flex.md`, apartado 6.
 ### Animaciones
 - [ ] Fundido de la etiqueta de ayuda al soltar (~270 ms) y espera de ~200 ms al cambiar de submenú. No se han encontrado en el código.
 
+### Línea de tiempo (pedido el 28-12-2026)
+Medido en Logic; detalle en `timeline-logic.md`.
+- [~] **Cabezal pegado a la rejilla.** Visto en Tracks, con Smart y con Snap apagado. Falta probar el Piano Roll y `Control+Shift`.
+- [ ] Lo que falta mirar en Logic: ciclo, recortar, cortar y repetir.
+- [x] **Poner hi-hats en el área de pistas** (lo que en FL Studio es la *Playlist*). Los sonidos y las regiones solo caían en los tiempos; ahora, en el paso de Logic según el zoom. Compilado y visto.
+
+### ARA (pedido el 28-12-2026)
+Compilado y probado con el plug-in de prueba de Celemony. Detalle en `ara.md`.
+- [ ] Probarlo con Melodyne, y mirar tempo, ciclo y la ventana del plug-in.
+- [ ] Comprobar en Logic cómo se llama y dónde sale en el menú; aquí es una segunda entrada, `Nombre (ARA)`.
+- [ ] Lo que falta, en `ara.md`: fundidos cruzados, Flex y efectos de región.
+
+### Instalador (para el final, pedido el 28-12-2026)
+- [ ] Un instalador clásico de Windows: se instala en `Archivos de programa`, con accesos directos en el menú Inicio y el escritorio, y desinstalador en «Aplicaciones instaladas». El usuario pidió dejarlo para el final.
+  - `makensis.exe` (NSIS) ya está en `D:\msys64\ucrt64\bin`; Inno Setup no está instalado, pero está en winget.
+  - Se empaqueta la carpeta `OpenLogic` que arma `reunir.py` (317 MB, 1399 archivos), compilada con `compilar.ps1 -Publico` para no llevar el icono de `.local`.
+  - La configuración y la caché van a la carpeta del usuario, no a la del programa. Falta probarlo instalado en `Archivos de programa`, sin permisos de administrador.
+  - Por decidir: abrir los proyectos `.ardour` con doble clic. Al terminarlo, cambiar también las instrucciones del README y la página de descarga.
+
 ## 4. Orden de trabajo
 El de `resumen-cambios.md`:
-1. Record y el retraso de lo grabado.
+1. Record (escrito en el worktree `jolly-franklin-faf41f`). El retraso, sin prioridad.
 2. Multi-Output, por los kits de MONSTER Drum.
 3. Oír Flex con una voz real, y Free Tempo con una interpretación de verdad.
 4. Repasar lo corregido sin volver a mirar.
 5. El resto de comprobaciones y lo que falta por programar.
+6. Al final de todo, el instalador.

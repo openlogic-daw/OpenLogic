@@ -367,6 +367,65 @@ Strip::shown_name (std::string const& n) const
 	return e;
 }
 
+/* ---- plug-ins that are not here ---- */
+
+bool
+is_absent (std::shared_ptr<Processor> p)
+{
+	return std::dynamic_pointer_cast<UnknownProcessor> (p) != 0;
+}
+
+std::shared_ptr<Processor>
+absent_instrument (std::shared_ptr<Route> r)
+{
+	std::shared_ptr<Processor> found, other;
+	if (!r || !(r->presentation_info ().flags () & PresentationInfo::MidiTrack) || r->the_instrument ()) {
+		return found;
+	}
+	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
+		std::shared_ptr<UnknownProcessor> u = std::dynamic_pointer_cast<UnknownProcessor> (w.lock ());
+		std::string                       role;
+		if (u && !found) {
+			if (!u->from_logic ()) {
+				other = other ? other : u;
+			} else if (u->saved_state ().get_property (X_("role"), role) && role == X_("instrument")) {
+				found = u;
+			}
+		}
+	});
+	/* a session only says which ones are missing: the first one makes the sound */
+	return found ? found : other;
+}
+
+bool
+replace_absent (std::shared_ptr<Route> r, std::shared_ptr<Processor> p)
+{
+	std::shared_ptr<PluginInsert> pi  = std::dynamic_pointer_cast<PluginInsert> (p);
+	std::shared_ptr<Processor>    old = pi && pi->is_instrument () ? absent_instrument (r) : std::shared_ptr<Processor> ();
+	if (!old || r->replace_processor (old, p)) {
+		return false;
+	}
+	p->enable (true);
+	return true;
+}
+
+static bool
+is_absent_midi_effect (std::shared_ptr<Processor> p)
+{
+	std::shared_ptr<UnknownProcessor> u = std::dynamic_pointer_cast<UnknownProcessor> (p);
+	std::string                       role;
+	return u && u->from_logic () && u->saved_state ().get_property (X_("role"), role) && role == X_("midi");
+}
+
+/** it was bypassed where it comes from */
+static bool
+was_off (std::shared_ptr<Processor> p)
+{
+	std::shared_ptr<UnknownProcessor> u  = std::dynamic_pointer_cast<UnknownProcessor> (p);
+	bool                              on = true;
+	return u && u->saved_state ().get_property (X_("active"), on) && !on;
+}
+
 /** An effect on the notes: it is before the instrument. Without one, it gives
  * notes and no sound */
 static bool
@@ -410,10 +469,22 @@ route_effects (std::shared_ptr<Route> r, bool midi = false)
 				notes.push_back (pi);
 			}
 		}
+		if (midi) {
+			/* with those that are not here, in their order */
+			std::vector<std::shared_ptr<Processor> > in;
+			r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
+				std::shared_ptr<Processor> p = w.lock ();
+				if (is_absent_midi_effect (p) || std::find (notes.begin (), notes.end (), p) != notes.end ()) {
+					in.push_back (p);
+				}
+			});
+			return in;
+		}
 	}
 	if (midi) {
 		return notes;
 	}
+	std::shared_ptr<Processor> const instrument = absent_instrument (r);
 	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
 		std::shared_ptr<Processor> p = w.lock ();
 		if (!p || !p->display_to_user ()) {
@@ -423,7 +494,7 @@ route_effects (std::shared_ptr<Route> r, bool midi = false)
 		if (std::find (notes.begin (), notes.end (), p) != notes.end ()) {
 			return;
 		}
-		if ((pi && !pi->is_instrument ()) || std::dynamic_pointer_cast<PortInsert> (p)) {
+		if ((pi && !pi->is_instrument ()) || std::dynamic_pointer_cast<PortInsert> (p) || (is_absent (p) && p != instrument && !is_absent_midi_effect (p))) {
 			v.push_back (p);
 		}
 	});
@@ -464,6 +535,9 @@ static std::shared_ptr<Processor>
 find_eq (std::vector<std::shared_ptr<Processor>> const& fx)
 {
 	for (auto const& p : fx) {
+		if (is_absent (p)) {
+			continue;
+		}
 		std::string n = p->display_name ();
 		std::transform (n.begin (), n.end (), n.begin (), [] (unsigned char c) { return std::tolower (c); });
 		const std::string::size_type i = n.find ("eq");
@@ -732,6 +806,8 @@ Strip::update ()
 	mix (h, Buses::number (r));
 	if (r->the_instrument ()) {
 		mix (h, r->the_instrument ()->display_name ());
+	} else if (std::shared_ptr<Processor> i = absent_instrument (r)) {
+		mix (h, i->display_name ());
 	}
 	if (MixerStrip* b = backend ()) {
 		mix (h, b->input_button.get_text ());
@@ -773,6 +849,12 @@ Strip::draw_slot (cairo_t* cr, double y, double w, std::string const& s, Color b
 		brighten (cr, x, y, w, 20);
 	}
 	text (cr, s, x + w / 2, y + 10, 11, fg, Center, 300, w - 4, strike ? Strike : 0);
+}
+
+void
+Strip::draw_absent (cairo_t* cr, double y, double w, std::shared_ptr<Processor> p, bool hover)
+{
+	draw_slot (cr, y, w, shown_name (p->display_name ()), 0x2b2b2bff, 0, 0x7a7a7aff, hover, was_off (p));
 }
 
 int
@@ -1042,6 +1124,10 @@ Strip::paint (cairo_t* cr, double w, double h)
 			int k = 0;
 			for (auto const& p : midi_effects ()) {
 				const bool hv = _hover == Hit { MidiFx, k };
+				if (is_absent (p)) {
+					draw_absent (cr, rw.midi + 21 * k++, in, p, hv);
+					continue;
+				}
 				const Color c = p->enabled () ? 0x007118ff : 0x2c3540ff;
 				draw_slot (cr, rw.midi + 21 * k, in, hv ? "" : shown_name (p->display_name ()), c, 0, p->enabled () ? fg : 0x7c8894ff, hv, !p->enabled ());
 				if (hv) {
@@ -1058,6 +1144,8 @@ Strip::paint (cairo_t* cr, double w, double h)
 				if (_hover.part == Input) {
 					draw_slot_buttons (cr, rw.input, i->enabled (), 0x007118ff, fg);
 				}
+			} else if (std::shared_ptr<Processor> gone = absent_instrument (r)) {
+				draw_absent (cr, rw.input, in, gone, _hover.part == Input);
 			} else {
 				fill_rounded (cr, x, rw.input, in, 20, 4.5, _hover.part == Input ? 0x333333ff : 0x1c1c1cff);
 				text (cr, mix ? "" : _("Instrument"), x + in / 2, rw.input + 10, 11, 0x5e5e5eff, Center);
@@ -1079,6 +1167,11 @@ Strip::paint (cairo_t* cr, double w, double h)
 		for (auto const& p : fx) {
 			const bool   hv = !_moving && _hover == Hit { Fx, i };
 			const double sy = rw.fx + 21 * i;
+			if (is_absent (p)) {
+				draw_absent (cr, sy, in, p, hv);
+				++i;
+				continue;
+			}
 			/* with the pointer over it, its buttons are there instead of the name */
 			const std::string name = hv ? std::string () : shown_name (p->display_name ());
 			if (p->enabled ()) {
@@ -1105,7 +1198,11 @@ Strip::paint (cairo_t* cr, double w, double h)
 			cairo_save (cr);
 			cairo_translate (cr, _move_x - _press_x, _move_y - _grab_y);
 			cairo_push_group (cr);
-			draw_slot (cr, rw.fx + 21 * _grab.index, in, shown_name (p->display_name ()), p->enabled () ? 0x0d5295ff : 0x2c3540ff, p->enabled () ? 0x2a69a6ff : 0, fg, false);
+			if (is_absent (p)) {
+				draw_absent (cr, rw.fx + 21 * _grab.index, in, p, false);
+			} else {
+				draw_slot (cr, rw.fx + 21 * _grab.index, in, shown_name (p->display_name ()), p->enabled () ? 0x0d5295ff : 0x2c3540ff, p->enabled () ? 0x2a69a6ff : 0, fg, false);
+			}
 			cairo_pop_group_to_source (cr);
 			cairo_paint_with_alpha (cr, .7);
 			cairo_restore (cr);

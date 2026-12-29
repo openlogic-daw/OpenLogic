@@ -65,6 +65,27 @@ Resumen al 28-12-2026 de lo hecho entre el 26 y el 27-12-2026 (hasta el commit `
 - **Arrastrar instrumentos** del Browser, y sus ajustes, al hueco bajo la última pista. Visto con un instrumento; con un ajuste, no.
 - **Fluidez:** 144 fps quieto y al reproducir, 143,7 al desplazar, 142–144 en el zoom. **En vertical, 124–130** (el 26-12 daba 142): causa sin buscar.
 
+### 28-12-2026, servidor MCP: compilado y probado
+- El servidor que ya traía Ardour gana acciones, menús, diálogos, Flex, importar y exportar, y solo escucha en este PC. Sirve para probar el programa sin ratón. Detalle en `ardour-cambios.md`.
+- Probado sobre una copia: acciones, menús, diálogos, Flex, importar (audio, MIDI, MusicXML, XML de Final Cut 7) y exportar (WAV, AIFF, MP3, FLAC, MIDI). Do-Re-Mi-Fa pedido en Flex Pitch y medido en el WAV: exacto. Bounce, Export y los Quantize de Flex Pitch siguen bien desde su ventana.
+- **Fallo corregido en Bounce y Export:** `Overload Protection Only` subía el volumen a 0 dB, igual que `On`. Ahora solo baja lo que se pasa.
+- Sin probar: un AAF de verdad (no hay ninguno), un FCPXML y escuchar el resultado de oído.
+
+### 28-12-2026, sonidos de Logic: compilado y probado
+- **Sound Library** como la de Logic: tarjetas grandes, secciones, ficha de cada paquete y *Manage Packs*. Lee la biblioteca que el usuario tenga en su PC (`Documentos\Logic-Pro-Library-bundle` se encuentra sola). Las portadas son dibujos propios; se pueden poner las de uno en `Covers\<paquete>.png`. Remove (a la papelera) no se ha probado con esa biblioteca.
+- **Browser:** 6743 sonidos, los mismos que en Logic (4874 loops y 1869 one-shots), con filtros por instrumento y búsqueda por género, tonalidad y paquete.
+- **Suenan todos:** se convierten los AAC y se limpian los archivos que libsndfile no sabe abrir. Leídos los 6743 de principio a fin; ninguno falla ni está mudo.
+- **Loops al tempo del proyecto**, sin cambiar el tono, al oírlos y al añadirlos. No siguen un cambio de tempo posterior.
+- **Arrastrar sonidos** del Browser a las pistas: no se soltaban. Arreglado y visto.
+- **Corregido, de Ardour:** los nombres de tres o cuatro letras (`Bass`, `Pad`) pasaban por archivos de audio.
+- Detalle en `biblioteca-logic.md`.
+
+### 28-12-2026, Piano Roll: compilado y visto en el programa
+- **Automation/MIDI** completo, según el video del usuario y su Logic: velocidad, controladores, Pitch Bend, Aftertouch y Program Change de la región, y volumen, pan, mute y plug-ins de la pista (`logic_lane`). Antes solo mostraba la velocidad.
+- **Collapse Mode:** solo las filas de las notas usadas.
+- Herramienta *Automation Select*. El inspector del Piano Roll se desplaza con la rueda si el carril lo tapa.
+- Cómo es en Logic: `logic13-en-vivo.md`. Qué falta: `pendientes.md`.
+
 ## 2. Qué se corrigió
 
 ### Corregido y visto en el programa
@@ -111,9 +132,9 @@ Compilado; falta confirmarlo en el programa.
 #### Visto al probar el 28-12-2026
 - [ ] **Barra de menús:** con uno abierto, pasar el ratón por otro no lo cambia (visto una vez, con el ratón movido por programa). *Los menús claros se quedan así: lo decidió el usuario el 28-12-2026, aunque en su Mac sean oscuros.*
 - [ ] **Avisado por un amigo del usuario:** Voxengo Marvel GEQ dejó la pista sin sonido y, al quitarlo, solo sonaba el lado izquierdo hasta mover el pan a +4. Lo del derecho mudo con el efecto puesto está corregido; **lo de después de quitarlo no se ha reproducido**. Falta saber si era VST2 o VST3 y si el audio era mono o estéreo.
-- [ ] **Record no arma la pista elegida:** sin ninguna `R` encendida, corre sin grabar.
-- [ ] **Lo grabado cae tarde:** 56 ms con WASAPI a 512. Falta `Recording Delay`.
-- [ ] **FL Studio ASIO entrega ruido en vez del micrófono.** Es del controlador; falta decidir si los ASIO genéricos dejan paso a WASAPI.
+- [ ] **Record no arma la pista elegida:** sin ninguna `R` encendida, corre sin grabar. Arreglo escrito, sin compilar, en el worktree `jolly-franklin-faf41f`.
+- [ ] **Lo grabado cae tarde:** 56 ms con WASAPI a 512. **Sin prioridad**, decidido por el usuario el 28-12-2026. `Recording Delay` está escrito, sin compilar, en el worktree `jolly-franklin-faf41f`.
+- [x] **FL Studio ASIO:** cerrado por el usuario (28 y 29-12-2026). ASIO sigue siendo el de partida. El ruido del micrófono medido el 28-12 es del controlador; no se ha vuelto a medir.
 - [ ] **Multi-Output de los instrumentos** está apagado. Por eso, en varios kits de MONSTER Drum solo suena el bombo.
 - [ ] **Undo no deshace mover una pista:** deshace la orden anterior.
 - [ ] **Desplazar en vertical:** 124–130 fps con *Prueba VST*, y el 26-12 daba 142. Da lo mismo con el inspector oculto; no se sabe qué cambio lo trajo.
@@ -130,6 +151,7 @@ Compilado; falta confirmarlo en el programa.
 - [ ] El menú contextual de una selección de rango sigue siendo el de Ardour.
 
 ### Por comprobar
+- [ ] **Importar proyectos de Logic (`.logicx`):** compilado y probado el 29-12-2026 con cuatro proyectos. Falta probar marcadores, fundidos, cambios de tempo, arrastrar la carpeta, el menú y escucharlo. Ver `formato-logicx.md`.
 - [ ] **Proporciones:** vistas y bien las cabeceras normales, con Flex y con automatización, el LCD centrado en modo normal, en Custom y con el Browser abierto, y la letra. Faltan Freeze, Track Stacks y pistas altas. El Piano Roll y el Mixer no se han medido todavía.
 - [ ] **Flex, de oído y con una voz real:** hasta ahora hay medidas, no escucha.
 - [ ] Mixer: filtros, Group, órdenes de envíos y opciones de Bounce in Place.
@@ -143,6 +165,8 @@ Compilado; falta confirmarlo en el programa.
 - [ ] De oído: Varispeed, Multi-timbral y el glissando del Piano Roll.
 
 ### Por programar
+- [ ] **`.logicx` en los dos sentidos:** exportar está compilado y probado el 29-12-2026, y Logic 13 abre lo exportado (*File ▸ Export ▸ Logic Project…*). COFFEE The Pun y The God Particle pasan con sus ajustes, probado solo en Windows. Falta: confirmarlo con un Mac que los tenga, escuchar en Logic lo exportado, conservar lo que OpenLogic no entiende de un proyecto de Logic, la automatización de plug-ins y la fase 5. Ver `plan-logicx.md`.
+- [x] **Grupos:** los creados desde el Mixer o al importar no se guardaban con el proyecto. Arreglado el 29-12-2026; el del menú del Mixer, sin probar.
 - [ ] **Mixer:** automatización Relative, Create New VCA, Undo propio, atajos y Binaural Panner.
 - [ ] **Edición:** Shuffle, Slip y Rotate de regiones, Similar Regions, Auto Set Locators y Alignment Guides.
 - [ ] **Tempo:** Smart Tempo de la región y Tempo: Variable.
@@ -150,7 +174,7 @@ Compilado; falta confirmarlo en el programa.
 - [ ] **Otros:** afinador, buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
 
 ## 4. Orden propuesto
-1. Record y el retraso de lo grabado, porque afectan a cualquier grabación.
+1. Record: juntar y compilar lo ya escrito. El retraso y la fluidez, sin prioridad (dicho por el usuario).
 2. Multi-Output, por los kits de MONSTER Drum.
 3. Oír Flex con una voz real.
 4. Repasar lo corregido sin volver a mirar.

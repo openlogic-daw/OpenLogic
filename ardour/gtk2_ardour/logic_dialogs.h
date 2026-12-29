@@ -80,6 +80,17 @@ void import_musicxml (Editor&);
 void import_final_cut (Editor&);
 void import_aaf (Editor&);
 
+/** the sources of a file, already in the project */
+bool bring_in (ARDOUR::Session&, std::string const& path, ARDOUR::SourceList& to);
+
+/** A project of Logic Pro goes into the one that is open. Without @p path, it is asked for */
+void import_logic_project (Editor&, std::string path = "");
+bool is_logic_project (std::string const& path);
+/** The open project, as one of Logic Pro. It never writes over another */
+void export_logic_project (Editor&);
+/** @p said: what is not in it, or why there is none */
+bool write_logic_project (Editor&, std::string const& path, std::string& said);
+
 /** Rounded corners and no caption */
 void plain_window (Gtk::Window&);
 
@@ -95,6 +106,22 @@ public:
 	int run ();
 	/** as a window of its own: nothing is darkened, and the rest can be used */
 	void open_window ();
+
+	/* for logic_remote.cc: the same as with the pointer */
+	/** a field: its name, what it has now and, if it is one of several, which */
+	struct Field {
+		std::string              label, value;
+		std::vector<std::string> options;
+		bool                     usable;
+	};
+	std::string const&         sheet_title () const { return _title; }
+	std::vector<std::string>   button_labels () const;
+	bool                       press_button (std::string const& label);
+	/** one is appearing or going away, and a button would not do anything */
+	static bool                fading () { return _fading; }
+	virtual std::vector<Field> fields () { return std::vector<Field> (); }
+	/** @return what is wrong, or nothing */
+	virtual std::string        set_field (std::string const& label, std::string const& value);
 
 protected:
 	static constexpr double title_h = 40;
@@ -129,6 +156,7 @@ protected:
 	std::vector<Button> _buttons;
 	bool                _veiled;
 	bool                _grows; ///< an alert: it grows instead of fading
+	static bool         _fading;
 
 private:
 	class Face : public Area
@@ -251,6 +279,7 @@ std::shared_ptr<ARDOUR::Region> loop_head (std::shared_ptr<ARDOUR::Region>);
 /** it repeats the region that ends where it starts */
 bool is_loop_copy (std::shared_ptr<ARDOUR::Region>);
 /** the copies of a region end there. The last one can be cut */
-void loop_until (Editor&, std::shared_ptr<ARDOUR::Region>, Temporal::timepos_t const&);
+/** @param own_step false inside of a command that has already begun */
+void loop_until (Editor&, std::shared_ptr<ARDOUR::Region>, Temporal::timepos_t const&, bool own_step = true);
 
 } // namespace Logic

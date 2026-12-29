@@ -61,6 +61,7 @@ UnknownProcessor::UnknownProcessor (Session&s, XMLNode const &state, SessionObje
 	: Processor (s, "", Temporal::TimeDomainProvider (Temporal::AudioTime))
 	, _state (state)
 	, have_ioconfig (false)
+	, _logic (false)
 	, saved_input (0)
 	, saved_output (0)
 {
@@ -69,7 +70,8 @@ UnknownProcessor::UnknownProcessor (Session&s, XMLNode const &state, SessionObje
 	XMLProperty const* pname = state.property (X_("name"));
 	if (pname) {
 		XMLProperty const* ptype = state.property (X_("type"));
-		if (ptype) {
+		_logic = ptype && ptype->value () == X_("logic");
+		if (ptype && !_logic) {
 			set_name (string_compose ("%1 (%2)", pname->value (), proc_type_map (ptype->value ())));
 		} else {
 			set_name (pname->value ());
@@ -112,6 +114,11 @@ UnknownProcessor::state () const
 
 bool
 UnknownProcessor::can_support_io_configuration (const ChanCount &in, ChanCount & out) {
+	if (_logic) {
+		/* only an instrument says what it gives */
+		out = saved_output ? *saved_output : in;
+		return true;
+	}
 	if (have_ioconfig && in == *saved_input) {
 		out = *saved_output;
 		return true;
@@ -142,6 +149,12 @@ UnknownProcessor::can_support_io_configuration (const ChanCount &in, ChanCount &
 void
 UnknownProcessor::run (BufferSet& bufs, samplepos_t /*start_sample*/, samplepos_t /*end_sample*/, double /*speed*/, pframes_t nframes, bool)
 {
+	if (_logic) {
+		for (uint32_t i = 0; saved_output && i < saved_output->n_audio (); ++i) {
+			bufs.get_audio (i).silence (nframes);
+		}
+		return;
+	}
 	if (!have_ioconfig) {
 		return;
 	}

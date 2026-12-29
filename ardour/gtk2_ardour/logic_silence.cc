@@ -40,19 +40,21 @@ struct Settings {
 	bool   zero = true;
 } now;
 
-struct Field {
+struct Amount {
 	char const* label;
 	double*     value;
 	double      step, min, max;
 	char const* format;
 };
 
-Field const fields[] = {
+Amount const amounts[] = {
 	{ N_("Threshold"), &now.threshold, 1, -96, 0, "%.0f dB" },
 	{ N_("Minimum Time to accept as Silence"), &now.silence, .01, .001, 10, "%.4f sec" },
 	{ N_("Pre Attack-Time"), &now.attack, .001, 0, 1, "%.4f sec" },
 	{ N_("Post Release-Time"), &now.release, .001, 0, 1, "%.4f sec" },
 };
+
+char const* const zero_label = N_("Search Zero Crossing");
 
 class SilenceSheet : public Sheet
 {
@@ -164,13 +166,39 @@ private:
 		redraw ();
 	}
 
-	void set (Field const& f, double v)
+	void set (Amount const& f, double v)
 	{
 		*f.value = std::max (f.min, std::min (f.max, v));
 		changed ();
 	}
 
-	std::string shown (Field const& f) const
+	std::vector<Field> fields ()
+	{
+		std::vector<Field> v;
+		for (auto const& a : amounts) {
+			v.push_back ({ _(a.label), shown (a), {}, true });
+		}
+		v.push_back ({ _(zero_label), now.zero ? "true" : "false", { "true", "false" }, true });
+		return v;
+	}
+
+	std::string set_field (std::string const& label, std::string const& value)
+	{
+		for (auto const& a : amounts) {
+			if (label == _(a.label)) {
+				set (a, g_ascii_strtod (value.c_str (), 0));
+				return "";
+			}
+		}
+		if (label != _(zero_label)) {
+			return "There is no field with that name";
+		}
+		now.zero = value == "true" || value == "1";
+		changed ();
+		return "";
+	}
+
+	std::string shown (Amount const& f) const
 	{
 		char buf[32];
 		snprintf (buf, sizeof (buf), f.format, *f.value);
@@ -209,16 +237,16 @@ private:
 		cairo_set_line_width (cr, 1);
 		cairo_stroke (cr);
 
-		for (size_t i = 0; i < G_N_ELEMENTS (fields); ++i) {
+		for (size_t i = 0; i < G_N_ELEMENTS (amounts); ++i) {
 			const double yc = fields_y + i * row_h + 12;
-			text (cr, _(fields[i].label), value_x - 12, yc, 13, 0xbbbbbbff, Right);
+			text (cr, _(amounts[i].label), value_x - 12, yc, 13, 0xbbbbbbff, Right);
 			fill_rounded (cr, value_x, yc - 12, value_w, 24, 5, 0x333333ff);
 			arrow (cr, value_x + 13, yc, -1);
 			arrow (cr, value_x + value_w - 13, yc, 1);
-			text (cr, shown (fields[i]), value_x + value_w / 2, yc, 13, 0xffffffff, Center, 300, 0, Tabular);
+			text (cr, shown (amounts[i]), value_x + value_w / 2, yc, 13, 0xffffffff, Center, 300, 0, Tabular);
 		}
 		const double yc = fields_y + 4 * row_h + 12;
-		text (cr, _("Search Zero Crossing"), value_x - 12, yc, 13, 0xbbbbbbff, Right);
+		text (cr, _(zero_label), value_x - 12, yc, 13, 0xbbbbbbff, Right);
 		check_box (cr, value_x, yc - 8, now.zero);
 		text (cr, string_compose (_("%1 Regions"), _count), wave_x + wave_w + 24, mid, 20, 0xffffffff, Left, 400, 0, Tabular);
 	}
@@ -244,7 +272,7 @@ private:
 			changed ();
 			return;
 		}
-		Field const& f = fields[row];
+		Amount const& f = amounts[row];
 		if (x < value_x + 26 || x >= value_x + value_w - 26) {
 			set (f, *f.value + (x < value_x + 26 ? -f.step : f.step));
 			return;

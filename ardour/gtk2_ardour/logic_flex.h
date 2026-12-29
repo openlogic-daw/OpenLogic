@@ -56,6 +56,12 @@ void set_freeze_source_only (std::shared_ptr<ARDOUR::Route>, bool);
 /** also gives it to the new regions, that have none yet */
 void set_flex_track (PublicEditor&, std::shared_ptr<ARDOUR::Route>, FlexTrack);
 void flex_menu (Gtk::Menu&, PublicEditor&, std::shared_ptr<ARDOUR::Route>, bool in_editor = false);
+/** Reset Manual Flex Edits, or all of them */
+void flex_reset (PublicEditor&, std::vector<std::shared_ptr<ARDOUR::AudioRegion> > const&, bool both);
+/** Time Quantize of some notes. @p grid in quarters, 0 is Off; @p strength 0 to 1 */
+void flex_quantize (ARDOUR::FlexState&, std::vector<int> const& which, std::shared_ptr<ARDOUR::AudioRegion>, double grid, double strength);
+/** the key of the scale that is nearest. @p root -1: all are good */
+int flex_nearest (float key, int root, int scale);
 /** what the menu of a region has for Flex. @return false if there is nothing */
 bool flex_region_items (Gtk::Menu&, PublicEditor&);
 /** Changes a parameter in all the regions of a track, with Undo */

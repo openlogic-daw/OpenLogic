@@ -1,0 +1,119 @@
+# Campos de `ProjectData` confirmados en Logic 13
+
+Proyectos de control hechos el 29-12-2026 en el macOS emulado: un proyecto de cuatro pistas (`ctl.logicx`), guardado tras cada cambio, comparando bytes. Los desplazamientos se cuentan desde el cuerpo del registro (tras la cabecera de 36 bytes).
+
+## Canal (`AuCO`)
+| Dónde | Qué |
+|---|---|
+| `+0x04` | Tipo: `40` audio, `41` entrada mono, `42` Aux, `43` instrumento, `44` salida mono, `45` bus, `46` Master (los siguientes son Folder Stacks), `49` par de entradas, `4c` par de salidas |
+| `+0x06` | Número dentro de su tipo, desde 0 |
+| `+0x56` | Aux: 1 = entrada estéreo |
+| `+0x58` bit 0 | Solo |
+| `+0x5a` bit 0 | Mute |
+| `+0x5a` bit 1 | Callada por el Solo de otra: no es Mute, no importarlo |
+| `+0x5c` u16 | Salida: `0` Stereo Out, `FFFF` ninguna; si no, bus + pares de salidas − 1 |
+| `+0x5e` u16 | Entrada de un Aux: bus + pares de entradas − 1 (estéreo) o + entradas mono − 1 (mono) |
+| `+0x74` u32 | Fader, 24 bits de fracción |
+| `0x84 + 4·u16(+0x1a) + 20` | `FF` y los 16 bytes del identificador; detrás, los de los buses de su entrada y su salida |
+| `+0x7b` | Canales: 1 mono, 2 estéreo |
+
+**Los buses se numeran detrás de las salidas o entradas del dispositivo**, contando los canales de cada tipo que hay en el archivo. `ctl` tiene un solo par y por eso parecía el número directo. Comprobado con los identificadores en los proyectos de Apple y en `test.logicx`.
+
+`Envi+0x18`: grupo (1 = Grupo 1). Se lee como máscara, un bit por grupo, porque un canal puede estar en varios; falta comprobarlo con otro valor.
+
+## Bloques de un canal (`AuCU`)
+`+0x04` u16 es el tipo: `0` envío, `1` efecto, `2` efecto MIDI, `5` instrumento, `7` datos de la interfaz. `+0x06` u16, su orden dentro del tipo. El canal es el u16 alto de la cabecera (`+0x0c` del registro).
+
+## Envío (76 bytes; 44 en proyectos antiguos)
+| Dónde | Qué |
+|---|---|
+| `+0x10` / `+0x12` | `1,0` Post Pan · `0,0` Post Fader · `0,1` Pre Fader |
+| `+0x13` | 1 = envío apagado |
+| `+0x14` u16 | Bus + salidas mono − 1 |
+| `+0x18` u32 | Nivel, misma escala que el fader (−22,5 dB comprobado) |
+| `+0x3c` | Identificador del bus (solo en los de 76) |
+
+## Plug-in (`AuCU`)
+`+0x70`: 1 = Bypass. Los parámetros de los de Apple son floats seguidos (Limiter On del Compressor en `+0xf8`).
+
+## Automatización
+Eventos de 16 bytes en una secuencia por pista. Su nombre se traduce (`*Automatización`): no buscarla por el texto.
+
+| Dónde | Qué |
+|---|---|
+| `+0x00` | `50` canal, `51` primer insert… |
+| `+0x02` u16 | Fracción de tick (1/65536) |
+| `+0x04` u32 | Posición, con origen 38400 |
+| `+0x08` u32 | Valor, 24 bits de fracción. Volumen: igual que el fader |
+| `+0x0c` | Parámetro: 7 volumen, 9 Mute, 10 Pan (escala 0–127 como el canal, sin comprobar en Logic), 28 envío 1 y siguientes, 56 bypass del insert 1, 72 Mute del envío 1; en un insert, el índice del parámetro (0 = Threshold del Compressor) |
+| `+0x0f` bit 6 | Punto de relleno: Logic guarda la rampa interpolada (1450 eventos para dos puntos). Saltarlos |
+
+Entre dos puntos, el volumen va en línea recta en el valor guardado, no en dB. `AuEv+0x08` guarda el máximo de cada parámetro.
+
+**De región:** la misma lista de eventos, con el origen en el principio de la región. En una de audio está en la secuencia `RBA Sequence` a la que apunta su colocación (`+0x20`); en una MIDI, entre sus notas.
+
+## Pistas
+| Dónde | Qué |
+|---|---|
+| `Envi+0x9b` | Color: 1–24 la segunda fila de la paleta, 73–96 la primera (probado 1, 16, 73, 96). Las filas 3 y 4 serían 25–72 |
+| `AuRg+0x03`; `MSeq`, 9 bytes tras el nombre | Color de la región, con los mismos números |
+| `Trak+0x0e` | Nivel de anidado. La pista principal de un stack es la que tiene detrás otras más adentro (`+0x02` no lo marca) |
+
+Summing Stack: la principal es un Aux que entra por un bus, y las hijas salen por él. Folder Stack: canal propio sin bus; en las hijas, `AuCO+0x6e` = 1.
+
+## Marcadores
+Logic guarda `Marcador ##` y cambia `##` por el número: el importador tiene que hacer lo mismo.
+
+## Región (evento de colocación)
+| Dónde | Qué |
+|---|---|
+| `+0x0d` bit 1 | Loop |
+| `+0x31` | Dynamics: 0 Fixed, 1 25 %, 2 50 %, 3 75 %, 4 88 %, 5 94 %, 6 100 %… |
+| `+0x34` | MIDI: velocidad. Audio: ganancia en dB |
+| `+0x35` | Transposición |
+| `+0x36` | Gate, misma lista que Dynamics |
+| `+0x3c` | Audio: retardo en ticks |
+
+En el `MSeq` de la región MIDI: `+0x68` cuantización, `+0x72` Swing (× 10 desde 50 %), `+0x74` Flam, `+0x76` Strength − 100, `+0x78` Range, `+0x7a` Velocity, `+0x7c` Length, `+0x82` retardo.
+
+Cuantización, con signo: 1/1 −13, 1/4 −10, 1/4 T −9, 1/8 T −7, 1/16 −6, 1/16 Swing A −15. Deducidos, sin probar: 1/2 T −11, 1/2 −12, 1/8 −8, 1/16 T −5, 1/32 −4.
+
+## Flex
+`Envi+0x19a` de la pista: 2 Slicing, 4 Rhythmic, 5 Monophonic, 6 Polyphonic, 8 Tempophone, 9 Speed, 10 Flex Pitch. Con Polyphonic, `+0x19b` = 1 en el automático.
+
+Notas y marcadores van detrás de la colocación de la región, 80 bytes cada uno:
+
+| Dónde | Qué |
+|---|---|
+| `+0x00` u32 | Muestra del audio |
+| `+0x05` | `60` nota con altura, `40` sin ella, `00` marcador puesto a mano |
+| `+0x06` bit 7 | Seleccionada |
+| `+0x0a` u16 + `+0x0c` u32 | Tick al que cae, con fracción. Si no coincide con la muestra, está movido |
+| `+0x10` u32 | Duración en muestras |
+| `+0x20` float | Flex Pitch: corrección en semitonos |
+| `+0x28` float | Altura detectada, en nota MIDI |
+
+## Para escribir (comprobado abriéndolo en Logic 13)
+Bastan `Resources/ProjectInformation.plist`, `Alternatives/000/MetaData.plist`, `Alternatives/000/ProjectData` y `Media/Audio Files/`. Las tablas internas de `Song` las rehace Logic al abrir; solo se cambian `+0x5c` (canal más alto, ×65536) y el tempo.
+
+La cabecera de cada registro, después de su etiqueta: `+2` tipo, `+4` u32 índice, `+10` u16 tira o trozo, `+14` u16 hueco o fila.
+
+| Dónde | Qué |
+|---|---|
+| Segundo `AuCn` | `+0x1a` tiras −1, `+0x1c` audio, `+0x20` Aux, `+0x22` instrumentos, `+0x28` Master y carpetas; desde `+0x80`, un u32 = 1 por tira |
+| `AuCO+0x84` | Un u32 por hueco (`+0x1a` de ellos, 1 = ocupado) y cinco más; `ff`; 16 bytes propios, 16 de la salida y 16 de la entrada |
+| Hueco de un `AuCU` | Envíos desde 0; efectos desde 1 + máx(1, envíos); uno de tipo 7 al final, desde el 8 |
+| Identificadores | Stereo Out `ee00000000008000800c…`, entrada mono 1 `ee000000000080008001…`, nada = ceros. Un bus usado tiene el suyo, y es el mismo en su tira, en quien sale a él y en sus envíos |
+| `Envi` tras el nombre | u16 tira desde 1; `+3` orden de audio o `ff`; `+287` los 16 bytes de su tira |
+| `Envi+0x2d` | 2 audio y Aux con pista, 1 instrumento, 0 solo en el Mixer |
+| `MSeq` 1, tras el nombre `+10` | Alto de la lista de pistas: 60 × filas. Si es menor, Logic no enseña las que no caben |
+| Secuencia 2 | Una fila por canal, y un evento que lleva a la secuencia con su automatización |
+| Automatización | Logic escribe también la rampa: un punto oculto (`40`) cada 16 ticks |
+| Plug-in de terceros | `AuCU`: nombre `+0x78` (11 letras), fabricante `+0x84`, tipo `+0x88` y código `+0x8c` al revés; `46ia` + u32 + el `.aupreset` en XML desde `+0xa8` |
+
+Las tiras de *Preview* y *Click* son de Logic: no se reutilizan.
+
+**Paleta:** 96 colores, leídos de una captura en `logic_project_file.cc`.
+
+## Sin mirar todavía
+Freeze, Groove Track, Track Alternatives, Step Sequencer, articulaciones, Smart Tempo, salidas 3–4 en adelante, más de un envío por canal, fundidos nuevos, panorama independiente del envío, y los Audio Units de terceros con su estado.

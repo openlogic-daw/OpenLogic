@@ -4166,6 +4166,15 @@ CursorDrag::fake_locate (samplepos_t t)
 	 * rate of the screen. What follows other machines is told where it ends. */
 }
 
+/** OpenLogic: from line to line of the grid, as in Logic. With Control and
+ * Shift, or without Snap, it goes with the pointer */
+samplepos_t
+CursorDrag::line_at (GdkEvent* event, samplepos_t s) const
+{
+	const guint free = GDK_CONTROL_MASK | GDK_SHIFT_MASK;
+	return (event->button.state & free) == free ? s : _editor.logic_snap_playhead (s);
+}
+
 void
 CursorDrag::start_grab (GdkEvent* event, Gdk::Cursor* c)
 {
@@ -4177,7 +4186,6 @@ CursorDrag::start_grab (GdkEvent* event, Gdk::Cursor* c)
 
 	timepos_t where (timepos_t (editing_context.canvas_event_sample (event)) + snap_delta (event->button.state));
 
-	/* OpenLogic: it does not jump from line to line of the grid */
 	_editor._dragging_playhead     = true;
 	_editor._control_scroll_target = where.samples ();
 
@@ -4198,7 +4206,7 @@ CursorDrag::start_grab (GdkEvent* event, Gdk::Cursor* c)
 	/* during fake-locate, the mouse position is delivered to the (red) playhead line, so we have to momentarily sensitize it */
 	editing_context.playhead_cursor ()->set_sensitive (true);
 
-	fake_locate (where.earlier (snap_delta (event->button.state)).samples ());
+	fake_locate (line_at (event, where.earlier (snap_delta (event->button.state)).samples ()));
 
 	_last_mx      = event->button.x;
 	_last_my      = event->button.y;
@@ -4212,7 +4220,7 @@ CursorDrag::motion (GdkEvent* event, bool)
 	timepos_t where (timepos_t (editing_context.canvas_event_sample (event)) + snap_delta (event->button.state));
 
 	if (where != last_pointer_time ()) {
-		fake_locate (where.earlier (snap_delta (event->button.state)).samples ());
+		fake_locate (line_at (event, where.earlier (snap_delta (event->button.state)).samples ()));
 	}
 
 	/* maybe do zooming, too, if the option is enabled */

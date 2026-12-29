@@ -48,6 +48,12 @@ public:
 	virtual ~UnknownProcessor ();
 
 	bool can_support_io_configuration (const ChanCount &, ChanCount &);
+	/** OpenLogic: what it was made from */
+	XMLNode const& saved_state () const { return _state; }
+	/** one of a project of Logic, that is not in this computer. It is in its
+	 * place, and the sound goes through it as it is */
+	bool from_logic () const { return _logic; }
+
 	void run (BufferSet& /*bufs*/, samplepos_t /*start_sample*/, samplepos_t /*end_sample*/, double /*speed*/, pframes_t /*nframes*/, bool /*result_required*/);
 
 protected:
@@ -57,6 +63,7 @@ private:
 	XMLNode _state;
 
 	bool       have_ioconfig;
+	bool       _logic;
 	ChanCount* saved_input;
 	ChanCount* saved_output;
 

@@ -324,6 +324,70 @@ Form::commit (Row& r)
 	}
 }
 
+std::vector<Sheet::Field>
+Form::fields ()
+{
+	std::vector<Field> v;
+	for (auto const& r : _rows) {
+		Field f = { r->label, "", {}, usable (*r) };
+		switch (r->kind) {
+			case Row::Note:
+				continue;
+			case Row::Choice:
+				f.options = r->names;
+				f.value   = *r->choice >= 0 && *r->choice < (int) r->names.size () ? r->names[*r->choice] : std::string ();
+				break;
+			case Row::Check:
+				f.options = { "true", "false" };
+				f.value   = *r->on ? "true" : "false";
+				break;
+			case Row::Folder:
+				f.value = *r->text;
+				break;
+			default:
+				f.value = r->entry->get_text ();
+				break;
+		}
+		v.push_back (f);
+	}
+	return v;
+}
+
+std::string
+Form::set_field (std::string const& label, std::string const& value)
+{
+	for (auto const& r : _rows) {
+		if (r->label != label || r->kind == Row::Note) {
+			continue;
+		}
+		if (!usable (*r)) {
+			return "This field is off";
+		}
+		if (r->entry) {
+			r->entry->set_text (value);
+			commit (*r);
+			return "";
+		}
+		if (r->kind == Row::Choice) {
+			const auto i = std::find (r->names.begin (), r->names.end (), value);
+			if (i == r->names.end ()) {
+				return "This is not one of its options";
+			}
+			*r->choice = i - r->names.begin ();
+		} else if (r->kind == Row::Check) {
+			*r->on = value == "true" || value == "1";
+		} else {
+			*r->text = value;
+		}
+		if (r->changed) {
+			r->changed ();
+		}
+		refresh ();
+		return "";
+	}
+	return "There is no field with that name";
+}
+
 static void
 stepper (cairo_t* cr, double x, double y, int to, Color c)
 {

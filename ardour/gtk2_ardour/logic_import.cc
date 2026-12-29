@@ -48,6 +48,7 @@
 #include "ardour_ui.h"
 #include "editor.h"
 #include "logic_dialogs.h"
+#include "logic_remote.h"
 #include "midi_time_axis.h"
 
 #include "pbd/i18n.h"
@@ -63,6 +64,11 @@ namespace Logic {
 std::vector<std::string>
 ask_files (FileWindow what, std::string const& title, std::string const& patterns, std::string const& folder, std::string const& name)
 {
+	std::vector<std::string> given;
+	if (remote_files (given)) {
+		return given;
+	}
+	remote_waits (title);
 	auto wide = [] (std::string const& u) {
 		gunichar2*   w = g_utf8_to_utf16 (u.c_str (), -1, 0, 0, 0);
 		std::wstring r (w ? (wchar_t const*) w : L"");
@@ -533,7 +539,8 @@ read_xmeml (XMLNode const& root, Cut& cut)
 	return true;
 }
 
-/** the sources of a file, already in the project */
+} // namespace
+
 bool
 bring_in (Session& s, std::string const& path, SourceList& to)
 {
@@ -571,8 +578,6 @@ bring_in (Session& s, std::string const& path, SourceList& to)
 	}
 	return true;
 }
-
-} // namespace
 
 void
 import_musicxml (Editor& e)

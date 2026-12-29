@@ -21,14 +21,18 @@
 #include <ytkmm/window.h>
 
 #include "evoral/Note.h"
+#include "evoral/Parameter.h"
 
 #include "temporal/beats.h"
 #include "temporal/timeline.h"
+
+#include "ardour/types.h"
 
 #include "logic_widgets.h"
 
 namespace ARDOUR {
 	class AudioRegion;
+	class AutomationControl;
 	class MidiModel;
 	class MidiRegion;
 	class MidiTrack;
@@ -135,6 +139,8 @@ protected:
 	void split_notes (std::function<std::vector<double> (double at, double length)>);
 	/** before the notes are compared */
 	virtual void sync () {}
+	/** what else has to be painted again when it changes */
+	virtual void mix_state (size_t&) {}
 	/** once per frame: what moves with the playhead */
 	virtual void follow () {}
 	/** where its line is painted, in design pixels; out of the view if there is none */
@@ -163,7 +169,7 @@ private:
 class NoteGrid : public MidiEditor
 {
 public:
-	enum Tool { Pointer, Pencil, Eraser, Brush, Velocity, Finger, Scissors, Glue, QuantizeTool, Zoom };
+	enum Tool { Pointer, Pencil, Eraser, Brush, Velocity, Finger, Scissors, Glue, QuantizeTool, Zoom, AutomationSelect };
 
 	NoteGrid (Editor&);
 
@@ -191,6 +197,7 @@ public:
 	int  _drums = -1; ///< names of drums on the keys; -1: if the track is of drums
 	bool drum_names () const;
 	void changed_options () { _center = false; queue_draw (); }
+	void show_lane ();
 	void fit ();
 	double nudge () const { return _nudge; }
 	void set_nudge (double b) { _nudge = b; }
@@ -215,6 +222,10 @@ public:
 
 	bool key (GdkEventKey*);
 
+	/** Collapse Mode: only the keys that have notes */
+	void set_collapse (bool);
+	bool collapsed () const { return _collapse; }
+
 protected:
 	void paint (cairo_t*, double, double);
 	bool on_button_press_event (GdkEventButton*);
@@ -222,14 +233,14 @@ protected:
 	bool on_motion_notify_event (GdkEventMotion*);
 	bool on_leave_notify_event (GdkEventCrossing*);
 	bool on_scroll_event (GdkEventScroll*);
+	void mix_state (size_t&);
 	void   follow ();
 	double playhead_x () const;
 
 private:
-	enum Grab { Nothing, Move, Resize, Draw, Rubber, Strength, Swing, VelocitySlider, VelocityTool, HBar, VBar, Keys, Erase, Paint, Locate, HandleLeft, HandleRight, VelocityLane, ZoomBox };
+	enum Grab { Nothing, Move, Resize, Draw, Rubber, Strength, Swing, VelocitySlider, VelocityTool, HBar, VBar, Keys, Erase, Paint, Locate, HandleLeft, HandleRight, VelocityLane, ZoomBox, VelocityLine, LanePoints, LanePencil, LaneErase, LaneRubber, LaneEdge, LaneValue };
 	double _last_x = 0, _last_y = 0; ///< of the brush
 
-	static constexpr double lane_h = 96;
 	double key_h = 16, ins_w = 230;
 	/* rows of the note inspector */
 	static constexpr double y_quant = 90, y_strength = 123, y_swing = 162, y_velocity = 213;
@@ -261,6 +272,7 @@ private:
 	void   slider_to (double x);
 	void   drag ();
 	void   move_playhead (bool done);
+	samplepos_t playhead_target () const;
 	void   commit ();
 	void   quantize_menu ();
 	void   erase_at (double x, double y);
@@ -269,13 +281,12 @@ private:
 	void   add_keys (int low, int high);
 	void   note_menu (Note const&, guint32 time);
 	void   select_same_color ();
-	void   paint_velocities (cairo_t*, double w, double h);
 	double velocity_y (int) const;
 	Note   velocity_at (double x, double y) const;
 	bool   handles_at (double& a, double& b) const;
 	void   paint_handles (cairo_t*, double h);
 	double snap_beats () const;
-	double bottom () const { return design_height () - (_lane ? lane_h : 0); }
+	double bottom () const { return design_height () - lane_height (); }
 	Color  note_color (Note const&, int velocity, bool selected, bool edge, double alpha = 1) const;
 	double snapped_move (double from, double by) const;
 
@@ -327,6 +338,106 @@ private:
 	};
 	static std::vector<Copied> _clipboard;
 	static double              _clipboard_at;
+
+	/* logic_lane.cc: Automation/MIDI, below the notes */
+	struct LanePoint {
+		double at, value; ///< beats from the start of the region
+		bool   selected = false;
+		int    bank     = 0; ///< of a program change
+		LanePoint (double a = 0, double v = 0) : at (a), value (v) {}
+	};
+	struct TrackParam {
+		std::string                                group, name;
+		std::shared_ptr<ARDOUR::AutomationControl> control;
+	};
+	/** another parameter of the region, behind the one that is edited */
+	struct Ghost {
+		Color                                   color;
+		bool                                    stepped;
+		std::vector<std::pair<double, double> > points; ///< the height is from 0 to 1
+	};
+	enum LanePart { PartNone, PartPower, PartMode, PartNext, PartParam, PartValue };
+
+	double            lane_height () const;
+	int               lane_channel () const;
+	Evoral::Parameter lane_param () const;
+	bool              lane_velocity () const;
+	bool              lane_has_points () const;
+	std::shared_ptr<ARDOUR::AutomationControl> lane_control (bool create = false) const;
+	Color             lane_color () const;
+	std::string       lane_name () const;
+	bool              in_lane (Note const&) const;
+	double            lane_place (double value) const;
+	double            lane_value (double place) const;
+	double            lane_top () const;
+	double            lane_y (double place) const;
+	double            lane_place_at (double y) const;
+	std::string       lane_text (double value, bool full) const;
+	double            lane_origin () const;
+	bool              in_region (double) const;
+	double            lane_beat (double) const;
+	std::vector<LanePoint>         read_points () const;
+	std::vector<Evoral::Parameter> used_midi () const;
+	std::vector<TrackParam>        track_params () const;
+	size_t read_lane ();
+	void   reset_lane ();
+	void   write_points (std::string const& name);
+	void   add_anchor ();
+	bool   bypassed () const;
+	void   toggle_bypass ();
+	void   paint_lane (cairo_t*, double w);
+	void   paint_lane_panel (cairo_t*);
+	void   paint_points (cairo_t*, double w);
+	void   paint_lane_tag (cairo_t*, double w);
+	int    lane_part (double x, double y) const;
+	void   show_midi_param (int type, int id, int channel);
+	void   show_track_param (std::string const& name, std::shared_ptr<ARDOUR::AutomationControl>);
+	void   lane_menu ();
+	void   lane_context (guint32 time);
+	void   next_param ();
+	bool   lane_grabbed () const;
+	int    shown_velocity (Note const&) const;
+	int    point_at (double x, double y) const;
+	int    segment_at (double x, double y) const;
+	double line_place (double beat) const;
+	void   tag_lane (double beat, std::string const& value, Note const& = Note ());
+	void   press_lane (GdkEventButton*, double x, double y);
+	void   drag_lane ();
+	void   release_lane ();
+	bool   any_point () const;
+	void   delete_points ();
+	void   copy_points ();
+	void   paste_points (bool replace, bool in_place);
+	void   select_all_points (double from, double to);
+	bool   lane_key (GdkEventKey*);
+
+	double _lane_h       = 190;
+	bool   _on_track     = false; ///< the automation of the track, not that of the region
+	bool   _in_lane      = false; ///< the last click was there
+	int    _lane_type    = ARDOUR::MidiVelocityAutomation, _lane_id = 0; ///< 0: Display Off
+	int    _lane_channel = 0; ///< -1: any
+	std::weak_ptr<ARDOUR::AutomationControl> _track_control;
+	std::weak_ptr<ARDOUR::MidiTrack>         _lane_track; ///< that of _track_control
+	std::string                              _track_name;
+	std::vector<LanePoint>                   _points, _before_points;
+	std::vector<Ghost>                       _ghosts;
+	std::vector<std::pair<double, double> >  _stroke; ///< of the pencil: beats, and 0 to 1
+	std::vector<TagRow>                      _lane_tag;
+	double                                   _tag_line   = -1;
+	int                                      _held_point = -1; ///< -1: a piece of the line
+	bool                                     _loose      = false; ///< what is moved was not selected before
+	static std::vector<LanePoint>            _point_clipboard;
+	static double                            _point_clipboard_at;
+
+	/* Collapse Mode */
+	void refresh_rows ();
+	int  n_rows () const;
+	int  row_of (int pitch) const;
+	int  pitch_of_row (int) const;
+	bool             _collapse     = false;
+	double           _key_h_before = 16;
+	std::vector<int> _rows; ///< its keys, from the highest. Empty: all
+	double           _iy = 0; ///< how far the inspector is scrolled
 };
 
 /** Humanize, Reversed, Crescendo... of the menu MIDI Transform */
@@ -354,7 +465,7 @@ private:
 	Editor&                    _editor;
 	Bar                        _bar;
 	NoteGrid                   _grid;
-	Group *                    _menus, *_catch, *_tools, *_snap, *_view, *_more;
+	Group *                    _menus, *_lanes, *_catch, *_tools, *_snap, *_view, *_more;
 	Slider*                    _vzoom;
 	Slider*                    _zoom;
 	std::unique_ptr<Gtk::Menu> _menu;

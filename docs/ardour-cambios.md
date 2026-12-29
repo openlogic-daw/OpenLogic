@@ -13,6 +13,8 @@ Cada zona de la pantalla es un widget propio, dibujado con cairo en las coordena
 | `logic_strip` | Tira de canal (inspector y mezclador) y panel del mezclador |
 | `logic_panels` | Inspector, panel de editores y Smart Controls |
 | `logic_editors` | Piano Roll, Step Sequencer, Score y Smart Tempo |
+| `logic_lane` | Carril Automation/MIDI y Collapse Mode del Piano Roll |
+| `logic_library_apple` | Biblioteca de sonidos de Logic: paquetes, etiquetas, AAC y tempo de los loops |
 | `logic_stacks` | Track Stacks: Summing y Folder |
 | `logic_takes` | Carpeta de tomas y Quick Swipe Comping |
 | `logic_loops` | Rejilla de Live Loops |
@@ -122,6 +124,8 @@ El resto está en `ardour/gtk2_ardour/ardour.keys.in`, bloque de OpenLogic.
 - **Varispeed**, **Step Sequencer** y herramientas del **Piano Roll** (`logic_note_tools`).
 - **Menú de región** en el orden de Logic, con las cinco últimas órdenes arriba. **Audio FX** empieza por los cinco últimos plug-ins.
 - **VST**: se buscan solos al arrancar (`discover-plugins-on-start` activo; solo se escanean los nuevos o cambiados, con límite de 60 s cada uno). Además de las carpetas elegidas se miran `VSTPlugins`, `Steinberg\VSTPlugins`, `Common Files\VST2` y `Common Files\Steinberg\VST2`. La ranura Instrument tiene su propio menú, por fabricante, y Audio FX ya no mezcla instrumentos. `Plug-in Manager…` (`logic_plugin_manager.cc`) sustituye en los menús a los dos gestores de Ardour.
+- **Exportar proyectos de Logic Pro** (`logic_project_export`, `logic_project_write`, `logic_project_seed.h`): ver `formato-logicx.md`. `VST3Plugin::load_parts` y `save_parts` leen y escriben solo el estado del plug-in, sin el resto del preset.
+- **Importar proyectos de Logic Pro** (`logic_project_file`, `logic_project_import`): ver `formato-logicx.md`. Un plug-in que falta tiene su ranura gris en el Mixer (`UnknownProcessor`, `logic_strip`); antes no se veía. El servidor MCP actualiza el mapa de tempo en cada llamada: antes daba mal los samples fuera de 120 BPM.
 - **Importar** (`logic_import`): MusicXML (`.mxl` también) y Final Cut Pro XML, tanto `.fcpxml` como el antiguo `xmeml`. De los vídeos cuyo sonido no se puede leer, avisa. **AAF** abre un proyecto nuevo, con el lector de Ardour.
 - **Crear pistas:** Multi-timbral (un instrumento, un canal por pista) y panel *Creating tracks… 1 of 5*.
 - **Aspecto Logic 11:** *Settings ▸ View ▸ Appearance*. Barra gris clara con LCD oscuro, Library a la izquierda y Browser a la derecha. Desde el 26-12-2026 cambia toda la ventana; ver abajo.
@@ -201,6 +205,16 @@ Con una voz de 12 s, Flex Pitch y su editor abiertos, en fps:
 - **`plugin_insert.cc`:** con una entrada mono, que el efecto acepte MIDI ya no impide repartirla a sus dos canales (`can_split`).
 - **`ImportRun`** (`editor_audio_import.cc`): retiene los clics mientras importa y enseña el progreso solo si tarda.
 - **Icono local:** `.local/icono.png` no va en git. `herramientas/icono.py` lo pone en la carpeta del programa después de compilar. **Para repartir el programa: `compilar.ps1 -Publico`**, que deja el del repositorio.
+
+## Servidor MCP ampliado (28-12-2026)
+- **Puente:** `Remote` (`libs/ardour/remote.cc`) lleva cada orden del hilo del servidor al de la interfaz; `logic_remote.cc` la ejecuta. 23 herramientas nuevas: acciones, menús, diálogos, Flex, importar y exportar. Lista en `libs/surfaces/mcp_http/README.md`.
+- **Diálogos:** `Sheet` y `Form` dejan leer y cambiar sus campos y pulsar sus botones. Al abrirse uno, quien dio la orden recibe `waitingFor`.
+- **Fundido:** mientras un diálogo aparece o se va (`Sheet::fading`), las órdenes esperan; antes la pulsación se perdía.
+- **Overload Protection Only:** el constructor de copia de `ExportFormatSpecification` no copiaba `only_reduce` y el audio se subía a 0 dB como con `On`. Corregido.
+- **Bounce y Export:** `logic_bounce.cc` separa el trabajo de sus ventanas; las ventanas usan las mismas funciones.
+- **Flex Pitch:** cuantizar y buscar la nota de la escala son funciones sueltas que usan el editor y el servidor.
+- **Red:** solo escucha en `127.0.0.1` y rechaza las peticiones de páginas web.
+- **`herramientas/control.py`** abre una copia de un proyecto con el servidor encendido.
 
 ## Diferencias con Logic
 - Choose a Project: sin la sección `Sound Library` (la ventana sí existe, aparte); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.

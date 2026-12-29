@@ -19,7 +19,7 @@ def build(bld):
         obj = bld (features = 'cxx c cxxprogram')
         obj.source    = 'vst3-scanner.cc'
         obj.target    = 'ardour-vst3-scanner'
-        obj.includes  = [ '../pbd/', '../ardour/', '../vst3/', '..' ]
+        obj.includes  = [ '../pbd/', '../ardour/', '../vst3/', '../ara/', '..' ]
         obj.linkflags= [ bld.env['compiler_flags_dict']['execstack'] ]
         obj.defines   = [
             'VST3_SCANNER_APP',

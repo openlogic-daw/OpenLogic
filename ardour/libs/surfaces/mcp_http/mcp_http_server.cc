@@ -66,6 +66,7 @@
 #include "ardour/rc_configuration.h"
 #include "ardour/region.h"
 #include "ardour/region_factory.h"
+#include "ardour/remote.h"
 #include "ardour/route.h"
 #include "ardour/selection.h"
 #include "ardour/session.h"
@@ -3017,6 +3018,7 @@ MCPHttpServer::MCPHttpServer (ARDOUR::Session& session, uint16_t port, int debug
 	, _event_loop (event_loop)
 	, _context (0)
 	, _running (false)
+	, _last_job (0)
 {
 	memset (_protocols, 0, sizeof (_protocols));
 	memset (&_info, 0, sizeof (_info));
@@ -3049,6 +3051,9 @@ MCPHttpServer::start ()
 	_info.gid       = -1;
 	_info.uid       = -1;
 	_info.user      = this;
+	/* OpenLogic: there is no password, so nobody else in the network can get in */
+	_info.iface     = "127.0.0.1";
+	_info.options  |= LWS_SERVER_OPTION_DISABLE_IPV6;
 
 	_context = lws_create_context (&_info);
 	if (!_context) {
@@ -3146,6 +3151,11 @@ MCPHttpServer::handle_http (struct lws* wsi, ClientContext& ctx)
 
 	char        uri[1024];
 	std::string path;
+
+	/* OpenLogic: only a web page says where it comes from, and none has to be here */
+	if (lws_hdr_total_length (wsi, WSI_TOKEN_ORIGIN) > 0) {
+		return send_http_status (wsi, 403);
+	}
 
 	if (lws_hdr_copy (wsi, uri, sizeof (uri), WSI_TOKEN_GET_URI) > 0) {
 		path = uri;
@@ -7958,8 +7968,51 @@ dispatch_midi_region_tool_call (ARDOUR::Session& session, const std::string& too
 	return false;
 }
 
+/* OpenLogic: what only the interface can do. gtk2_ardour/logic_remote.cc does it */
 std::string
-MCPHttpServer::dispatch_jsonrpc (const std::string& payload) const
+MCPHttpServer::interface_tool (std::string name, const std::string& arguments, const std::string& id, double seconds)
+{
+	std::replace (name.begin (), name.end (), '/', '_');
+	const std::shared_ptr<ARDOUR::RemoteJob> job = ARDOUR::Remote::post (name, arguments);
+	if (!job) {
+		return jsonrpc_error (id, -32602, "Unknown tool name");
+	}
+	_jobs[++_last_job] = job;
+	while (_jobs.size () > 50) {
+		_jobs.erase (_jobs.begin ());
+	}
+	return job_answer (_last_job, id, seconds);
+}
+
+std::string
+MCPHttpServer::job_answer (int number, const std::string& id, double seconds)
+{
+	const auto found = _jobs.find (number);
+	if (found == _jobs.end ()) {
+		return jsonrpc_error (id, -32602, "There is no job with that number");
+	}
+	const std::shared_ptr<ARDOUR::RemoteJob> job = found->second;
+
+	/* in short steps: the interface may be waiting for this thread to end */
+	bool done = job->wait (0);
+	for (int left = (int) (std::max (0., std::min (55., seconds)) * 20); !done && left > 0 && _running; --left) {
+		done = job->wait (50);
+	}
+	if (done && job->failed ()) {
+		return jsonrpc_error (id, -32000, job->result ());
+	}
+	std::ostringstream s;
+	s << "{\"content\":[{\"type\":\"text\",\"text\":\"" << (done ? "Done" : "Not finished yet") << "\"}],\"structuredContent\":{\"job\":" << number
+	  << ",\"tool\":\"" << json_escape (job->tool) << "\",\"finished\":" << (done ? "true" : "false");
+	if (done) {
+		s << ",\"result\":" << job->result ();
+	}
+	s << "}}";
+	return jsonrpc_result (id, s.str ());
+}
+
+std::string
+MCPHttpServer::dispatch_jsonrpc (const std::string& payload)
 {
 	pt::ptree          root;
 	std::istringstream is (payload);
@@ -8015,13 +8068,19 @@ MCPHttpServer::dispatch_jsonrpc (const std::string& payload) const
 		static constexpr std::string_view tools_list{
 #include "tools_json.inc"
 		};
+		static constexpr std::string_view interface_tools{
+#include "tools_interface_json.inc"
+		};
 
-		return jsonrpc_result (
-		    id,
-		    std::string (tools_list));
+		/* these go at the end of the same list */
+		std::string all (tools_list);
+		all.insert (all.rfind (']'), std::string (",") + std::string (interface_tools));
+		return jsonrpc_result (id, all);
 	}
 
 	if (method == "tools/call") {
+		/* each thread has its own copy of the tempo map */
+		Temporal::TempoMap::fetch ();
 		std::string tool_name = canonical_tool_name (root.get<std::string> ("params.name", ""));
 		if (tool_name == "hello_world") {
 			std::string caller = root.get<std::string> ("params.arguments.name", "");
@@ -8071,7 +8130,19 @@ MCPHttpServer::dispatch_jsonrpc (const std::string& payload) const
 			return midi_region_tool_response;
 		}
 
-		return jsonrpc_error (id, -32602, "Unknown tool name");
+		const double seconds = root.get<double> ("params.arguments.waitSeconds", 10);
+		if (tool_name == "job_status") {
+			return job_answer (root.get<int> ("params.arguments.job", 0), id, root.get<double> ("params.arguments.waitSeconds", 0));
+		}
+
+		std::ostringstream arguments;
+		const pt::ptree    none;
+		try {
+			pt::write_json (arguments, root.get_child ("params.arguments", none), false);
+		} catch (...) {
+			return jsonrpc_error (id, -32602, "Invalid arguments");
+		}
+		return interface_tool (tool_name, arguments.str (), id, seconds);
 	}
 
 	return jsonrpc_error (id, -32601, "Method not found");

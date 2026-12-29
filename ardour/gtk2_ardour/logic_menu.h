@@ -31,6 +31,8 @@ class Menus
 {
 public:
 	static Gtk::MenuBar* bar ();
+	/** the menus of the bar, with their name, as they would be now if they were opened */
+	static void every (std::function<void (std::string const&, Gtk::Menu&)>);
 
 	static void track (Editor&, RouteTimeAxisView&);
 	/** the versions of the regions of a track */

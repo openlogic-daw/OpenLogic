@@ -51,6 +51,13 @@ public:
 	/** @return true if it has been left where a new track is made */
 	bool let_go (int x, int y);
 
+	/** A sound of the Browser goes with the pointer after carry (): the region that it
+	 * would make is seen. When it is let go, it is there */
+	void carry_sound (int x, int y, std::string const& path);
+	void let_sound_go (int x, int y, std::string const& path);
+	/** that place of the screen is in the Tracks area */
+	bool would_take (int x, int y) const { bool side; return place_in (x, y, side); }
+
 private:
 	class Ghost;
 	class List;
@@ -58,6 +65,8 @@ private:
 	void   over_canvas (int x, int y);
 	void   over_side (int x, int y);
 	int    zone_at (int x, int y) const;
+	/** from the screen to the canvas or, if @p side, to the headers. @return false out of both */
+	bool   place_in (int& x, int& y, bool& side) const;
 	void   show_frame (bool);
 	double end_of_tracks () const;
 	/** of the first file, at the rate of the project; 0 if it is not known */
