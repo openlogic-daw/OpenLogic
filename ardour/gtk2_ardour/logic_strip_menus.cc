@@ -276,7 +276,13 @@ Strip::midi_menu (guint32 time, std::shared_ptr<Processor> old)
 static void
 set_automation (std::shared_ptr<Route> r, AutoState s)
 {
-	for (std::shared_ptr<AutomationControl> c : { std::shared_ptr<AutomationControl> (r->gain_control ()), r->pan_azimuth_control (), std::shared_ptr<AutomationControl> (r->mute_control ()) }) {
+	/* one of the two curves of the volume is written and the other one is read */
+	const bool relative = r->relative_control () && ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", r->id ()), X_("relative")) == "1";
+	if (r->relative_control ()) {
+		r->relative_control ()->set_automation_state (relative ? s : Play);
+	}
+	r->gain_control ()->set_automation_state (relative ? Play : s);
+	for (std::shared_ptr<AutomationControl> c : { r->pan_azimuth_control (), std::shared_ptr<AutomationControl> (r->mute_control ()) }) {
 		if (c) {
 			c->set_automation_state (s);
 		}
@@ -310,7 +316,7 @@ Strip::mode_menu ()
 		return;
 	}
 	Gtk::Menu*      m   = fresh (_menu);
-	const AutoState now = r->gain_control ()->automation_state ();
+	const AutoState now = automation_mode (r);
 	struct {
 		char const* n;
 		AutoState   s;
@@ -326,6 +332,12 @@ Strip::mode_menu ()
 		ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", r->id ()), X_("trim"), std::string (trim ? "" : "1"));
 	});
 	m->items ().back ().set_sensitive (now == Touch || now == Latch);
+	const bool relative = relative_mode (r);
+	check_item (*m, _("Relative"), relative, [r, relative, now] () {
+		ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", r->id ()), X_("relative"), std::string (relative ? "" : "1"));
+		set_automation (r, now);
+	});
+	m->items ().back ().set_sensitive (r->relative_control () && (now == Touch || now == Latch || now == Write));
 	popup_below (*m, *this, left (), rows ().mode + 20);
 }
 

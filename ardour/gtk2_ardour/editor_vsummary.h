@@ -81,7 +81,6 @@ private:
 	uint32_t _audiotrack_color;
 	uint32_t _miditrack_color;
 	uint32_t _bus_color;
-	uint32_t _vca_color;
 
 	int _editor_scroll_height;
 

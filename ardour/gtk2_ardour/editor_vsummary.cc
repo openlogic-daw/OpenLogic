@@ -37,7 +37,6 @@
 #include "editor_cursors.h"
 #include "mouse_cursors.h"
 #include "route_time_axis.h"
-#include "vca_time_axis.h"
 #include "ui_config.h"
 
 using namespace std;
@@ -142,7 +141,6 @@ EditorVSummary::render_background_image ()
 	AudioTimeAxisView* audio;
 	MidiTimeAxisView* midi;
 	RouteTimeAxisView* route;
-	VCATimeAxisView* vca;
 	std::shared_ptr<RouteGroup> prev_group = nullptr;
 	std::shared_ptr<RouteGroup> group = nullptr;
 
@@ -169,9 +167,8 @@ EditorVSummary::render_background_image ()
 		audio = dynamic_cast<AudioTimeAxisView*>(*i);
 		midi = dynamic_cast<MidiTimeAxisView*>(*i);
 		route = dynamic_cast<RouteTimeAxisView*>(*i);
-		vca = dynamic_cast<VCATimeAxisView*>(*i);
 
-		group = vca ? nullptr : route->route_group();
+		group = route ? route->route_group () : nullptr;
 
 		track_height = editor_y_to_summary((*i)->effective_height());
 
@@ -183,16 +180,12 @@ EditorVSummary::render_background_image ()
 			if (route && route->is_master()) {
 				alpha = 1.0;
 				track_color = Gtkmm2ext::gdk_color_from_rgba(_bus_color);;
-			} else if (vca) {
-				track_color = vca->color();
 			} else {
 				track_color = (*i)->color();
 			}
 		} else {
 			alpha = 1.0;
-			if (vca) {
-				track_color = Gtkmm2ext::gdk_color_from_rgba(_vca_color);
-			} else if (midi) {
+			if (midi) {
 				track_color = Gtkmm2ext::gdk_color_from_rgba(_miditrack_color);
 			} else if (audio && audio->is_audio_track()) {
 				track_color = Gtkmm2ext::gdk_color_from_rgba(_audiotrack_color);
@@ -305,7 +298,6 @@ EditorVSummary::set_colors ()
 	_audiotrack_color = UIConfiguration::instance().color ("gtk_audio_track");
 	_miditrack_color = UIConfiguration::instance().color ("gtk_midi_track");
 	_bus_color = UIConfiguration::instance().color ("gtk_audio_bus");
-	_vca_color = UIConfiguration::instance().color ("gtk_control_master");
 }
 
 

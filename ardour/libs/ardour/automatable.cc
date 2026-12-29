@@ -215,7 +215,7 @@ Automatable::get_parameter_string (Evoral::Parameter param, bool just_name) cons
 	} else if (param.type() == TrimAutomation) {
 		return S_("Gain|Trim");
 	} else if (param.type() == MainOutVolume) {
-		return _("Master Volume");
+		return _("Relative Volume");
 	} else if (param.type() == MuteAutomation) {
 		return _("Mute");
 	} else if (param.type() == PanAzimuthAutomation) {

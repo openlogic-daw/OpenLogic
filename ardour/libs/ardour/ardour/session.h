@@ -1217,6 +1217,7 @@ public:
 
 	gain_t* gain_automation_buffer () const;
 	gain_t* trim_automation_buffer () const;
+	gain_t* relative_automation_buffer () const;
 	gain_t* send_gain_automation_buffer () const;
 	gain_t* scratch_automation_buffer () const;
 	pan_t** pan_automation_buffer () const;

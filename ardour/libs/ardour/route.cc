@@ -254,6 +254,13 @@ Route::init ()
 		_trim->activate();
 	}
 
+	if (!is_singleton () && !is_auditioner ()) {
+		_relative_control.reset (new GainControl (_session, MainOutVolume));
+		_relative.reset (new Amp (_session, X_("Relative"), _relative_control, false));
+		_relative->set_display_to_user (false);
+		_relative->activate ();
+	}
+
 	/* create standard processors: meter, main outs, monitor out;
 	   they will be added to _processors by setup_invisible_processors ()
 	*/
@@ -445,6 +452,14 @@ Route::process_output_buffers (BufferSet& bufs,
 				start_sample + _trim->output_latency () + output_latency,
 				end_sample + _trim->output_latency () + output_latency,
 				nframes);
+
+		if (_relative) {
+			_relative->set_gain_automation_buffer (_session.relative_automation_buffer ());
+			_relative->setup_gain_automation (
+					start_sample + _relative->output_latency () + output_latency,
+					end_sample + _relative->output_latency () + output_latency,
+					nframes);
+		}
 	}
 
 	/* We align the playhead to output. The user hears what the clock says:
@@ -616,6 +631,11 @@ Route::bounce_process (BufferSet& buffers, samplepos_t start, samplecnt_t nframe
 	samplecnt_t latency = bounce_get_latency(_amp, false, for_export, for_freeze);
 	_amp->set_gain_automation_buffer (_session.gain_automation_buffer ());
 	_amp->setup_gain_automation (start - latency, start - latency + nframes, nframes);
+	if (_relative) {
+		/* right after the fader, with the same latency */
+		_relative->set_gain_automation_buffer (_session.relative_automation_buffer ());
+		_relative->setup_gain_automation (start - latency, start - latency + nframes, nframes);
+	}
 
 	/* trim is always at the top, for bounce no latency compensation is needed */
 	_trim->set_gain_automation_buffer (_session.trim_automation_buffer ());
@@ -1471,7 +1491,7 @@ Route::clear_processors (Placement p)
 bool
 Route::is_internal_processor (std::shared_ptr<Processor> p) const
 {
-	if (p == _amp || p == _meter || p == _main_outs || p == _delayline || p == _trim || p == _polarity || (_volume && p == _volume) || (_triggerbox && p == _triggerbox) || (_surround_return && p == _surround_return) || (_surround_send && p == _surround_send)) {
+	if (p == _amp || p == _meter || p == _main_outs || p == _delayline || p == _trim || p == _polarity || (_volume && p == _volume) || (_relative && p == _relative) || (_triggerbox && p == _triggerbox) || (_surround_return && p == _surround_return) || (_surround_send && p == _surround_send)) {
 		return true;
 	}
 	return false;
@@ -3487,6 +3507,11 @@ Route::set_processor_state (const XMLNode& node, int version)
 			_trim->set_state (**niter, version);
 			new_order.push_back (_trim);
 		} else if (prop->value() == "main-volume") {
+			if (_relative) {
+				_relative->set_state (**niter, version);
+				new_order.push_back (_relative);
+				continue;
+			}
 			assert (is_master ());
 			_volume->set_state (**niter, version);
 			new_order.push_back (_volume);
@@ -5795,6 +5820,13 @@ Route::setup_invisible_processors ()
 	if (_monitor_control && is_monitor ()) {
 		assert (!_monitor_control->display_to_user ());
 		new_processors.insert (amp, _monitor_control);
+	}
+
+	/* RELATIVE */
+
+	if (_relative) {
+		ProcessorList::iterator after_amp = amp;
+		new_processors.insert (++after_amp, _relative);
 	}
 
 	/* TRIM CONTROL */

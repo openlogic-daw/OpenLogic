@@ -316,6 +316,9 @@ Strip::gain () const
 	if (send_mode ()) {
 		return Buses::level (fader_send ());
 	}
+	if (!_master && relative_mode (r)) {
+		return r->relative_control ();
+	}
 	return _master && r->volume_control () ? r->volume_control () : r->gain_control ();
 }
 
@@ -674,6 +677,9 @@ mode_name (std::shared_ptr<Route> r)
 {
 	if (trim_mode (r)) {
 		return _("Trim");
+	}
+	if (relative_mode (r)) {
+		return _("Relative");
 	}
 	switch (r->gain_control ()->automation_state ()) {
 		case Write: return _("Write");
@@ -1363,6 +1369,18 @@ static std::string
 trim_key (std::shared_ptr<Route> r)
 {
 	return string_compose ("logic %1", r->id ());
+}
+
+bool
+relative_mode (std::shared_ptr<Route> r)
+{
+	return r->relative_control () && r->relative_control ()->automation_state () != Play && ARDOUR_UI::instance ()->gui_object_state->get_string (trim_key (r), X_("relative")) == "1";
+}
+
+AutoState
+automation_mode (std::shared_ptr<Route> r)
+{
+	return relative_mode (r) ? r->relative_control ()->automation_state () : r->gain_control ()->automation_state ();
 }
 
 bool

@@ -36,6 +36,7 @@ ThreadBuffers::ThreadBuffers ()
 	, mix_buffers (new BufferSet)
 	, gain_automation_buffer (0)
 	, trim_automation_buffer (0)
+	, relative_automation_buffer (0)
 	, send_gain_automation_buffer (0)
 	, scratch_automation_buffer (0)
 	, pan_automation_buffer (0)
@@ -81,6 +82,8 @@ ThreadBuffers::ensure_buffers (ChanCount howmany, size_t custom)
 	gain_automation_buffer = new gain_t[audio_buffer_size];
 	delete[] trim_automation_buffer;
 	trim_automation_buffer = new gain_t[audio_buffer_size];
+	delete[] relative_automation_buffer;
+	relative_automation_buffer = new gain_t[audio_buffer_size];
 	delete[] send_gain_automation_buffer;
 	send_gain_automation_buffer = new gain_t[audio_buffer_size];
 	delete[] scratch_automation_buffer;

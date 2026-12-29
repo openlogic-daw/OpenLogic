@@ -150,6 +150,7 @@ AutomationList::create_curve_if_necessary()
 	case BusSendLevel:
 	case SurroundSendLevel:
 	case InsertReturnLevel:
+	case MainOutVolume:
 	case TrimAutomation:
 	case PanAzimuthAutomation:
 	case PanElevationAutomation:

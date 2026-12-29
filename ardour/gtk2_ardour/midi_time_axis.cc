@@ -198,6 +198,10 @@ MidiTimeAxisView::set_route (std::shared_ptr<Route> rt)
 		create_automation_child (GainAutomation, false);
 	}
 
+	if (automation_child (MainOutVolume) == 0) {
+		create_automation_child (MainOutVolume, false);
+	}
+
 	/* if set_state above didn't create a mute automation child, we need to make one */
 	if (automation_child (MuteAutomation) == 0) {
 		create_automation_child (MuteAutomation, false);
@@ -1163,6 +1167,10 @@ MidiTimeAxisView::create_automation_child (const Evoral::Parameter& param, bool 
 
 	case GainAutomation:
 		create_gain_automation_child (param, show);
+		break;
+
+	case MainOutVolume:
+		create_relative_automation_child (param, show);
 		break;
 
 	case MuteAutomation:

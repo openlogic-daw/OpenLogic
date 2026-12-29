@@ -2252,6 +2252,20 @@ RouteTimeAxisView::create_trim_automation_child (const Evoral::Parameter& param,
 }
 
 void
+RouteTimeAxisView::create_relative_automation_child (const Evoral::Parameter& param, bool show)
+{
+	std::shared_ptr<AutomationControl> c = _route->relative_control ();
+	if (!c) {
+		return;
+	}
+	std::shared_ptr<AutomationTimeAxisView> track (new AutomationTimeAxisView (_session, _route, _route->relative (), c, param, _editor, *this, false, parent_canvas, _("Relative Volume")));
+	if (_view) {
+		_view->foreach_regionview (sigc::mem_fun (*track.get (), &TimeAxisView::add_ghost));
+	}
+	add_automation_child (Evoral::Parameter (MainOutVolume), track, show);
+}
+
+void
 RouteTimeAxisView::create_mute_automation_child (const Evoral::Parameter& param, bool show)
 {
 	std::shared_ptr<AutomationControl> c = _route->mute_control();

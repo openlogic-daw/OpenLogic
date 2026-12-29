@@ -156,7 +156,6 @@
 #include "timers.h"
 #include "ui_config.h"
 #include "utils.h"
-#include "vca_time_axis.h"
 #include "verbose_cursor.h"
 
 #include "logic_form_dialogs.h"
@@ -4187,7 +4186,6 @@ Editor::add_routes (RouteList& rlist)
 void
 Editor::add_stripables (StripableList& sl)
 {
-	std::shared_ptr<VCA> v;
 	std::shared_ptr<Route> r;
 	TrackViewList new_selection;
 	bool changed = false;
@@ -4226,16 +4224,8 @@ Editor::add_stripables (StripableList& sl)
 			continue;
 		}
 
-		if ((v = std::dynamic_pointer_cast<VCA> (s)) != 0) {
-
-			VCATimeAxisView* vtv = new VCATimeAxisView (*this, _session, *_track_canvas);
-			vtv->set_vca (v);
-			track_views.push_back (vtv);
-
-			s->gui_changed.connect (*this, invalidator (*this), std::bind (&Editor::handle_gui_changes, this, _1, _2), gui_context());
-			changed = true;
-
-		} else if ((r = std::dynamic_pointer_cast<Route> (s)) != 0) {
+		/* a VCA is only in the Mixer, as in Logic */
+		if ((r = std::dynamic_pointer_cast<Route> (s)) != 0) {
 
 			/* OpenLogic: the main output is only in the mixer. Its colour is
 			 * that of Logic until the user chooses another. */
@@ -4397,17 +4387,6 @@ Editor::timeaxisview_deleted (TimeAxisView *tv)
 		} else {
 			next_tv = (*i);
 		}
-
-		// skip VCAs (cannot be selected, n/a in editor-mixer)
-		if (dynamic_cast<VCATimeAxisView*> (next_tv)) {
-			/* VCAs are sorted last in line -- route_sorter.h, jump to top */
-			next_tv = track_views.front();
-		}
-		if (dynamic_cast<VCATimeAxisView*> (next_tv)) {
-			/* just in case: no master, only a VCA remains */
-			next_tv = 0;
-		}
-
 
 		if (next_tv) {
 			set_selected_mixer_strip (*next_tv);

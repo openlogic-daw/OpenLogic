@@ -24,7 +24,7 @@ Al 28-12-2026. Detalle de lo que queda por arreglar, comprobar o programar. **El
 - [x] **FL Studio ASIO:** cerrado por el usuario (28 y 29-12-2026). El ruido del micrófono (fifine) era del controlador; ASIO sigue de partida.
 - [~] **Lo grabado cae tarde:** 56 ms con WASAPI a 512, siempre igual. Windows declara menos retardo del real (unos 105 ms medidos, 49 declarados). `Recording Delay` hecho y medido el 29-12-2026; falta que se ajuste solo. Sin prioridad.
 - [x] **Record sin ninguna `R`** graba en la pista elegida, como Logic. Probado el 29-12-2026.
-- [ ] **Undo no deshace mover una pista**, tampoco al meterla o sacarla de un Track Stack: deshace la orden anterior.
+- [x] **Undo de mover pistas:** arreglado y visto el 29-12-2026.
 
 ### Enseñado por el usuario el 27-12-2026
 Detalle en `logic13-video-usuario.md`.
@@ -121,8 +121,8 @@ Compilado el 27-12. Detalle en `logic13-video-explicado.md`.
 ## 3. Por programar
 
 ### Mixer
-- [ ] Automatización **Relative**. Necesita una segunda curva en el motor.
-- [ ] Create New VCA.
+- [x] Automatización **Relative**, 29-12-2026. Falta grabarla con el fader.
+- [x] Create New VCA, 29-12-2026.
 - [ ] Undo propio del Mixer.
 - [ ] Atajos `⇧A`, `⇧S`, `⇧F`, `⇧O`, `⇧E`, `⇧C`, `⇧M`, `⌃N` y `⌃T`.
 - [ ] Cut en el menú Edit.
@@ -131,7 +131,7 @@ Compilado el 27-12. Detalle en `logic13-video-explicado.md`.
 - [ ] Include Instrument Multi-Outputs en Bounce in Place (sale apagado).
 
 ### Pistas y edición
-- [ ] Shuffle, Slip y Rotate de regiones. Rotate ya existe para notas y para el Step Sequencer.
+- [x] Shuffle, Slip y Rotate de regiones, 29-12-2026.
 - [~] Undo History: visto, y saltar a un paso anterior también. Sin probar Delete Undo History.
 - [ ] Similar Regions en Select.
 - [ ] Auto Set Locators y Alignment Guides.
@@ -140,7 +140,7 @@ Compilado el 27-12. Detalle en `logic13-video-explicado.md`.
 - [ ] Filtros por tipo en la lista Event.
 - [ ] Smart Tempo con Tempo: Variable.
 - [ ] Buscador en los menús.
-- [ ] Afinador propio. El de Ardour se quitó.
+- [x] Afinador propio, 29-12-2026. Falta el botón `M`.
 
 ### Enseñado por el usuario el 27-12-2026
 Detalle en `logic13-video-usuario.md`.
@@ -158,7 +158,7 @@ Detalle en `logic13-video-usuario.md`.
 
 ### Ventana de los plug-ins
 - [x] Setting siguiente y anterior con `]` y `[`, y flechas en la cabecera. Con el foco dentro de la ventana propia del VST, la tecla puede no llegar.
-- [ ] Load…, Save As Default y Recall Default.
+- [~] Save As Default y Recall Default, escritos el 29-12-2026 y sin probar. Falta Load….
 - [ ] Deshacer y rehacer propios.
 - [ ] Tamaño en porcentaje, de 50 a 200 %.
 

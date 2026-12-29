@@ -204,6 +204,17 @@ ProcessThread::trim_automation_buffer()
 }
 
 gain_t*
+ProcessThread::relative_automation_buffer()
+{
+	ThreadBuffers* tb = _private_thread_buffers.get();
+	assert (tb);
+
+	gain_t *g =  tb->relative_automation_buffer;
+	assert (g);
+	return g;
+}
+
+gain_t*
 ProcessThread::send_gain_automation_buffer()
 {
 	ThreadBuffers* tb = _private_thread_buffers.get();

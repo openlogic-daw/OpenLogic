@@ -228,6 +228,9 @@ public:
 
 	std::shared_ptr<Amp> amp() const  { return _amp; }
 	std::shared_ptr<Amp> trim() const { return _trim; }
+	/** a second gain, after the fader. Not in the Stereo Out */
+	std::shared_ptr<Amp> relative() const { return _relative; }
+	std::shared_ptr<GainControl> relative_control() const { return _relative_control; }
 	std::shared_ptr<PolarityProcessor> polarity() const { return _polarity; }
 	std::shared_ptr<PeakMeter>       peak_meter()       { return _meter; }
 	std::shared_ptr<const PeakMeter> peak_meter() const { return _meter; }
@@ -698,6 +701,8 @@ protected:
 	std::shared_ptr<PhaseControl> _phase_control;
 	std::shared_ptr<Amp>               _amp;
 	std::shared_ptr<Amp>               _trim;
+	std::shared_ptr<Amp>               _relative; ///< OpenLogic: the Relative automation, added to that of the fader
+	std::shared_ptr<GainControl>       _relative_control;
 	std::shared_ptr<Amp>               _volume;
 	std::shared_ptr<PeakMeter>         _meter;
 	std::shared_ptr<PolarityProcessor> _polarity;

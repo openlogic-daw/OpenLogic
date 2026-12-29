@@ -753,7 +753,7 @@ Menus::alternatives (Gtk::Menu& m, RouteTimeAxisView& v)
 				Takes::rename_alternative (p, n);
 			}
 		});
-	}, ok && other);
+	}, ok);
 	const RegionSelection& rs = ed ().get_selection ().regions;
 	item (m, _("Rename by Region"), [t] () {
 		const RegionSelection& rs = ed ().get_selection ().regions;

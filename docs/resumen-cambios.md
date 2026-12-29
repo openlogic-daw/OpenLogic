@@ -86,6 +86,20 @@ Resumen al 28-12-2026 de lo hecho entre el 26 y el 27-12-2026 (hasta el commit `
 - Herramienta *Automation Select*. El inspector del Piano Roll se desplaza con la rueda si el carril lo tapa.
 - Cómo es en Logic: `logic13-en-vivo.md`. Qué falta: `pendientes.md`.
 
+### 29-12-2026: compilado y probado
+Visto en el programa, o medido, sobre copias de *Prueba VST* y *Paper Moons*. Menús y aspecto, copiados del Logic 13 del usuario.
+- **Undo** de mover y ordenar pistas, y de sacarlas de un Track Stack. Meterlas o sacarlas arrastrando, sin probar.
+- **Shuffle, Slip y Rotate** de regiones, con su Undo. Rotate escribe un archivo nuevo en las de audio.
+- **Alternativas de pista:** letras, *Show Inactive* y *Delete Inactive*. Ya no se mezclan con las tomas. Falta escuchar una inactiva sin activarla.
+- **Marquee:** el menú de Logic en lugar del de Ardour. Vistos el menú y Mute; Crop, Join, Bounce y los transitorios, sin probar. Los nombres en inglés de su submenú Select no están comprobados.
+- **VCA:** *Create New VCA*, su ranura y su tira. No tiene Undo ni automatización a la vista.
+- **Relative:** segunda curva tras el fader (`Route::relative`). Medida: 0 a −12 dB exacta, también al reabrir. Grabarla moviendo el fader, sin probar.
+- **Plug-ins:** *Save As Default* y *Recall Default*, sin probar.
+- **Afinador** en *Customize Control Bar*: 2 cents de error como mucho en 126 tonos. Sin el botón `M`.
+- **Export Audio to Movie:** la imagen no se recomprime; 200 de 200 fotogramas idénticos.
+- **Flex con una voz real,** medido con un analizador aparte: sin tocar notas, idéntico al original; +2 semitonos, 199,8 cents; Pitch Correction al 100 %, 2,4 cents de error mediano. Falta oírlo y compararlo con Logic.
+- **`.logicx`:** la tonalidad salía siempre en Do mayor. Corregido y visto en Logic 13.
+
 ## 2. Qué se corrigió
 
 ### Corregido y visto en el programa
@@ -136,19 +150,19 @@ Compilado; falta confirmarlo en el programa.
 - [~] **Lo grabado cae tarde** (56 ms con WASAPI a 512; sin prioridad para el usuario). Ya existe *Settings ▸ Audio ▸ Recording Delay*, de −5000 a 5000 samples: con −1000 y +1000 lo grabado se mueve exactamente eso. Viene en 0: hay que ajustarlo a mano. Sin ver: el control en la ventana.
 - [x] **FL Studio ASIO:** cerrado por el usuario (28 y 29-12-2026). ASIO sigue siendo el de partida. El ruido del micrófono medido el 28-12 es del controlador; no se ha vuelto a medir.
 - [~] **Multi-Output de los instrumentos:** MONSTER Drum funciona bien, dicho por el usuario el 29-12-2026: ya no es un fallo. La opción *Multi-Output* del menú sigue apagada; queda como función por hacer, sin prioridad.
-- [ ] **Undo no deshace mover una pista:** deshace la orden anterior.
+- [x] **Undo no deshacía mover una pista.** Arreglado y visto el 29-12-2026.
 - [ ] **Desplazar en vertical:** 124–130 fps con *Prueba VST*, y el 26-12 daba 142. Da lo mismo con el inspector oculto; no se sabe qué cambio lo trajo.
 - [ ] Zoom con un audio largo: 120–129 fps, por debajo de los 144.
 - [ ] Repetir la medida de fluidez con muchas pistas de Serum 2 (dio 100–130 fps mientras se usaba el programa).
 
 ### A medias
 - [ ] ASIO: probar una interfaz de verdad, desenchufarla y ver el paso a WASAPI. Si falla con el programa ya abierto solo sale un aviso: no cambia a WASAPI.
-- [ ] `Open Movie`: Export Audio to Movie y sacar la película del proyecto.
-- [ ] Track Alternatives: Show Inactive y Delete Inactive.
+- [x] `Open Movie`: Export Audio to Movie. Queda sacar la película del proyecto.
+- [x] Track Alternatives: Show Inactive y Delete Inactive.
 - [ ] Freeze en Source Only, sin probar.
 - [ ] Free Tempo: tres de sus cuatro opciones y una interpretación real.
 - [ ] Sound Library: añadir la carpeta `Samples`.
-- [ ] El menú contextual de una selección de rango sigue siendo el de Ardour.
+- [x] El menú de una selección de rango ya es el de Logic.
 
 ### Por comprobar
 - [ ] **Importar proyectos de Logic (`.logicx`):** compilado y probado el 29-12-2026 con cuatro proyectos. Falta probar marcadores, fundidos, cambios de tempo, arrastrar la carpeta, el menú y escucharlo. Ver `formato-logicx.md`.
@@ -167,11 +181,11 @@ Compilado; falta confirmarlo en el programa.
 ### Por programar
 - [ ] **`.logicx` en los dos sentidos:** exportar está compilado y probado el 29-12-2026, y Logic 13 abre lo exportado (*File ▸ Export ▸ Logic Project…*). COFFEE The Pun y The God Particle pasan con sus ajustes, probado solo en Windows. Falta: confirmarlo con un Mac que los tenga, escuchar en Logic lo exportado, conservar lo que OpenLogic no entiende de un proyecto de Logic, la automatización de plug-ins y la fase 5. Ver `plan-logicx.md`.
 - [x] **Grupos:** los creados desde el Mixer o al importar no se guardaban con el proyecto. Arreglado el 29-12-2026; el del menú del Mixer, sin probar.
-- [ ] **Mixer:** automatización Relative, Create New VCA, Undo propio, atajos y Binaural Panner.
-- [ ] **Edición:** Shuffle, Slip y Rotate de regiones, Similar Regions, Auto Set Locators y Alignment Guides.
+- [ ] **Mixer:** Undo propio, atajos y Binaural Panner.
+- [ ] **Edición:** Similar Regions, Auto Set Locators, Alignment Guides y Drag en Shuffle R y L.
 - [ ] **Tempo:** Smart Tempo de la región y Tempo: Variable.
-- [ ] **Plug-ins:** Load, Save As Default, Recall Default, deshacer propio y tamaño de 50 a 200 %.
-- [ ] **Otros:** afinador, buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
+- [ ] **Plug-ins:** Load, deshacer propio y tamaño de 50 a 200 %.
+- [ ] **Otros:** buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
 
 ## 4. Orden propuesto
 1. ~~Record~~: hecho el 29-12-2026. El retraso y la fluidez, sin prioridad (dicho por el usuario).

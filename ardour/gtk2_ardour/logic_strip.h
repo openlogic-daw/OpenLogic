@@ -204,6 +204,10 @@ bool replace_absent (std::shared_ptr<ARDOUR::Route>, std::shared_ptr<ARDOUR::Pro
 
 /** Trim, chosen in the Automation slot. The mode of the engine is Touch or Latch */
 bool trim_mode (std::shared_ptr<ARDOUR::Route>);
+/** Relative: the fader writes a second curve, that is added to the one there was */
+bool relative_mode (std::shared_ptr<ARDOUR::Route>);
+/** Read, Touch, Latch or Write, of the curve that the fader writes */
+ARDOUR::AutoState automation_mode (std::shared_ptr<ARDOUR::Route>);
 
 /** The Mixer at the bottom of the main window */
 class MixerPanel : public Gtk::VBox, public ARDOUR::SessionHandlePtr

@@ -71,10 +71,10 @@ static std::shared_ptr<AutomationList> automation_list_new (Evoral::Parameter co
 		case InsertReturnLevel:
 			[[fallthrough]];
 		case TrimAutomation:
-			return std::shared_ptr<AutomationList> (new AutomationList (param, Temporal::TimeDomainProvider (Temporal::AudioTime)));
+			[[fallthrough]];
 		case MainOutVolume:
-			/* not automatable */
-			break;
+			/* that of the Master is flagged as not automatable */
+			return std::shared_ptr<AutomationList> (new AutomationList (param, Temporal::TimeDomainProvider (Temporal::AudioTime)));
 		default:
 			assert (0);
 			break;
