@@ -423,6 +423,7 @@ private:
 	std::map<uint32_t, Strip>                _channels;
 	std::map<uint32_t, int>                  _groups;
 	std::map<uint32_t, int>                  _colors;
+	std::map<uint32_t, std::pair<int, int>>  _flex; /* the mode, and what goes with it */
 	std::map<int, int>                       _count;    /* how many there are of each type of channel */
 	std::map<std::string, int>               _bus_ids;
 };
@@ -679,6 +680,9 @@ Reader::mixer ()
 		const uint32_t slot   = r.index () >> 16;
 		_channel_names[slot]  = clean (b.text (0xa0, l));
 		_colors[slot]         = b.u8 (0x9b);
+		if (end + (l & 1) + 244 <= b.n) {
+			_flex[slot] = { b.u8 (end + (l & 1) + 242), b.u8 (end + (l & 1) + 243) };
+		}
 		/* one bit for each. Only one can be used here */
 		for (int i = 0; i < 32 && !_groups.count (slot); ++i) {
 			if (b.u32 (0x18) >> i & 1) {
@@ -754,6 +758,11 @@ Reader::channel (uint32_t slot, Track& t) const
 	t.sends   = s.sends;
 	auto k    = _colors.find (slot);
 	t.color   = k == _colors.end () || k->second > 96 ? 0 : k->second;
+	auto f    = _flex.find (slot);
+	if (f != _flex.end () && t.kind == Track::Audio) {
+		t.flex           = f->second.first;
+		t.flex_automatic = t.flex == Track::Polyphonic && f->second.second == 1;
+	}
 	auto g    = _groups.find (slot);
 	t.group   = g == _groups.end () ? 0 : g->second;
 	const int b = bus (s.output, count (0x4c));
@@ -936,6 +945,31 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 		}
 		if (r.frames < 1) {
 			return;
+		}
+		/* the notes of Flex Pitch and the flex markers go after its place, 80 bytes each */
+		auto real = [&] (size_t o) {
+			const uint32_t v = e.u32 (o);
+			float          f;
+			memcpy (&f, &v, 4);
+			return std::isfinite (f) ? f : 0.f;
+		};
+		for (size_t o = 0x50; o + 0x50 <= e.n; o += 0x50) {
+			if (e.u8 (o + 0x17) != 0x88 || e.u8 (o + 0x47) != 0x88) {
+				break;
+			}
+			FlexPoint x;
+			x.at        = (int32_t) e.u32 (o);
+			x.heard     = ((int32_t) e.u32 (o + 0x0c) + e.u16 (o + 0x0a) / 65536.) / ppq;
+			x.length    = e.u32 (o + 0x10);
+			x.note      = e.u8 (o + 5) & 0x40;
+			x.gain      = (int16_t) e.u16 (o + 0x14) / 10.;
+			x.change    = real (o + 0x20);
+			x.pitch     = real (o + 0x28);
+			x.vibrato   = real (o + 0x30);
+			x.drift_in  = real (o + 0x40);
+			x.formant   = real (o + 0x48);
+			x.drift_out = real (o + 0x4c);
+			r.flex.push_back (x);
 		}
 		if (p.child != none && _sequences.count (p.child)) {
 			std::vector<Bytes> const v = events (_sequences[p.child].content);

@@ -31,7 +31,7 @@ Se sabe = comprobado en archivos reales. Indicio = se ve en los bytes, falta con
 | Tomas, comps y alternativas de pista | Se sabe | Se sabe |
 | Fundidos y crossfades | Se sabe | Se sabe |
 | Colores | Se sabe el número; falta la paleta | Falta (otro proyecto lo intentó y Logic rechazaba el archivo) |
-| Track Stacks, Freeze, Groove, Smart Tempo, Flex Time y Pitch, Step Sequencer, Articulations | Falta | Falta |
+| Track Stacks, Freeze, Groove, Smart Tempo, Step Sequencer, Articulations | Falta | Falta |
 
 ## Plug-ins del Mac: COFFEE The Pun, The God Particle…
 En el Mac son AU y aquí VST3: el archivo es distinto, pero el plug-in es el mismo.
@@ -75,7 +75,7 @@ Primero COFFEE The Pun y The God Particle; después las otras familias.
 **Estado (29-12-2026):** COFFEE The Pun y The God Particle se reconocen por los códigos de su AU y entran con sus ajustes. Probado en Windows con un proyecto simulado: COFFEE conserva su estado byte a byte, y los 11 parámetros de The God Particle vuelven iguales tras exportar e importar. Logic 13 reconoce la ficha escrita como la de un AU que no está instalado. **Sin confirmar:** un proyecto hecho en un Mac que los tenga, y que ese Mac cargue los ajustes que escribimos. El emulado solo tiene los de Logic. Faltan las familias que no son JUCE (entran con valores de fábrica y se avisa) y la automatización de parámetros.
 
 ### 5. El resto de lo que ya hace OpenLogic
-Crossfades, tomas y comps, alternativas, colores, Track Stacks, Freeze, Flex Time y Pitch, Groove, Dynamics de región y Channel EQ.
+Crossfades, tomas y comps, alternativas, colores, Track Stacks, Freeze, Groove, Dynamics de región y Channel EQ.
 **Prueba:** una tabla con cada función en Sí, En parte o No; ninguna sin mirar.
 
 ### 6. Guardar como `.logicx`
@@ -87,7 +87,7 @@ Crossfades, tomas y comps, alternativas, colores, Track Stacks, Freeze, Flex Tim
 **Prueba:** Logic 13 lo abre sin avisos, con el mismo mixer, regiones, notas y automatización.
 
 **Estado (29-12-2026):** *File ▸ Export ▸ Logic Project…* (y `export_logic` en el servidor MCP) escribe siempre un proyecto nuevo y nunca encima de otro. *Paper Moons*, nacido en OpenLogic, abre en Logic 13 sin avisos. Tres diferencias con lo planeado:
-- Se escribe siempre desde el proyecto vacío, también si vino de Logic: **lo que OpenLogic no entiende no vuelve** (Flex, tomas, Live Loops, ajustes propios de región). El original no se toca, y su `ProjectData` sigue copiado en la carpeta `logic`.
+- Se escribe siempre desde el proyecto vacío, también si vino de Logic: **lo que OpenLogic no entiende no vuelve** (tomas, Live Loops, ajustes propios de región). El original no se toca, y su `ProjectData` sigue copiado en la carpeta `logic`.
 - No lleva dentro el proyecto de OpenLogic, así que un `.logicx` no sustituye al guardado normal.
 - Un plug-in sin AU conocido no se escribe; se avisa con su nombre.
 
@@ -97,7 +97,7 @@ Logic → OpenLogic → Logic, y al revés, sin tocar nada y tocando una cosa.
 
 ## Riesgos
 - **El formato no es público** y cambia con cada versión. Se apunta a Logic 13; una versión no conocida se abre con aviso y no se sobrescribe.
-- **Flex Pitch y los Session Players** son lo menos conocido. Pueden quedarse en conservar sin editar.
+- **Los Session Players** son lo menos conocido. Pueden quedarse en conservar sin editar.
 - **La suma del audio** no será idéntica aunque coincidan los números: son motores distintos.
 - **El emulador** sirve para saber si Logic abre el archivo y qué valores muestra, no para juzgar el sonido.
 

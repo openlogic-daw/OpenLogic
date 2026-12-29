@@ -689,6 +689,12 @@ Writer::mixer ()
 		const size_t a = set_name (e.body, 0x9e, cut (m.t->name));
 		e.p16 (a, number[m.id]);
 		e.p8 (a + 3, m.type == Audio ? audio++ : 0xff);
+		if (m.t->flex) {
+			const int f = m.t->flex;
+			e.p8 (a + 242, f);
+			e.p8 (a + 243, f == Track::Polyphonic ? m.t->flex_automatic : f == Track::Monophonic || f == Track::Speed ? 0 : f == Track::Tempophone ? 2 : 3);
+			e.p8 (a + 244, f);
+		}
 		e.body.replace (a + 287, 16, m.id);
 		names.push_back (e);
 	}
@@ -867,6 +873,39 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 			Item::put32 (e, 4, region_origin + (uint32_t) w);
 			Item::put32 (e, 0x10, m.slot);
 			Item::put16 (e, 0x14, m.row);
+			if (!r.flex.empty ()) {
+				Item::put8 (e, 0x0e, 1);
+				Item::put8 (e, 0x0f, 0xa0);
+				Item::put8 (e, 0x30, (uint8_t) e[0x30] | 0x80);
+			}
+			for (auto const& x : r.flex) {
+				std::string  v (80, '\0');
+				auto         real = [&v] (size_t o, float f) {
+					uint32_t u;
+					memcpy (&u, &f, 4);
+					Item::put32 (v, o, u);
+				};
+				const double tick = x.heard * ppq, whole_tick = floor (tick);
+				Item::put32 (v, 0, (uint32_t) (int32_t) x.at);
+				Item::put8 (v, 5, x.note ? 0x40 : 0);
+				Item::put8 (v, 7, 0xaa);
+				Item::put16 (v, 0x0a, std::min (65535., (tick - whole_tick) * 65536));
+				Item::put32 (v, 0x0c, (uint32_t) (int32_t) whole_tick);
+				for (size_t o = 0x17; o < 80; o += 16) {
+					Item::put8 (v, o, 0x88);
+				}
+				if (x.note) {
+					Item::put32 (v, 0x10, x.length);
+					Item::put16 (v, 0x14, (uint16_t) (int16_t) lrint (x.gain * 10));
+					real (0x20, x.change);
+					real (0x28, x.pitch);
+					real (0x30, x.vibrato);
+					real (0x40, x.drift_in);
+					real (0x48, x.formant);
+					real (0x4c, x.drift_out);
+				}
+				e += v;
+			}
 			events.push_back ({ r.at, e });
 		}
 	}

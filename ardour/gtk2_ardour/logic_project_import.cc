@@ -54,6 +54,7 @@
 #include "ardour_ui.h"
 #include "editor.h"
 #include "gui_object.h"
+#include "logic_flex.h"
 #include "logic_buses.h"
 #include "logic_dialogs.h"
 #include "logic_project_file.h"
@@ -417,6 +418,16 @@ add_midi (Session& s, MidiTimeAxisView& v, ProjectFile::Region const& r)
 	return m;
 }
 
+/** Where some quarter notes are, also between two ticks: one is some samples long */
+samplepos_t
+sample_of (TempoMap const& map, double quarters)
+{
+	const double      ticks = quarters * ticks_per_beat, whole = floor (ticks);
+	const Beats       b     = Beats::ticks ((int64_t) whole);
+	const samplepos_t a     = map.sample_at (b), c = map.sample_at (b + Beats::ticks (1));
+	return a + llrint ((ticks - whole) * (c - a));
+}
+
 std::shared_ptr<Region>
 add_audio (Session& s, Playlist& pl, ProjectFile::Region const& r, SourceList const& src, int file_rate, samplepos_t at)
 {
@@ -451,6 +462,86 @@ add_audio (Session& s, Playlist& pl, ProjectFile::Region const& r, SourceList co
 	}
 	pl.add_region (g, timepos_t (at));
 	return g;
+}
+
+FlexTrack
+flex_of (ProjectFile::Track const& t)
+{
+	FlexTrack f;
+	f.on        = true;
+	f.automatic = t.flex_automatic;
+	switch (t.flex) {
+		case ProjectFile::Track::FlexPitch: f.mode = FlexState::Pitch; break;
+		case ProjectFile::Track::Monophonic: f.mode = FlexState::Monophonic; break;
+		case ProjectFile::Track::Slicing: f.mode = FlexState::Slicing; break;
+		case ProjectFile::Track::Rhythmic: f.mode = FlexState::Rhythmic; break;
+		case ProjectFile::Track::Polyphonic: f.mode = FlexState::Polyphonic; break;
+		case ProjectFile::Track::Speed: f.mode = FlexState::Speed; break;
+		case ProjectFile::Track::Tempophone: f.mode = FlexState::Tempophone; break;
+		default: f.on = false; break;
+	}
+	return f;
+}
+
+/** The notes and the markers that Logic wrote. @p ratio: samples here for each one of the file */
+void
+add_flex (AudioRegion& a, ProjectFile::Region const& r, FlexTrack const& t, double ratio, TempoMap::SharedPtr const& map)
+{
+	FlexState f;
+	f.mode      = t.mode;
+	f.automatic = t.automatic;
+	f.lo        = a.start_sample ();
+	f.hi        = f.lo + a.length_samples ();
+	const samplepos_t at = a.position_sample ();
+	auto              in    = [&] (int64_t s) { return f.lo + (samplepos_t) llrint (s * ratio); };
+	auto              heard = [&] (double q) { return f.lo + sample_of (*map, r.at + q) - at; };
+	for (size_t i = 0; i < r.flex.size (); ++i) {
+		ProjectFile::FlexPoint const& x = r.flex[i];
+		if (r.at + x.heard < 0) {
+			continue; /* before the project begins */
+		}
+		if (!t.pitch ()) {
+			const FlexState::Mark m = { in (x.at), heard (x.heard) };
+			if (m.from > f.lo && m.from < f.hi && m.to > f.lo && m.to < f.hi && (f.marks.empty () || (m.from > f.marks.back ().from && m.to > f.marks.back ().to))) {
+				f.marks.push_back (m);
+			}
+			continue;
+		}
+		if (!x.note || x.pitch <= 0 || x.length < 1) {
+			continue;
+		}
+		FlexState::Note n;
+		n.from  = in (x.at);
+		n.until = in (x.at + x.length);
+		n.at    = heard (x.heard);
+		if (llabs (n.at - n.from) < 3) {
+			n.at = n.from; /* less than what a tick can say */
+		}
+		/* what comes next holds its end: another note or a marker, or the end of the region */
+		samplepos_t next = f.hi, next_at = f.hi;
+		if (i + 1 < r.flex.size () && in (r.flex[i + 1].at) > n.from) {
+			next    = in (r.flex[i + 1].at);
+			next_at = heard (r.flex[i + 1].heard);
+		}
+		n.end = n.end_before (next, next_at);
+		if (llabs (n.end - n.until) < 3) {
+			n.end = n.until;
+		}
+		if (n.until <= f.lo || n.from >= f.hi || n.end <= n.at || (!f.notes.empty () && (n.from < f.notes.back ().until || n.at < f.notes.back ().end - 3))) {
+			continue;
+		}
+		const float now = x.pitch + x.change;
+		n.pitch         = x.pitch;
+		n.key           = (int) rintf (now);
+		n.fine          = (now - n.key) * 100;
+		n.in            = x.drift_in * 100;
+		n.out           = x.drift_out * 100;
+		n.vibrato       = 100 + x.vibrato * 100;
+		n.formant       = x.formant * 100;
+		n.gain          = x.gain;
+		f.notes.push_back (n);
+	}
+	a.set_flex (f);
 }
 
 /* ---- the Mixer ---- */
@@ -1064,12 +1155,21 @@ import_logic_project (Editor& e, std::string path)
 		if (!tr) {
 			continue;
 		}
+		if (t.flex && !midi) {
+			set_flex_track (pe, i.second, flex_of (t));
+		}
 		for (auto const& i : t.regions) {
 			std::shared_ptr<Region> g;
 			if (i.audio && !midi && have.count (i.file)) {
 				tr->playlist ()->clear_changes ();
-				g = add_audio (*s, *tr->playlist (), i, have[i.file], p.files[i.file].rate, map->sample_at (Beats::from_double (i.at)));
+				g = add_audio (*s, *tr->playlist (), i, have[i.file], p.files[i.file].rate, sample_of (*map, i.at));
 				s->add_command (new StatefulDiffCommand (tr->playlist ()));
+				if (std::shared_ptr<AudioRegion> a = std::dynamic_pointer_cast<AudioRegion> (g)) {
+					if (t.flex) {
+						const int file_rate = p.files[i.file].rate;
+						add_flex (*a, i, flex_of (t), file_rate ? s->nominal_sample_rate () / (double) file_rate : 1, map);
+					}
+				}
 			} else if (!i.audio && view) {
 				g = add_midi (*s, *view, i);
 				if (g && !i.name.empty ()) {
@@ -1099,7 +1199,7 @@ import_logic_project (Editor& e, std::string path)
 	}
 	XMLNode* marks = p.markers.empty () ? 0 : &s->locations ()->get_state ();
 	for (auto const& m : p.markers) {
-		const timepos_t at (map->sample_at (Beats::from_double (m.at)));
+		const timepos_t at (sample_of (*map, m.at));
 		s->locations ()->add (new Location (*s, at, at, m.name.empty () ? std::string (_("Marker")) : m.name, Location::IsMark), false);
 	}
 	if (!p.markers.empty ()) {

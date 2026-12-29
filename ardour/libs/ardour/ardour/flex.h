@@ -52,7 +52,10 @@ struct LIBARDOUR_API FlexState {
 		/** cents out of the centre when it was sung */
 		float sung () const;
 		bool  same_sound () const;
-		bool  same_time () const { return from == at && until == end; }
+		/** where it ends when only the beginnings are held, as in Logic: this one's, and that
+		 * of what comes next */
+		samplepos_t end_before (samplepos_t next_from, samplepos_t next_at) const;
+		bool        loose_end (samplepos_t next_from, samplepos_t next_at) const;
 	};
 
 	Mode              mode      = Off;

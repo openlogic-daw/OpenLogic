@@ -47,6 +47,19 @@ struct Automation {
 	std::vector<Point> points;
 };
 
+/** Where the audio is fixed to the time: a note of Flex Pitch, or a flex marker */
+struct FlexPoint {
+	int64_t at     = 0;     /* samples of the file, from the beginning of the region */
+	double  heard  = 0;     /* quarter notes from there */
+	int64_t length = 0;     /* samples of the file */
+	bool    note   = false; /* what follows is only for one */
+	float   pitch  = 0;     /* as it was sung, MIDI with decimals */
+	float   change = 0;     /* semitones, as the four after it */
+	float   drift_in = 0, drift_out = 0, formant = 0;
+	float   vibrato = 0;    /* 0 is as it was sung, and 1 twice as much */
+	float   gain    = 0;    /* dB */
+};
+
 struct Region {
 	std::string name;
 	bool        audio     = false;
@@ -67,6 +80,7 @@ struct Region {
 	std::vector<Note>       notes;
 	std::vector<Control>    controls;
 	std::vector<Automation> automation; /* from the beginning of the region */
+	std::vector<FlexPoint>  flex;
 };
 
 struct Plugin {
@@ -94,6 +108,8 @@ struct Send {
 };
 
 struct Track {
+	enum FlexMode { NoFlex = 0, Slicing = 2, Rhythmic = 4, Monophonic = 5, Polyphonic = 6, Tempophone = 8, Speed = 9, FlexPitch = 10 };
+
 	enum Kind { Audio, Instrument, Aux, StereoOut, Folder, Other };
 	enum Out { ToStereoOut = 0, ToNothing = -1, ToDevice = -2 };
 
@@ -109,6 +125,8 @@ struct Track {
 	int                 output  = ToStereoOut; /* or a bus, from 1 */
 	int                 bus     = 0;  /* that an Aux listens to */
 	int                 color   = 0;  /* from 1: see color_of () */
+	int                 flex    = NoFlex;
+	bool                flex_automatic = false; /* the mode was chosen by the program */
 	bool                stack   = false; /* the ones after it are inside, */
 	int                 depth   = 0;     /* those that are deeper */
 	std::vector<Plugin> plugins;

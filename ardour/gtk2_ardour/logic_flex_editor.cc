@@ -1072,9 +1072,10 @@ move_notes (FlexState& f, std::vector<int> const& which, double d, bool start, b
 		return;
 	}
 	const samplecnt_t by = (samplecnt_t) rint (std::max (lo, std::min (hi, d)));
-	std::vector<char> touch (n, 0);
+	std::vector<char> touch (n, 0), loose (n, 0);
 	for (int i = 0; i + 1 < n; ++i) {
 		touch[i] = f.notes[i + 1].at - f.notes[i].end < 256;
+		loose[i] = f.notes[i].loose_end (f.notes[i + 1].from, f.notes[i + 1].at);
 	}
 	for (int i : which) {
 		if (start) {
@@ -1094,6 +1095,9 @@ move_notes (FlexState& f, std::vector<int> const& which, double d, bool start, b
 			}
 		} else if (right && (touch[i] || a.end > b.at)) {
 			a.end = b.at;
+		} else if (right && loose[i]) {
+			/* as in Logic, all that there is from one beginning to the next one stretches */
+			a.end = a.end_before (b.from, b.at);
 		} else if (left && (touch[i] || a.end > b.at)) {
 			b.at = a.end;
 		}

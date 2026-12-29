@@ -36,6 +36,18 @@ FlexState::Note::sung () const
 	return (pitch - rintf (pitch)) * 100;
 }
 
+samplepos_t
+FlexState::Note::end_before (samplepos_t next_from, samplepos_t next_at) const
+{
+	return next_from <= until ? next_at : at + llrint ((until - from) * (double) (next_at - at) / (next_from - from));
+}
+
+bool
+FlexState::Note::loose_end (samplepos_t next_from, samplepos_t next_at) const
+{
+	return llabs (end - end_before (next_from, next_at)) < 4;
+}
+
 bool
 FlexState::Note::same_sound () const
 {

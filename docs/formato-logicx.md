@@ -42,9 +42,9 @@ El formato se conoce por [LogicProFormatWriter](https://github.com/jonkubis/Logi
 ## Importar
 `logic_project_file` lee y no depende de Ardour; `logic_project_import` crea las pistas. Se llega desde File ▸ Import ▸ Logic Projects… (se elige la carpeta), soltando la carpeta en la línea de tiempo, o con `import_project` y `kind: "logic"`. Una carpeta de OpenLogic abre la ventana de antes (Import Mixer Strips).
 
-- **Entra:** pistas de audio e instrumento con nombre, volumen y pan; regiones de audio (recorte, ganancia, fundidos, mute, bucle); regiones MIDI (notas, controladores, transposición, velocidad); lo que suena de las carpetas de tomas; tempo, compás, tonalidad y marcadores.
+- **Entra:** pistas de audio e instrumento con nombre, volumen y pan; regiones de audio (recorte, ganancia, fundidos, mute, bucle y Flex: modo, marcadores y notas con sus seis ajustes); regiones MIDI (notas, controladores, transposición, velocidad); lo que suena de las carpetas de tomas; tempo, compás, tonalidad y marcadores.
 - **No entra, y se avisa al terminar:** ajustes de plug-ins que no son de JUCE, automatización de plug-ins, crossfades, tomas que no suenan, alternativas de pista y notas silenciadas.
-- **No entra, y no se avisa:** celdas de Live Loops, colores de región, Flex, la curva de los fundidos (salen rectos), Dynamics de las regiones MIDI y a qué bus va cada canal.
+- **No entra, y no se avisa:** celdas de Live Loops, colores de región, la curva de los fundidos (salen rectos), Dynamics de las regiones MIDI y a qué bus va cada canal.
 - Un instrumento VST con el mismo nombre que el del Mac se pone solo, con su sonido de fábrica.
 - Si el proyecto abierto ya tiene pistas, conserva su tempo.
 
@@ -57,7 +57,7 @@ Comprobado solo el lector: los 13 proyectos de Apple, unos 45 de muestra públic
 
 - **Va:** pistas, stacks, Aux, buses, envíos, salidas, faders, pan, Mute, Solo, grupos y colores; audio (recorte, ganancia, fundidos rectos, bucles, Mute), notas y controladores; automatización de volumen, pan, Mute y envíos; tempo, compás, tonalidad y marcadores; plug-ins de Logic en gris, tal como vinieron, y los VST3 de JUCE con sus ajustes.
 - El audio se escribe en WAV de 24 bits con los dos lados juntos. Si pasa de 0 dB se baja y la región lo devuelve.
-- **No va:** instrumentos y efectos propios de OpenLogic (ACE), VST2, VST3 que no sean de JUCE, automatización de plug-ins, Flex por separado, tomas y crossfades. Lo que es de plug-ins se avisa al terminar.
+- **No va:** instrumentos y efectos propios de OpenLogic (ACE), VST2, VST3 que no sean de JUCE, automatización de plug-ins, tomas y crossfades. Lo que es de plug-ins se avisa al terminar.
 - Los puntos que OpenLogic añade para imitar una curva de Logic vuelven como puntos visibles.
 - A 88,2 kHz o más, Logic lo abre a 48 kHz; se avisa.
 - Si hay un grupo, Logic abre su ventana *Grupos* al cargar.

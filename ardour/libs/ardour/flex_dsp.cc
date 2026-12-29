@@ -717,10 +717,27 @@ psola (std::vector<float const*> const& in, int64_t n, Epochs const& e, std::fun
 		}
 		double step = R / ratio;
 		if (fabs (ratio - 1) < 1e-3 && fabs (warp (s + R) - t - R) < .5) {
-			/* back to its place little by little, so that it joins the original */
-			step += std::max (-.006 * R, std::min (.006 * R, a[k] - t));
+			/* back to its place, so that it joins the original. Where there is no pitch
+			 * nobody notices, and in a voice only as much as it takes to be there at the end */
+			const double off = a[k] - t, most = e.voiced[k] ? std::min (.006, fabs (off) / std::max (R, out_n - s - 4 * R)) * R : .25 * R;
+			step += std::max (-most, std::min (most, off));
 		}
-		s += std::max (8., step);
+		step = std::max (8., step);
+		if (!e.voiced[k]) {
+			/* the first period of a voice is heard where it has to be */
+			int64_t v = k + 1;
+			while (v < count && !e.voiced[v] && a[v] < t + 4 * R) {
+				++v;
+			}
+			if (v < count && e.voiced[v] && a[v] > t && warp (s + 1.5 * step) >= a[v]) {
+				double x = s, y = s + 1.5 * step;
+				for (int i = 0; i < 24; ++i) {
+					(warp ((x + y) / 2) < a[v] ? x : y) = (x + y) / 2;
+				}
+				step = std::max (8., y - s);
+			}
+		}
+		s += step;
 		if (s >= out_n + 2 * R) {
 			break;
 		}

@@ -79,19 +79,27 @@ En el `MSeq` de la región MIDI: `+0x68` cuantización, `+0x72` Swing (× 10 des
 Cuantización, con signo: 1/1 −13, 1/4 −10, 1/4 T −9, 1/8 T −7, 1/16 −6, 1/16 Swing A −15. Deducidos, sin probar: 1/2 T −11, 1/2 −12, 1/8 −8, 1/16 T −5, 1/32 −4.
 
 ## Flex
-`Envi+0x19a` de la pista: 2 Slicing, 4 Rhythmic, 5 Monophonic, 6 Polyphonic, 8 Tempophone, 9 Speed, 10 Flex Pitch. Con Polyphonic, `+0x19b` = 1 en el automático.
+En el `Envi` de la pista, 242 bytes después del nombre (relleno a par), y repetido en +244: 2 Slicing, 4 Rhythmic, 5 Monophonic, 6 Polyphonic, 8 Tempophone, 9 Speed, 10 Flex Pitch. El byte siguiente es 0 en Monophonic y Speed, 1 en Polyphonic, 2 en Tempophone y 3 en Slicing, Rhythmic y Flex Pitch.
 
-Notas y marcadores van detrás de la colocación de la región, 80 bytes cada uno:
+Notas y marcadores van detrás de la colocación de la región, 80 bytes cada uno, y con `88` en `+0x17`, `+0x27`, `+0x37` y `+0x47`. La colocación lleva entonces `01 a0` en `+0x0e` y el bit 7 en `+0x30`. Muestras y ticks se cuentan **desde el principio de la región**, con signo: lo de antes del recorte es negativo.
 
 | Dónde | Qué |
 |---|---|
-| `+0x00` u32 | Muestra del audio |
-| `+0x05` | `60` nota con altura, `40` sin ella, `00` marcador puesto a mano |
+| `+0x00` i32 | Muestra del audio |
+| `+0x05` | `40` nota, con `20` si trae los puntos de abajo; `00` marcador |
 | `+0x06` bit 7 | Seleccionada |
-| `+0x0a` u16 + `+0x0c` u32 | Tick al que cae, con fracción. Si no coincide con la muestra, está movido |
+| `+0x0a` u16 + `+0x0c` i32 | Tick al que cae, con fracción. Si no coincide con la muestra, está movido |
 | `+0x10` u32 | Duración en muestras |
-| `+0x20` float | Flex Pitch: corrección en semitonos |
+| `+0x14` i16 | Gain, en décimas de dB |
+| `+0x20` float | Corrección en semitonos: la tecla y Fine Pitch juntos |
 | `+0x28` float | Altura detectada, en nota MIDI |
+| `+0x30` float | Vibrato: 0 es el 100 %, 0,4 el 140 % |
+| `+0x40` float | Pitch Drift del principio, en semitonos |
+| `+0x48` float | Formant Shift, partido por 100 |
+| `+0x4c` float | Pitch Drift del final |
+| `+0x24`, `+0x34`, `+0x44` u16 altos | Tres puntos dentro de la nota. Sin descifrar; Logic los calcula |
+
+**Solo los principios de nota son anclas.** Al mover una nota, Logic pone un marcador en su final para que no cambie de largo, y la anterior se estira hasta ella. Leído editando un control distinto en cada nota (`referencias/logicx-control/flex/`).
 
 ## Para escribir (comprobado abriéndolo en Logic 13)
 Bastan `Resources/ProjectInformation.plist`, `Alternatives/000/MetaData.plist`, `Alternatives/000/ProjectData` y `Media/Audio Files/`. Las tablas internas de `Song` las rehace Logic al abrir; solo se cambian `+0x5c` (canal más alto, ×65536) y el tempo.

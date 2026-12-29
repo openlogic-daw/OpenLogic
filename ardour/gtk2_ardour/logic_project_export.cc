@@ -48,6 +48,7 @@
 #include "ardour_ui.h"
 #include "editor.h"
 #include "gui_object.h"
+#include "logic_flex.h"
 #include "logic_buses.h"
 #include "logic_dialogs.h"
 #include "logic_project_file.h"
@@ -69,8 +70,15 @@ typedef std::vector<std::string> Names;
 double
 quarters (timepos_t const& t)
 {
-	const Beats b = t.beats ();
-	return b.get_beats () + b.get_ticks () / (double) ticks_per_beat;
+	const Beats  b = t.beats ();
+	const double q = b.get_beats () + b.get_ticks () / (double) ticks_per_beat;
+	if (t.time_domain () != Temporal::AudioTime) {
+		return q;
+	}
+	/* a tick is some samples long: the part of one that is left */
+	const TempoMap::SharedPtr map (TempoMap::use ());
+	const samplepos_t         a = map->sample_at (b), c = map->sample_at (b + Beats::ticks (1));
+	return c > a ? q + (t.samples () - a) / (double) (c - a) / ticks_per_beat : q;
 }
 
 double
@@ -513,9 +521,75 @@ track_of (Session& s, std::shared_ptr<Route> r, Lost& lost)
 	return t;
 }
 
+/** The notes of Flex Pitch and the flex markers of a region */
+void
+add_flex (AudioRegion& a, ProjectFile::Region& o)
+{
+	std::shared_ptr<FlexState const> const f = a.flex ();
+	if (!f || !f->enabled || f->neutral ()) {
+		return;
+	}
+	const samplepos_t start = a.start_sample (), at = a.position_sample ();
+	auto              heard = [&] (samplepos_t s) { return quarters (timepos_t (std::max<samplepos_t> (0, at + s - start))) - o.at; };
+	auto              mark  = [&] (samplepos_t from, samplepos_t to) {
+		ProjectFile::FlexPoint x;
+		x.at    = from - start;
+		x.heard = heard (to);
+		o.flex.push_back (x);
+	};
+	if (f->time ()) {
+		for (auto const& m : f->marks) {
+			mark (m.from, m.to);
+		}
+		return;
+	}
+	for (size_t i = 0; i < f->notes.size (); ++i) {
+		FlexState::Note const& n = f->notes[i];
+		ProjectFile::FlexPoint x;
+		x.at        = n.from - start;
+		x.heard     = heard (n.at);
+		x.length    = n.until - n.from;
+		x.note      = true;
+		x.pitch     = n.pitch;
+		x.change    = n.key + n.fine / 100 - n.pitch;
+		x.drift_in  = n.in / 100;
+		x.drift_out = n.out / 100;
+		x.vibrato   = n.vibrato / 100 - 1;
+		x.formant   = n.formant / 100;
+		x.gain      = n.gain;
+		o.flex.push_back (x);
+		const bool last = i + 1 == f->notes.size ();
+		if (!n.loose_end (last ? f->hi : f->notes[i + 1].from, last ? f->hi : f->notes[i + 1].at)) {
+			/* its end is held too */
+			mark (n.until, n.end);
+		}
+	}
+}
+
+int
+flex_mode (std::shared_ptr<Route> r, bool& automatic)
+{
+	const FlexTrack t = flex_track (r);
+	automatic         = t.automatic;
+	if (!t.on) {
+		return ProjectFile::Track::NoFlex;
+	}
+	switch (t.mode) {
+		case FlexState::Pitch: return ProjectFile::Track::FlexPitch;
+		case FlexState::Monophonic: return ProjectFile::Track::Monophonic;
+		case FlexState::Slicing: return ProjectFile::Track::Slicing;
+		case FlexState::Rhythmic: return ProjectFile::Track::Rhythmic;
+		case FlexState::Polyphonic: return ProjectFile::Track::Polyphonic;
+		case FlexState::Speed: return ProjectFile::Track::Speed;
+		case FlexState::Tempophone: return ProjectFile::Track::Tempophone;
+		default: return ProjectFile::Track::NoFlex;
+	}
+}
+
 void
 add_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile::Track& t, Files& files, Lost& lost)
 {
+	t.flex = flex_mode (track, t.flex_automatic);
 	RegionList all (*track->playlist ()->region_list ());
 	all.sort ([] (std::shared_ptr<Region> const& a, std::shared_ptr<Region> const& b) { return a->position () < b->position (); });
 	const double rate = track->session ().nominal_sample_rate ();
@@ -543,6 +617,9 @@ add_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile:
 			o.fade_out = fade (a->fade_out_active (), a->fade_out ());
 			if (o.start < 0 || o.frames < 1) {
 				continue;
+			}
+			if (t.flex) {
+				add_flex (*a, o);
 			}
 		} else {
 			continue;
