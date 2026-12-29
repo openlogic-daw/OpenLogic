@@ -428,6 +428,12 @@ plugin_of (std::shared_ptr<Processor> p, bool instrument, ProjectFile::Plugin& o
 		o.type  = known.substr (0, 4);
 		o.maker = known.substr (4, 4);
 		o.code  = known.substr (8, 4);
+	} else if (id.compare (0, 14, "56535443683033") == 0) {
+		/* COFFEE The Pun: another number, as it is seen in Logic */
+		o.name  = "COFFEEPUN x64";
+		o.type  = "aumf";
+		o.maker = "Acst";
+		o.code  = "Ch06";
 	} else if (id.size () == 32 && id.compare (0, 16, "ABCDEF019182FAEB") == 0) {
 		o.maker = letters (id.substr (16, 8));
 		o.code  = letters (id.substr (24, 8));
@@ -436,7 +442,17 @@ plugin_of (std::shared_ptr<Processor> p, bool instrument, ProjectFile::Plugin& o
 	}
 	std::string component, controller;
 	if (v->save_parts (component, controller) && !component.empty ()) {
-		o.settings["jucePluginState"] = without_private (component);
+		std::string state = without_private (component);
+		if (state.size () > 160 && state.compare (0, 4, "CcnK") == 0 && state.compare (8, 4, "FBCh") == 0) {
+			/* a bank that the plug-in itself writes, with the number that it has on the Mac */
+			size_t n = 0;
+			for (int i = 156; i < 160; ++i) {
+				n = n << 8 | (uint8_t) state[i];
+			}
+			state.replace (16, 4, o.code);
+			state.resize (std::min (state.size (), 160 + n));
+		}
+		o.settings["jucePluginState"] = state;
 	}
 	return true;
 }

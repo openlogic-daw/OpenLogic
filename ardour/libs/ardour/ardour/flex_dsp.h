@@ -39,12 +39,13 @@ Track                follow (float const* x, int64_t n, double rate);
 std::vector<Found>   notes (Track const&, int64_t n);
 std::vector<int64_t> onsets (float const* x, int64_t n, double rate);
 
-/** What of the pitch of a note is vibrato: the waves around a slow line. The
- * glides and the drift are not */
+/** What Vibrato makes bigger or smaller: all that the pitch of a note goes away
+ * from its centre, but not the way to a note that is joined to it */
 class LIBARDOUR_API Vibrato
 {
 public:
-	Vibrato (Track const&, double from, double to);
+	Vibrato () : _hop (240), _first (0) {}
+	Vibrato (Track const&, double from, double to, float centre, bool joined_before, bool joined_after);
 	/** semitones at a sample */
 	float at (double sample) const;
 

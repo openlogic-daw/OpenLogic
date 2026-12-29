@@ -177,7 +177,16 @@ in_hex (std::string const& s)
 PluginInfoPtr
 same_plugin (ProjectFile::Plugin const& p, bool instrument)
 {
-	const std::string n = plain (p.name), code = in_hex (p.code), maker = in_hex (p.maker);
+	/* "COFFEEPUN x64", as much of it as there is room for */
+	std::string name = p.name;
+	for (char const* tail : { " x64", " x6", " x", " " }) {
+		const std::string t = tail;
+		if (name.size () > t.size () && name.compare (name.size () - t.size (), t.size (), t) == 0) {
+			name.resize (name.size () - t.size ());
+			break;
+		}
+	}
+	const std::string n = plain (name), code = in_hex (p.code), maker = in_hex (p.maker);
 	PluginManager&    m = PluginManager::instance ();
 	PluginInfoPtr     best;
 	int               how = 0;
@@ -199,7 +208,7 @@ same_plugin (ProjectFile::Plugin const& p, bool instrument)
 			}
 			const std::string o = plain (i->name);
 			if (!k && !n.empty ()) {
-				k = o == n ? 2 : p.name.size () >= 11 && o.compare (0, n.size (), n) == 0 ? 1 : 0;
+				k = o == n ? 2 : name.size () >= 11 && o.compare (0, n.size (), n) == 0 ? 1 : 0;
 			}
 			if (k > how) {
 				how  = k;
@@ -234,6 +243,10 @@ load_settings (std::shared_ptr<Processor> p, ProjectFile::Plugin const& from)
 				own[at + i] = (char) (v >> (24 - 8 * i));
 			}
 		};
+		if (juce.size () > 160 && juce.compare (0, 4, "CcnK") == 0 && juce.compare (8, 4, "FBCh") == 0) {
+			/* those of Acustica write a bank of their own, with a number that is not the one of the Mac */
+			juce.replace (16, 4, own.substr (32, 4));
+		}
 		big (20, 152 + juce.size ());
 		big (172, juce.size ());
 		juce = own.substr (0, 176) + juce;

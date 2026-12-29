@@ -15,7 +15,13 @@
 #include "ardour/plug_insert_base.h"
 #include "ardour/plugin.h"
 #include "ardour/plugin_insert.h"
+#include "ardour/audioengine.h"
+#include "ardour/amp.h"
+#include "ardour/io.h"
+#include "ardour/port_set.h"
 #include "ardour/route.h"
+#include "ardour/send.h"
+#include "ardour/sidechain.h"
 #include "ardour/session.h"
 #include "ardour/value_as_string.h"
 
@@ -28,7 +34,9 @@
 #include "logic_menus.h"
 #include "logic_plugin_face.h"
 #include "logic_plugins.h"
+#include "processor_box.h"
 #include "timers.h"
+#include "ui_config.h"
 
 #include "pbd/i18n.h"
 
@@ -38,30 +46,46 @@ using namespace Temporal;
 
 namespace Logic {
 
-static const double top_h = 32, bar_h = 38, foot_h = 27;
-/* below this there is no room for Copy and Paste, and Logic leaves them out */
-static const double narrow_w = 420;
+/* the title and two rows, measured in Logic 13 */
+static const double row_1 = 38, row_2 = 71, row_h = 24;
+/* each of these needs a window that is wide enough. Logic leaves them out too */
+static const double copy_w = 451, undo_w = 525, view_w = 348, view_text_w = 620, chain_w = 402;
 
 PluginHeader::Values PluginHeader::_clipboard;
 std::string          PluginHeader::_clipboard_id;
 
 PluginHeader::PluginHeader (Gtk::Window& w, PlugUIBase& ui, std::shared_ptr<PlugInsertBase> p)
-	: Area (-1, top_h + bar_h)
+	: Area (-1, height)
 	, _window (w)
 	, _ui (ui)
 	, _pib (p)
 	, _pi (std::dynamic_pointer_cast<PluginInsert> (p))
 	, _hover (Nothing)
 	, _comparing (false)
+	, _changed (false)
+	, _still (0)
+	, _front (-1)
 	, _state (0)
 {
-	set_size_request (px (min_width), px (top_h + bar_h));
-	_original = values ();
+	set_size_request (px (min_width), px (height));
+	_original = _now = _steady = values ();
 	_timer    = Timers::rapid_connect ([this] () {
+		remember ();
 		size_t h = _pi && _pi->enabled ();
+		mix (h, _past.size ());
+		mix (h, _future.size ());
+		mix (h, _changed);
+		mix (h, _clipboard_id == _pib->plugin ()->unique_id ());
+		mix (h, UIConfiguration::instance ().get_one_plugin_window_only ());
+		mix (h, chain_name ());
 		mix (h, _pib->plugin ()->last_preset ().label);
 		mix (h, _pib->plugin ()->parameter_changed_since_last_preset ());
-		mix (h, (bool) gtk_window_has_toplevel_focus (_window.gobj ()));
+		const int front = gtk_window_has_toplevel_focus (_window.gobj ());
+		mix (h, front);
+		if (front != _front && _window.get_mapped ()) {
+			_front = front;
+			edge_window (_window, front);
+		}
 		if (_pi && _pi->owner ()) {
 			mix (h, dynamic_cast<SessionObject*> (_pi->owner ())->name ());
 		}
@@ -77,22 +101,170 @@ PluginHeader::~PluginHeader ()
 	_timer.disconnect ();
 }
 
-double
-PluginHeader::right (Part p) const
+/** where each part is. Empty if there is no room for it */
+PluginHeader::Box
+PluginHeader::box (Part p) const
 {
 	const double w = design_width ();
 	switch (p) {
-		case More:
-			return w - 11 - 28;
-		case Paste:
-			return w < narrow_w ? right (More) : right (More) - 8 - 48;
-		case Copy:
-			return w < narrow_w ? right (More) : right (Paste) - 46;
+		case Close:
+			return { 8, 6, 18, 18 };
+		case Power:
+			return { 10, 39, 32, 32 };
+		case Setting:
+			return { 51, row_1, std::max (60., std::min (334., chain () ? w - 231 : w - 18) - 51), row_h };
+		case SideChain:
+			return chain () ? Box { w - 141, row_1, 123, row_h } : Box ();
+		case Before:
+			return { 51, row_2, 34, row_h };
+		case After:
+			return { 85, row_2, 33, row_h };
 		case Compare:
-			return right (Copy) - 8 - 72;
+			return { 126, row_2, 73, row_h };
+		case Copy:
+			return w < copy_w ? Box () : Box { 207, row_2, 50, row_h };
+		case Paste:
+			return w < copy_w ? Box () : Box { 257, row_2, 45, row_h };
+		case Undo:
+			return w < undo_w ? Box () : Box { 311, row_2, 33, row_h };
+		case Redo:
+			return w < undo_w ? Box () : Box { 344, row_2, 32, row_h };
+		case View:
+			return w < view_w ? Box () : Box { w - 141, row_2, 84, row_h };
+		case Link:
+			return { w - 48, row_2, 30, row_h };
 		default:
-			return w;
+			return Box ();
 	}
+}
+
+/** it has an input for another signal, and there is room to choose it */
+bool
+PluginHeader::chain () const
+{
+	return design_width () >= chain_w && _pi && _pi->owner () && (_pi->has_sidechain () || _pi->sidechain_input_pins ().n_audio () > 0);
+}
+
+/** what is sent from @p r to the Side Chain of this plug-in */
+static std::shared_ptr<IOProcessor>
+chain_send (std::shared_ptr<Route> r, std::shared_ptr<PluginInsert> to)
+{
+	std::shared_ptr<Processor> p;
+	for (uint32_t i = 0; to->sidechain_input () && (p = r->nth_send (i)); ++i) {
+		std::shared_ptr<IOProcessor> s = std::dynamic_pointer_cast<IOProcessor> (p);
+		if (s && s->output () && s->output ()->connected_to (to->sidechain_input ())) {
+			return s;
+		}
+	}
+	return std::shared_ptr<IOProcessor> ();
+}
+
+std::string
+PluginHeader::chain_name () const
+{
+	Route* own = _pi && _pi->has_sidechain () ? dynamic_cast<Route*> (_pi->owner ()) : 0;
+	if (own) {
+		std::shared_ptr<RouteList const> all = own->session ().get_routes ();
+		for (auto const& r : *all) {
+			if (chain_send (r, _pi)) {
+				return r->name ();
+			}
+		}
+	}
+	return _("None");
+}
+
+void
+PluginHeader::set_chain (std::shared_ptr<Route> from)
+{
+	Route* own = dynamic_cast<Route*> (_pi->owner ());
+	if (!own || own->session ().actively_recording ()) {
+		return;
+	}
+	Session&                         s   = own->session ();
+	std::shared_ptr<RouteList const> all = s.get_routes ();
+	for (auto const& r : *all) {
+		if (std::shared_ptr<IOProcessor> old = chain_send (r, _pi)) {
+			r->remove_processor (old);
+		}
+	}
+	std::shared_ptr<Processor> me = _pi;
+	if (!own->add_remove_sidechain (me, (bool) from) || !from || !_pi->sidechain_input ()) {
+		return;
+	}
+	std::shared_ptr<Send> send (new Send (s, from->pannable (), from->mute_master ()));
+	try {
+		PBD::Mutex::Lock lm (AudioEngine::instance ()->process_lock ());
+		send->output ()->ensure_io (from->amp ()->input_streams (), false);
+	} catch (AudioEngine::PortRegistrationFailure&) {
+		notice (_("The Side Chain could not be connected"));
+		return;
+	}
+	send->output ()->set_pretty_name (string_compose ("Side Chain %1", from->name ()));
+	std::shared_ptr<PortSet const> to = _pi->sidechain_input ()->ports (), out = send->output ()->ports ();
+	const uint32_t                 n = out->num_ports (DataType::AUDIO), m = to->num_ports (DataType::AUDIO);
+	for (uint32_t i = 0; n && m && i < std::max (n, m); ++i) {
+		to->port (DataType::AUDIO, i % m)->connect (&*out->port (DataType::AUDIO, i % n));
+	}
+	send->set_remove_on_disconnect (true);
+	from->add_processor (send, PreFader);
+}
+
+void
+PluginHeader::chain_menu ()
+{
+	Gtk::Menu*                       m   = fresh (_menu);
+	Route*                           own = dynamic_cast<Route*> (_pi->owner ());
+	const std::string                now = chain_name ();
+	std::shared_ptr<RouteList const> all = own->session ().get_routes ();
+	RouteList                        list (*all);
+	list.sort (Stripable::Sorter (true));
+	check_item (*m, _("None"), !_pi->has_sidechain () || now == _("None"), [this] () { set_chain (std::shared_ptr<Route> ()); });
+	separator (*m);
+	for (auto const& r : list) {
+		if (&*r == own || r->is_master () || r->is_monitor () || r->is_auditioner () || !r->amp ()->input_streams ().n_audio () || own->feeds (r)) {
+			continue;
+		}
+		check_item (*m, r->name (), r->name () == now, [this, r] () { set_chain (r); });
+	}
+	const Box b = box (SideChain);
+	popup_below (*m, *this, b.x, b.y + b.h);
+}
+
+/** a movement of a control that has ended is a step that Undo takes back */
+void
+PluginHeader::remember ()
+{
+	if (!get_mapped ()) {
+		return;
+	}
+	const Values v = values ();
+	_changed       = v != _original;
+	if (v != _now) {
+		_now   = v;
+		_still = 0;
+	} else if (_now != _steady && ++_still >= 3) {
+		_past.push_back (_steady);
+		if (_past.size () > 100) {
+			_past.erase (_past.begin ());
+		}
+		_future.clear ();
+		_steady = _now;
+	}
+}
+
+void
+PluginHeader::undo (bool forward)
+{
+	std::vector<Values>&from = forward ? _future : _past, &to = forward ? _past : _future;
+	if (from.empty ()) {
+		return;
+	}
+	to.push_back (_steady);
+	const Values v = from.back ();
+	from.pop_back ();
+	apply (v);
+	_now = _steady = values ();
 }
 
 /** the name that Logic gives to it */
@@ -103,18 +275,6 @@ load_default (std::shared_ptr<PlugInsertBase> p)
 {
 	const Plugin::PresetRecord* r = p && p->plugin () ? p->plugin ()->preset_by_label (default_name) : 0;
 	return r && r->user && p->load_preset (*r);
-}
-
-double
-PluginHeader::setting_width () const
-{
-	return std::min (150., right (Compare) - 8 - 43);
-}
-
-bool
-PluginHeader::arrows () const
-{
-	return right (Compare) >= 193 + 8 + 46 + 8;
 }
 
 std::vector<Plugin::PresetRecord>
@@ -176,78 +336,162 @@ PluginHeader::paste ()
 PluginHeader::Part
 PluginHeader::part_at (double x, double y) const
 {
-	if (y < top_h) {
-		return x >= 8 && x < 28 ? Close : x > design_width () - 32 ? Link : Nothing;
+	for (int p = Close; p <= Link; ++p) {
+		const Box b = box ((Part) p);
+		if (b.w > 0 && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) {
+			return (Part) p;
+		}
 	}
-	y -= top_h;
-	if (y < 7 || y > 31) {
-		return Nothing;
-	}
-	if (arrows () && x >= 201 && x < 247) {
-		return x < 224 ? Before : After;
-	}
-	return x >= 11 && x < 35 ? Power : x >= 43 && x < 43 + setting_width () ? Setting : x >= right (More) ? (x < design_width () - 11 ? More : Nothing) : x >= right (Paste) ? (x < right (More) - 8 ? Paste : Nothing) : x >= right (Copy) ? Copy : x >= right (Compare) && x < right (Copy) - 8 ? Compare : Nothing;
+	return Nothing;
 }
 
 void
-PluginHeader::paint (cairo_t* cr, double w, double)
+PluginHeader::paint (cairo_t* cr, double w, double h)
 {
-	fill_rect (cr, 0, 0, w, top_h, 0x262626ff);
-	fill_rect (cr, 0, top_h, w, bar_h, 0x212121ff);
-	fill_rect (cr, 0, top_h + bar_h - 1, w, 1, 0x0e0e0eff);
+	const Color back = 0x1f1f1fff, own = 0x333333ff, hot = 0x404040ff, blue = 0x0a62d8ff, dim = 0x666666ff;
+	fill_rect (cr, 0, 0, w, h, back);
+	fill_rect (cr, 0, h - 1, w, 1, 0x000000ff);
 
-	close_light (cr, 17, 16, _hover == Close);
+	close_light (cr, 17, 15, _hover == Close);
 	std::string name = _pib->plugin ()->name ();
 	if (_pi && _pi->owner ()) {
 		if (Route* r = dynamic_cast<Route*> (_pi->owner ())) {
 			name = r->is_master () && r->name () == "Master" ? "Stereo Out" : r->name ();
 		}
 	}
-	text (cr, name, w / 2, 16, 13, 0xffffffff, Center, 400, w - 80);
-	icon (cr, "enlace", w - 11 - 14, 9, 14, _hover == Link ? 0xffffffff : 0xbbbbbbff, 0x262626ff);
+	text (cr, name, w / 2, 15, 13, 0xffffffff, Center, 600, w - 80);
 
-	const double y  = top_h + 7;
-	const bool   on = !_pi || _pi->enabled ();
+	const bool on = !_pi || _pi->enabled ();
 	cairo_new_path (cr);
-	cairo_arc (cr, 23, y + 12, 12, 0, 2 * M_PI);
-	set_color (cr, on ? 0x2b64f9ff : _hover == Power ? 0x404040ff : 0x333333ff);
+	cairo_arc (cr, 26, 55, 16, 0, 2 * M_PI);
+	set_color (cr, on ? blue : _hover == Power ? hot : own);
 	cairo_fill (cr);
-	icon (cr, "encendido", 16, y + 5, 14, 0xffffffff, 0x333333ff);
+	icon (cr, "encendido", 16.5, 45.5, 19, 0xffffffff, on ? blue : own);
 
-	const double sw = setting_width ();
-	fill_rounded (cr, 43, y, sw, 24, 5, _hover == Setting ? 0x404040ff : 0x333333ff);
+	/* its corners are round only where nothing is joined to it */
+	auto face = [&] (Part p, bool first, bool last, bool lit, bool works) {
+		const Box   b = box (p);
+		const Color c = lit ? 0x0a7affff : _hover == p && works ? hot : own;
+		if (b.w <= 0) {
+			return b;
+		}
+		fill_rounded (cr, b.x, b.y, b.w, b.h, 5, c);
+		if (!first) {
+			fill_rect (cr, b.x, b.y, 6, b.h, c);
+			fill_rect (cr, b.x, b.y + 5, 1, b.h - 10, 0x4a4a4aff);
+		}
+		if (!last) {
+			fill_rect (cr, b.x + b.w - 6, b.y, 6, b.h, c);
+		}
+		return b;
+	};
+	auto line = [&] (double x, double y, double dx, double dy, Color c) {
+		cairo_new_path (cr);
+		cairo_move_to (cr, x - dx, y - dy);
+		dx < dy ? cairo_line_to (cr, x + dx, y) : cairo_line_to (cr, x, y + dy);
+		dx < dy ? cairo_line_to (cr, x - dx, y + dy) : cairo_line_to (cr, x + dx, y - dy);
+		cairo_set_line_width (cr, 1.5);
+		cairo_set_line_cap (cr, CAIRO_LINE_CAP_ROUND);
+		cairo_set_line_join (cr, CAIRO_LINE_JOIN_ROUND);
+		set_color (cr, c);
+		cairo_stroke (cr);
+	};
+	auto button = [&] (Part p, std::string const& s, bool first, bool last, bool lit, bool works) {
+		const Box b = face (p, first, last, lit, works);
+		if (b.w > 0) {
+			text (cr, s, b.x + b.w / 2, b.y + 12, 13, works ? 0xffffffff : dim, Center, 400, b.w - 8);
+		}
+	};
+
 	std::string set = _pib->plugin ()->last_preset ().label;
-	if (set.empty ()) {
+	const bool  any = !set.empty ();
+	if (!any) {
 		set = _("Manual");
 	} else if (_pib->plugin ()->parameter_changed_since_last_preset ()) {
 		set += "*";
 	}
-	text (cr, set, 51, y + 12, 13, 0xecececff, Left, 300, sw - 30);
-	icon (cr, "sube_baja", 43 + sw - 20, y + 6, 12, 0xbbbbbbff);
+	Box b = face (Setting, true, true, false, true);
+	text (cr, set, b.x + 7, b.y + 12, 13, any ? 0xecececff : dim, Left, 400, b.w - 32);
+	line (b.x + b.w - 9, b.y + 12, 3.5, 1.8, any ? 0xbbbbbbff : dim);
 
-	auto button = [&] (Part p, std::string const& s, double x, double bw, bool first, bool last, bool lit) {
-		const Color c = lit ? 0x2b64f9ff : _hover == p ? 0x404040ff : 0x333333ff;
-		fill_rounded (cr, x, y, bw, 24, 5, c);
-		if (!first) {
-			fill_rect (cr, x, y, 6, 24, c);
+	b = face (SideChain, true, true, false, true);
+	if (b.w > 0) {
+		text (cr, _("Side Chain:"), b.x - 5, b.y + 12, 13, 0xb4b4b4ff, Right, 400);
+		text (cr, chain_name (), b.x + 12, b.y + 12, 13, 0xffffffff, Left, 400, b.w - 36);
+		icon (cr, "sube_baja", b.x + b.w - 17, b.y + 5, 14, 0xffffffff);
+	}
+
+	b = face (Before, true, false, false, true);
+	line (b.x + b.w / 2, b.y + 12, -2.5, 5, 0xffffffff);
+	b = face (After, false, true, false, true);
+	line (b.x + b.w / 2, b.y + 12, 2.5, 5, 0xffffffff);
+	button (Compare, _("Compare"), true, true, _changed, _changed || _comparing);
+	button (Copy, _("Copy"), true, false, false, true);
+	button (Paste, _("Paste"), false, true, false, _clipboard_id == _pib->plugin ()->unique_id ());
+	b = face (Undo, true, false, false, !_past.empty ());
+	if (b.w > 0) {
+		icon (cr, "deshacer", b.x + 9, b.y + 5, 14, _past.empty () ? dim : 0xffffffff, own);
+	}
+	b = face (Redo, false, true, false, !_future.empty ());
+	if (b.w > 0) {
+		icon (cr, "rehacer", b.x + 9, b.y + 5, 14, _future.empty () ? dim : 0xffffffff, own);
+	}
+
+	b = face (View, true, true, false, true);
+	if (b.w > 0) {
+		if (w >= view_text_w) {
+			text (cr, _("View:"), b.x - 5, b.y + 12, 13, 0xb4b4b4ff, Right, 400);
 		}
-		if (!last) {
-			fill_rect (cr, x + bw - 6, y, 6, 24, c);
+		text (cr, own_face () ? _("Editor") : _("Controls"), b.x + 12, b.y + 12, 13, 0xffffffff, Left, 400, b.w - 30);
+		line (b.x + b.w - 13, b.y + 12, 3.5, 1.8, 0xffffffff);
+	}
+	b = face (Link, true, true, UIConfiguration::instance ().get_one_plugin_window_only (), true);
+	icon (cr, "enlace", b.x + 8, b.y + 5, 14, 0xffffffff, own);
+}
+
+/** it is seen as its maker drew it, and not with the knobs of this program */
+bool
+PluginHeader::own_face () const
+{
+	return !dynamic_cast<PluginControls*> (&_ui) || _pib->plugin ()->name () == "ACE EQ";
+}
+
+/** Controls, or Editor */
+void
+PluginHeader::view_menu ()
+{
+	Gtk::Menu* m      = fresh (_menu);
+	const bool editor = _pib->plugin ()->has_editor ();
+	auto       change = [this] (bool e) {
+		std::shared_ptr<PluginInsert> p = _pi;
+		if (!p) {
+			return;
 		}
-		text (cr, s, x + bw / 2, y + 12, 13, 0xecececff, Center);
+		/* this window goes away, and another one takes its place */
+		Glib::signal_idle ().connect_once ([p, e] () {
+			ProcessorWindowProxy* w = dynamic_cast<ProcessorWindowProxy*> (p->window_proxy ());
+			if (w) {
+				w->set_custom_ui_mode (e);
+				w->show_the_right_window ();
+			}
+		});
 	};
-	if (arrows ()) {
-		button (Before, "\u2039", 201, 23, true, false, false);
-		button (After, "\u203a", 224, 23, false, true, false);
+	if (editor || !own_face ()) {
+		check_item (*m, _("Controls"), !own_face (), [change] () { change (false); });
 	}
-	button (Compare, _("Compare"), right (Compare), 72, true, true, _comparing);
-	if (w >= narrow_w) {
-		button (Copy, _("Copy"), right (Copy), 46, true, false, false);
-		button (Paste, _("Paste"), right (Paste), 48, false, true, false);
-		fill_rect (cr, right (Paste), y + 5, 1, 14, 0x222222ff);
+	if (editor || own_face ()) {
+		check_item (*m, _("Editor"), own_face (), [change] () { change (true); });
 	}
-	fill_rounded (cr, right (More), y, 28, 24, 5, _hover == More ? 0x404040ff : 0x333333ff);
-	icon (cr, "ajustes", right (More) + 7, y + 5, 14, 0xecececff, 0x333333ff);
+	separator (*m);
+	if (_pi) {
+		item (*m, _("Inputs and Outputs\u2026"), [this] () { _ui.manage_pins (); });
+		item (*m, _("Latency\u2026"), [this] () { _ui.latency_button_clicked (); });
+	}
+	if (_ui.non_gtk_gui ()) {
+		item (*m, _("Send Keyboard to Plug-in"), [this] () { _ui.KeyboardFocused (true); });
+	}
+	const Box b = box (View);
+	popup_below (*m, *this, b.x, b.y + b.h);
 }
 
 PluginHeader::Values
@@ -283,14 +527,17 @@ PluginHeader::settings_menu ()
 	const std::vector<Plugin::PresetRecord> all  = settings ();
 	const bool                              own  = last.user && !last.uri.empty ();
 
+	item (*m, _("Undo"), [this] () { undo (false); }, !_past.empty ());
+	item (*m, _("Redo"), [this] () { undo (true); }, !_future.empty ());
+	separator (*m);
 	item (*m, _("Next"), [this] () { step (1); }, !all.empty ());
 	item (*m, _("Previous"), [this] () { step (-1); }, !all.empty ());
 	separator (*m);
 	item (*m, _("Copy"), [this] () { copy (); });
 	item (*m, _("Paste"), [this] () { paste (); }, _clipboard_id == _pib->plugin ()->unique_id ());
 	separator (*m);
-	item (*m, _("Save Setting"), [this] () { _ui.save_plugin_setting (); }, own);
-	item (*m, _("Save Setting As\u2026"), [this] () { _ui.add_plugin_setting (); });
+	item (*m, _("Save"), [this] () { _ui.save_plugin_setting (); }, own);
+	item (*m, _("Save As\u2026"), [this] () { _ui.add_plugin_setting (); });
 	item (*m, _("Save As Default"), [this] () {
 		if (_pib->plugin ()->save_preset (default_name).uri.empty ()) {
 			notice (_("The setting could not be saved"));
@@ -303,9 +550,7 @@ PluginHeader::settings_menu ()
 		_original  = values ();
 		_comparing = false;
 	});
-	item (*m, _("Delete Setting"), [this] () { _ui.delete_plugin_setting (); }, own);
-	separator (*m);
-	item (*m, _("Reset Setting"), [this] () { _ui.reset_plugin_parameters (); }, _pib->can_reset_all_parameters ());
+	item (*m, _("Delete"), [this] () { _ui.delete_plugin_setting (); }, own);
 	for (size_t i = 0; i < all.size (); ++i) {
 		Plugin::PresetRecord const& r = all[i];
 		if (!i || all[i - 1].user != r.user) {
@@ -317,21 +562,7 @@ PluginHeader::settings_menu ()
 			_comparing = false;
 		});
 	}
-	popup_below (*m, *this, 43, top_h + 31);
-}
-
-void
-PluginHeader::more_menu ()
-{
-	Gtk::Menu* m = fresh (_menu);
-	if (_pi) {
-		item (*m, _("Inputs and Outputs\u2026"), [this] () { _ui.manage_pins (); });
-		item (*m, _("Latency\u2026"), [this] () { _ui.latency_button_clicked (); });
-	}
-	if (_ui.non_gtk_gui ()) {
-		item (*m, _("Send Keyboard to Plug-in"), [this] () { _ui.KeyboardFocused (true); });
-	}
-	popup_below (*m, *this, right (More), top_h + 31);
+	popup_below (*m, *this, 51, row_1 + row_h);
 }
 
 bool
@@ -343,7 +574,7 @@ PluginHeader::on_button_press_event (GdkEventButton* ev)
 	}
 	switch (p) {
 		case Nothing:
-			if (ev->y / scale () < top_h) {
+			if (ev->y / scale () < height) {
 				_window.begin_move_drag (ev->button, (int) ev->x_root, (int) ev->y_root, ev->time);
 			}
 			break;
@@ -351,6 +582,20 @@ PluginHeader::on_button_press_event (GdkEventButton* ev)
 			_window.hide ();
 			return true;
 		case Link:
+			/* the next one that is opened takes the place of this one */
+			UIConfiguration::instance ().set_one_plugin_window_only (!UIConfiguration::instance ().get_one_plugin_window_only ());
+			break;
+		case SideChain:
+			chain_menu ();
+			break;
+		case View:
+			view_menu ();
+			break;
+		case Undo:
+			undo (false);
+			break;
+		case Redo:
+			undo (true);
 			break;
 		case Power:
 			if (_pi) {
@@ -363,6 +608,8 @@ PluginHeader::on_button_press_event (GdkEventButton* ev)
 		case Compare:
 			if (_comparing) {
 				apply (_edited);
+			} else if (!_changed) {
+				return true;
 			} else {
 				_edited = values ();
 				apply (_original);
@@ -380,9 +627,6 @@ PluginHeader::on_button_press_event (GdkEventButton* ev)
 			break;
 		case After:
 			step (1);
-			break;
-		case More:
-			more_menu ();
 			break;
 	}
 	queue_draw ();
@@ -411,7 +655,7 @@ PluginHeader::on_leave_notify_event (GdkEventCrossing*)
 /* ---- footer ---- */
 
 PluginFooter::PluginFooter (Gtk::Window& w, std::string const& n, bool r)
-	: Area (-1, foot_h)
+	: Area (-1, height)
 	, _window (w)
 	, _name (effect_name (n))
 	, _resizable (r)
@@ -421,9 +665,8 @@ PluginFooter::PluginFooter (Gtk::Window& w, std::string const& n, bool r)
 void
 PluginFooter::paint (cairo_t* cr, double w, double h)
 {
-	fill_rect (cr, 0, 0, w, h, 0x212121ff);
-	fill_rect (cr, 0, 0, w, 1, 0x0e0e0eff);
-	text (cr, _name, w / 2, h / 2, 12, 0xaaaaaaff, Center, 300, w - 60);
+	fill_rect (cr, 0, 0, w, h, 0x1f1f1fff);
+	text (cr, _name, w / 2, h / 2, 18, 0xe6e6e6ff, Center, 400, w - 60);
 	if (_resizable) {
 		set_color (cr, 0x777777ff);
 		cairo_set_line_width (cr, 1);

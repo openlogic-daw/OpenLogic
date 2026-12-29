@@ -26,6 +26,7 @@ namespace ARDOUR {
 	class AutomationControl;
 	class PlugInsertBase;
 	class PluginInsert;
+	class Route;
 }
 
 namespace Logic {
@@ -34,7 +35,7 @@ namespace Logic {
  * saved with Save As Default, if there is one. @return whether there was */
 bool load_default (std::shared_ptr<ARDOUR::PlugInsertBase>);
 
-/** Title, power, settings, Compare, Copy and Paste */
+/** Title, power, settings, Side Chain, Compare, Copy, Paste, Undo, Redo and View */
 class PluginHeader : public Area
 {
 public:
@@ -45,6 +46,7 @@ public:
 	void step (int);
 	/** narrower plug-ins leave a gap at their right */
 	static constexpr double min_width = 260;
+	static constexpr double height = 103;
 
 protected:
 	void paint (cairo_t*, double, double);
@@ -53,21 +55,27 @@ protected:
 	bool on_leave_notify_event (GdkEventCrossing*);
 
 private:
-	enum Part { Nothing, Close, Link, Power, Setting, Before, After, Compare, Copy, Paste, More };
+	enum Part { Nothing, Close, Power, Setting, SideChain, Before, After, Compare, Copy, Paste, Undo, Redo, View, Link };
+	struct Box {
+		double x = 0, y = 0, w = 0, h = 0;
+	};
 	typedef std::map<uint32_t, double> Values;
 
 	Part   part_at (double, double) const;
-	double right (Part) const;
-	/** there is room for the arrows */
-	bool   arrows () const;
-	/** of the settings menu, less than usual in a narrow plug-in */
-	double setting_width () const;
+	Box    box (Part) const;
+	bool   own_face () const;
+	bool   chain () const;
+	std::string chain_name () const;
+	void   set_chain (std::shared_ptr<ARDOUR::Route> from);
+	void   chain_menu ();
+	void   view_menu ();
+	void   remember ();
+	void   undo (bool forward);
 	/** all the settings, in the order of the menu */
 	std::vector<ARDOUR::Plugin::PresetRecord> settings () const;
 	void   copy ();
 	void   paste ();
 	void   settings_menu ();
-	void   more_menu ();
 	Values values () const;
 	void   apply (Values const&);
 
@@ -76,8 +84,10 @@ private:
 	std::shared_ptr<ARDOUR::PlugInsertBase> _pib;
 	std::shared_ptr<ARDOUR::PluginInsert>   _pi;
 	Part                                    _hover;
-	Values                                  _original, _edited;
-	bool                                    _comparing;
+	Values                                  _original, _edited, _now, _steady;
+	std::vector<Values>                     _past, _future;
+	bool                                    _comparing, _changed;
+	int                                     _still, _front;
 	size_t                                  _state;
 	std::unique_ptr<Gtk::Menu>              _menu;
 	sigc::connection                        _timer;
@@ -92,6 +102,7 @@ class PluginFooter : public Area
 public:
 	Skin skin () const { return NoSkin; }
 	PluginFooter (Gtk::Window&, std::string const&, bool resizable);
+	static constexpr double height = 41;
 
 protected:
 	void paint (cairo_t*, double, double);

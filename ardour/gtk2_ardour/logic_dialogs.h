@@ -93,6 +93,8 @@ bool write_logic_project (Editor&, std::string const& path, std::string& said);
 
 /** Rounded corners and no caption */
 void plain_window (Gtk::Window&);
+/** the thin line around it. White is the window of a plug-in that has the keyboard */
+void edge_window (Gtk::Window&, bool white);
 
 /** Dialog without a caption over the darkened main window. It is dragged
  * by its title. */

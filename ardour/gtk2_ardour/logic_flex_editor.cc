@@ -879,7 +879,7 @@ FlexView::paint_curve (cairo_t* cr, RegionPtr r, FlexState const& f, std::vector
 		if (x_of (sample_of (r, n.at)) > now.second || x_of (sample_of (r, n.end)) < now.first) {
 			continue;
 		}
-		const FlexDSP::Vibrato wave = fabsf (n.vibrato - 100) < .5f ? FlexDSP::Vibrato (a->track, 0, 0) : FlexDSP::Vibrato (a->track, n.from - a->from, n.until - a->from);
+		const FlexDSP::Vibrato wave = a->vibrato (f, &n - &all[0]);
 		const double xa = std::max (left () - 4, x_of (sample_of (r, n.at))), xb = std::min (std::min (w + 4, now.second), x_of (sample_of (r, n.end)));
 		bool         pen = false;
 		/* at the same places as when all of it is painted */

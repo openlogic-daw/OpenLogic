@@ -178,7 +178,7 @@ PluginUIWindow::PluginUIWindow (std::shared_ptr<PlugInsertBase> pib,
 
 	pib->DropReferences.connect (death_connection, invalidator (*this), std::bind (&PluginUIWindow::plugin_going_away, this), gui_context ());
 
-	gint h = _pluginui->get_preferred_height () + Logic::px (32 + 38 + 27);
+	gint h = _pluginui->get_preferred_height () + Logic::px (Logic::PluginHeader::height + Logic::PluginFooter::height);
 	gint w = std::max<gint> (_pluginui->get_preferred_width (), Logic::px (Logic::PluginHeader::min_width));
 
 	if (scrollable) {

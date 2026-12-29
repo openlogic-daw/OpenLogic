@@ -72,7 +72,7 @@ Volumen, pan, mute, envíos y parámetros de plug-ins, con sus curvas, y la auto
 Primero COFFEE The Pun y The God Particle; después las otras familias.
 **Prueba:** los mismos valores en su ventana, y un bounce de los dos programas que se anule o quede muy cerca (los que tienen modulación o azar no se anulan).
 
-**Estado (29-12-2026):** COFFEE The Pun y The God Particle se reconocen por los códigos de su AU y entran con sus ajustes. Probado en Windows con un proyecto simulado: COFFEE conserva su estado byte a byte, y los 11 parámetros de The God Particle vuelven iguales tras exportar e importar. Logic 13 reconoce la ficha escrita como la de un AU que no está instalado. **Sin confirmar:** un proyecto hecho en un Mac que los tenga, y que ese Mac cargue los ajustes que escribimos. El emulado solo tiene los de Logic. Faltan las familias que no son JUCE (entran con valores de fábrica y se avisa) y la automatización de parámetros.
+**Estado (29-12-2026):** COFFEE The Pun va y viene con sus ajustes, **comprobado con el plug-in instalado en los dos**: es el AU `aumf Ch06 Acst` y el VST3 `Ch03`, con el mismo estado y otro número dentro. El UADx LA-2A se reconoce y se carga; sin comparar sus controles. The God Particle, solo en Windows con un proyecto simulado: falta en el Mac. Faltan las familias que no son JUCE (entran con valores de fábrica y se avisa) y la automatización de parámetros.
 
 ### 5. El resto de lo que ya hace OpenLogic
 Crossfades, tomas y comps, alternativas, colores, Track Stacks, Freeze, Groove, Dynamics de región y Channel EQ.

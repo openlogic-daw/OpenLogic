@@ -222,7 +222,7 @@ Los puntos 1, 2, 3, 4, 5, 7, 9 y 10 están programados y **falta oírlos**. El 8
 |---|---|---|---|
 | 1 | Polyphonic y Rhythmic usan el motor **antiguo** de RubberBand | Suena más borroso en acordes | Activar `OptionEngineFiner` (R3). El programa ya se compila con RubberBand 3 y `editor_timefx.cc:296` ya lo usa. Tarda más: ofrecerlo como **Complex** |
 | 2 | Rhythmic estira todo con RubberBand | Logic **repite la cola** de cada golpe: Loop Length, Decay, Loop Offset | Cortar en transitorios, dejar intacto el ataque y repetir el último tramo con fundido. Slicing ya tiene la base |
-| 3 | Vibrato multiplica **toda** la desviación respecto al centro | Con 0 % también borra el portamento y la caída del final; con 200 % los exagera | Separar la curva en lenta (menos de ~3 Hz) y rápida, y aplicar Vibrato solo a la rápida. Mejor que copiar: es una mejora propia |
+| 3 | ~~Vibrato multiplica toda la desviación~~ | Era lo correcto: Logic hace lo mismo | Repuesto, con la rampa entre notas pegadas |
 | 4 | Entre notas el cambio se promedia en unos 24 ms | Dos notas ligadas corregidas en sentidos opuestos pueden dar un salto brusco | Alargar el paso según el portamento original y fundir más despacio cuando la voz es continua |
 | 5 | Una zona es sonora o no; los límites son bruscos | Consonantes `s`, `f`, `ch` con zumbido o cortes | Guardar cuánto de sonora es cada parte y no transponer lo agudo del ruido |
 | 6 | PSOLA salta o repite periodos enteros al estirar | Zumbido por encima de ~150 % | Alternar entre periodos vecinos en vez de repetir el mismo |
@@ -238,7 +238,7 @@ Probado en Logic 13 con `Audio 1.wav`, sobre una copia que después se deshizo.
 
 | Qué hace Logic | En OpenLogic |
 |---|---|
-| **Vibrato** solo cambia la onda: con −94 % el portamento queda idéntico. Límites **−400 y 600 %** | Igual. `FlexDSP::Vibrato` busca al menos tres vueltas seguidas de 30 a 170 ms |
+| **Vibrato** multiplica **toda** la desviación respecto al centro de la nota (medido el 29-12 con tonos conocidos: 200 % dobla, 0 % aplana, −100 % invierte), con 4,5 ms de retraso. Solo se apaga en la unión con otra nota pegada. Límites **−400 y 600 %** | Igual |
 | *Create MIDI Track from Flex Pitch Data* está en **Edit**. La región tiene el sitio, la duración y el nombre del audio, y la velocidad sigue el volumen | Igual, con lo editado. 127 la nota más fuerte y unos 3,5 menos por dB (correlación 0,96 en 23 notas) |
 | **Complex** viene marcado, y **Decay** en `inf` | Igual en lo nuevo |
 | Freeze Mode: Source Only o Pre Fader. Al encender Flex pasa a Source Only | Se elige y se guarda. Lo usa el botón Freeze de la cabecera; visto en Pre Fader, falta Source Only |

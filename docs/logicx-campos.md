@@ -129,7 +129,7 @@ La cabecera de cada registro, después de su etiqueta: `+2` tipo, `+4` u32 índi
 | `MSeq` 1, tras el nombre `+10` | Alto de la lista de pistas: 60 × filas. Si es menor, Logic no enseña las que no caben |
 | Secuencia 2 | Una fila por canal, y un evento que lleva a la secuencia con su automatización |
 | Automatización | Logic escribe también la rampa: un punto oculto (`40`) cada 16 ticks |
-| Plug-in de terceros | `AuCU`: nombre `+0x78` (11 letras), fabricante `+0x84`, tipo `+0x88` y código `+0x8c` al revés; `46ia` + u32 + el `.aupreset` en XML desde `+0xa8` |
+| Plug-in de terceros | `AuCU`, como lo escribe Logic 13: `+0x00` = 0x1a8; canales en `+0x51`, `+0x54`, `+0x76`, `+0x77`, `+0x9c` y `+0xaa`; nombre `+0x78` (11 letras), fabricante `+0x84`, tipo `+0x88` y código `+0x8c`, los tres al revés; `+0x94` = 1; `+0x98` u32 tamaño; `.aupreset` en XML desde `+0xac`, relleno a 4 (contando 2 más); 16 bytes propios y un u32 a 0. Con el formato antiguo (`46ia` + tamaño), Logic pone el plug-in **sin sus ajustes** y no avisa |
 
 Las tiras de *Preview* y *Click* son de Logic: no se reutilizan.
 

@@ -341,6 +341,17 @@ with_rubberband (Audio const& in, samplecnt_t n, std::vector<std::pair<samplepos
 	}
 }
 
+FlexDSP::Vibrato
+FlexAnalysis::vibrato (FlexState const& s, size_t i) const
+{
+	auto joined = [&] (size_t k) { return k + 1 < s.notes.size () && s.notes[k + 1].from - s.notes[k].until < track.rate * .025; };
+	FlexState::Note const& n = s.notes[i];
+	if (fabsf (n.vibrato - 100) < .5f) {
+		return FlexDSP::Vibrato ();
+	}
+	return FlexDSP::Vibrato (track, n.from - from, n.until - from, n.pitch, i && joined (i - 1), joined (i));
+}
+
 /** the semitones, the gain and the formants that the notes ask for at a sample of the file */
 class NoteShape
 {
@@ -349,8 +360,8 @@ public:
 		: _s (s)
 		, _a (a)
 	{
-		for (FlexState::Note const& n : s.notes) {
-			_waves.push_back (fabsf (n.vibrato - 100) < .5f ? FlexDSP::Vibrato (a.track, 0, 0) : FlexDSP::Vibrato (a.track, n.from - a.from, n.until - a.from));
+		for (size_t i = 0; i < s.notes.size (); ++i) {
+			_waves.push_back (a.vibrato (s, i));
 		}
 	}
 

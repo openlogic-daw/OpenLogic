@@ -98,6 +98,9 @@ struct LIBARDOUR_API FlexAnalysis {
 	std::vector<FlexState::Note> notes;
 	std::vector<samplepos_t>  transients;
 	FlexState::Mode           best = FlexState::Polyphonic;
+
+	/** what Vibrato changes in a note */
+	FlexDSP::Vibrato vibrato (FlexState const&, size_t note) const;
 };
 
 /** Pieces that are not heard as they are in the file */

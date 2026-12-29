@@ -69,6 +69,20 @@ plain_window (Gtk::Window& w)
 	});
 }
 
+void
+edge_window (Gtk::Window& w, bool white)
+{
+	GdkWindow* g = gtk_widget_get_window (GTK_WIDGET (w.gobj ()));
+	typedef HRESULT (WINAPI *Set) (HWND, DWORD, LPCVOID, DWORD);
+	if (HMODULE m = g ? GetModuleHandleW (L"dwmapi.dll") : 0) {
+		if (Set f = (Set) (void*) GetProcAddress (m, "DwmSetWindowAttribute")) {
+			/* DWMWA_BORDER_COLOR */
+			const COLORREF c = white ? RGB (255, 255, 255) : RGB (70, 70, 70);
+			f ((HWND) GDK_WINDOW_HWND (g), 34, &c, sizeof (c));
+		}
+	}
+}
+
 /* ---- question ---- */
 
 namespace {

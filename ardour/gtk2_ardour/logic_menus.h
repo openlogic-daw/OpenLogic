@@ -70,10 +70,24 @@ separator (Gtk::Menu& m)
 	m.items ().push_back (Gtk::Menu_Helpers::SeparatorElem ());
 }
 
+/** names are shown as they are: for GTK a "_" is the letter of the keyboard that chooses it */
+inline std::string
+as_it_is (std::string const& s)
+{
+	std::string t;
+	for (char c : s) {
+		t += c;
+		if (c == '_') {
+			t += c;
+		}
+	}
+	return t;
+}
+
 inline void
 check_item (Gtk::Menu& m, std::string const& label, bool on, std::function<void ()> f)
 {
-	m.items ().push_back (Gtk::Menu_Helpers::CheckMenuElem (label));
+	m.items ().push_back (Gtk::Menu_Helpers::CheckMenuElem (as_it_is (label)));
 	Gtk::CheckMenuItem* i = dynamic_cast<Gtk::CheckMenuItem*> (&m.items ().back ());
 	i->set_active (on);
 	i->signal_activate ().connect (f);
@@ -92,7 +106,7 @@ tool_item (Gtk::Menu& m, char const* icon, std::string const& label, bool on, st
 inline void
 item (Gtk::Menu& m, std::string const& label, std::function<void ()> f, bool sensitive = true)
 {
-	m.items ().push_back (Gtk::Menu_Helpers::MenuElem (label, f));
+	m.items ().push_back (Gtk::Menu_Helpers::MenuElem (as_it_is (label), f));
 	m.items ().back ().set_sensitive (sensitive);
 }
 

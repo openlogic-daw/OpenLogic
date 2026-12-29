@@ -280,7 +280,7 @@ private:
 	void timeline ();
 	void mixer ();
 	void channel (Made&);
-	Item audio_unit (Plugin const&);
+	Item audio_unit (Plugin const&, int channels);
 	std::vector<int> fill_slots (Strip&, Track const&, bool instrument);
 	/** which places are used, and the five more that are always there */
 	static std::string flags (std::vector<int> const& places)
@@ -443,7 +443,7 @@ Writer::fill_slots (Strip& s, Track const& t, bool instrument)
 		if (one.size () == 1 && one[0].tag == "AuCU" && one[0].body.size () > 0x90) {
 			i = one[0];
 		} else if (q.code.size () == 4 && q.maker.size () == 4) {
-			i = audio_unit (q);
+			i = audio_unit (q, instrument || t.stereo || t.kind != Track::Audio ? 2 : 1);
 		} else {
 			continue;
 		}
@@ -464,7 +464,7 @@ Writer::fill_slots (Strip& s, Track const& t, bool instrument)
 
 /** one that does not come with Logic: who it is, and its preset */
 Item
-Writer::audio_unit (Plugin const& p)
+Writer::audio_unit (Plugin const& p, int channels)
 {
 	Item        i = _part["effect"].at (0);
 	std::string name (p.name.substr (0, 11)), x;
@@ -478,15 +478,31 @@ Writer::audio_unit (Plugin const& p)
 		return std::to_string (v);
 	};
 	i.body += name + code (p.maker) + code (p.type) + code (p.code);
-	i.body.resize (0xa8);
+	i.body.resize (0xac);
+	for (size_t o = 0x0c; o < 0x50; ++o) {
+		i.p8 (o, 0); /* the name of a setting */
+	}
 	x = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n";
 	for (auto const& d : p.settings) {
 		x += "\t<key>" + d.first + "</key>\n\t<data>\n\t" + to_base64 (d.second) + "\n\t</data>\n";
 	}
 	x += "\t<key>manufacturer</key>\n\t<integer>" + number (p.maker) + "</integer>\n\t<key>name</key>\n\t<string>Untitled</string>\n\t<key>subtype</key>\n\t<integer>" + number (p.code)
 	     + "</integer>\n\t<key>type</key>\n\t<integer>" + number (p.type) + "</integer>\n\t<key>version</key>\n\t<integer>0</integer>\n</dict>\n</plist>\n";
-	i.body += "46ia" + little (x.size ()) + x;
-	i.p32 (0, i.body.size ());
+	/* as Logic 13 writes it. What is not in its place, Logic takes as if it was not there */
+	const size_t size = (x.size () + 2 + 3) / 4 * 4;
+	x.resize (size);
+	for (size_t o = 0x90; o < 0xac; ++o) {
+		i.p8 (o, 0);
+	}
+	i.p32 (0, 0x1a8);
+	for (size_t o : { 0x51, 0x54, 0x76, 0x77, 0x9c, 0xaa }) {
+		i.p8 (o, channels);
+	}
+	i.p8 (0x9d, channels == 2 ? 2 : 0);
+	i.p32 (0x94, 1);
+	i.p32 (0x98, size);
+	i.body.replace (0xa6, 4, "46ia");
+	i.body += x + id () + std::string (4, '\0');
 	return i;
 }
 

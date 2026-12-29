@@ -120,7 +120,7 @@ follow (float const* x, int64_t n, double rate)
 	};
 	std::vector<std::vector<Way> > ways (frames);
 	std::vector<float>             d (t1 + 2);
-	const float                    none = .33f;
+	const float                    none = .4f;
 	for (int64_t f = 0; f < frames; ++f) {
 		std::vector<Way>& v = ways[f];
 		v.push_back ({ 0, none, 0, 0 });
@@ -241,7 +241,7 @@ notes (Track const& t, int64_t n)
 	};
 	std::vector<Found> out;
 	const int64_t      frames = t.pitch.size ();
-	const float        change = 12, most = 1.5f; /* what it costs to go to another note, and what a frame costs at most out of it */
+	const float        change = 12, most = 3; /* what it costs to go to another note, and what a frame costs at most out of it */
 	const float        top    = t.level.empty () ? -120 : *std::max_element (t.level.begin (), t.level.end ());
 
 	for (int64_t a = 0; a < frames;) {
@@ -323,7 +323,7 @@ notes (Track const& t, int64_t n)
 				}
 				const float before = *std::max_element (t.level.begin () + p.a, t.level.begin () + f);
 				const float after  = *std::max_element (t.level.begin () + f, t.level.begin () + std::min (p.b, f + 30));
-				if (std::min (before, after) - t.level[f] > 9) {
+				if (std::min (before, after) - t.level[f] > 12) {
 					all.push_back ({ p.a, f, p.core });
 					p.a = p.core = f;
 					f += 8;
@@ -334,7 +334,7 @@ notes (Track const& t, int64_t n)
 
 		/* the very short ones belong to a neighbour */
 		for (size_t i = 0; i < all.size () && all.size () > 1;) {
-			if (all[i].b - all[i].a >= 10) {
+			if (all[i].b - all[i].a >= 8) {
 				++i;
 			} else if (i) {
 				all[i - 1].b = all[i].b;
@@ -349,25 +349,26 @@ notes (Track const& t, int64_t n)
 			const float   m    = middle (std::vector<float> (t.pitch.begin () + core + edge, t.pitch.begin () + p.b - edge));
 			/* a short tone in the noise between two phrases is not a note */
 			const float loud = *std::max_element (t.level.begin () + p.a, t.level.begin () + p.b);
-			if (p.b - p.a >= 8 && m > 0 && (p.b - p.a >= 24 || loud > top - 28)) {
+			if (p.b - p.a >= 8 && m > 0 && (p.b - p.a >= 16 || loud > top - 28)) {
 				out.push_back ({ p.a * t.hop, std::min (n, p.b * t.hop), m });
 			}
 		}
 		a = b;
 	}
 
-	/* a note begins with its consonant, and lasts until the next one if
-	 * there is only a short silence between them */
+	/* a note begins a little before its pitch can be known, and there is
+	 * a gap to the next one if the voice stops. All these numbers are the ones
+	 * that find the notes of Logic in a dry voice, a produced one and a tone */
 	int64_t before = 0;
 	for (size_t i = 0; i < out.size (); ++i) {
 		Found&      o    = out[i];
 		int64_t     f    = o.from / t.hop;
 		const float loud = *std::max_element (t.level.begin () + f, t.level.begin () + std::min (frames, f + 20));
-		for (int k = 0; k < 16 && f > 0 && (f - 1) * t.hop >= before && t.level[f - 1] > loud - 20; ++k) {
+		for (int k = 0; k < 3 && f > 0 && (f - 1) * t.hop >= before && t.level[f - 1] > loud - 20; ++k) {
 			--f;
 		}
 		o.from = std::max (before, f * t.hop);
-		if (i && o.from - out[i - 1].to < t.rate * .2) {
+		if (i && o.from - out[i - 1].to < t.rate * .03) {
 			out[i - 1].to = o.from;
 		}
 		before = o.to;
@@ -479,106 +480,51 @@ epochs (float const* x, int64_t n, Track const& t)
 	return out;
 }
 
-Vibrato::Vibrato (Track const& t, double from, double to)
+Vibrato::Vibrato (Track const& t, double from, double to, float centre, bool joined_before, bool joined_after)
 	: _hop (t.hop)
 	, _first (std::max<int64_t> (0, (int64_t) floor (from / t.hop)))
 {
 	const int64_t end = std::min<int64_t> (t.pitch.size (), (int64_t) ceil (to / t.hop) + 1);
-	if (end - _first < 12) {
+	if (end <= _first) {
 		return;
 	}
 	_wave.assign (end - _first, 0.f);
-	const double frame = t.hop / t.rate;
-	/* a consonant or a creak does not cut the wave in two */
-	std::vector<float> pitch (t.pitch.begin (), t.pitch.begin () + end);
-	for (int64_t i = _first + 1; i < end; ++i) {
-		if (pitch[i] > 0 || pitch[i - 1] <= 0) {
+	/* all that it goes away from the centre. A straight line where there is no pitch */
+	int64_t last = -1;
+	for (int64_t i = _first; i < end; ++i) {
+		if (t.pitch[i] <= 0) {
 			continue;
 		}
-		int64_t j = i;
-		while (j < end && pitch[j] <= 0) {
-			++j;
+		const float now = t.pitch[i] - centre;
+		_wave[i - _first] = now;
+		for (int64_t k = last < 0 ? _first : last + 1; k < i; ++k) {
+			_wave[k - _first] = last < 0 ? now : _wave[last - _first] + (now - _wave[last - _first]) * (k - last) / (i - last);
 		}
-		if (j < end && (j - i) * frame < .06) {
-			for (int64_t k = i; k < j; ++k) {
-				pitch[k] = pitch[i - 1] + (pitch[j] - pitch[i - 1]) * (k - i + 1) / (j - i + 1);
-			}
-		}
-		i = j;
+		last = i;
 	}
-	for (int64_t a = _first; a < end;) {
-		if (pitch[a] <= 0) {
-			++a;
-			continue;
+	for (int64_t k = last + 1; last >= 0 && k < end; ++k) {
+		_wave[k - _first] = _wave[last - _first];
+	}
+	/* the way from a note to the next one stays as it was sung. Measured in Logic */
+	auto rise = [] (double ms, double after, double length) {
+		return (float) (.5 - .5 * cos (pi * std::max (0., std::min (1., (ms - after) / length))));
+	};
+	const double ms = 1000 / t.rate;
+	for (int64_t i = _first; i < end; ++i) {
+		const double s = i * (double) t.hop;
+		if (joined_before) {
+			_wave[i - _first] *= rise ((s - from) * ms, 40, 60);
 		}
-		int64_t b = a;
-		while (b < end && pitch[b] > 0) {
-			++b;
+		if (joined_after) {
+			_wave[i - _first] *= rise ((to - s) * ms, 15, 70);
 		}
-		/* where it turns, if it is more than the noise of the pitch */
-		std::vector<int64_t> turns;
-		int64_t              low = a, high = a;
-		int                  way = 0;
-		for (int64_t i = a + 1; i < b; ++i) {
-			const float p = pitch[i];
-			low  = p < pitch[low] ? i : low;
-			high = p > pitch[high] ? i : high;
-			if (way >= 0 && p < pitch[high] - .08f) {
-				if (way > 0) {
-					turns.push_back (high);
-				}
-				way = -1;
-				low = i;
-			} else if (way <= 0 && p > pitch[low] + .08f) {
-				if (way < 0) {
-					turns.push_back (low);
-				}
-				way  = 1;
-				high = i;
-			}
-		}
-		auto swing = [&] (size_t i) {
-			const double s = (turns[i + 1] - turns[i]) * frame;
-			return s > .03 && s < .17 && fabsf (pitch[turns[i + 1]] - pitch[turns[i]]) < 3;
-		};
-		for (size_t i = 0; i + 2 < turns.size ();) {
-			size_t j = i;
-			while (j + 1 < turns.size () && swing (j)) {
-				++j;
-			}
-			if (j - i < 2) {
-				i = std::max (i + 1, j);
-				continue;
-			}
-			/* the slow line goes through the middle of every swing */
-			auto mid  = [&] (size_t k) { return std::make_pair ((turns[k] + turns[k + 1]) / 2., (pitch[turns[k]] + pitch[turns[k + 1]]) / 2.); };
-			size_t k  = i;
-			for (int64_t q = turns[i]; q <= turns[j]; ++q) {
-				while (k + 2 < j && q > mid (k + 1).first) {
-					++k;
-				}
-				auto const   u = mid (k), v = mid (k + 1);
-				const double x = std::max (0., std::min (1., (q - u.first) / (v.first - u.first)));
-				_wave[q - _first] = (float) (pitch[q] - (u.second + x * (v.second - u.second)));
-			}
-			/* and the glides at the sides are left as they are */
-			const int64_t l = (turns[i + 1] - turns[i]) / 2, r = (turns[j] - turns[j - 1]) / 2;
-			for (int64_t q = 1; q < l && turns[i] - q >= a; ++q) {
-				_wave[turns[i] - q - _first] = _wave[turns[i] - _first] * (float) (.5 + .5 * cos (pi * q / l));
-			}
-			for (int64_t q = 1; q < r && turns[j] + q < b; ++q) {
-				_wave[turns[j] + q - _first] = _wave[turns[j] - _first] * (float) (.5 + .5 * cos (pi * q / r));
-			}
-			i = j;
-		}
-		a = b;
 	}
 }
 
 float
 Vibrato::at (double sample) const
 {
-	const double  x = sample / _hop - _first;
+	const double  x = sample / _hop - _first - .9; /* Logic is 4.5 ms late */
 	const int64_t i = (int64_t) floor (x);
 	if (i < 0 || i + 1 >= (int64_t) _wave.size ()) {
 		return 0;
