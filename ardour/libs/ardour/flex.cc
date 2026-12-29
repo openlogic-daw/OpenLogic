@@ -112,7 +112,7 @@ FlexState::parse (std::string const& s)
 	}
 	f.loop   = std::max (1.f, std::min (100.f, f.loop));
 	f.offset = std::max (0.f, std::min (100.f, f.offset));
-	f.grain = std::max (5.f, std::min (500.f, f.grain));
+	f.grain = std::max (.1f, std::min (500.f, f.grain));
 	f.cross = std::max (0.f, std::min (100.f, f.cross));
 	f.mode  = (Mode) mode;
 

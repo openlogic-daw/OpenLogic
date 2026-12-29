@@ -711,7 +711,7 @@ flex_set_options (Tree const& a)
 	num ("sliceLength", 1, 100, [] (FlexState& s, double v) { s.slice = v; });
 	num ("loopLength", 1, 100, [] (FlexState& s, double v) { s.loop = v; });
 	num ("loopOffsetMs", 0, 100, [] (FlexState& s, double v) { s.offset = v; });
-	num ("grainSizeMs", 5, 500, [] (FlexState& s, double v) { s.grain = v; });
+	num ("grainSizeMs", .1, 500, [] (FlexState& s, double v) { s.grain = v; });
 	num ("crossfade", 0, 100, [] (FlexState& s, double v) { s.cross = v; });
 	num ("formantTrack", 0, 100, [] (FlexState& s, double v) { s.formant_track = v / 100; });
 	num ("formantShift", -1200, 1200, [] (FlexState& s, double v) { s.formant_shift = v; });

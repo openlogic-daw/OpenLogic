@@ -127,6 +127,7 @@ struct Track {
 	int                 color   = 0;  /* from 1: see color_of () */
 	int                 flex    = NoFlex;
 	bool                flex_automatic = false; /* the mode was chosen by the program */
+	int                 flex_values[3] = { 0, 0, 0 }; /* the three controls of the mode, as they are written */
 	bool                stack   = false; /* the ones after it are inside, */
 	int                 depth   = 0;     /* those that are deeper */
 	std::vector<Plugin> plugins;

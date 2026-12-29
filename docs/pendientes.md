@@ -169,6 +169,7 @@ Detalle y orden en `flex.md`, apartado 6.
 - [x] Visto en el programa: Create MIDI Track, límites de Vibrato, cápsula, Rhythmic, Slicing, Percussive, Formants, Freeze Mode, casilla Flex, y guardar y reabrir.
 - [ ] **Zoom con un audio largo:** 120–129 fps con la onda normal (con Flex a la vista, 143). El proyecto de VST, con audios cortos, da 144.
 - [ ] Una pista silenciada sigue moviendo su medidor: mirar si Logic hace lo mismo.
+- [ ] **Vibrato distinto del de Logic,** medido con una voz al 200 %: Logic amplía toda la desviación respecto al centro, suavizada (unos 60 ms), con unos 10 ms de retraso y apagándose hacia los bordes de la nota; aquí solo cambia donde hay una onda clara. Esa fórmula explica un 39 % de lo que hace Logic: faltan los tres puntos sin descifrar de cada nota (`logicx-campos.md`).
 - [~] **Sonido:** Vibrato sin tocar el portamento, uniones suaves, consonantes, Percussive, Rhythmic con colas y Slicing por transitorios. Medido; **falta oírlo**.
 - [~] Formants, Freeze Mode, casilla Flex de la región, pista MIDI desde Flex Pitch y cápsula del marcador.
 - [ ] **Smart Tempo de la región** (antes Flex & Follow), File Tempo, Is a Loop y Speed. Pide regiones más largas que su archivo.

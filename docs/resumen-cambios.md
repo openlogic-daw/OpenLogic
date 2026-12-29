@@ -97,7 +97,9 @@ Visto en el programa, o medido, sobre copias de *Prueba VST* y *Paper Moons*. Me
 - **Plug-ins:** *Save As Default* y *Recall Default*, sin probar.
 - **Afinador** en *Customize Control Bar*: 2 cents de error como mucho en 126 tonos. Sin el botón `M`.
 - **Export Audio to Movie:** la imagen no se recomprime; 200 de 200 fotogramas idénticos.
-- **Flex con una voz real,** medido con un analizador aparte: sin tocar notas, idéntico al original; +2 semitonos, 199,8 cents; Pitch Correction al 100 %, 2,4 cents de error mediano. Falta oírlo y compararlo con Logic.
+- **Flex con una voz real,** medido con un analizador aparte: sin tocar notas, idéntico al original; +2 semitonos, 199,8 cents; Pitch Correction al 100 %, 2,4 cents de error mediano. **Comparado con Logic 13 sobre la misma voz:** menos de 3 cents de diferencia en cada nota, el mismo color al mover formantes, y los seis modos de tiempo con el mismo reparto de frecuencias (Speed y Tempophone, idénticos a la décima de dB). Falta oírlo. El **Vibrato** no coincide: ver `pendientes.md`.
+- **Flex, al mover una nota:** se estira también la anterior, como en Logic, y la voz que entra tras un hueco estirado ya no sale 10 cents baja.
+- **Flex en `.logicx`:** modo, controles, marcadores y notas con sus seis ajustes, al importar y al exportar. Lo exportado se abre y suena igual en Logic 13.
 - **`.logicx`:** la tonalidad salía siempre en Do mayor. Corregido y visto en Logic 13.
 
 ## 2. Qué se corrigió

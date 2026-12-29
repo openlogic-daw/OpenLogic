@@ -485,9 +485,35 @@ flex_of (ProjectFile::Track const& t)
 
 /** The notes and the markers that Logic wrote. @p ratio: samples here for each one of the file */
 void
-add_flex (AudioRegion& a, ProjectFile::Region const& r, FlexTrack const& t, double ratio, TempoMap::SharedPtr const& map)
+add_flex (AudioRegion& a, ProjectFile::Region const& r, FlexTrack const& t, int const (&v)[3], double ratio, TempoMap::SharedPtr const& map)
 {
 	FlexState f;
+	auto      in_range = [] (int x, int most) { return std::max (0, std::min (most, x)); };
+	auto      decay    = [] (int x) { return x > 48 || x < 0 ? 0.f : (float) (.1 * exp (.06115 * x)); };
+	switch (t.mode) {
+		case FlexState::Pitch:
+			f.formant_track = in_range (v[0], 100) / 100.f;
+			f.formant_shift = (in_range (v[1], 96) - 48) * 50;
+			f.keep_unvoiced = v[2];
+			break;
+		case FlexState::Monophonic: f.percussive = v[0]; break;
+		case FlexState::Polyphonic: f.complex = v[0]; break;
+		case FlexState::Slicing:
+			f.fill  = v[0];
+			f.decay = decay (v[1]);
+			f.slice = in_range (v[2], 99) + 1;
+			break;
+		case FlexState::Rhythmic:
+			f.loop   = std::max (1, in_range (v[0], 100));
+			f.decay  = decay (v[1]);
+			f.offset = 100 - in_range (v[2], 100);
+			break;
+		case FlexState::Tempophone:
+			f.grain = v[0] == 72 ? 49.f : (float) std::min (500., .1 * exp (.08603 * in_range (v[0], 100)));
+			f.cross = in_range (v[1], 100);
+			break;
+		default: break;
+	}
 	f.mode      = t.mode;
 	f.automatic = t.automatic;
 	f.lo        = a.start_sample ();
@@ -1167,7 +1193,7 @@ import_logic_project (Editor& e, std::string path)
 				if (std::shared_ptr<AudioRegion> a = std::dynamic_pointer_cast<AudioRegion> (g)) {
 					if (t.flex) {
 						const int file_rate = p.files[i.file].rate;
-						add_flex (*a, i, flex_of (t), file_rate ? s->nominal_sample_rate () / (double) file_rate : 1, map);
+						add_flex (*a, i, flex_of (t), t.flex_values, file_rate ? s->nominal_sample_rate () / (double) file_rate : 1, map);
 					}
 				}
 			} else if (!i.audio && view) {

@@ -81,6 +81,18 @@ Cuantización, con signo: 1/1 −13, 1/4 −10, 1/4 T −9, 1/8 T −7, 1/16 −
 ## Flex
 En el `Envi` de la pista, 242 bytes después del nombre (relleno a par), y repetido en +244: 2 Slicing, 4 Rhythmic, 5 Monophonic, 6 Polyphonic, 8 Tempophone, 9 Speed, 10 Flex Pitch. El byte siguiente es 0 en Monophonic y Speed, 1 en Polyphonic, 2 en Tempophone y 3 en Slicing, Rhythmic y Flex Pitch.
 
+Desde +246, tres u32 con los controles del modo. **No valen a cero:** en Flex Pitch, el segundo a 0 baja los formantes 24 semitonos.
+
+| Modo | Primero | Segundo | Tercero |
+|---|---|---|---|
+| Flex Pitch | Formant Track × 100 | Formant Shift: 48 + 2 por semitono | 0 Process always, 1 Keep Unvoiced Formants |
+| Polyphonic | Complex | | |
+| Slicing | Fill Gaps | Decay | Slice Length − 1 |
+| Rhythmic | Loop Length | Decay | 100 + Loop Offset (ms, negativo) |
+| Tempophone | Grain Size: 0,1 · e^(0,0860 · n) ms, 72 = 49 ms | Crossfade | |
+
+Decay es 0,1 · e^(0,0612 · n) segundos, y 49 es `inf`. Percussive, de Monophonic, va aparte: `Envi+0x9a`, bit `20` = apagado. Leído en el inspector de Logic con proyectos de valores conocidos.
+
 Notas y marcadores van detrás de la colocación de la región, 80 bytes cada uno, y con `88` en `+0x17`, `+0x27`, `+0x37` y `+0x47`. La colocación lleva entonces `01 a0` en `+0x0e` y el bit 7 en `+0x30`. Muestras y ticks se cuentan **desde el principio de la región**, con signo: lo de antes del recorte es negativo.
 
 | Dónde | Qué |
@@ -99,7 +111,7 @@ Notas y marcadores van detrás de la colocación de la región, 80 bytes cada un
 | `+0x4c` float | Pitch Drift del final |
 | `+0x24`, `+0x34`, `+0x44` u16 altos | Tres puntos dentro de la nota. Sin descifrar; Logic los calcula |
 
-**Solo los principios de nota son anclas.** Al mover una nota, Logic pone un marcador en su final para que no cambie de largo, y la anterior se estira hasta ella. Leído editando un control distinto en cada nota (`referencias/logicx-control/flex/`).
+En los modos de tiempo, lo que va detrás del último marcador se desplaza con él y la región se alarga; para que no pase, un marcador en el final. **Solo los principios de nota son anclas.** Al mover una nota, Logic pone un marcador en su final para que no cambie de largo, y la anterior se estira hasta ella. Leído editando un control distinto en cada nota (`referencias/logicx-control/flex/`).
 
 ## Para escribir (comprobado abriéndolo en Logic 13)
 Bastan `Resources/ProjectInformation.plist`, `Alternatives/000/MetaData.plist`, `Alternatives/000/ProjectData` y `Media/Audio Files/`. Las tablas internas de `Song` las rehace Logic al abrir; solo se cambian `+0x5c` (canal más alto, ×65536) y el tempo.

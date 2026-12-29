@@ -466,7 +466,7 @@ Sections::flex_rows (std::shared_ptr<Route> r, std::function<Row& (Kind, double,
 		c.on          = on;
 		c.click       = [this, r, on] () { flex_change (_editor, r, _("Complex"), [on] (FlexState& s) { s.complex = !on; }); };
 	} else if (t.mode == FlexState::Tempophone) {
-		number (_("Grain Size"), "ms", rint (f->grain), 5, 500, 1, [] (FlexState& s, double v) { s.grain = v; });
+		number (_("Grain Size"), "ms", f->grain < 10 ? rint (f->grain * 100) / 100 : rint (f->grain), .1, 500, 1, [] (FlexState& s, double v) { s.grain = v; });
 		number (_("Crossfade"), "%", rint (f->cross), 0, 100, 1, [] (FlexState& s, double v) { s.cross = v; });
 	} else if (t.mode == FlexState::Pitch) {
 		number (_("Formant Track"), "%", rint (f->formant_track * 100), 0, 100, 1, [] (FlexState& s, double v) { s.formant_track = v / 100; });

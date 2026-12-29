@@ -541,6 +541,10 @@ add_flex (AudioRegion& a, ProjectFile::Region& o)
 		for (auto const& m : f->marks) {
 			mark (m.from, m.to);
 		}
+		if (!f->marks.empty () && f->marks.back ().from < f->hi) {
+			/* what is after the last one moves with it, if the end is not held */
+			mark (f->hi, f->hi);
+		}
 		return;
 	}
 	for (size_t i = 0; i < f->notes.size (); ++i) {
@@ -563,6 +567,38 @@ add_flex (AudioRegion& a, ProjectFile::Region& o)
 			/* its end is held too */
 			mark (n.until, n.end);
 		}
+	}
+}
+
+/** The controls of a mode, in the scales of Logic */
+void
+flex_values (FlexState const& f, int (&v)[3])
+{
+	auto       at    = [] (double x, int most) { return std::max (0, std::min (most, (int) lrint (x))); };
+	const int  decay = f.decay > 0 ? at (log (f.decay / .1) / .06115, 48) : 49;
+	switch (f.mode) {
+		case FlexState::Pitch:
+			v[0] = at (f.formant_track * 100, 100);
+			v[1] = at (48 + f.formant_shift / 50, 96);
+			v[2] = f.keep_unvoiced;
+			break;
+		case FlexState::Monophonic: v[0] = f.percussive; break;
+		case FlexState::Polyphonic: v[0] = f.complex; break;
+		case FlexState::Slicing:
+			v[0] = f.fill;
+			v[1] = decay;
+			v[2] = at (f.slice - 1, 99);
+			break;
+		case FlexState::Rhythmic:
+			v[0] = at (f.loop, 100);
+			v[1] = decay;
+			v[2] = at (100 - f.offset, 100);
+			break;
+		case FlexState::Tempophone:
+			v[0] = at (log (f.grain / .1) / .08603, 100);
+			v[1] = at (f.cross, 100);
+			break;
+		default: break;
 	}
 }
 
@@ -590,6 +626,11 @@ void
 add_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile::Track& t, Files& files, Lost& lost)
 {
 	t.flex = flex_mode (track, t.flex_automatic);
+	if (t.flex) {
+		FlexState usual;
+		usual.mode = flex_track (track).mode;
+		flex_values (usual, t.flex_values);
+	}
 	RegionList all (*track->playlist ()->region_list ());
 	all.sort ([] (std::shared_ptr<Region> const& a, std::shared_ptr<Region> const& b) { return a->position () < b->position (); });
 	const double rate = track->session ().nominal_sample_rate ();
@@ -619,6 +660,9 @@ add_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile:
 				continue;
 			}
 			if (t.flex) {
+				if (a->flex ()->mode == flex_track (track).mode) {
+					flex_values (*a->flex (), t.flex_values);
+				}
 				add_flex (*a, o);
 			}
 		} else {

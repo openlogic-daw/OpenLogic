@@ -694,6 +694,12 @@ Writer::mixer ()
 			e.p8 (a + 242, f);
 			e.p8 (a + 243, f == Track::Polyphonic ? m.t->flex_automatic : f == Track::Monophonic || f == Track::Speed ? 0 : f == Track::Tempophone ? 2 : 3);
 			e.p8 (a + 244, f);
+			for (int i = 0; i < 3; ++i) {
+				e.p32 (a + 246 + 4 * i, f == Track::Monophonic ? 0 : m.t->flex_values[i]);
+			}
+			if (f == Track::Monophonic) {
+				e.p8 (0x9a, ((uint8_t) e.body[0x9a] & ~0x20) | (m.t->flex_values[0] ? 0 : 0x20));
+			}
 		}
 		e.body.replace (a + 287, 16, m.id);
 		names.push_back (e);

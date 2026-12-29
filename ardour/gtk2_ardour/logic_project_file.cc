@@ -13,6 +13,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <climits>
 #include <cmath>
 #include <cstring>
@@ -424,6 +425,7 @@ private:
 	std::map<uint32_t, int>                  _groups;
 	std::map<uint32_t, int>                  _colors;
 	std::map<uint32_t, std::pair<int, int>>  _flex; /* the mode, and what goes with it */
+	mutable std::map<uint32_t, std::array<int, 3>> _flex_values;
 	std::map<int, int>                       _count;    /* how many there are of each type of channel */
 	std::map<std::string, int>               _bus_ids;
 };
@@ -682,6 +684,12 @@ Reader::mixer ()
 		_colors[slot]         = b.u8 (0x9b);
 		if (end + (l & 1) + 244 <= b.n) {
 			_flex[slot] = { b.u8 (end + (l & 1) + 242), b.u8 (end + (l & 1) + 243) };
+			for (size_t i = 0; i < 3 && end + (l & 1) + 258 <= b.n; ++i) {
+				_flex_values[slot][i] = b.u32 (end + (l & 1) + 246 + 4 * i);
+			}
+			if (_flex[slot].first == Track::Monophonic) {
+				_flex_values[slot][0] = !(b.u8 (0x9a) & 0x20); /* Percussive has its own place */
+			}
 		}
 		/* one bit for each. Only one can be used here */
 		for (int i = 0; i < 32 && !_groups.count (slot); ++i) {
@@ -762,6 +770,7 @@ Reader::channel (uint32_t slot, Track& t) const
 	if (f != _flex.end () && t.kind == Track::Audio) {
 		t.flex           = f->second.first;
 		t.flex_automatic = t.flex == Track::Polyphonic && f->second.second == 1;
+		std::copy_n (_flex_values[slot].begin (), 3, t.flex_values);
 	}
 	auto g    = _groups.find (slot);
 	t.group   = g == _groups.end () ? 0 : g->second;
