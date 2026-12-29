@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "logic_plugins.h"
 #include "gtkmm2ext/keyboard.h"
 
 #include "ardour/automation_list.h"
@@ -40,6 +41,7 @@
 #include "logic_menus.h"
 #include "logic_stacks.h"
 #include "logic_strip.h"
+#include "logic_vca.h"
 #include "mixer_strip.h"
 #include "mixer_ui.h"
 #include "plugin_selector.h"
@@ -98,7 +100,7 @@ Strip::rows (Where w, Count const& n)
 	double y   = w == Mixer ? 10 : 0;
 	auto   row = [&] (StripParts::Part p, double h) {
 		/* the inspector has them all but these two */
-		const bool shown = w == Mixer ? StripParts::has (p) : p != StripParts::Device && p != StripParts::Icon && p != StripParts::Number;
+		const bool shown = w == Mixer ? StripParts::has (p) : p != StripParts::Device && p != StripParts::Icon && p != StripParts::Number && p != StripParts::Vca;
 		const double at  = shown ? y : -5000;
 		y += shown ? h : 0;
 		return at;
@@ -116,6 +118,7 @@ Strip::rows (Where w, Count const& n)
 	r.mode      = row (StripParts::Automation, 23);
 	r.icon      = row (StripParts::Icon, 31);
 	r.pan       = row (StripParts::Pan, 45);
+	r.vca       = row (StripParts::Vca, 23);
 	r.db        = y;
 	r.fader     = r.db + 27;
 	r.rec       = r.fader + fader_h + 6;
@@ -162,7 +165,7 @@ StripParts::menu (Gtk::Menu& m)
 	} const all[] = {
 		{ N_("Audio Device Controls"), Device }, { N_("Setting Menu"), Setting }, { N_("Gain Reduction Meter"), Reduction }, { N_("EQ Thumbnail"), Eq }, { 0, Eq },
 		{ N_("MIDI Effects"), MidiFx }, { N_("Input/Instrument"), Input }, { N_("Audio Effects"), Fx }, { N_("Sends"), Sends }, { N_("Output"), Output }, { 0, Eq },
-		{ N_("Group"), Group }, { N_("Automation"), Automation }, { N_("Track Icon"), Icon }, { N_("Pan Knob"), Pan }, { 0, Eq },
+		{ N_("Group"), Group }, { N_("Automation"), Automation }, { N_("Track Icon"), Icon }, { N_("Pan Knob"), Pan }, { N_("VCA"), Vca }, { 0, Eq },
 		{ N_("Track Color"), Color }, { N_("Track Number"), Number },
 	};
 	for (auto const& i : all) {
@@ -568,7 +571,9 @@ Strip::open_channel_eq (std::shared_ptr<Route> r)
 		if (!pl) {
 			return;
 		}
-		p.reset (new PluginInsert (s, *r, pl));
+		std::shared_ptr<PluginInsert> made (new PluginInsert (s, *r, pl));
+		load_default (made);
+		p = made;
 		/* first of the effects, but after the instrument */
 		if (r->the_instrument () ? r->add_processor (p, PreFader) : r->add_processor_by_index (p, 0)) {
 			return;
@@ -1270,6 +1275,15 @@ Strip::paint (cairo_t* cr, double w, double h)
 			char         buf[8];
 			snprintf (buf, sizeof (buf), n ? "%+d" : "", n);
 			_pan.paint (cr, r, x + in / 2 - 16.5, rw.pan + 4.5, 33, _hover.part == Pan || _pan.grabbed (), buf);
+		}
+
+		if (mix && !out && rw.vca > 0) {
+			const Vcas::One v = Vcas::of (r);
+			if (v) {
+				draw_slot (cr, rw.vca, in, v->name (), 0x323232ff, 0x393939ff, fg, _hover.part == VcaSlot);
+			} else {
+				fill_rounded (cr, x, rw.vca, in, 20, 4.5, _hover.part == VcaSlot ? 0x333333ff : 0x1c1c1cff);
+			}
 		}
 
 		const double bw = (in - 3) / 2;

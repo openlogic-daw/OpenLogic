@@ -28,6 +28,7 @@
 #include "logic_menus.h"
 #include "logic_stacks.h"
 #include "logic_strip.h"
+#include "logic_vca.h"
 #include "timers.h"
 
 #include "pbd/i18n.h"
@@ -78,6 +79,7 @@ paint_labels (cairo_t* cr, double w, double h, Strip::Count const& n)
 	put (r.mode + 10, _("Automation"));
 	put (r.icon + 14, _("Track Icon"));
 	put (r.pan + 21, _("Pan"));
+	put (r.vca + 10, _("VCA"));
 	put (r.db + 10.5, _("dB"));
 	put (r.mute + 10.5, _("Mute / Solo"));
 	put (r.number + 8, _("Track Number"));
@@ -448,6 +450,11 @@ MixerPanel::rebuild ()
 		mix (h, c.r->id ().to_s ());
 		mix (h, c.master);
 	}
+	const std::vector<Vcas::One> vcas = _view != Single && _filters->get_active (MasterKind) ? Vcas::all (*_session) : std::vector<Vcas::One> ();
+	for (auto const& c : vcas) {
+		mix (h, c->number ());
+	}
+	mix (h, vcas.size ());
 	mix (h, n.fx);
 	mix (h, n.sends);
 	mix (h, n.midi);
@@ -474,6 +481,21 @@ MixerPanel::rebuild ()
 	for (size_t i = 0; i < v.size (); ++i) {
 		_strips[i]->set_rows (n);
 		_strips[i]->set_route (v[i].r, v[i].master);
+	}
+	/* the VCAs go last. They are made again, there are few */
+	for (auto const& k : _vcas) {
+		_strips_box.remove (*k);
+		delete k;
+	}
+	_vcas.clear ();
+	const Strip::Rows rw = Strip::rows (Strip::Mixer, n);
+	for (auto const& c : vcas) {
+		VcaStrip* k = new VcaStrip;
+		k->set (c, rw.fader, rw.mute, rw.name, rw.end, rw.db);
+		_strips_box.pack_start (*k, false, false);
+		_strips_box.reorder_child (*k, -1);
+		k->show ();
+		_vcas.push_back (k);
 	}
 	_labels.set_design_size (labels_w, Strip::height_for (Strip::Mixer, n));
 	_labels.queue_draw ();
@@ -647,6 +669,8 @@ MixerPanel::options_menu ()
 			_session->selection ().select_stripable_and_maybe_group (r, SelectionSet, false, true);
 		}
 	}, _session != 0);
+	const bool some = std::any_of (v.begin (), v.end (), [] (std::shared_ptr<Route> const& r) { return !r->is_singleton (); });
+	item (*m, _("Create New VCA for Selected Channel Strips"), [this, v] () { Vcas::create (*_session, v); }, some);
 	const bool aside = std::any_of (v.begin (), v.end (), [] (std::shared_ptr<Route> const& r) { return Buses::only_in_mixer (r); });
 	item (*m, _("Create Tracks for Selected Channel Strips"), [v] () {
 		for (auto const& r : v) {

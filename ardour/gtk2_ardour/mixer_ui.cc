@@ -26,6 +26,7 @@
  */
 
 #ifdef WAF_BUILD
+#include "logic_plugins.h"
 #include "gtk2ardour-config.h"
 #endif
 
@@ -3551,7 +3552,10 @@ Mixer_UI::add_favorite_processor (ARDOUR::PluginPresetPtr ppp, ProcessorPosition
 		}
 
 		Route::ProcessorStreams err;
-		std::shared_ptr<Processor> processor (new PluginInsert (*_session, *rt, p));
+		std::shared_ptr<PluginInsert> processor (new PluginInsert (*_session, *rt, p));
+		if (!ppp->_preset.valid) {
+			Logic::load_default (processor);
+		}
 
 		switch (pos) {
 			case AddTop:

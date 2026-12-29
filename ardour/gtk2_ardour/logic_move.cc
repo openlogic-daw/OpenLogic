@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <vector>
 
 #include "pbd/stateful_diff_command.h"
@@ -20,10 +21,12 @@
 #include "ardour/midi_region.h"
 #include "ardour/playlist.h"
 #include "ardour/session.h"
+#include "ardour/track.h"
 
 #include "editor.h"
 #include "logic_dialogs.h"
 #include "region_view.h"
+#include "route_time_axis.h"
 #include "selection.h"
 
 #include "pbd/i18n.h"
@@ -236,5 +239,60 @@ Editor::logic_rotate (int by)
 	commit_reversible_command ();
 	if (!made.empty ()) {
 		logic_select ([&] (RegionP x) { return std::find (made.begin (), made.end (), x) != made.end (); }, _("select region"));
+	}
+}
+
+/* ---- Marquee ---- */
+
+/** What is inside of the selection becomes regions, and those are selected */
+bool
+Editor::logic_marquee_regions ()
+{
+	if (!_session || selection->time.empty ()) {
+		return false;
+	}
+	const timepos_t                      a = selection->time.start_time (), b = selection->time.end_time ();
+	std::set<std::shared_ptr<Playlist> > lists;
+	for (auto const& t : selection->tracks) {
+		RouteTimeAxisView* v = dynamic_cast<RouteTimeAxisView*> (t);
+		if (v && v->track ()) {
+			lists.insert (v->track ()->playlist ());
+		}
+	}
+	separate_region_from_selection ();
+	bool some = false;
+	logic_select ([&] (RegionP r) {
+		const bool in = lists.count (r->playlist ()) && r->position () >= a && r->end_position () <= b;
+		some          = some || in;
+		return in;
+	}, _("select region"));
+	return some;
+}
+
+void
+Editor::logic_marquee_edge (bool end, bool forward)
+{
+	if (!_session || selection->time.empty ()) {
+		return;
+	}
+	timepos_t         a = selection->time.start_time (), b = selection->time.end_time ();
+	const timepos_t   from = end ? b : a;
+	samplepos_t       best = -1;
+	for (auto const& t : selection->tracks) {
+		RouteTimeAxisView* v = dynamic_cast<RouteTimeAxisView*> (t);
+		if (!v || !v->track () || !v->track ()->playlist ()) {
+			continue;
+		}
+		const samplepos_t p = v->track ()->playlist ()->find_next_transient (from, forward ? 1 : -1);
+		if (p >= 0 && (best < 0 || (forward ? p < best : p > best))) {
+			best = p;
+		}
+	}
+	if (best < 0) {
+		return;
+	}
+	(end ? b : a) = timepos_t (best);
+	if (a < b) {
+		selection->set (a, b);
 	}
 }

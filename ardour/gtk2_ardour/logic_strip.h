@@ -38,6 +38,8 @@ class MixerStrip;
 
 namespace Logic {
 
+class VcaStrip;
+
 /** One channel strip. Menus and dialogs are those of the MixerStrip that
  * Ardour's Mixer keeps for the same route. */
 
@@ -72,7 +74,7 @@ public:
 
 	/** vertical positions, shared with the labels of the Mixer */
 	struct Rows {
-		double device, setting, reduction, eq, midi, input, fx, sends, output, group, mode, icon, pan, db, fader, rec, mute, number, name, end;
+		double device, setting, reduction, eq, midi, input, fx, sends, output, group, mode, icon, pan, vca, db, fader, rec, mute, number, name, end;
 	};
 	/** a part that is not shown is far above */
 	static Rows rows (Where, Count const&);
@@ -89,7 +91,7 @@ protected:
 	bool on_scroll_event (GdkEventScroll*);
 
 private:
-	enum Part { Nothing, Device, Setting, Eq, MidiFx, MidiEmpty, Input, Fx, FxBetween, FxEmpty, SendSlot, SendKnob, SendEmpty, Output, GroupSlot, Mode, Icon, Pan, Db, Peak, Fader, Rec, Monitor, Bounce, Mute, Solo, Stack, Name };
+	enum Part { Nothing, Device, Setting, Eq, MidiFx, MidiEmpty, Input, Fx, FxBetween, FxEmpty, SendSlot, SendKnob, SendEmpty, Output, GroupSlot, VcaSlot, Mode, Icon, Pan, Db, Peak, Fader, Rec, Monitor, Bounce, Mute, Solo, Stack, Name };
 	struct Hit {
 		Part part;
 		int  index;
@@ -116,6 +118,7 @@ private:
 	void   aux_input_menu ();
 	void   strip_menu ();
 	void   group_menu ();
+	void   vca_menu ();
 	void   midi_menu (guint32 time, std::shared_ptr<ARDOUR::Processor> instead_of);
 	/** Trim: what the fader adds to the automation that there was */
 	void   start_trim ();
@@ -181,7 +184,7 @@ struct StripParts
 {
 	enum Part {
 		Device = 1, Setting = 2, Reduction = 4, Eq = 8, MidiFx = 0x10, Input = 0x20, Fx = 0x40, Sends = 0x80,
-		Output = 0x100, Group = 0x200, Automation = 0x400, Icon = 0x800, Pan = 0x1000, Color = 0x2000, Number = 0x4000
+		Output = 0x100, Group = 0x200, Automation = 0x400, Icon = 0x800, Pan = 0x1000, Color = 0x2000, Number = 0x4000, Vca = 0x8000
 	};
 	static bool has (Part);
 	static void toggle (Part);
@@ -235,6 +238,7 @@ private:
 	class Overview;
 	Overview*                  _overview;
 	std::vector<Strip*>        _strips;
+	std::vector<VcaStrip*>     _vcas; ///< after the Master
 	Strip::Count               _count;
 	View                       _view;
 	size_t                     _shape;

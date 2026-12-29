@@ -93,7 +93,7 @@ BarItems::all ()
 		{ "locators-playhead", N_("Set Left/Right Locator by Playhead"), Modes, 8, true, false },
 		{ "locators-number", N_("Set Left/Right Locator Numerically"), Modes, 9, false, false },
 		{ "move-locators", N_("Move Locators by Cycle Length"), Modes, 10, true, false },
-		{ "tuner", N_("Tuner"), Modes, 12, false, false },
+		{ "tuner", N_("Tuner"), Modes, 12, true, false },
 		{ "solo", N_("Solo"), Modes, 13, true, false },
 		{ "count-in", N_("Count In"), Modes, 15, true, true },
 		{ "metronome", N_("Metronome Click"), Modes, 16, true, true },

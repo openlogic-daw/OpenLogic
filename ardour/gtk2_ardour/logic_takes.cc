@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 
 #include "ardour/audio_track.h"
 #include "ardour/audioregion.h"
@@ -103,6 +104,41 @@ inactive (std::shared_ptr<Track> t)
 	return v;
 }
 
+std::string
+alternative_name (std::shared_ptr<Track> t, std::shared_ptr<Playlist> p)
+{
+	const std::string n = prop (p, X_("alternative"));
+	if (!n.empty ()) {
+		return n;
+	}
+	const List l = alternatives (t);
+	return std::string (1, (char) ('A' + std::min<int> (25, std::find (l.begin (), l.end (), p) - l.begin ())));
+}
+
+void
+rename_alternative (std::shared_ptr<Playlist> p, std::string const& n)
+{
+	set_prop (p, X_("alternative"), n);
+}
+
+/** the first letter that nobody has */
+static void
+give_letter (std::shared_ptr<Track> t, std::shared_ptr<Playlist> p)
+{
+	if (!prop (p, X_("alternative")).empty ()) {
+		return;
+	}
+	std::set<std::string> taken;
+	for (auto const& o : alternatives (t)) {
+		taken.insert (prop (o, X_("alternative")));
+	}
+	std::string n;
+	for (int i = 0; n.empty () || taken.count (n); ++i) {
+		n = i < 26 ? std::string (1, (char) ('A' + i)) : string_compose ("%1", i + 1);
+	}
+	set_prop (p, X_("alternative"), n);
+}
+
 void
 alternative_from (std::shared_ptr<Track> t, std::shared_ptr<Playlist> before)
 {
@@ -112,14 +148,16 @@ alternative_from (std::shared_ptr<Track> t, std::shared_ptr<Playlist> before)
 	}
 	set_prop (before, X_("kind"), X_("alternative"));
 	set_prop (t->playlist (), X_("kind"), X_("alternative"));
+	give_letter (t, before);
+	give_letter (t, t->playlist ());
 }
 
 /** They stay in the project until it is cleaned up, so that Undo can bring them back */
 class DeleteCommand : public PBD::Command
 {
 public:
-	DeleteCommand (List const& l)
-		: PBD::Command (_("Delete Inactive"))
+	DeleteCommand (List const& l, std::string const& name)
+		: PBD::Command (name)
 	{
 		for (auto const& p : l) {
 			_all.push_back ({ p, prop (p, X_("kind")) });
@@ -149,26 +187,42 @@ private:
 	std::vector<std::pair<std::weak_ptr<Playlist>, std::string> > _all;
 };
 
-void
-delete_inactive (std::shared_ptr<Track> t)
+/** with the takes of each one */
+static void
+delete_these (std::shared_ptr<Track> t, List l, std::string const& name)
 {
-	List l = inactive (t);
 	if (l.empty ()) {
 		return;
 	}
-	/* with the takes of each one */
+	std::set<std::string> gone;
+	for (auto const& p : l) {
+		gone.insert (p->id ().to_s ());
+	}
 	for (auto const& p : playlists (t, [] (std::shared_ptr<Playlist> const& p) { return is_take (p); })) {
-		const std::string whose = prop (p, X_("of"));
-		if (p != t->playlist () && !whose.empty () && whose != t->playlist ()->id ().to_s ()) {
+		if (p != t->playlist () && gone.count (prop (p, X_("of")))) {
 			l.push_back (p);
 		}
 	}
-	Session&       s = t->session ();
-	PBD::Command*  c = new DeleteCommand (l);
+	Session&      s = t->session ();
+	PBD::Command* c = new DeleteCommand (l, name);
 	(*c) ();
-	s.begin_reversible_command (_("Delete Inactive"));
+	s.begin_reversible_command (name);
 	s.commit_reversible_command (c);
 	s.set_dirty ();
+}
+
+void
+delete_inactive (std::shared_ptr<Track> t)
+{
+	delete_these (t, inactive (t), _("Delete Inactive"));
+}
+
+void
+delete_alternative (std::shared_ptr<Track> t, std::shared_ptr<Playlist> p)
+{
+	if (p != t->playlist ()) {
+		delete_these (t, List (1, p), _("Delete Track Alternative"));
+	}
 }
 
 void
@@ -665,7 +719,7 @@ TakeLanes::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 			if (b - a > 30 * s) {
 				cairo_translate (cr, std::max (x0, 0.), y);
 				cairo_scale (cr, s, s);
-				text (cr, Takes::name (t, _view.takes ()[i]), 6, 9, 10.5, 0xf3f6f7ff, Left, 300, (b - std::max (x0, 0.)) / s - 10);
+				text (cr, _view.alternatives () ? r->name () : Takes::name (t, _view.takes ()[i]), 6, 9, 10.5, _view.alternatives () ? (c.content | 0xff) : 0xf3f6f7ff, Left, 300, (b - std::max (x0, 0.)) / s - 10);
 			}
 			cairo_restore (cr);
 		});
@@ -837,12 +891,20 @@ TakesHeader::paint (cairo_t* cr, double w, double h)
 			fill_rect (cr, 28, y, w - 29, lh - 1, 0x272727ff);
 		}
 		fill_rect (cr, 28, y + lh - 1, w - 29, 1, 0x353535ff);
-		icon (cr, _view.takes ()[i]->data_type () == DataType::MIDI ? "midi" : "onda", 38, yc - 9, 18, 0x8f8f8fff, 0x1e1e1eff);
-		text (cr, Takes::name (t, _view.takes ()[i]), 70, yc, 12.5, 0xecececff, Left, 300, w - 106);
+		if (!_view.alternatives ()) {
+			icon (cr, _view.takes ()[i]->data_type () == DataType::MIDI ? "midi" : "onda", 38, yc - 9, 18, 0x8f8f8fff, 0x1e1e1eff);
+		}
 		if (_view.alternatives ()) {
-			text (cr, "\u2191", w - 18, yc, 14, _hover == (int) i ? 0xffffffff : 0x999999ff, Center);
+			cairo_arc (cr, 38, y + 10, 6, 0, 2 * M_PI);
+			set_color (cr, _hover == (int) i ? 0xffffffff : 0xd0d0d0ff);
+			cairo_fill (cr);
+			text (cr, "\u00d7", 38, y + 10, 11, 0x1e1e1eff, Center, 700);
+			text (cr, Takes::alternative_name (t, _view.takes ()[i]), 80, yc, 12.5, 0xecececff, Left, 400, w - 126);
+			fill_rounded (cr, w - 34, yc - 10, 21, 20, 4.5, _hover == (int) i ? 0x4a4a4aff : 0x333333ff);
+			text (cr, "\u2191", w - 23.5, yc, 13, 0xe6e6e6ff, Center);
 			continue;
 		}
+		text (cr, Takes::name (t, _view.takes ()[i]), 70, yc, 12.5, 0xecececff, Left, 300, w - 106);
 		text (cr, "\u00d7", w - 18, yc, 14, _hover == (int) i ? 0xffffffff : 0x777777ff, Center);
 	}
 }
@@ -858,8 +920,11 @@ TakesHeader::on_button_press_event (GdkEventButton* ev)
 	}
 	std::shared_ptr<Playlist> p = _view.takes ()[i];
 	if (_view.alternatives ()) {
-		if (ev->button == 1 && ev->x / scale () > design_width () - 30) {
+		const double x = ev->x / scale (), y = ev->y / scale () - i * TakesView::lane_height ();
+		if (ev->button == 1 && x > design_width () - 36) {
 			_view.activate (i);
+		} else if (ev->button == 1 && fabs (x - 38) < 9 && y < 19) {
+			Takes::delete_alternative (t, p);
 		} else if (ev->button == 3) {
 			Menus::alternatives (*fresh (_menu), _view.route_view ());
 			_menu->popup (ev->button, ev->time);

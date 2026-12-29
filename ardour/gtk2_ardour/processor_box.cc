@@ -26,6 +26,7 @@
  */
 
 #ifdef WAF_BUILD
+#include "logic_plugins.h"
 #include "gtk2ardour-config.h"
 #endif
 
@@ -2853,7 +2854,9 @@ ProcessorBox::use_plugins (const SelectedPlugins& plugins)
 			_placement = 0;
 		}
 #endif
-		std::shared_ptr<Processor> processor (new PluginInsert (*_session, *_route, *p));
+		std::shared_ptr<PluginInsert> made (new PluginInsert (*_session, *_route, *p));
+		Logic::load_default (made);
+		std::shared_ptr<Processor> processor = made;
 
 		Route::ProcessorStreams err_streams;
 

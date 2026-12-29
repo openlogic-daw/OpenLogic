@@ -30,6 +30,10 @@ namespace ARDOUR {
 
 namespace Logic {
 
+/** A plug-in that has just been put in a channel strip gets the setting that was
+ * saved with Save As Default, if there is one. @return whether there was */
+bool load_default (std::shared_ptr<ARDOUR::PlugInsertBase>);
+
 /** Title, power, settings, Compare, Copy and Paste */
 class PluginHeader : public Area
 {

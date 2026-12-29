@@ -41,6 +41,8 @@ public:
 	static void alternatives (Gtk::Menu&, RouteTimeAxisView&);
 	static void use_alternative (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>);
 	static void region (Editor&);
+	/** a Marquee selection */
+	static void marquee (Editor&);
 	/** where a track has no region */
 	static void empty (Editor&);
 	/** below the last header */

@@ -726,43 +726,45 @@ Menus::use_alternative (std::shared_ptr<Track> t, std::shared_ptr<Playlist> p)
 void
 Menus::alternatives (Gtk::Menu& m, RouteTimeAxisView& v)
 {
-	std::shared_ptr<Track> t  = v.track ();
-	const bool             ok = t->freeze_state () != Track::Frozen;
-	for (auto const& p : Takes::alternatives (t)) {
-		std::weak_ptr<Playlist> w = p;
-		check_item (m, p->name (), p == t->playlist (), [t, w] () {
-			if (std::shared_ptr<Playlist> p = w.lock ()) {
-				use_alternative (t, p);
-			}
-		});
-		m.items ().back ().set_sensitive (ok);
+	std::shared_ptr<Track>   t     = v.track ();
+	RouteTimeAxisView* const view  = &v;
+	const bool               ok    = t->freeze_state () != Track::Frozen;
+	const Takes::List        all   = Takes::alternatives (t);
+	const bool               other = all.size () > 1;
+	if (other) {
+		for (auto const& p : all) {
+			std::weak_ptr<Playlist> w = p;
+			check_item (m, Takes::alternative_name (t, p), p == t->playlist (), [t, w] () {
+				if (std::shared_ptr<Playlist> p = w.lock ()) {
+					use_alternative (t, p);
+				}
+			});
+			m.items ().back ().set_sensitive (ok);
+		}
+		separator (m);
 	}
-	separator (m);
 	item (m, _("New"), [t] () { new_alternative (t, _("new track alternative"), [&] () { t->use_new_playlist (t->data_type ()); }); }, ok);
 	item (m, _("Duplicate"), [t] () { new_alternative (t, _("duplicate track alternative"), [&] () { t->use_copy_playlist (); }); }, ok);
-	separator (m);
-	item (m, _("Rename…"), [t] () {
+	item (m, _("Rename"), [t] () {
 		std::weak_ptr<Playlist> w = t->playlist ();
-		ask (ARDOUR_UI::instance ()->main_window (), _("Track Alternative Name"), t->playlist ()->name (), [w] (std::string const& n) {
+		ask (ARDOUR_UI::instance ()->main_window (), _("Track Alternative Name"), Takes::alternative_name (t, t->playlist ()), [w] (std::string const& n) {
 			std::shared_ptr<Playlist> p = w.lock ();
 			if (p && !n.empty ()) {
-				p->set_name (n);
+				Takes::rename_alternative (p, n);
 			}
 		});
-	}, ok);
+	}, ok && other);
 	const RegionSelection& rs = ed ().get_selection ().regions;
 	item (m, _("Rename by Region"), [t] () {
 		const RegionSelection& rs = ed ().get_selection ().regions;
 		if (!rs.empty ()) {
-			t->playlist ()->set_name (rs.front ()->region ()->name ());
+			Takes::rename_alternative (t->playlist (), rs.front ()->region ()->name ());
 		}
-	}, ok && !rs.empty () && rs.front ()->region ()->playlist () == t->playlist ());
+	}, ok && other && !rs.empty () && rs.front ()->region ()->playlist () == t->playlist ());
+	item (m, _("Delete Inactive"), [t] () { Takes::delete_inactive (t); }, ok && other);
 	separator (m);
-	RouteTimeAxisView* const view  = &v;
-	const bool               other = !Takes::inactive (t).empty ();
 	check_item (m, _("Show Inactive"), v.logic_alternatives_shown (), [view] () { view->logic_show_alternatives (!view->logic_alternatives_shown ()); });
 	m.items ().back ().set_sensitive (other);
-	item (m, _("Delete Inactive"), [t] () { Takes::delete_inactive (t); }, ok && other);
 }
 
 void

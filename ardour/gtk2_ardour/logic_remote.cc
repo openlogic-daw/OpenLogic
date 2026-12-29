@@ -44,7 +44,9 @@
 #include "logic_flex.h"
 #include "logic_menu.h"
 #include "logic_notes.h"
+#include "logic_movie.h"
 #include "logic_remote.h"
+#include "video_timeline.h"
 #include "region_view.h"
 #include "selection.h"
 
@@ -1054,6 +1056,24 @@ export_project (Tree const& a)
 }
 
 std::string
+movie_tool (Tree const& a)
+{
+	Session&          s    = project ();
+	const std::string open = a.get<std::string> ("open", ""), to = a.get<std::string> ("export", "");
+	if (!open.empty () && !ARDOUR_UI::instance ()->video_timeline->open (open)) {
+		wrong ("The movie can not be opened");
+	}
+	if (!to.empty ()) {
+		While             w (moving_files);
+		const std::string why = movie_from_project (s, to);
+		if (!why.empty ()) {
+			wrong (why);
+		}
+	}
+	return Json ().text ("open", open).text ("made", to).str ();
+}
+
+std::string
 export_logic (Tree const& a)
 {
 	const std::string path = word (a, "path");
@@ -1121,6 +1141,7 @@ std::map<std::string, Tool> const tools = {
 	{ "import_files", { import_files, false } },
 	{ "import_project", { import_project, false } },
 	{ "export_project", { export_project, false } },
+	{ "movie", { movie_tool, false } },
 	{ "export_logic", { export_logic, false } },
 	{ "export_tracks", { export_tracks_tool, false } },
 	{ "export_region", { export_region_tool, false } },

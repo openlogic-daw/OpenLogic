@@ -24,12 +24,14 @@
 #include "ardour/send.h"
 #include "ardour/session.h"
 
+#include "logic_plugins.h"
 #include "logic_buses.h"
 #include "logic_dialogs.h"
 #include "logic_library.h"
 #include "logic_menus.h"
 #include "logic_stacks.h"
 #include "logic_strip.h"
+#include "logic_vca.h"
 #include "mixer_strip.h"
 #include "processor_box.h"
 
@@ -252,6 +254,7 @@ Strip::midi_menu (guint32 time, std::shared_ptr<Processor> old)
 				return;
 			}
 			std::shared_ptr<PluginInsert> pi (new PluginInsert (r->session (), *r, p));
+			load_default (pi);
 			std::shared_ptr<Processor>    at = old ? old : r->the_instrument ();
 			if (at ? r->add_processor (pi, at) : r->add_processor_by_index (pi, 0)) {
 				notice (_("This plug-in can\u2019t be used here"));
@@ -327,6 +330,42 @@ Strip::mode_menu ()
 }
 
 /* ---- groups ---- */
+
+void
+Strip::vca_menu ()
+{
+	std::shared_ptr<Route> r = _route.lock ();
+	if (!r) {
+		return;
+	}
+	/* those that are selected go together with this one */
+	std::vector<std::shared_ptr<Route> > all (1, r);
+	if (r->is_selected ()) {
+		for (auto const& o : held (r->session ().get_routes ())) {
+			if (o != r && o->is_selected () && !o->is_singleton ()) {
+				all.push_back (o);
+			}
+		}
+	}
+	auto set = [all] (Vcas::One v) {
+		for (auto const& o : all) {
+			Vcas::assign (o, v);
+		}
+	};
+	Gtk::Menu*                   m    = fresh (_menu);
+	const Vcas::One              now  = Vcas::of (r);
+	const std::vector<Vcas::One> have = Vcas::all (r->session ());
+	check_item (*m, _("No VCA"), !now, [set] () { set (Vcas::One ()); });
+	if (!have.empty ()) {
+		separator (*m);
+	}
+	for (auto const& v : have) {
+		check_item (*m, v->name (), v == now, [set, v] () { set (v); });
+	}
+	separator (*m);
+	item (*m, _("New VCA"), [r, all] () { Vcas::create (r->session (), all); });
+	popup_below (*m, *this, left (), rows ().vca + 20);
+}
 
 void
 Strip::group_menu ()
@@ -468,6 +507,9 @@ Strip::strip_menu ()
 	}
 	Gtk::Menu* m = fresh (_menu);
 	item (*m, _("Rename…"), [b] () { b->route_rename (); }, !r->is_master ());
+	if (!r->is_singleton ()) {
+		item (*m, _("Create New VCA"), [r] () { Vcas::create (r->session (), { r }); });
+	}
 	item (*m, _("Assign Channel Strip Color…"), [this, b] () { b->choose_color (dynamic_cast<Gtk::Window*> (get_toplevel ())); });
 	if (Buses::only_in_mixer (r)) {
 		item (*m, _("Create Track"), [r] () { Buses::set_only_in_mixer (r, false); });

@@ -855,6 +855,30 @@ Menus::region (Editor& e)
 }
 
 void
+Menus::marquee (Editor& e)
+{
+	Gtk::Menu* m     = fresh (_context);
+	auto       order = [&] (Gtk::Menu& to, char const* name, char const* group, char const* action) {
+		item (to, name, [&e, group, action] () {
+			if (e.logic_marquee_regions ()) {
+				activate (group, action);
+			}
+		});
+	};
+	order (*m, _("Mute"), "Editor", "logic-mute-regions");
+	Gtk::Menu& s = submenu (*m, _("Select"));
+	item (s, _("Set Marquee Start to Previous Transient"), [&e] () { e.logic_marquee_edge (false, false); });
+	item (s, _("Set Marquee Start to Next Transient"), [&e] () { e.logic_marquee_edge (false, true); });
+	item (s, _("Set Marquee End to Previous Transient"), [&e] () { e.logic_marquee_edge (true, false); });
+	item (s, _("Set Marquee End to Next Transient"), [&e] () { e.logic_marquee_edge (true, true); });
+	item (*m, _("Crop Regions"), [&e] () { e.crop_region_to_selection (); });
+	order (*m, _("Join per Tracks"), "Editor", "logic-join");
+	separator (*m);
+	order (*m, _("Bounce in Place…"), "Region", "bounce-regions-processed");
+	show (*m);
+}
+
+void
 Menus::empty (Editor& e)
 {
 	Gtk::Menu*        m = fresh (_context);

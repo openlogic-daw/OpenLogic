@@ -111,6 +111,7 @@ Strip::at (double px, double y) const
 		}
 		if (row (rw.output, 20) && !out) { return { Output, 0 }; }
 		if (row (rw.group, 20)) { return { GroupSlot, 0 }; }
+		if (_where == Mixer && !out && row (rw.vca, 20)) { return { VcaSlot, 0 }; }
 		if (row (rw.mode, 20)) { return { Mode, 0 }; }
 		if (_where == Mixer && row (rw.icon, 28)) { return { Icon, 0 }; }
 		if (row (rw.pan, 42) && fabs (x - in / 2) < 18 && (send_mode () ? send_pan () : r->pan_azimuth_control ())) { return { Pan, 0 }; }
@@ -143,6 +144,7 @@ Strip::help (Hit const& h) const
 		case SendKnob: s = _("Send Level\nDrag up or down to change the level sent to the bus."); break;
 		case SendEmpty: s = _("Send slot\nClick to send the signal to a bus. A bus that nobody uses gets its auxiliary channel strip."); break;
 		case Output: s = _("Output slot\nClick to choose the output."); break;
+		case VcaSlot: s = _("VCA slot\nClick to choose the VCA fader that leads this channel strip."); break;
 		case GroupSlot: s = _("Group slot\nClick to assign the channel strip to a group."); break;
 		case Mode: s = _("Automation Mode\nClick to choose how automation is read or written."); break;
 		case Pan: s = _("Pan\nDrag up or down to change the position in the stereo field. Double-click to centre it. Right-click to choose Stereo Pan: drag an end to change the width, Ctrl-click to swap left and right."); break;
@@ -580,6 +582,11 @@ Strip::on_button_press_event (GdkEventButton* ev)
 	case GroupSlot:
 		if (!twice) {
 			group_menu ();
+		}
+		return true;
+	case VcaSlot:
+		if (!twice) {
+			vca_menu ();
 		}
 		return true;
 	case Mode:

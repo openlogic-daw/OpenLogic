@@ -160,7 +160,7 @@ private:
 	int     _look       = -1;
 	std::vector<std::tuple<std::string, Group*, int> > _places; ///< of each item, which button
 	Group*  _browser_at[2] = { 0, 0 };
-	int     _stop = 0, _play = 0, _pause = 0, _record = 0, _free = 0, _capture = 0, _cycle = 0, _sync = 0, _replace = 0, _vari = 0, _solo = 0;
+	int     _stop = 0, _play = 0, _pause = 0, _record = 0, _free = 0, _capture = 0, _cycle = 0, _sync = 0, _replace = 0, _vari = 0, _tuner = 0, _solo = 0;
 	void    set_look ();
 	double  _beat_light = 0, _needle = 0;
 

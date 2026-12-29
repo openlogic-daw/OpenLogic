@@ -702,7 +702,6 @@ Editor::Editor ()
 	 * NOTE: we use signal_selection_done instead of signal_hide
 	 * because the latter emits before the menu action callback
 	 */
-	track_selection_context_menu.signal_selection_done().connect ([this]() { in_track_context_menu = false;});
 
 	/* nudge stuff */
 
@@ -1535,7 +1534,7 @@ Editor::add_section_context_items (Gtk::Menu_Helpers::MenuList& items)
 	}
 
 	items.push_back (SeparatorElem());
-	add_selection_context_items (items, true);
+	add_selection_context_items (items);
 }
 
 void
@@ -1562,10 +1561,7 @@ Editor::popup_track_context_menu (int button, int32_t time, ItemType item_type, 
 	sensitize_the_right_region_actions (false);
 
 	if (with_selection && item_type != StreamItem) {
-		in_track_context_menu = true;
-		Menu* menu = build_track_selection_context_menu ();
-		menu->set_name ("ArdourContextMenu");
-		menu->popup (button, time);
+		Logic::Menus::marquee (*this);
 	} else if (region) {
 		Logic::Menus::region (*this);
 	} else {
@@ -1573,24 +1569,11 @@ Editor::popup_track_context_menu (int button, int32_t time, ItemType item_type, 
 	}
 }
 
-Menu*
-Editor::build_track_selection_context_menu ()
-{
-	using namespace Menu_Helpers;
-	MenuList& edit_items  = track_selection_context_menu.items();
-	edit_items.clear ();
-
-	add_selection_context_items (edit_items);
-	// edit_items.push_back (SeparatorElem());
-
-	return &track_selection_context_menu;
-}
-
 /** Add context menu items relevant to selection ranges.
  * @param edit_items List to add the items to.
  */
 void
-Editor::add_selection_context_items (Menu_Helpers::MenuList& edit_items, bool time_selection_only)
+Editor::add_selection_context_items (Menu_Helpers::MenuList& edit_items)
 {
 	using namespace Menu_Helpers;
 
@@ -1600,47 +1583,11 @@ Editor::add_selection_context_items (Menu_Helpers::MenuList& edit_items, bool ti
 	edit_items.push_back (SeparatorElem());
 	edit_items.push_back (MenuElem (_("Zoom to Range"), sigc::bind (sigc::mem_fun(*this, &Editor::temporal_zoom_selection), Horizontal)));
 
-	if (!time_selection_only) {
-		edit_items.push_back (SeparatorElem());
-		edit_items.push_back (SeparatorElem());
-
-		edit_items.push_back (
-			MenuElem (
-				_("Move Range Start to Previous Region Boundary"),
-				sigc::bind (sigc::mem_fun (*this, &Editor::move_range_selection_start_or_end_to_region_boundary), false, false)
-				)
-			);
-
-		edit_items.push_back (
-			MenuElem (
-				_("Move Range Start to Next Region Boundary"),
-				sigc::bind (sigc::mem_fun (*this, &Editor::move_range_selection_start_or_end_to_region_boundary), false, true)
-				)
-			);
-
-		edit_items.push_back (
-			MenuElem (
-				_("Move Range End to Previous Region Boundary"),
-				sigc::bind (sigc::mem_fun (*this, &Editor::move_range_selection_start_or_end_to_region_boundary), true, false)
-				)
-			);
-
-		edit_items.push_back (
-			MenuElem (
-				_("Move Range End to Next Region Boundary"),
-				sigc::bind (sigc::mem_fun (*this, &Editor::move_range_selection_start_or_end_to_region_boundary), true, true)
-				)
-			);
-	}
 
 	edit_items.push_back (SeparatorElem());
 	edit_items.push_back (MenuElem (_("Separate"), mem_fun(*this, &Editor::separate_region_from_selection)));
 //	edit_items.push_back (MenuElem (_("Convert to Region in Region List"), sigc::mem_fun(*this, &Editor::new_region_from_selection)));
 
-	if (!time_selection_only) {
-		edit_items.push_back (SeparatorElem());
-		edit_items.push_back (MenuElem (_("Select All in Range"), sigc::mem_fun(*this, &Editor::select_all_selectables_using_time_selection)));
-	}
 
 	edit_items.push_back (SeparatorElem());
 	edit_items.push_back (MenuElem (_("Set Loop from Selection"), sigc::bind (sigc::mem_fun(*this, &Editor::set_loop_from_selection), false)));
@@ -1649,20 +1596,6 @@ Editor::add_selection_context_items (Menu_Helpers::MenuList& edit_items, bool ti
 
 	edit_items.push_back (SeparatorElem());
 
-	if (!time_selection_only) {
-		edit_items.push_back (MenuElem (_("Add Range Markers"), sigc::mem_fun (*this, &Editor::add_location_from_selection)));
-
-		edit_items.push_back (SeparatorElem());
-
-		edit_items.push_back (MenuElem (_("Crop Region to Range"), sigc::mem_fun(*this, &Editor::crop_region_to_selection)));
-		edit_items.push_back (MenuElem (_("Duplicate Range"), sigc::bind (sigc::mem_fun(*this, &Editor::duplicate_range), false)));
-
-		edit_items.push_back (SeparatorElem());
-		edit_items.push_back (MenuElem (_("Consolidate"), sigc::bind (sigc::mem_fun(*this, &Editor::bounce_range_selection), ReplaceRange, false)));
-		edit_items.push_back (MenuElem (_("Consolidate (with processing)"), sigc::bind (sigc::mem_fun(*this, &Editor::bounce_range_selection), ReplaceRange, true)));
-		edit_items.push_back (MenuElem (_("Bounce"), sigc::bind (sigc::mem_fun(*this, &Editor::bounce_range_selection), NewSource, false)));
-		edit_items.push_back (MenuElem (_("Bounce (with processing)"), sigc::bind (sigc::mem_fun(*this, &Editor::bounce_range_selection), NewSource, true)));
-	}
 
 }
 
@@ -3640,15 +3573,8 @@ Editor::_get_preferred_edit_position (EditIgnoreOption ignore, bool from_context
 	default:
 	case EditAtMouse:
 		if (!mouse_sample (ms, ignored)) {
-			if (in_track_context_menu) {
-				/* we are in a context menu action that didn't set from_context_menu */
-				where = timepos_t (canvas_event_sample (&context_click_event, 0, 0));
-				snap_to (where);
-				break;
-			} else {
-				/* XXX not right but what can we do ? */
-				return timepos_t ();
-			}
+			/* XXX not right but what can we do ? */
+			return timepos_t ();
 		}
 		where = timepos_t (ms);
 		snap_to (where);

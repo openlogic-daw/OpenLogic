@@ -33,6 +33,7 @@
 #include "ardour/source_factory.h"
 #include "ardour/srcfilesource.h"
 
+#include "logic_plugins.h"
 #include "editor.h"
 #include "gui_thread.h"
 #include "logic_browser.h"
@@ -1438,6 +1439,9 @@ Browser::put (int i)
 		return;
 	}
 	std::shared_ptr<Processor> now = r->the_instrument (), neu (new PluginInsert (*s, *r, p));
+	if (!e.preset.valid) {
+		load_default (std::dynamic_pointer_cast<PluginInsert> (neu));
+	}
 	int                        err = 0;
 	if (inst && now) {
 		err = r->replace_processor (now, neu);

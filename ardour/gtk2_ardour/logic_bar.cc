@@ -40,6 +40,7 @@
 #include "logic_free_tempo.h"
 #include "logic_menu.h"
 #include "logic_menus.h"
+#include "logic_tuner.h"
 #include "public_editor.h"
 #include "timers.h"
 #include "ui_config.h"
@@ -1064,7 +1065,25 @@ ControlBar::actions_ready ()
 	letters ("locators-playhead", "\u2193]", _("Set Right Locator by Playhead\nThe cycle area ends at the playhead."), [this] () { locator_here (false); });
 	letters ("move-locators", "\u2190[ ]", _("Move Locators Backwards by Cycle Length\nThe cycle area goes to where it began."), [] () { Menus::move_locators (-1); });
 	letters ("move-locators", "[ ]\u2192", _("Move Locators Forward by Cycle Length\nThe cycle area goes to where it ended."), [] () { Menus::move_locators (1); });
-	/* there is no tuner yet */
+	_tuner = _modes->add ("", _("Tuner\nShows the pitch of the input of the selected audio track."), [] () { toggle_tuner (); }, 0x025ca1ff);
+	_modes->set_painter (_tuner, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+		/* a tuning fork */
+		cairo_save (cr);
+		cairo_translate (cr, x + size / 2, y + size / 2);
+		cairo_rotate (cr, .6);
+		cairo_scale (cr, size, size);
+		cairo_move_to (cr, -.15, -.42);
+		cairo_line_to (cr, -.15, -.05);
+		cairo_arc_negative (cr, 0, -.05, .15, M_PI, 0);
+		cairo_line_to (cr, .15, -.42);
+		cairo_move_to (cr, 0, .1);
+		cairo_line_to (cr, 0, .42);
+		set_color (cr, fg);
+		cairo_set_line_width (cr, .09);
+		cairo_stroke (cr);
+		cairo_restore (cr);
+	});
+	put ("tuner", _modes, _tuner);
 	_vari = _modes->add ("", _("Varispeed\nPlays all the project faster or slower. The tempo of the project does not change."), [this] () {
 		if (_session) {
 			Lcd::set_varispeed (*_session, !Varispeed::on (), Varispeed::mode (), Varispeed::ratio ());
@@ -1361,6 +1380,7 @@ ControlBar::update ()
 	_modes->set_active (_sync, _session->config.get_external_sync ());
 	_modes->set_active (_replace, _session->config.get_record_mode () == RecNonLayered);
 	_modes->set_active (_vari, Varispeed::on ());
+	_modes->set_active (_tuner, tuner_shown ());
 	_modes->set_active (_solo, _session->soloing () || _session->listening ());
 	_count->set_active (0, _session->config.get_count_in ());
 

@@ -54,4 +54,9 @@ private:
 /** Writes the sound of a movie to a WAV file. @p part is told how much is done, and says whether to go on */
 bool movie_audio (std::string const& path, std::string const& wav, std::function<bool (double)> part);
 
+/** A copy of a movie with another sound, that of a WAV file of 16 bits and two channels
+ * at 44.1 or 48 kHz. It begins @p late seconds after the movie. The pictures stay as
+ * they are, they are not compressed again. @p to ends with .mp4 */
+bool movie_with_audio (std::string const& path, std::string const& wav, double late, std::string const& to, std::function<bool (double)> part);
+
 } // namespace Logic

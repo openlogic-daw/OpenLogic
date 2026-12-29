@@ -25,6 +25,7 @@
 #include "logic_forms.h"
 #include "logic_menus.h"
 #include "logic_movie.h"
+#include "logic_remote.h"
 #include "public_editor.h"
 #include "utils.h"
 #include "video_timeline.h"
@@ -377,6 +378,89 @@ import_audio ()
 	::g_rmdir (dir.c_str ());
 }
 
+/** The movie with the sound of the project, in a new file */
+static void
+export_audio ()
+{
+	VideoTimeLine* v = movie ();
+	Session*       s = ARDOUR_UI::instance ()->the_session ();
+	if (!v || !s) {
+		return;
+	}
+	const std::string from = v->filename ();
+	std::string       name = Glib::path_get_basename (from);
+	name                   = name.substr (0, name.rfind ('.')) + " " + s->snap_name () + ".mp4";
+	const std::vector<std::string> to = ask_files (Logic::SaveFile, _("Export Audio to Movie"), "*.mp4", Glib::path_get_dirname (from), name);
+	if (to.empty ()) {
+		return;
+	}
+	std::string path = to.front ();
+	if (!Glib::str_has_suffix (Glib::ustring (path).lowercase ().raw (), ".mp4")) {
+		path += ".mp4";
+	}
+	if (Glib::ustring (path).casefold () == Glib::ustring (from).casefold ()) {
+		notice (_("Choose another name: the movie of the project is not replaced"));
+		return;
+	}
+	const std::string why = movie_from_project (*s, path);
+	if (why.empty ()) {
+		notice (string_compose (_("%1 has been exported"), Glib::path_get_basename (path)));
+	} else {
+		ask_buttons (_("The movie cannot be exported."), why, { _("OK") }, 0);
+	}
+}
+
+std::string
+Logic::movie_from_project (Session& s, std::string const& path)
+{
+	VideoTimeLine* v = movie ();
+	if (!v) {
+		return _("There is no movie in the project.");
+	}
+	gchar* made = g_dir_make_tmp ("openlogic-XXXXXX", 0);
+	if (!made) {
+		return _("There is no room for the audio.");
+	}
+	const std::string dir = made, wav = Glib::build_filename (dir, "audio.wav"), from = v->filename ();
+	g_free (made);
+	ExportOrder o;
+	o.path          = wav;
+	o.depth         = 1;
+	o.rate          = 1;
+	o.start         = std::max<samplepos_t> (0, v->get_offset ());
+	o.end           = std::max<samplepos_t> (o.start + 1, v->get_offset () + v->get_duration ());
+	std::string why = remote_bounce (s, o);
+	if (why.empty ()) {
+		const double        late = std::max (0., -(double) v->get_offset () / s.nominal_sample_rate ());
+		std::atomic<double> part (0);
+		std::atomic<bool>   stop (false), done (false), good (false);
+		std::thread         t ([&] () {
+			good = movie_with_audio (from, wav, late, path, [&] (double p) {
+				part = p;
+				return !stop;
+			});
+			done = true;
+		});
+		{
+			ProgressSheet bar (_("Export Audio to Movie"), [&part] () { return part.load (); }, [&stop] () { stop = true; });
+			bar.appear ();
+			while (!done) {
+				while (gtk_events_pending ()) {
+					gtk_main_iteration ();
+				}
+				Glib::usleep (5000);
+			}
+		}
+		t.join ();
+		if (!good) {
+			why = stop ? _("It was canceled.") : _("Windows cannot put the pictures of this movie in an MP4 file.");
+		}
+	}
+	::g_unlink (wav.c_str ());
+	::g_rmdir (dir.c_str ());
+	return why;
+}
+
 void
 Logic::movie_items (Gtk::Menu& m)
 {
@@ -394,6 +478,7 @@ Logic::movie_items (Gtk::Menu& m)
 	}, v != 0);
 	separator (m);
 	item (m, _("Import Audio from Movie"), [] () { import_audio (); }, v != 0 && v->has_audio ());
+	item (m, _("Export Audio to Movie\u2026"), [] () { export_audio (); }, v != 0);
 }
 
 /* ---- opening and removing it ---- */

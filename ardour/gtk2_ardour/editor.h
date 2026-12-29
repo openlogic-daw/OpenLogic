@@ -581,6 +581,9 @@ private:
 	void logic_piano_roll ();
 	void logic_remove_silence ();
 	void logic_shuffle (int by);
+	/** the regions of the Marquee selection, cut out of theirs */
+	bool logic_marquee_regions ();
+	void logic_marquee_edge (bool end, bool forward);
 	void logic_slip (int by);
 	void logic_rotate (int by);
 	void logic_capture ();
@@ -834,15 +837,12 @@ private:
 	void collect_and_select_new_region_view (RegionView*);
 
 	Gtk::Menu section_box_menu;
-	Gtk::Menu track_selection_context_menu;
 
 	GdkEvent context_click_event;
-	bool     in_track_context_menu;
 
 	void popup_track_context_menu (int, int, ItemType, bool);
-	Gtk::Menu* build_track_selection_context_menu ();
 	void add_section_context_items (Gtk::Menu_Helpers::MenuList&);
-	void add_selection_context_items (Gtk::Menu_Helpers::MenuList&, bool time_selection_only = false);
+	void add_selection_context_items (Gtk::Menu_Helpers::MenuList&);
 
 	void popup_control_point_context_menu (ArdourCanvas::Item*, GdkEvent*);
 	Gtk::Menu _control_point_context_menu;

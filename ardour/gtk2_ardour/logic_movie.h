@@ -23,6 +23,10 @@
 
 #include "logic_movie_reader.h"
 
+namespace ARDOUR {
+	class Session;
+}
+
 namespace Logic {
 
 /** Reads the pictures of a movie in a thread of its own */
@@ -93,6 +97,8 @@ private:
 	bool                 _waiting, _late;
 };
 
+/** Writes the movie with the sound of the project. @return what went wrong, or nothing */
+std::string movie_from_project (ARDOUR::Session&, std::string const& path);
 /** File > Movie */
 void movie_items (Gtk::Menu&);
 bool movie_open ();

@@ -54,6 +54,10 @@ void remove (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>);
 /** the alternatives of the track, the active one too */
 List alternatives (std::shared_ptr<ARDOUR::Track>);
 List inactive (std::shared_ptr<ARDOUR::Track>);
+/** A, B, C... or the name that it was given */
+std::string alternative_name (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>);
+void rename_alternative (std::shared_ptr<ARDOUR::Playlist>, std::string const&);
+void delete_alternative (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>);
 /** from now on both are alternatives: what is in use before and after making another */
 void alternative_from (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist> before);
 void delete_inactive (std::shared_ptr<ARDOUR::Track>);

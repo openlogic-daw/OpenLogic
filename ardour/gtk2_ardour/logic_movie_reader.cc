@@ -526,3 +526,167 @@ Logic::movie_audio (std::string const& path, std::string const& wav, std::functi
 	}
 	return ok;
 }
+
+namespace {
+
+/** what is after the header of a WAV file, as a movie takes it */
+class Sound
+{
+public:
+	Sound (std::string const& path, double late)
+		: _f (_wfopen (wide (path).c_str (), L"rb"))
+	{
+		uint8_t b[12];
+		if (!_f || fread (b, 12, 1, _f) != 1 || memcmp (b, "RIFF", 4) || memcmp (b + 8, "WAVE", 4)) {
+			return;
+		}
+		uint8_t h[8];
+		while (fread (h, 8, 1, _f) == 1) {
+			uint32_t n;
+			memcpy (&n, h + 4, 4);
+			if (!memcmp (h, "data", 4)) {
+				_left   = n / 4;
+				_silent = std::max<int64_t> (0, llrint (late * _rate));
+				_ok     = _rate == 44100 || _rate == 48000;
+				return;
+			}
+			uint8_t      f[16] = { 0 };
+			const size_t k     = !memcmp (h, "fmt ", 4) ? std::min<uint32_t> (16, n) : 0;
+			if (k && fread (f, k, 1, _f) != 1) {
+				return;
+			}
+			if (k) {
+				uint16_t channels, bits;
+				memcpy (&channels, f + 2, 2);
+				memcpy (&_rate, f + 4, 4);
+				memcpy (&bits, f + 14, 2);
+				if (channels != 2 || bits != 16) {
+					return;
+				}
+			}
+			_fseeki64 (_f, n - k + (n & 1), SEEK_CUR);
+		}
+	}
+	~Sound ()
+	{
+		if (_f) {
+			fclose (_f);
+		}
+	}
+
+	bool     ok () const { return _ok; }
+	uint32_t rate () const { return _rate; }
+	bool     over () const { return !_silent && !_left; }
+	double   at () const { return (double) _done / _rate; }
+
+	/** the next piece, into the movie */
+	bool write (IMFSinkWriter* w, DWORD stream)
+	{
+		const DWORD          n = std::min<int64_t> (4096, _silent ? _silent : _left);
+		Ref<IMFMediaBuffer> b;
+		Ref<IMFSample>      s;
+		BYTE*               p = 0;
+		if (FAILED (MFCreateMemoryBuffer (n * 4, b.out ())) || FAILED (MFCreateSample (s.out ())) || FAILED (b->Lock (&p, 0, 0))) {
+			return false;
+		}
+		bool good = true;
+		if (_silent) {
+			memset (p, 0, n * 4);
+			_silent -= n;
+		} else {
+			good = fread (p, 4, n, _f) == n;
+			_left -= n;
+		}
+		b->Unlock ();
+		b->SetCurrentLength (n * 4);
+		s->AddBuffer (b.p);
+		s->SetSampleTime (_done * 10000000 / _rate);
+		s->SetSampleDuration ((int64_t) n * 10000000 / _rate);
+		_done += n;
+		return good && SUCCEEDED (w->WriteSample (stream, s.p));
+	}
+
+private:
+	FILE*    _f;
+	bool     _ok   = false;
+	uint32_t _rate = 0;
+	int64_t  _left = 0, _silent = 0, _done = 0;
+};
+
+} // namespace
+
+bool
+Logic::movie_with_audio (std::string const& path, std::string const& wav, double late, std::string const& to, std::function<bool (double)> part)
+{
+	/* the pictures that are out of order make them begin a little later than zero.
+	 * To move them back would lose the first ones, so the sound waits as much */
+	const double         start = EditList (path, "vide").start ();
+	Started              started;
+	Ref<IMFSourceReader> r;
+	Sound                sound (wav, late + start);
+	if (!started.mf || !sound.ok () || !open (path, false, r)) {
+		return false;
+	}
+	r->SetStreamSelection (all_streams, FALSE);
+	Ref<IMFMediaType> pictures, aac, pcm;
+	if (FAILED (r->SetStreamSelection (video_stream, TRUE)) || FAILED (r->GetNativeMediaType (video_stream, 0, pictures.out ())) || FAILED (r->SetCurrentMediaType (video_stream, 0, pictures.p))) {
+		return false;
+	}
+	const double all = std::max (.001, length (r.p));
+	bool         ok  = false;
+	{
+		Ref<IMFSinkWriter> w;
+		DWORD              video = 0, audio = 0;
+		if (FAILED (MFCreateSinkWriterFromURL (wide (to).c_str (), 0, 0, w.out ()))) {
+			return false;
+		}
+		auto kind = [&] (Ref<IMFMediaType>& t, GUID const& what) {
+			if (FAILED (MFCreateMediaType (t.out ()))) {
+				return false;
+			}
+			t->SetGUID (MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+			t->SetGUID (MF_MT_SUBTYPE, what);
+			t->SetUINT32 (MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
+			t->SetUINT32 (MF_MT_AUDIO_SAMPLES_PER_SECOND, sound.rate ());
+			t->SetUINT32 (MF_MT_AUDIO_NUM_CHANNELS, 2);
+			return true;
+		};
+		ok = kind (aac, MFAudioFormat_AAC) && kind (pcm, MFAudioFormat_PCM);
+		if (ok) {
+			aac->SetUINT32 (MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 24000);
+			pcm->SetUINT32 (MF_MT_AUDIO_BLOCK_ALIGNMENT, 4);
+			pcm->SetUINT32 (MF_MT_AUDIO_AVG_BYTES_PER_SECOND, sound.rate () * 4);
+		}
+		/* the same kind on both sides: they go in as they come */
+		ok = ok && SUCCEEDED (w->AddStream (pictures.p, &video)) && SUCCEEDED (w->SetInputMediaType (video, pictures.p, 0)) && SUCCEEDED (w->AddStream (aac.p, &audio)) && SUCCEEDED (w->SetInputMediaType (audio, pcm.p, 0)) && SUCCEEDED (w->BeginWriting ());
+		double last = 0;
+		while (ok) {
+			DWORD          flags = 0;
+			LONGLONG       t     = 0;
+			Ref<IMFSample> s;
+			if (FAILED (r->ReadSample (video_stream, 0, 0, &flags, &t, s.out ())) || (flags & MF_SOURCE_READERF_ERROR)) {
+				ok = false;
+				break;
+			}
+			if (s) {
+				last = std::max (last, t / 1e7);
+				while (ok && !sound.over () && sound.at () < last) {
+					ok = sound.write (w.p, audio);
+				}
+				ok = ok && SUCCEEDED (w->WriteSample (video, s.p)) && part (std::min (1., last / all));
+			}
+			if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
+				break;
+			}
+		}
+		/* the sound does not go on after the pictures */
+		while (ok && !sound.over () && sound.at () < all + start) {
+			ok = sound.write (w.p, audio);
+		}
+		ok = ok && SUCCEEDED (w->Finalize ());
+	}
+	if (!ok) {
+		DeleteFileW (wide (to).c_str ());
+	}
+	return ok;
+}

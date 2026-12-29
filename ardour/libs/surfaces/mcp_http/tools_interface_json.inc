@@ -821,6 +821,31 @@ R"mcp(
   }
 },
 {
+  "name": "movie",
+  "title": "Movie of the Project",
+  "description": "Open a movie, or write a copy of the one that is open with the sound of the project (MP4).",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "open": {
+        "type": "string",
+        "description": "Absolute path of a movie"
+      },
+      "export": {
+        "type": "string",
+        "description": "Absolute path of the new .mp4"
+      },
+      "waitSeconds": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 55,
+        "description": "How long to wait for the answer. Default 10. If it has not finished, ask job_status with the job number."
+      }
+    },
+    "additionalProperties": false
+  }
+},
+{
   "name": "export_logic",
   "title": "Export as Logic Project",
   "description": "Write the open project as a new project of Logic Pro. It says what could not be written.",

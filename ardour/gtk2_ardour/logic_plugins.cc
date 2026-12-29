@@ -95,6 +95,16 @@ PluginHeader::right (Part p) const
 	}
 }
 
+/** the name that Logic gives to it */
+static char const* const default_name = "#default";
+
+bool
+load_default (std::shared_ptr<PlugInsertBase> p)
+{
+	const Plugin::PresetRecord* r = p && p->plugin () ? p->plugin ()->preset_by_label (default_name) : 0;
+	return r && r->user && p->load_preset (*r);
+}
+
 double
 PluginHeader::setting_width () const
 {
@@ -114,7 +124,7 @@ PluginHeader::settings () const
 	const std::vector<Plugin::PresetRecord> all = _pib->plugin ()->get_presets ();
 	for (int user = 1; user >= 0; --user) {
 		for (auto const& r : all) {
-			if (r.valid && r.user == (user == 1)) {
+			if (r.valid && r.user == (user == 1) && r.label != default_name) {
 				v.push_back (r);
 			}
 		}
@@ -281,6 +291,18 @@ PluginHeader::settings_menu ()
 	separator (*m);
 	item (*m, _("Save Setting"), [this] () { _ui.save_plugin_setting (); }, own);
 	item (*m, _("Save Setting As\u2026"), [this] () { _ui.add_plugin_setting (); });
+	item (*m, _("Save As Default"), [this] () {
+		if (_pib->plugin ()->save_preset (default_name).uri.empty ()) {
+			notice (_("The setting could not be saved"));
+		}
+	});
+	item (*m, _("Recall Default"), [this] () {
+		if (!load_default (_pib)) {
+			_ui.reset_plugin_parameters ();
+		}
+		_original  = values ();
+		_comparing = false;
+	});
 	item (*m, _("Delete Setting"), [this] () { _ui.delete_plugin_setting (); }, own);
 	separator (*m);
 	item (*m, _("Reset Setting"), [this] () { _ui.reset_plugin_parameters (); }, _pib->can_reset_all_parameters ());

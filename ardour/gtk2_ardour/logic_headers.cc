@@ -98,6 +98,17 @@ Header::~Header ()
 	_meter_timer.disconnect ();
 }
 
+/** with the letter of its alternative, if the track has several */
+static std::string
+header_title (RouteTimeAxisView const& v)
+{
+	const std::string n = route_name (v.route ());
+	if (!HeaderConfig::get ().alternatives || !v.is_track () || !v.track ()->playlist () || Takes::alternatives (v.track ()).size () < 2) {
+		return n;
+	}
+	return n + " | " + Takes::alternative_name (v.track (), v.track ()->playlist ());
+}
+
 static std::string
 state_name (AutoState s)
 {
@@ -237,7 +248,8 @@ Header::layout (double w, double h) const
 	}
 	if (HeaderConfig::get ().alternatives && _view.is_track () && l.name.w > 40) {
 		l.name.w -= 18;
-		l.alternatives = { l.name.x + l.name.w + 2, l.name.y + l.name.h / 2 - 9, 16, 18 };
+		/* right after the name */
+		l.alternatives = { l.name.x + std::min (l.name.w, text_width (header_title (_view), l.text_size)) + 2, l.name.y + l.name.h / 2 - 9, 16, 18 };
 	}
 	return l;
 }
@@ -374,6 +386,7 @@ Header::update ()
 	mix (h, Stacks::parent (r) != 0);
 	mix (h, _has_takes);
 	mix (h, _view.logic_takes_shown ());
+	mix (h, header_title (_view));
 	mix (h, _auto);
 	mix (h, _flex);
 	if (_flex) {
@@ -546,7 +559,7 @@ Header::paint (cairo_t* cr, double w, double h)
 		icon (cr, "sube_baja", l.alternatives.x + 3, l.alternatives.y + 4, 10, _hover == Alternatives ? 0xffffffff : 0x999999ff, bg);
 	}
 
-	text (cr, route_name (r), l.name.x, l.name.y + l.name.h / 2, l.text_size, fg, Left, 300, l.name.w);
+	text (cr, header_title (_view), l.name.x, l.name.y + l.name.h / 2, l.text_size, fg, Left, 300, l.name.w);
 
 	if (l.track.w > 0) {
 		fill_rounded (cr, l.track.x, l.track.y, l.track.w, l.track.h, 4.5, 0x025ca1ff);
