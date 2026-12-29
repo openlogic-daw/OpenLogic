@@ -43,13 +43,14 @@ namespace Logic {
 namespace {
 
 struct Row {
-	enum Kind { Head, Check, Choice, Text, Info, Action } kind;
+	enum Kind { Head, Check, Choice, Text, Info, Action, Slide } kind;
 	std::string                             label;
 	std::vector<std::string>                names;
 	std::function<int ()>                   get;
 	std::function<void (int)>               set;
 	std::function<std::string ()>           text;
 	std::function<void (std::string const&)> write;
+	int                                     limit = 0; ///< of a slider, to both sides of 0
 };
 
 Row head (char const* n) { return { Row::Head, _(n), {}, 0, 0, 0, 0 }; }
@@ -58,6 +59,12 @@ Row choice (char const* n, std::vector<std::string> const& v, std::function<int 
 Row field (char const* n, std::function<std::string ()> g, std::function<void (std::string const&)> s) { return { Row::Text, _(n), {}, 0, 0, g, s }; }
 Row info (char const* n, std::function<std::string ()> g) { return { Row::Info, _(n), {}, 0, 0, g, 0 }; }
 Row action (char const* n, std::function<void ()> f) { return { Row::Action, _(n), {}, 0, [f] (int) { f (); }, 0, 0 }; }
+Row slide (char const* n, int limit, char const* unit, std::function<int ()> g, std::function<void (int)> s)
+{
+	Row r   = { Row::Slide, _(n), {}, g, s, [g, unit] () { return string_compose ("%1%2", g (), _(unit)); }, 0 };
+	r.limit = limit;
+	return r;
+}
 
 /** choices that are numbers: the nearest one is shown */
 template<typename T>
@@ -280,6 +287,7 @@ private:
 			return AudioEngine::instance ()->running () ? std::string (t) : std::string (_("The audio device is not working"));
 		}));
 		v.push_back (choice (N_("Process Buffer Range:"), { _("Small"), _("Medium"), _("Large") }, [] () { return std::min (2, (int) Config->get_buffering_preset ()); }, [] (int v) { Config->set_buffering_preset ((BufferingPreset) v); }));
+		v.push_back (slide (N_("Recording Delay:"), 5000, N_(" Samples"), RC (recording_delay)));
 		auto b = backend ();
 		if (b && !b->control_app_name ().empty ()) {
 			v.push_back (action (N_("Device Control Panel\u2026"), [backend] () { backend ()->launch_control_app (); }));
@@ -457,6 +465,14 @@ private:
 					text (cr, r.label, field_x + bw / 2, yc, 13, 0xffffffff, Center);
 					break;
 				}
+				case Row::Slide: {
+					const double at = (r.get () + r.limit) / (2. * r.limit);
+					text (cr, r.label, field_x - 12, yc, 13, 0xddddddff, Right);
+					fill_rounded (cr, field_x, yc - 2, field_w, 4, 2, 0x4a4a4aff);
+					fill_rounded (cr, field_x + at * (field_w - 16), yc - 8, 16, 16, 8, 0xd8d8d8ff);
+					text (cr, r.text (), field_x + field_w + 12, yc, 13, 0xffffffff);
+					break;
+				}
 				default:
 					text (cr, r.label, field_x - 12, yc, 13, 0xddddddff, Right);
 					fill_rounded (cr, field_x, yc - 12, field_w, 24, 5, r.kind == Row::Text ? 0x161616ff : 0x333333ff);
@@ -499,7 +515,19 @@ private:
 			return;
 		}
 		Row const& r = rows ()[n];
-		if (r.kind == Row::Check && x < field_x + 30 + text_width (r.label, 13)) {
+		if (r.kind == Row::Slide && x < field_x + field_w) {
+			_slide = n;
+			slide_to (x);
+		} else if (r.kind == Row::Slide) {
+			/* the number: it can be written */
+			ask (*this, r.label, PBD::to_string (r.get ()), [this, r] (std::string const& s) {
+				int v;
+				if (PBD::string_to_int32 (s, v)) {
+					r.set (std::max (-r.limit, std::min (r.limit, v)));
+				}
+				redraw ();
+			});
+		} else if (r.kind == Row::Check && x < field_x + 30 + text_width (r.label, 13)) {
 			r.set (!r.get ());
 			redraw ();
 		} else if (r.kind == Row::Action && x < field_x + text_width (r.label, 13) + 28) {
@@ -517,6 +545,32 @@ private:
 		}
 	}
 
+	void body_motion (double x, double)
+	{
+		if (_slide < 0) {
+			return;
+		}
+		int             px, py;
+		GdkModifierType m = GdkModifierType (0);
+		if (GdkWindow* w = gtk_widget_get_window (GTK_WIDGET (area ().gobj ()))) {
+			gdk_window_get_pointer (w, &px, &py, &m);
+		}
+		if (!(m & GDK_BUTTON1_MASK) || _slide >= (int) rows ().size () || rows ()[_slide].kind != Row::Slide) {
+			_slide = -1;
+		} else if (x >= 0) {
+			slide_to (x);
+		}
+	}
+
+	void slide_to (double x)
+	{
+		Row const&   r  = rows ()[_slide];
+		const double at = std::max (0., std::min (1., (x - field_x - 8) / (field_w - 16)));
+		r.set ((int) lrint ((at * 2 - 1) * r.limit));
+		redraw ();
+	}
+
+	int               _slide = -1; ///< the row that is being dragged
 	std::vector<Page> _pages;
 	int               _page, _part;
 };

@@ -144,6 +144,20 @@ DiskWriter::write_source_name () const
 	return n;
 }
 
+/** How much later than the transport the material to record arrives. For audio, the
+ * Recording Delay of the settings corrects what the device does not declare.
+ */
+samplecnt_t
+DiskWriter::alignment_offset () const
+{
+	const samplecnt_t declared = _capture_offset + _playback_offset;
+	if (channels.reader ()->empty ()) {
+		return declared;
+	}
+	/* what came in before the start was not kept: it cannot be asked for */
+	return std::max<samplecnt_t> (0, declared - Config->get_recording_delay ());
+}
+
 void
 DiskWriter::check_record_status (samplepos_t transport_sample, double speed, bool can_record)
 {
@@ -184,7 +198,7 @@ DiskWriter::check_record_status (samplepos_t transport_sample, double speed, boo
 		_first_recordable_sample = _capture_start_sample.value ();
 
 		if (_alignment_style == ExistingMaterial) {
-			_first_recordable_sample += _capture_offset + _playback_offset;
+			_first_recordable_sample += alignment_offset ();
 		}
 
 		if  (_session.config.get_punch_out () && 0 != (loc = _session.locations()->auto_punch_location ())) {
@@ -195,7 +209,7 @@ DiskWriter::check_record_status (samplepos_t transport_sample, double speed, boo
 			 */
 			_last_recordable_sample = loc->end_sample ();
 			if (_alignment_style == ExistingMaterial) {
-				_last_recordable_sample += _capture_offset + _playback_offset;
+				_last_recordable_sample += alignment_offset ();
 			}
 		} else {
 			_last_recordable_sample = max_samplepos;
@@ -550,7 +564,7 @@ DiskWriter::run (BufferSet& bufs, samplepos_t start_sample, samplepos_t end_samp
 				_first_recordable_sample = loop_start.samples();
 
 				if (_alignment_style == ExistingMaterial) {
-					_capture_captured  -= _playback_offset + _capture_offset;
+					_capture_captured  -= alignment_offset ();
 				}
 
 				if (_capture_captured > 0) {

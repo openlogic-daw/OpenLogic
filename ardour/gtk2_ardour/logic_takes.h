@@ -56,6 +56,9 @@ void fold (Editor&, std::shared_ptr<ARDOUR::Track>, std::set<PBD::ID> const& old
 /** passes that were recorded over each other become takes */
 void poll (Editor&);
 
+/** Record without any track enabled: it records on the selected one, whose R is on until it ends */
+void enable_selected (Editor&);
+
 extern bool quick_swipe;
 
 } // namespace Takes

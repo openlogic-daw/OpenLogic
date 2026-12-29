@@ -999,7 +999,7 @@ ControlBar::actions_ready ()
 		fill_rounded (cr, x + size * .2, y + size * .16, size * .2, size * .68, size * .05, fg);
 		fill_rounded (cr, x + size * .6, y + size * .16, size * .2, size * .68, size * .05, fg);
 	});
-	_record = _transport->add ("grabar", _("Record\nRecords on the record-enabled tracks."), act ("Transport", "record-roll"), 0xb01f24ff, 43);
+	_record = _transport->add ("grabar", _("Record\nRecords on the record-enabled tracks or, if there are none, on the selected one."), act ("Transport", "record-roll"), 0xb01f24ff, 43);
 	_transport->set_icon_color (_record, 0xff3b3bff, 0xffffffff);
 	_free = _transport->add ("", _("Free Tempo Recording\nRecords on the selected audio track alone, without the metronome. The tempo is found when the recording stops. Right-click to choose what is done with it."), [] () { FreeTempo::toggle (static_cast<Editor&> (PublicEditor::instance ())); }, 0xb01f24ff, 43);
 	_transport->set_painter (_free, [] (cairo_t* cr, double x, double y, double size, Color fg) {

@@ -171,6 +171,7 @@ private:
 	                             samplecnt_t& rec_offset);
 
 	void check_record_status (samplepos_t transport_sample, double speed, bool can_record);
+	samplecnt_t alignment_offset () const;
 	void finish_capture (std::shared_ptr<ChannelList const> c);
 	void reset_capture ();
 

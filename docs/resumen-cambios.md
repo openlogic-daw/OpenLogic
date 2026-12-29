@@ -132,8 +132,8 @@ Compilado; falta confirmarlo en el programa.
 #### Visto al probar el 28-12-2026
 - [ ] **Barra de menús:** con uno abierto, pasar el ratón por otro no lo cambia (visto una vez, con el ratón movido por programa). *Los menús claros se quedan así: lo decidió el usuario el 28-12-2026, aunque en su Mac sean oscuros.*
 - [ ] **Avisado por un amigo del usuario:** Voxengo Marvel GEQ dejó la pista sin sonido y, al quitarlo, solo sonaba el lado izquierdo hasta mover el pan a +4. Lo del derecho mudo con el efecto puesto está corregido; **lo de después de quitarlo no se ha reproducido**. Falta saber si era VST2 o VST3 y si el audio era mono o estéreo.
-- [ ] **Record no arma la pista elegida:** sin ninguna `R` encendida, corre sin grabar. Arreglo escrito, sin compilar, en el worktree `jolly-franklin-faf41f`.
-- [ ] **Lo grabado cae tarde:** 56 ms con WASAPI a 512. **Sin prioridad**, decidido por el usuario el 28-12-2026. `Recording Delay` está escrito, sin compilar, en el worktree `jolly-franklin-faf41f`.
+- [x] **Record sin ninguna `R` encendida** graba en la pista elegida, y su `R` se apaga al parar. Si ya hay una armada, graba solo esa. Compilado y probado el 29-12-2026 con audio y MIDI, sin tocar notas.
+- [~] **Lo grabado cae tarde** (56 ms con WASAPI a 512; sin prioridad para el usuario). Ya existe *Settings ▸ Audio ▸ Recording Delay*, de −5000 a 5000 samples: con −1000 y +1000 lo grabado se mueve exactamente eso. Viene en 0: hay que ajustarlo a mano. Sin ver: el control en la ventana.
 - [x] **FL Studio ASIO:** cerrado por el usuario (28 y 29-12-2026). ASIO sigue siendo el de partida. El ruido del micrófono medido el 28-12 es del controlador; no se ha vuelto a medir.
 - [ ] **Multi-Output de los instrumentos** está apagado. Por eso, en varios kits de MONSTER Drum solo suena el bombo.
 - [ ] **Undo no deshace mover una pista:** deshace la orden anterior.
@@ -174,7 +174,7 @@ Compilado; falta confirmarlo en el programa.
 - [ ] **Otros:** afinador, buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
 
 ## 4. Orden propuesto
-1. Record: juntar y compilar lo ya escrito. El retraso y la fluidez, sin prioridad (dicho por el usuario).
+1. ~~Record~~: hecho el 29-12-2026. El retraso y la fluidez, sin prioridad (dicho por el usuario).
 2. Multi-Output, por los kits de MONSTER Drum.
 3. Oír Flex con una voz real.
 4. Repasar lo corregido sin volver a mirar.

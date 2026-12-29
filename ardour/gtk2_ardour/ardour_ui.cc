@@ -129,6 +129,7 @@
 #include "audio_clock.h"
 #include "audio_region_view.h"
 #include "debug.h"
+#include "editor.h"
 #include "engine_dialog.h"
 #include "gui_object.h"
 #include "gui_thread.h"
@@ -156,6 +157,7 @@
 #include "plugin_selector.h"
 
 #include "logic_forms.h"
+#include "logic_takes.h"
 
 #include "ardour/luabindings.h"
 #include "ardour/session_metadata.h"
@@ -1636,6 +1638,7 @@ ARDOUR_UI::transport_record (bool roll)
 			msg.run ();
 			return;
 		}
+		Logic::Takes::enable_selected (static_cast<Editor&> (PublicEditor::instance ()));
 		_session->maybe_enable_record ();
 		if (roll) {
 			ActionManager::get_action (X_("Region"), X_("add-region-cue-marker"))->set_sensitive(true);

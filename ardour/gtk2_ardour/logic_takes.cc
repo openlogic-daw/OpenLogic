@@ -25,7 +25,9 @@
 
 #include "editor.h"
 #include "logic_editors.h"
+#include "logic_free_tempo.h"
 #include "logic_menus.h"
+#include "logic_panels.h"
 #include "logic_region.h"
 #include "logic_takes.h"
 #include "route_time_axis.h"
@@ -265,6 +267,30 @@ fold (Editor& e, std::shared_ptr<Track> t, std::set<PBD::ID> const& old)
 	t->session ().set_dirty ();
 }
 
+static std::weak_ptr<Track> enabled_by_record;
+
+void
+enable_selected (Editor& e)
+{
+	Session* s = e.session ();
+	if (!s || FreeTempo::on ()) {
+		/* that one chooses its own track */
+		return;
+	}
+	for (auto const& r : held (s->get_tracks ())) {
+		std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (r);
+		if (t && t->rec_enable_control ()->get_value () > 0) {
+			return;
+		}
+	}
+	RouteTimeAxisView*     v = selected_track (e);
+	std::shared_ptr<Track> t = v ? v->track () : std::shared_ptr<Track> ();
+	if (t && t->can_be_record_enabled ()) {
+		t->rec_enable_control ()->set_value (1, Controllable::NoGroup);
+		enabled_by_record = t;
+	}
+}
+
 void
 poll (Editor& e)
 {
@@ -272,6 +298,12 @@ poll (Editor& e)
 	if (!s || s->deletion_in_progress ()) {
 		was_recording = false;
 		return;
+	}
+	if (!s->get_record_enabled () && !s->transport_state_rolling ()) {
+		if (std::shared_ptr<Track> t = enabled_by_record.lock ()) {
+			t->rec_enable_control ()->set_value (0, Controllable::NoGroup);
+		}
+		enabled_by_record.reset ();
 	}
 	const bool now = s->actively_recording ();
 	if (now && !was_recording) {

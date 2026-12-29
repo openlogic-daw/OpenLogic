@@ -22,8 +22,8 @@ Al 28-12-2026. Detalle de lo que queda por arreglar, comprobar o programar. **El
 - [ ] **Multi-Output de los instrumentos** sale apagado en el menú; solo se cargan en estéreo. Al probarlo (MONSTER Drum, 16 salidas) paró el programa más de medio minuto y cargó cada efecto del canal 16 veces. Falta hacerlo como Logic: los efectos solo en las salidas 1-2 y un botón `+` que añade un Aux por clic. **Es necesario:** varios kits de MONSTER Drum (visto en *[POP] 08 Steven's LAS Kit*) mandan cada tambor a una salida, y en estéreo solo suena el bombo.
 - [~] **ASIO y WASAPI en vez de MME.** Hecho: ASIO de partida, WASAPI si no hay ASIO, panel del controlador, latencia en Settings. Si no abre al arrancar sale Settings ▸ Audio, y al cerrarlo se reintenta y después se prueba WASAPI; con el programa abierto solo hay un aviso. MME y DirectSound se pueden elegir todavía. Visto en el programa: arranca en ASIO, el búfer sigue al panel, WASAPI graba limpio. Falta: probar una interfaz de verdad, desenchufarla y el paso a WASAPI cuando ASIO no abre.
 - [x] **FL Studio ASIO:** cerrado por el usuario (28 y 29-12-2026). El ruido del micrófono (fifine) era del controlador; ASIO sigue de partida.
-- [ ] **Lo grabado cae tarde:** 56 ms con WASAPI a 512, siempre igual. Windows declara menos retardo del real (unos 105 ms medidos, 49 declarados). Falta el `Recording Delay` de Logic, o medirlo solo.
-- [ ] **Record no arma la pista elegida:** sin ninguna pista con `R`, corre sin grabar. Logic graba en la elegida.
+- [~] **Lo grabado cae tarde:** 56 ms con WASAPI a 512, siempre igual. Windows declara menos retardo del real (unos 105 ms medidos, 49 declarados). `Recording Delay` hecho y medido el 29-12-2026; falta que se ajuste solo. Sin prioridad.
+- [x] **Record sin ninguna `R`** graba en la pista elegida, como Logic. Probado el 29-12-2026.
 - [ ] **Undo no deshace mover una pista**, tampoco al meterla o sacarla de un Track Stack: deshace la orden anterior.
 
 ### Enseñado por el usuario el 27-12-2026
@@ -201,7 +201,7 @@ Compilado y probado con el plug-in de prueba de Celemony. Detalle en `ara.md`.
 
 ## 4. Orden de trabajo
 El de `resumen-cambios.md`:
-1. Record (escrito en el worktree `jolly-franklin-faf41f`). El retraso, sin prioridad.
+1. ~~Record~~: hecho el 29-12-2026.
 2. Multi-Output, por los kits de MONSTER Drum.
 3. Oír Flex con una voz real, y Free Tempo con una interpretación de verdad.
 4. Repasar lo corregido sin volver a mirar.

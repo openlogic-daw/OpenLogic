@@ -159,6 +159,8 @@ toggle (Editor& e)
 	if (s->get_play_loop ()) {
 		s->request_play_loop (false);
 	}
+	/* its R goes off at the end if it was off */
+	enabled[t->id ()] = t->rec_enable_control ()->get_value () > 0;
 	t->rec_enable_control ()->set_value (1, PBD::Controllable::NoGroup);
 	state = Waiting;
 	armed = false;
