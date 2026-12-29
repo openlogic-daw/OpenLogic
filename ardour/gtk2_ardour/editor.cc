@@ -5183,6 +5183,7 @@ Editor::start_track_drag (TimeAxisView& tav, int y, Gtk::Widget& w, bool can_cha
 	}
 
 	track_drag = new TrackDrag (rtav, *_session);
+	_logic_before_drag = Logic::Stacks::layout (*_session);
 	DEBUG_TRACE (DEBUG::TrackDrag, string_compose ("start track drag with %1\n", track_drag));
 
 	int xo, yo;
@@ -5268,7 +5269,9 @@ Editor::end_track_drag ()
 	track_drag = nullptr;
 	if (moved) {
 		logic_drop_in_stack (*moved, at);
+		Logic::Stacks::moved (*this, _logic_before_drag, _("Move Track"));
 	}
+	_logic_before_drag.clear ();
 }
 
 bool

@@ -174,6 +174,12 @@ This mode provides many different operations on both regions and control points,
 @aep|Region/align-regions-start|semicolon|move to playhead
 @select|Editor/nudge-backward|<@SECONDARY@>Left|nudge left
 @select|Editor/nudge-forward|<@SECONDARY@>Right|nudge right
+@select|Editor/logic-shuffle-left|<@SECONDARY@>bracketleft|shuffle left
+@select|Editor/logic-shuffle-right|<@SECONDARY@>bracketright|shuffle right
+@select|Editor/logic-slip-left|<@PRIMARY@><@SECONDARY@>Left|slip left
+@select|Editor/logic-slip-right|<@PRIMARY@><@SECONDARY@>Right|slip right
+@select|Editor/logic-rotate-left|<@PRIMARY@><@SECONDARY@><@TERTIARY@>Left|rotate left
+@select|Editor/logic-rotate-right|<@PRIMARY@><@SECONDARY@><@TERTIARY@>Right|rotate right
 @edtrk|Editor/logic-mute|m|mute
 @edtrk|Editor/track-solo-toggle|s|solo
 @edtrk|Editor/track-record-enable-toggle|<@PRIMARY@><@SECONDARY@>e|record enable track
@@ -298,14 +304,14 @@ This mode provides many different operations on both regions and control points,
 
 @emov|Editor/playhead-to-previous-region-boundary|        <@SECONDARY@><@TERTIARY@>Left|to previous region edge
 ;@emov|Editor/playhead-to-previous-region-boundary-noselection|          <@LEVEL4@>Left|to previous edge \linebreak[4] (ignoring selection)
-@emov|Editor/playhead-to-previous-region-sync|             <@PRIMARY@><@SECONDARY@>Left|to previous region sync
+;@emov|Editor/playhead-to-previous-region-sync|             <@PRIMARY@><@SECONDARY@>Left|to previous region sync
 @emov|Editor/tab-to-transient-backwards|                                <@PRIMARY@>Left|to previous transient
 @trans|Transport/Rewind|                                               <@TERTIARY@>Left|rewind
 @markers|Editor/selected-marker-to-previous-region-boundary|<@PRIMARY@><@TERTIARY@>Left|move to prev region edge
 
 @emov|Editor/playhead-to-next-region-boundary|           <@SECONDARY@><@TERTIARY@>Right|to next region edge
 ;@emov|Editor/playhead-to-next-region-boundary-noselection|             <@LEVEL4@>Right|to next region edge \linebreak[4] (ignoring selection)
-@emov|Editor/playhead-to-next-region-sync|                <@PRIMARY@><@SECONDARY@>Right|to next region sync
+;@emov|Editor/playhead-to-next-region-sync|                <@PRIMARY@><@SECONDARY@>Right|to next region sync
 @emov|Editor/tab-to-transient-forwards|                                <@PRIMARY@>Right|to next transient
 @trans|Transport/Forward|                                             <@TERTIARY@>Right|fast forward
 @markers|Editor/selected-marker-to-next-region-boundary|   <@PRIMARY@><@TERTIARY@>Right|move to next region edge

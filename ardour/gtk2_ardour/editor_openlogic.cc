@@ -404,9 +404,14 @@ Editor::logic_remove_from_stack ()
 			v.push_back (r->route ());
 		}
 	}
+	if (v.empty ()) {
+		return;
+	}
+	const Logic::Stacks::Layout was = Logic::Stacks::layout (*_session);
 	for (auto const& r : v) {
 		Logic::Stacks::remove (r);
 	}
+	Logic::Stacks::moved (*this, was, _("Remove from Track Stack"));
 }
 
 void

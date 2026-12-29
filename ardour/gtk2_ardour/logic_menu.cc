@@ -783,6 +783,12 @@ Menus::region (Editor& e)
 	Gtk::Menu& mv = submenu (*m, _("Move"));
 	action_item (mv, "Region", "nudge-backward", _("Nudge Left"));
 	action_item (mv, "Region", "nudge-forward", _("Nudge Right"));
+	action_item (mv, "Editor", "logic-slip-left", _("Slip Left"));
+	action_item (mv, "Editor", "logic-slip-right", _("Slip Right"));
+	action_item (mv, "Editor", "logic-rotate-left", _("Rotate Left"));
+	action_item (mv, "Editor", "logic-rotate-right", _("Rotate Right"));
+	action_item (mv, "Editor", "logic-shuffle-left", _("Shuffle Left"));
+	action_item (mv, "Editor", "logic-shuffle-right", _("Shuffle Right"));
 	action_item (mv, "Region", "naturalize-region", _("To Recorded Position"));
 	action_item (mv, "Region", "snap-regions-to-grid", _("To Nearest Grid Position"));
 	Gtk::Menu& tr = submenu (*m, _("Trim"));

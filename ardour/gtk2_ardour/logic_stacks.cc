@@ -230,6 +230,106 @@ remove (std::shared_ptr<Route> r)
 	r->session ().set_dirty ();
 }
 
+Layout
+layout (Session& s)
+{
+	Layout    v;
+	RouteList all = *s.get_routes ();
+	all.sort (Stripable::Sorter ());
+	for (auto const& r : all) {
+		/* the Stereo Out too: it has its number between those of the tracks */
+		if (r->is_auditioner ()) {
+			continue;
+		}
+		std::shared_ptr<Route> const p = parent (r);
+		Place                        a;
+		a.id     = r->id ();
+		a.in     = p ? p->id () : PBD::ID (0);
+		a.order  = r->presentation_info ().order ();
+		a.hidden = r->presentation_info ().hidden ();
+		for (uint32_t i = 0; i < r->output ()->n_ports ().n_audio (); ++i) {
+			std::vector<std::string> to;
+			r->output ()->audio (i)->get_connections (to);
+			a.outputs.push_back (to);
+		}
+		v.push_back (a);
+	}
+	return v;
+}
+
+static void
+arrange (Session& s, Layout const& to)
+{
+	PresentationInfo::ChangeSuspender cs;
+	for (auto const& a : to) {
+		std::shared_ptr<Route> r = s.route_by_id (a.id);
+		if (!r) {
+			continue;
+		}
+		std::shared_ptr<Route> const now = parent (r);
+		if ((now ? now->id () : PBD::ID (0)) == a.in) {
+			continue;
+		}
+		if (now) {
+			remove (r);
+		}
+		if (std::shared_ptr<Route> p = s.route_by_id (a.in)) {
+			add (p, r);
+		}
+		std::shared_ptr<IO> out = r->output ();
+		out->disconnect ();
+		for (uint32_t i = 0; i < std::min<size_t> (a.outputs.size (), out->n_ports ().n_audio ()); ++i) {
+			for (auto const& c : a.outputs[i]) {
+				out->connect (out->audio (i), c);
+			}
+		}
+	}
+	/* at the end: what was moved in between has changed the list */
+	for (auto const& a : to) {
+		if (std::shared_ptr<Route> r = s.route_by_id (a.id)) {
+			r->set_presentation_order (a.order);
+			r->presentation_info ().set_hidden (a.hidden);
+		}
+	}
+	s.set_dirty ();
+}
+
+class MoveCommand : public PBD::Command
+{
+public:
+	MoveCommand (Session& s, Layout const& before, Layout const& after, std::string const& name)
+		: PBD::Command (name)
+		, _session (s)
+		, _before (before)
+		, _after (after)
+	{
+	}
+	~MoveCommand () { drop_references (); }
+
+	void      operator() () { arrange (_session, _after); }
+	void      undo () { arrange (_session, _before); }
+	XMLNode&  get_state () const { return *new XMLNode ("LogicMoveCommand"); }
+
+private:
+	Session&     _session;
+	const Layout _before, _after;
+};
+
+void
+moved (Editor& e, Layout const& before, std::string const& name)
+{
+	Session* s = e.session ();
+	if (!s) {
+		return;
+	}
+	Layout const after = layout (*s);
+	if (after == before) {
+		return;
+	}
+	s->begin_reversible_command (name);
+	s->commit_reversible_command (new MoveCommand (*s, before, after, name));
+}
+
 static std::shared_ptr<Route>
 make (Editor& e, Kind k, Routes const& in, std::string name, int color)
 {

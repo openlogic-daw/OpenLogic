@@ -34,7 +34,8 @@ class RouteTimeAxisView;
 
 namespace Logic {
 
-/** The takes of a track are its other playlists, the comp is the one in use */
+/** The takes of a track are playlists, and so are its alternatives. The one in use
+ * is the active alternative, and the comp of its own takes */
 namespace Takes {
 
 typedef std::vector<std::shared_ptr<ARDOUR::Playlist> > List;
@@ -49,6 +50,14 @@ void flatten (std::shared_ptr<ARDOUR::Track>);
 void new_comp (std::shared_ptr<ARDOUR::Track>);
 void unpack (Editor&, std::shared_ptr<ARDOUR::Track>);
 void remove (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>);
+
+/** the alternatives of the track, the active one too */
+List alternatives (std::shared_ptr<ARDOUR::Track>);
+List inactive (std::shared_ptr<ARDOUR::Track>);
+/** from now on both are alternatives: what is in use before and after making another */
+void alternative_from (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist> before);
+void delete_inactive (std::shared_ptr<ARDOUR::Track>);
+void rename_take (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>, std::string const&);
 
 /** the regions that are not @p old become takes, if they lie over others */
 void fold (Editor&, std::shared_ptr<ARDOUR::Track>, std::set<PBD::ID> const& old);
@@ -112,7 +121,8 @@ private:
 class TakesView : public TimeAxisView
 {
 public:
-	TakesView (ARDOUR::Session*, PublicEditor&, RouteTimeAxisView& parent, ArdourCanvas::Canvas&);
+	/** @p alternatives: with the inactive alternatives instead of the takes */
+	TakesView (ARDOUR::Session*, PublicEditor&, RouteTimeAxisView& parent, ArdourCanvas::Canvas&, bool alternatives = false);
 	~TakesView ();
 
 	std::string                        name () const;
@@ -125,12 +135,16 @@ public:
 	RouteTimeAxisView&             route_view () const { return _route; }
 	std::shared_ptr<ARDOUR::Track> track () const;
 	Takes::List const&             takes () const { return _takes; }
+	bool                           alternatives () const { return _alternatives; }
+	/** makes the one in that lane the active one */
+	void                           activate (int lane);
 	void                           poll ();
 
 	static double lane_height () { return 40; }
 
 private:
 	RouteTimeAxisView& _route;
+	const bool         _alternatives;
 	Takes::List        _takes;
 	TakesHeader        _header;
 	TakeLanes*         _lanes;

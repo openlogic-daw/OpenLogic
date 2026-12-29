@@ -43,6 +43,7 @@
 #include "logic_panels.h"
 #include "logic_stacks.h"
 #include "logic_strip.h"
+#include "logic_takes.h"
 #include "logic_tracks.h"
 #include "midi_time_axis.h"
 #include "region_view.h"
@@ -501,8 +502,15 @@ Menus::edit (Gtk::Menu& m)
 	action_item (v, "Region", "naturalize-region", _("To Recorded Position"));
 	action_item (v, "Region", "snap-regions-to-grid", _("To Beat"));
 	separator (v);
-	action_item (v, "Region", "nudge-backward", _("Nudge Region/Event Position Left"));
-	action_item (v, "Region", "nudge-forward", _("Nudge Region/Event Position Right"));
+	action_item (v, "Editor", "logic-shuffle-left", _("Shuffle Left"));
+	action_item (v, "Editor", "logic-shuffle-right", _("Shuffle Right"));
+	separator (v);
+	action_item (v, "Region", "nudge-backward", _("Nudge Left"));
+	action_item (v, "Region", "nudge-forward", _("Nudge Right"));
+	action_item (v, "Editor", "logic-slip-left", _("Slip Left"));
+	action_item (v, "Editor", "logic-slip-right", _("Slip Right"));
+	action_item (v, "Editor", "logic-rotate-left", _("Rotate Left"));
+	action_item (v, "Editor", "logic-rotate-right", _("Rotate Right"));
 	Gtk::Menu& tr = part (m, _("Trim"), region);
 	action_item (tr, "Region", "remove-overlap", _("Remove Overlaps"));
 	action_item (tr, "Region", "region-fill-track", _("Fill within Locators"));
@@ -655,8 +663,9 @@ sort_tracks (std::function<bool (RouteP const&, RouteP const&)> before)
 	if (!s) {
 		return;
 	}
-	std::vector<RouteP> main;
-	RouteList           all = *s->get_routes ();
+	const Stacks::Layout was = Stacks::layout (*s);
+	std::vector<RouteP>  main;
+	RouteList            all = *s->get_routes ();
 	all.sort (Stripable::Sorter (true));
 	for (auto const& r : all) {
 		if (!r->is_singleton () && !r->is_auditioner () && !Stacks::parent (r)) {
@@ -664,8 +673,8 @@ sort_tracks (std::function<bool (RouteP const&, RouteP const&)> before)
 		}
 	}
 	std::stable_sort (main.begin (), main.end (), before);
-	PresentationInfo::ChangeSuspender cs;
-	PresentationInfo::order_t         n = 0;
+	std::unique_ptr<PresentationInfo::ChangeSuspender> cs (new PresentationInfo::ChangeSuspender);
+	PresentationInfo::order_t                          n = 0;
 	std::function<void (RouteP const&)> put = [&] (RouteP const& r) {
 		r->set_presentation_order (n++);
 		Stacks::Routes kids = Stacks::children (r);
@@ -677,6 +686,8 @@ sort_tracks (std::function<bool (RouteP const&, RouteP const&)> before)
 	for (auto const& r : main) {
 		put (r);
 	}
+	cs.reset ();
+	Stacks::moved (ed (), was, _("Sort Tracks"));
 	s->set_dirty ();
 }
 
@@ -694,27 +705,41 @@ change_alternative (std::shared_ptr<Track> t, std::string const& name, std::func
 	s.commit_reversible_command (new MementoCommand<Track> (*t, before, &t->playlist_state ()));
 }
 
+static void
+new_alternative (std::shared_ptr<Track> t, std::string const& name, std::function<void ()> f)
+{
+	const std::shared_ptr<Playlist> before = t->playlist ();
+	change_alternative (t, name, f);
+	if (t->playlist () != before) {
+		Takes::alternative_from (t, before);
+	}
+}
+
+void
+Menus::use_alternative (std::shared_ptr<Track> t, std::shared_ptr<Playlist> p)
+{
+	if (p != t->playlist ()) {
+		change_alternative (t, _("select track alternative"), [&] () { t->use_playlist (t->data_type (), p); });
+	}
+}
+
 void
 Menus::alternatives (Gtk::Menu& m, RouteTimeAxisView& v)
 {
-	std::shared_ptr<Track> t = v.track ();
-	Session&               s = t->session ();
+	std::shared_ptr<Track> t  = v.track ();
 	const bool             ok = t->freeze_state () != Track::Frozen;
-	std::vector<std::shared_ptr<Playlist>> all = s.playlists ()->playlists_for_track (t);
-	std::sort (all.begin (), all.end (), [] (auto const& a, auto const& b) { return a->id () < b->id (); });
-	for (auto const& p : all) {
+	for (auto const& p : Takes::alternatives (t)) {
 		std::weak_ptr<Playlist> w = p;
 		check_item (m, p->name (), p == t->playlist (), [t, w] () {
-			std::shared_ptr<Playlist> p = w.lock ();
-			if (p && p != t->playlist ()) {
-				change_alternative (t, _("select track alternative"), [&] () { t->use_playlist (t->data_type (), p); });
+			if (std::shared_ptr<Playlist> p = w.lock ()) {
+				use_alternative (t, p);
 			}
 		});
 		m.items ().back ().set_sensitive (ok);
 	}
 	separator (m);
-	item (m, _("New"), [t] () { change_alternative (t, _("new track alternative"), [&] () { t->use_new_playlist (t->data_type ()); }); }, ok);
-	item (m, _("Duplicate"), [t] () { change_alternative (t, _("duplicate track alternative"), [&] () { t->use_copy_playlist (); }); }, ok);
+	item (m, _("New"), [t] () { new_alternative (t, _("new track alternative"), [&] () { t->use_new_playlist (t->data_type ()); }); }, ok);
+	item (m, _("Duplicate"), [t] () { new_alternative (t, _("duplicate track alternative"), [&] () { t->use_copy_playlist (); }); }, ok);
 	separator (m);
 	item (m, _("Rename…"), [t] () {
 		std::weak_ptr<Playlist> w = t->playlist ();
@@ -732,6 +757,12 @@ Menus::alternatives (Gtk::Menu& m, RouteTimeAxisView& v)
 			t->playlist ()->set_name (rs.front ()->region ()->name ());
 		}
 	}, ok && !rs.empty () && rs.front ()->region ()->playlist () == t->playlist ());
+	separator (m);
+	RouteTimeAxisView* const view  = &v;
+	const bool               other = !Takes::inactive (t).empty ();
+	check_item (m, _("Show Inactive"), v.logic_alternatives_shown (), [view] () { view->logic_show_alternatives (!view->logic_alternatives_shown ()); });
+	m.items ().back ().set_sensitive (other);
+	item (m, _("Delete Inactive"), [t] () { Takes::delete_inactive (t); }, ok && other);
 }
 
 void

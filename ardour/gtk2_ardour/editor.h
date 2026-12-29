@@ -70,6 +70,7 @@
 #include "widgets/pane.h"
 
 #include "application_bar.h"
+#include "logic_stacks.h"
 #include "logic_tracks.h"
 #include "ardour_dialog.h"
 #include "cross_cursor.h"
@@ -579,6 +580,9 @@ private:
 	void logic_flex ();
 	void logic_piano_roll ();
 	void logic_remove_silence ();
+	void logic_shuffle (int by);
+	void logic_slip (int by);
+	void logic_rotate (int by);
 	void logic_capture ();
 	void logic_undo_history ();
 	void logic_delete_undo_history ();
@@ -2423,6 +2427,7 @@ private:
 
 	};
 	TrackDrag* track_drag;
+	Logic::Stacks::Layout _logic_before_drag;
 
 	MarkerBarType _visible_marker_types;
 	RangeBarType _visible_range_types;

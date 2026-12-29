@@ -26,6 +26,7 @@
 #include "editor.h"
 #include "logic_editors.h"
 #include "logic_free_tempo.h"
+#include "logic_menu.h"
 #include "logic_menus.h"
 #include "logic_panels.h"
 #include "logic_region.h"
@@ -43,17 +44,138 @@ namespace Takes {
 
 bool quick_swipe = true;
 
-List
-of (std::shared_ptr<Track> t)
+/* What each playlist is: "take", "alternative", or "gone" for one that has been
+ * deleted and that Undo can bring back. A take says whose it is */
+
+static std::string
+prop (std::shared_ptr<Playlist> p, char const* name)
+{
+	return ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", p->id ()), name);
+}
+
+static void
+set_prop (std::shared_ptr<Playlist> p, char const* name, std::string const& v)
+{
+	ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", p->id ()), name, v);
+}
+
+static bool
+is_take (std::shared_ptr<Playlist> p)
+{
+	const std::string k = prop (p, X_("kind"));
+	/* those from before this was written are known by the name they were given */
+	return k.empty () ? p->name ().find (" Take ") != std::string::npos || p->name ().find (" Comp ") != std::string::npos : k == X_("take");
+}
+
+static List
+playlists (std::shared_ptr<Track> t, std::function<bool (std::shared_ptr<Playlist> const&)> f)
 {
 	List v;
 	for (auto const& p : t->session ().playlists ()->playlists_for_track (t)) {
-		if (p != t->playlist () && !p->hidden () && !p->empty ()) {
+		if (!p->hidden () && prop (p, X_("kind")) != X_("gone") && f (p)) {
 			v.push_back (p);
 		}
 	}
 	std::sort (v.begin (), v.end (), [] (std::shared_ptr<Playlist> const& a, std::shared_ptr<Playlist> const& b) { return a->id () < b->id (); });
 	return v;
+}
+
+List
+of (std::shared_ptr<Track> t)
+{
+	return playlists (t, [&t] (std::shared_ptr<Playlist> const& p) {
+		const std::string whose = prop (p, X_("of"));
+		return p != t->playlist () && !p->empty () && is_take (p) && (whose.empty () || whose == t->playlist ()->id ().to_s ());
+	});
+}
+
+List
+alternatives (std::shared_ptr<Track> t)
+{
+	return playlists (t, [&t] (std::shared_ptr<Playlist> const& p) { return p == t->playlist () || !is_take (p); });
+}
+
+List
+inactive (std::shared_ptr<Track> t)
+{
+	List v = alternatives (t);
+	v.erase (std::remove (v.begin (), v.end (), t->playlist ()), v.end ());
+	return v;
+}
+
+void
+alternative_from (std::shared_ptr<Track> t, std::shared_ptr<Playlist> before)
+{
+	for (auto const& p : playlists (t, [&] (std::shared_ptr<Playlist> const& p) { return p != before && p != t->playlist () && is_take (p) && prop (p, X_("of")).empty (); })) {
+		set_prop (p, X_("kind"), X_("take"));
+		set_prop (p, X_("of"), before->id ().to_s ());
+	}
+	set_prop (before, X_("kind"), X_("alternative"));
+	set_prop (t->playlist (), X_("kind"), X_("alternative"));
+}
+
+/** They stay in the project until it is cleaned up, so that Undo can bring them back */
+class DeleteCommand : public PBD::Command
+{
+public:
+	DeleteCommand (List const& l)
+		: PBD::Command (_("Delete Inactive"))
+	{
+		for (auto const& p : l) {
+			_all.push_back ({ p, prop (p, X_("kind")) });
+		}
+	}
+	~DeleteCommand () { drop_references (); }
+
+	void operator() ()
+	{
+		for (auto const& a : _all) {
+			if (std::shared_ptr<Playlist> p = a.first.lock ()) {
+				set_prop (p, X_("kind"), X_("gone"));
+			}
+		}
+	}
+	void undo ()
+	{
+		for (auto const& a : _all) {
+			if (std::shared_ptr<Playlist> p = a.first.lock ()) {
+				set_prop (p, X_("kind"), a.second);
+			}
+		}
+	}
+	XMLNode& get_state () const { return *new XMLNode ("LogicDeleteCommand"); }
+
+private:
+	std::vector<std::pair<std::weak_ptr<Playlist>, std::string> > _all;
+};
+
+void
+delete_inactive (std::shared_ptr<Track> t)
+{
+	List l = inactive (t);
+	if (l.empty ()) {
+		return;
+	}
+	/* with the takes of each one */
+	for (auto const& p : playlists (t, [] (std::shared_ptr<Playlist> const& p) { return is_take (p); })) {
+		const std::string whose = prop (p, X_("of"));
+		if (p != t->playlist () && !whose.empty () && whose != t->playlist ()->id ().to_s ()) {
+			l.push_back (p);
+		}
+	}
+	Session&       s = t->session ();
+	PBD::Command*  c = new DeleteCommand (l);
+	(*c) ();
+	s.begin_reversible_command (_("Delete Inactive"));
+	s.commit_reversible_command (c);
+	s.set_dirty ();
+}
+
+void
+rename_take (std::shared_ptr<Track> t, std::shared_ptr<Playlist> p, std::string const& n)
+{
+	set_prop (p, X_("kind"), X_("take"));
+	p->set_name (t->name () + " " + n);
 }
 
 /** without the name of the track in front of it */
@@ -76,6 +198,10 @@ new_playlist (std::shared_ptr<Track> t, char const* what)
 	std::shared_ptr<Playlist> p = PlaylistFactory::create (t->data_type (), s, n, false);
 	if (p) {
 		p->set_orig_track_id (t->id ());
+		set_prop (p, X_("kind"), X_("take"));
+		if (prop (t->playlist (), X_("kind")) == X_("alternative")) {
+			set_prop (p, X_("of"), t->playlist ()->id ().to_s ());
+		}
 	}
 	return p;
 }
@@ -411,7 +537,7 @@ TakeLanes::parts () const
 {
 	std::vector<Part>      v;
 	std::shared_ptr<Track> t = _view.track ();
-	if (!t) {
+	if (!t || _view.alternatives ()) {
 		return v;
 	}
 	t->playlist ()->foreach_region ([&] (std::shared_ptr<Region> c) {
@@ -590,6 +716,16 @@ TakeLanes::event (GdkEvent* ev)
 	Part part;
 	bool left = false;
 
+	if (_view.alternatives ()) {
+		/* they are only looked at here */
+		if (ev->type == GDK_BUTTON_PRESS) {
+			editor_unfocus ();
+		} else if (ev->type == GDK_2BUTTON_PRESS && ev->button.button == 1) {
+			_view.activate (lane);
+		}
+		return ev->type == GDK_BUTTON_PRESS || ev->type == GDK_2BUTTON_PRESS;
+	}
+
 	switch (ev->type) {
 		case GDK_BUTTON_PRESS:
 			editor_unfocus ();
@@ -703,6 +839,10 @@ TakesHeader::paint (cairo_t* cr, double w, double h)
 		fill_rect (cr, 28, y + lh - 1, w - 29, 1, 0x353535ff);
 		icon (cr, _view.takes ()[i]->data_type () == DataType::MIDI ? "midi" : "onda", 38, yc - 9, 18, 0x8f8f8fff, 0x1e1e1eff);
 		text (cr, Takes::name (t, _view.takes ()[i]), 70, yc, 12.5, 0xecececff, Left, 300, w - 106);
+		if (_view.alternatives ()) {
+			text (cr, "\u2191", w - 18, yc, 14, _hover == (int) i ? 0xffffffff : 0x999999ff, Center);
+			continue;
+		}
 		text (cr, "\u00d7", w - 18, yc, 14, _hover == (int) i ? 0xffffffff : 0x777777ff, Center);
 	}
 }
@@ -717,6 +857,15 @@ TakesHeader::on_button_press_event (GdkEventButton* ev)
 		return true;
 	}
 	std::shared_ptr<Playlist> p = _view.takes ()[i];
+	if (_view.alternatives ()) {
+		if (ev->button == 1 && ev->x / scale () > design_width () - 30) {
+			_view.activate (i);
+		} else if (ev->button == 3) {
+			Menus::alternatives (*fresh (_menu), _view.route_view ());
+			_menu->popup (ev->button, ev->time);
+		}
+		return true;
+	}
 	if (ev->button == 1) {
 		if (ev->x / scale () > design_width () - 30) {
 			Takes::remove (t, p);
@@ -727,7 +876,7 @@ TakesHeader::on_button_press_event (GdkEventButton* ev)
 	}
 	Gtk::Menu* m = fresh (_menu);
 	item (*m, _("Rename Take\u2026"), [this, t, p] () {
-		ask (*this, _("Rename Take"), Takes::name (t, p), [t, p] (std::string const& s) { p->set_name (t->name () + " " + s); });
+		ask (*this, _("Rename Take"), Takes::name (t, p), [t, p] (std::string const& s) { Takes::rename_take (t, p, s); });
 	});
 	item (*m, _("Delete Take"), [t, p] () { Takes::remove (t, p); });
 	separator (*m);
@@ -746,7 +895,7 @@ TakesHeader::on_motion_notify_event (GdkEventMotion* ev)
 	if (n != _hover) {
 		_hover = n;
 		queue_draw ();
-		set_help (_("Take\nClick to use the whole take. Drag over the takes to choose the best parts of each one."));
+		set_help (_view.alternatives () ? _("Inactive Track Alternative\nClick the arrow to make it the active one.") : _("Take\nClick to use the whole take. Drag over the takes to choose the best parts of each one."));
 	}
 	return false;
 }
@@ -761,10 +910,11 @@ TakesHeader::on_leave_notify_event (GdkEventCrossing*)
 
 /* ---- view ---- */
 
-TakesView::TakesView (Session* s, PublicEditor& e, RouteTimeAxisView& parent, ArdourCanvas::Canvas& c)
+TakesView::TakesView (Session* s, PublicEditor& e, RouteTimeAxisView& parent, ArdourCanvas::Canvas& c, bool alternatives)
 	: SessionHandlePtr (s)
 	, TimeAxisView (s, e, &parent, c)
 	, _route (parent)
+	, _alternatives (alternatives)
 	, _header (*this)
 	, _lanes (new TakeLanes (_canvas_display, *this))
 	, _state (0)
@@ -781,7 +931,7 @@ TakesView::~TakesView ()
 std::string
 TakesView::name () const
 {
-	return _("Takes");
+	return _alternatives ? _("Track Alternatives") : _("Takes");
 }
 
 Gdk::Color
@@ -805,7 +955,7 @@ TakesView::presentation_info () const
 std::string
 TakesView::state_id () const
 {
-	return string_compose ("logic takes %1", _route.stripable ()->id ());
+	return string_compose (_alternatives ? "logic alternatives %1" : "logic takes %1", _route.stripable ()->id ());
 }
 
 void
@@ -822,13 +972,22 @@ TakesView::track () const
 }
 
 void
+TakesView::activate (int lane)
+{
+	if (track () && lane >= 0 && lane < (int) _takes.size ()) {
+		Menus::use_alternative (track (), _takes[lane]);
+		poll ();
+	}
+}
+
+void
 TakesView::poll ()
 {
 	std::shared_ptr<Track> t = track ();
 	if (!t || !t->playlist ()) {
 		return;
 	}
-	const Takes::List l = Takes::of (t);
+	const Takes::List l = _alternatives ? Takes::inactive (t) : Takes::of (t);
 	size_t            h = t->presentation_info ().color ();
 	auto              count = [&h] (std::shared_ptr<Playlist> const& p) {
 		mix (h, p->name ());

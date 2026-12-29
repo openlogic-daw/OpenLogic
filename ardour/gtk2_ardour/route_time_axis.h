@@ -279,6 +279,8 @@ public:
 	void logic_show_takes (bool);
 	void logic_rename ();
 	bool logic_takes_shown () const { return _logic_takes != 0; }
+	void logic_show_alternatives (bool);
+	bool logic_alternatives_shown () const { return _logic_alternatives != 0; }
 	void logic_restore_takes ();
 	void logic_poll_takes ();
 
@@ -289,7 +291,7 @@ public:
 	void logic_automation_menu (Gtk::Menu&);
 
 private:
-	std::shared_ptr<Logic::TakesView> _logic_takes;
+	std::shared_ptr<Logic::TakesView> _logic_takes, _logic_alternatives;
 	Logic::Header* _logic_header = 0;
 	void popup_display_menu (int button, guint32 when);
 

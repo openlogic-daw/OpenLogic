@@ -55,6 +55,20 @@ void convert (Editor&, std::shared_ptr<ARDOUR::Route>);
 void add (std::shared_ptr<ARDOUR::Route> stack, std::shared_ptr<ARDOUR::Route>);
 void remove (std::shared_ptr<ARDOUR::Route>);
 
+/** Where each track is: its place in the list, the stack it is in and where it plays */
+struct Place {
+	PBD::ID                                id, in;
+	uint32_t                               order;
+	bool                                   hidden;
+	std::vector<std::vector<std::string> > outputs;
+	bool operator== (Place const& o) const { return id == o.id && in == o.in && order == o.order; }
+};
+typedef std::vector<Place> Layout;
+
+Layout layout (ARDOUR::Session&);
+/** one step of Undo for what has been moved since @p before, if anything */
+void moved (Editor&, Layout const& before, std::string const& name);
+
 /** the VCAs follow the controls of the folders */
 void poll (ARDOUR::Session&);
 

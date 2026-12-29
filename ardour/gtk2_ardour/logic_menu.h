@@ -17,7 +17,9 @@
 #include <ytkmm/menubar.h>
 
 namespace ARDOUR {
+	class Playlist;
 	class Route;
+	class Track;
 }
 
 class Editor;
@@ -37,6 +39,7 @@ public:
 	static void track (Editor&, RouteTimeAxisView&);
 	/** the versions of the regions of a track */
 	static void alternatives (Gtk::Menu&, RouteTimeAxisView&);
+	static void use_alternative (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>);
 	static void region (Editor&);
 	/** where a track has no region */
 	static void empty (Editor&);

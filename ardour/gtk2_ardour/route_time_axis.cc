@@ -2439,8 +2439,32 @@ RouteTimeAxisView::logic_show_takes (bool yn)
 }
 
 void
+RouteTimeAxisView::logic_show_alternatives (bool yn)
+{
+	if (yn == logic_alternatives_shown () || !is_track ()) {
+		return;
+	}
+	if (yn) {
+		if (Logic::Takes::inactive (track ()).empty ()) {
+			return;
+		}
+		_logic_alternatives.reset (new Logic::TakesView (_session, _editor, *this, parent_canvas, true));
+		add_child (_logic_alternatives);
+		_logic_alternatives->set_marked_for_display (true);
+	} else {
+		remove_child (_logic_alternatives);
+		_logic_alternatives.reset ();
+	}
+	ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", _route->id ()), X_("alternatives"), std::string (yn ? "1" : ""));
+	request_redraw ();
+}
+
+void
 RouteTimeAxisView::logic_restore_takes ()
 {
+	if (!ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", _route->id ()), X_("alternatives")).empty ()) {
+		logic_show_alternatives (true);
+	}
 	if (!ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", _route->id ()), X_("takes")).empty ()) {
 		logic_show_takes (true);
 	}
@@ -2449,6 +2473,13 @@ RouteTimeAxisView::logic_restore_takes ()
 void
 RouteTimeAxisView::logic_poll_takes ()
 {
+	if (_logic_alternatives) {
+		if (Logic::Takes::inactive (track ()).empty ()) {
+			logic_show_alternatives (false);
+		} else {
+			_logic_alternatives->poll ();
+		}
+	}
 	if (!_logic_takes) {
 		return;
 	}
