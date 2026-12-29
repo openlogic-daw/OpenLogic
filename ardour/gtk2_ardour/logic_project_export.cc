@@ -585,14 +585,16 @@ write_package (std::string const& dir, std::string const& name, std::string cons
 		files += "\t\t" + text ("Audio Files/" + f.name) + "\n";
 	}
 	files += "\t</array>";
+	/* Logic does not count the Stereo Out */
+	const int         shown = std::count_if (p.tracks.begin (), p.tracks.end (), [] (ProjectFile::Track const& t) { return t.kind != ProjectFile::Track::StereoOut; });
 	const std::string none = "<array/>";
 	const std::string key  = p.key.size () > 3 ? p.key.substr (0, p.key.size () - 3) : "C";
 	const std::string info = plist (entry ("BundleVersion", "<real>2</real>") + entry ("HasProjectFolder", "<false/>") + entry ("LastSavedFrom", text ("Logic Pro 13.0 (7801)"))
 	                                + entry ("VariantNames", "<dict>\n\t\t<key>0</key>\n\t\t" + text (name) + "\n\t</dict>") + entry ("VariantNamesV2", "<dict>\n\t\t<key>0</key>\n\t\t<string>{PROJECT_NAME}</string>\n\t</dict>")
 	                                + entry ("WasOnceSavedFromLPX", "<true/>") + entry ("projectAssetFlags", number (8201)));
 	const std::string meta = plist (entry ("AudioFiles", files) + entry ("BeatsPerMinute", string_compose ("<real>%1</real>", p.tempos.front ().bpm)) + entry ("FrameRateIndex", number (1)) + entry ("HasARAPlugins", "<false/>")
-	                                + entry ("HasGrid", "<false/>") + entry ("ImpulsResponsesFiles", none) + entry ("NumberOfTracks", number (p.tracks.size ())) + entry ("PlaybackFiles", none) + entry ("QuicksamplerFiles", none)
-	                                + entry ("SampleRate", number (p.rate)) + entry ("SamplerInstrumentsFiles", none) + entry ("SignatureKey", number (7)) + entry ("SongGenderKey", text (p.key.size () > 3 && p.key.compare (p.key.size () - 3, 3, "min") == 0 ? "minor" : "major"))
+	                                + entry ("HasGrid", "<false/>") + entry ("ImpulsResponsesFiles", none) + entry ("NumberOfTracks", number (shown)) + entry ("PlaybackFiles", none) + entry ("QuicksamplerFiles", none)
+	                                + entry ("SampleRate", number (p.rate)) + entry ("SamplerInstrumentsFiles", none) + entry ("SignatureKey", number (ProjectFile::key_number (p.key))) + entry ("SongGenderKey", text (p.key.size () > 3 && p.key.compare (p.key.size () - 3, 3, "min") == 0 ? "minor" : "major"))
 	                                + entry ("SongKey", text (key)) + entry ("SongSignatureDenominator", number (p.meters.front ().den)) + entry ("SongSignatureNumerator", number (p.meters.front ().num)) + entry ("SurroundFormatIndex", number (5))
 	                                + entry ("SurroundModeIndex", number (0)) + entry ("UltrabeatFiles", none) + entry ("UnusedAudioFiles", none) + entry ("Version", number (3)) + entry ("isTimeCodeBased", "<false/>"));
 	const std::string alternative = Glib::build_filename (dir, "Alternatives", "000"), resources = Glib::build_filename (dir, "Resources");

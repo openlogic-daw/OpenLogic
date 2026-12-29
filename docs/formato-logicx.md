@@ -21,6 +21,22 @@ Una carpeta que el Mac enseña como un archivo. Lo importante:
 - `Resources/ProjectInformation.plist`: qué alternativa está activa.
 - `Media/Audio Files/`: el audio.
 
+### Por qué es una carpeta (estudiado el 29-12-2026)
+macOS lo llama *paquete*. Logic declara en su `Info.plist` que `.logicx` es de esa clase (`LSTypeIsPackage`), y el Finder enseña la carpeta como un archivo. Por dentro no lleva ninguna marca: **basta la extensión**. Windows no tiene paquetes, así que allí se ve la carpeta; no es un error de lo que guardamos.
+
+- **Package o Folder:** Logic guarda de las dos formas. En *Folder* el audio queda en `Audio Files`, al lado del `.logicx`; `HasProjectFolder` lo distinguiría (sin ver ninguno). Logic para iPad solo abre paquetes. Aquí se exporta siempre un paquete, y al importar se busca el audio en los dos sitios.
+- **`Alternatives/NNN`:** una carpeta por alternativa. `ActiveVariant` dice cuál se abre; si falta, la 000. Puede existir solo la 002.
+- **`Project File Backups/NN`:** copias anteriores, solo `ProjectData` y `MetaData.plist`.
+- **Sobran para abrirlo:** `DisplayState.plist`, `DisplayStateArchive`, `WindowImage.jpg`, `PreviewMovie.mp4` y `Undo Data.nosync`. Logic los crea al guardar.
+- **`ExternalRecordPath`** lleva la ruta y el usuario del Mac: no se escribe.
+- **`NumberOfTracks`:** las de la lista, sin la Stereo Out (14 de 14 proyectos).
+- **Tonalidad:** 7 en mayor y 23 en menor, más los sostenidos o menos los bemoles. Va en `SignatureKey` y, dentro de `ProjectData`, en el byte `0x3c` del `EvSq` del compás (14 de 14).
+- **Para enviarlo por internet**, en un `.zip`: Apple lo pide para la nube de terceros.
+
+Fuentes: [Apple, Mac y iPad](https://support.apple.com/en-ug/101624), [Apple, paquetes de documentos](https://developer.apple.com/library/archive/documentation/CoreFoundation/Conceptual/CFBundles/DocumentPackages/DocumentPackages.html), [Biblioteca del Congreso](https://www.loc.gov/preservation/digital/formats/fdd/fdd000640.shtml) y los 14 proyectos de este PC.
+
+**Corregido el 29-12-2026, sin compilar el programa:** lo exportado llevaba siempre Do mayor y contaba una pista de más. Probado aparte escribiendo y releyendo los 14 proyectos en tres tonalidades.
+
 El formato se conoce por [LogicProFormatWriter](https://github.com/jonkubis/LogicProFormatWriter) (licencia MIT, `PROJECTDATA_FORMAT.md`) y por los 13 proyectos de Apple de `Documents\Logic-Pro-Library-bundle`. Descubierto aquí: el número que sigue al nombre de un canal, menos 1, es su tira del mezclador (253 de 253, y vale para las versiones que no guardan identificador). Desde Logic 11.1 el identificador de la tira ya no está al final del registro.
 
 ## Importar

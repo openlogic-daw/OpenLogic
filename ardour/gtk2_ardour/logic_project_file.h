@@ -168,6 +168,10 @@ std::string parse (std::string const& data, Project&);
  * Of a File, its size, offset, frames and bits must be there; of a Plugin, its record or its codes */
 std::string compose (std::string const& seed, Project const&);
 
+/** The number that Logic gives to a key ("Cmaj", "F#min"): 7 is C major and 23 is
+ * A minor, one more for each sharp and one less for each flat */
+int key_number (std::string const&);
+
 /** the color of the palette of Logic, 0xRRGGBB, and the nearest one to another */
 uint32_t color_of (int number);
 int      nearest_color (uint32_t rgb);

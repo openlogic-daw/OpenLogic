@@ -357,6 +357,7 @@ Writer::timeline ()
 			i.body.resize (80);
 			i.p8 (0x0b, lrint (log2 (_p.meters.front ().den)));
 			i.p8 (0x0c, _p.meters.front ().num);
+			i.p8 (0x3c, key_number (_p.key)); /* the key goes after the first time signature */
 			i.p8 (0x0f, m.empty () ? 0x80 : 0);
 			i.body += m + end_of_events;
 		}

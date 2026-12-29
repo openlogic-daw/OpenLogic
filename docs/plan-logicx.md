@@ -27,7 +27,7 @@ Se sabe = comprobado en archivos reales. Indicio = se ve en los bytes, falta con
 | Notas, controladores, pitch bend | Se sabe | Se sabe (notas) |
 | Automatización de volumen, pan, envíos y plug-ins | Indicio: canal y ranura en el tipo de evento, parámetro y valor detrás | Falta |
 | Marcadores, tempo, compás | Se sabe | Se sabe |
-| Tonalidad | Se sabe | Falta |
+| Tonalidad | Se sabe | Se sabe |
 | Tomas, comps y alternativas de pista | Se sabe | Se sabe |
 | Fundidos y crossfades | Se sabe | Se sabe |
 | Colores | Se sabe el número; falta la paleta | Falta (otro proyecto lo intentó y Logic rechazaba el archivo) |

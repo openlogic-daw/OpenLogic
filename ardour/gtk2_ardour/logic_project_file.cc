@@ -1297,6 +1297,24 @@ read (std::string const& package, Project& p)
 	return wrong;
 }
 
+int
+key_number (std::string const& k)
+{
+	static char const* const letters = "FCGDAEB"; /* a fifth from each one to the next */
+	char const* const        l       = k.empty () ? 0 : strchr (letters, k[0]);
+	if (!l) {
+		return 7;
+	}
+	const bool minor = k.size () > 3 && k.compare (k.size () - 3, 3, "min") == 0;
+	int        n     = (int) (l - letters) - 1 - (minor ? 3 : 0);
+	if (k.size () > 1 && (k[1] == '#' || k[1] == 'b')) {
+		n += k[1] == '#' ? 7 : -7;
+	}
+	/* more than seven sharps or flats: the same key by its other name */
+	n += n > 7 ? -12 : n < -7 ? 12 : 0;
+	return (minor ? 23 : 7) + n;
+}
+
 /* ---- the palette ---- */
 
 /* as it is on the screen. The first row of the window has the last numbers */
