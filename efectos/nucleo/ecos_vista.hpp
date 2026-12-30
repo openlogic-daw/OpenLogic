@@ -78,12 +78,15 @@ inline void boton_a (Efecto& e, Lienzo& l, const char* t, float x, float y, floa
 }
 
 /** Botones de dibujo: eslabones, nota del tempo e inversión de fase. */
+inline Color boton_dibujo (Lienzo& l, bool si, float x, float y, float w = 27, float h = 21)
+{
+	l.redondo (x - w / 2, y - h / 2, w, h, 2.5f, si ? Pintura (Color::hex (0x17212e)) : Pintura::lineal (0, y - h / 2, 0, y + h / 2, { { 0, Color::hex (0x46546b, .62f) }, { 1, Color::hex (0x3b485d, .62f) } }));
+	return si ? VERDE : Color::hex (0x9aa5b1);
+}
 inline Color boton_dibujo (Efecto& e, Lienzo& l, int i, float x, float y, float w = 27, float h = 21)
 {
-	const bool si = e.val (i) > .5;
-	l.redondo (x - w / 2, y - h / 2, w, h, 2.5f, si ? Pintura (Color::hex (0x17212e)) : Pintura::lineal (0, y - h / 2, 0, y + h / 2, { { 0, Color::hex (0x46546b, .62f) }, { 1, Color::hex (0x3b485d, .62f) } }));
 	e.zonas.push_back ({ Zona::Boton, i, x - w / 2, y - h / 2, w, h });
-	return si ? VERDE : Color::hex (0x9aa5b1);
+	return boton_dibujo (l, e.val (i) > .5, x, y, w, h);
 }
 inline void enlace (Efecto& e, Lienzo& l, int i, float x, float y)
 {

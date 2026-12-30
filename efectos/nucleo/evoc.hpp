@@ -10,12 +10,12 @@ namespace ol {
 struct Ritmo {
 	enum { NOTAS = 35 };
 	int libres;
-	double paso;
+	double paso, base = .1, tope = 100;
 	int pasos () const { return NOTAS + 1 + libres; }
 	/** Con tres cifras, como lo enseña. */
 	double hz (int i) const
 	{
-		const double h = std::min (100., .1 * std::exp (paso * (i - NOTAS - 1))), k = std::pow (10., std::floor (std::log10 (h) + 1e-9) - 2);
+		const double h = std::min (tope, base * std::exp (paso * (i - NOTAS - 1))), k = std::pow (10., std::floor (std::log10 (h) + 1e-9) - 2);
 		return std::round (h / k) * k;
 	}
 	std::vector<const char*> nombres () const
@@ -25,7 +25,7 @@ struct Ritmo {
 		for (int i = NOTAS + 1; i < pasos (); i++) {
 			char b[24];
 			const double h = hz (i);
-			snprintf (b, sizeof b, "%.*fHz", h < 99.5 ? 2 : 0, h);
+			snprintf (b, sizeof b, "%.*fHz", h < 99.5 ? 2 : 0, (float) h);
 			guardados.emplace_back (new std::string (b));
 			v.push_back (guardados.back ()->c_str ());
 		}
