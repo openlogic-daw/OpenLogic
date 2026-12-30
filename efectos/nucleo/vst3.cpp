@@ -273,6 +273,8 @@ private:
 	bool _arrastra = false;
 	int _my = 0, _mx = 0;
 	double _n = 0, _n2 = 0;
+	uint32 _visto = 0;
+	UINT _cada = 33;
 
 	int ancho () const { return (int) std::lround (_p->ef->ficha ().ancho * _esc); }
 	int alto () const { return (int) std::lround (_p->ef->ficha ().alto * _esc); }
@@ -356,6 +358,8 @@ private:
 	}
 	void pintar ()
 	{
+		const DWORD t0 = GetTickCount ();
+		_visto = _p->ef->cambios.load (std::memory_order_relaxed);
 		PAINTSTRUCT ps;
 		HDC dc = BeginPaint (_w, &ps);
 		Lienzo l (_p->ef->ficha ().ancho, _p->ef->ficha ().alto, _esc, &fuente_comun ());
@@ -369,6 +373,9 @@ private:
 		b.bmiHeader.biBitCount = 32;
 		SetDIBitsToDevice (dc, 0, 0, l.w, l.h, 0, 0, 0, l.h, l.px.data (), &b, DIB_RGB_COLORS);
 		EndPaint (_w, &ps);
+		// Si dibujar cuesta, se espacia: la ventana nunca ocupa más de un tercio de un núcleo
+		const UINT c = std::max<UINT> (33, 3 * (UINT) (GetTickCount () - t0));
+		if (c > _cada * 5 / 4 || c < _cada * 3 / 4) SetTimer (_w, 1, _cada = c, nullptr);
 	}
 	static LRESULT CALLBACK proc (HWND w, UINT m, WPARAM a, LPARAM b)
 	{
@@ -379,7 +386,7 @@ private:
 		switch (m) {
 			case WM_PAINT: v->pintar (); return 0;
 			case WM_ERASEBKGND: return 1;
-			case WM_TIMER: InvalidateRect (w, nullptr, FALSE); return 0;
+			case WM_TIMER: if (v->_p->ef->animado () || v->_visto != v->_p->ef->cambios.load (std::memory_order_relaxed)) InvalidateRect (w, nullptr, FALSE); return 0;
 			case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: v->pulsar (GET_X_LPARAM (b), GET_Y_LPARAM (b)); return 0;
 			case WM_MOUSEMOVE: v->mover (GET_X_LPARAM (b), GET_Y_LPARAM (b)); return 0;
 			case WM_LBUTTONUP: case WM_CAPTURECHANGED: v->soltar (); return 0;

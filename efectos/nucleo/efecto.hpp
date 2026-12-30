@@ -83,6 +83,8 @@ public:
 	virtual void procesar (const float* const* in, float* const* out, const float* const* lateral, int n) = 0;
 	virtual int latencia () const { return 0; }
 	virtual void pintar (Lienzo& l) = 0;
+	/** Falso si la ventana solo cambia cuando se mueve un parámetro: entonces no se repinta sin motivo. */
+	virtual bool animado () const { return true; }
 
 	void iniciar ()
 	{
@@ -90,7 +92,12 @@ public:
 		for (size_t i = 0; i < params ().size (); i++) _v[i] = params ()[i].def;
 	}
 	double val (int i) const { return _v[i].load (std::memory_order_relaxed); }
-	void pon (int i, double v) { _v[i].store (std::clamp (v, params ()[i].min, params ()[i].max), std::memory_order_relaxed); }
+	void pon (int i, double v)
+	{
+		v = std::clamp (v, params ()[i].min, params ()[i].max);
+		if (_v[i].exchange (v, std::memory_order_relaxed) != v) cambios.fetch_add (1, std::memory_order_relaxed);
+	}
+	std::atomic<uint32_t> cambios { 0 };
 
 	std::vector<Zona> zonas;
 
