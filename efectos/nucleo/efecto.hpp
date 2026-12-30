@@ -67,7 +67,7 @@ struct Zona {
 	int param; // en Raton y Accion, un número que elige el efecto
 	float x, y, w, h;
 	double valor = 0;     // Opcion: el que pone
-	float recorrido = 200; // píxeles de extremo a extremo
+	float recorrido = 200; // píxeles de extremo a extremo; negativo, al revés
 	int param2 = -1;       // Plano: el que sube y baja; param va de lado
 	float recorrido2 = 200;
 };
@@ -82,6 +82,8 @@ public:
 	/** Dos canales siempre; con una pista mono los dos llevan lo mismo. lateral puede ser nulo. */
 	virtual void procesar (const float* const* in, float* const* out, const float* const* lateral, int n) = 0;
 	virtual int latencia () const { return 0; }
+	/** Segundos que sigue sonando cuando ya no entra nada. */
+	virtual double cola () const { return 0; }
 	virtual void pintar (Lienzo& l) = 0;
 	/** Falso si la ventana solo cambia cuando se mueve un parámetro: entonces no se repinta sin motivo. */
 	virtual bool animado () const { return true; }
@@ -111,6 +113,10 @@ public:
 		if (_v[i].exchange (v, std::memory_order_relaxed) != v) cambios.fetch_add (1, std::memory_order_relaxed);
 	}
 	std::atomic<uint32_t> cambios { 0 };
+
+	/** La canción, según el anfitrión: negras por minuto, posición en negras al empezar el bloque, y si suena. */
+	std::atomic<double> tempo { 120 }, posicion { 0 };
+	std::atomic<bool> suena { false };
 
 	std::vector<Zona> zonas;
 

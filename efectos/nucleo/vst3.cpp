@@ -122,9 +122,9 @@ public:
 	}
 	tresult PLUGIN_API canProcessSampleSize (int32 t) SMTG_OVERRIDE { return t == kSample32 ? kResultTrue : kResultFalse; }
 	uint32 PLUGIN_API getLatencySamples () SMTG_OVERRIDE { return _latencia = ef->latencia (); }
-	tresult PLUGIN_API setupProcessing (ProcessSetup& s) SMTG_OVERRIDE { ef->preparar (s.sampleRate); return kResultOk; }
+	tresult PLUGIN_API setupProcessing (ProcessSetup& s) SMTG_OVERRIDE { muestreo = s.sampleRate; ef->preparar (s.sampleRate); return kResultOk; }
 	tresult PLUGIN_API setProcessing (TBool) SMTG_OVERRIDE { return kResultOk; }
-	uint32 PLUGIN_API getTailSamples () SMTG_OVERRIDE { return ef->latencia (); }
+	uint32 PLUGIN_API getTailSamples () SMTG_OVERRIDE { return (uint32) (ef->latencia () + ef->cola () * muestreo); }
 	tresult PLUGIN_API process (ProcessData& d) SMTG_OVERRIDE
 	{
 		if (d.inputParameterChanges) {
@@ -135,6 +135,11 @@ public:
 				ParamID id = q ? q->getParameterId () : 0;
 				if (n > 0 && id < ef->params ().size () && q->getPoint (n - 1, off, v) == kResultOk) ef->pon (id, ef->params ()[id].a_valor (v));
 			}
+		}
+		if (const ProcessContext* c = d.processContext) {
+			if ((c->state & ProcessContext::kTempoValid) && c->tempo > 1 && ef->tempo.exchange (c->tempo) != c->tempo) ef->cambios++;
+			if (c->state & ProcessContext::kProjectTimeMusicValid) ef->posicion = c->projectTimeMusic;
+			ef->suena = (c->state & ProcessContext::kPlaying) != 0;
 		}
 		if (d.numSamples <= 0 || d.numInputs < 1 || d.numOutputs < 1 || !d.outputs[0].numChannels || !d.inputs[0].numChannels) return kResultOk;
 		const int ci = d.inputs[0].numChannels, co = d.outputs[0].numChannels;
@@ -229,6 +234,7 @@ public:
 private:
 	enum { MARCA = 0x314c4f45, BLOQUE = 512 };
 	std::atomic<uint32> _refs { 1 };
+	double muestreo = 48000;
 	SpeakerArrangement arr = SpeakerArr::kStereo, arr_lat = SpeakerArr::kStereo;
 	int _latencia = 0;
 };
@@ -440,7 +446,7 @@ private:
 		Zona z;
 		if (_arrastra || !busca (x, y, z) || z.tipo == Zona::Boton || z.tipo == Zona::Opcion || z.tipo >= Zona::Raton) return;
 		const Param& p = _p->ef->params ()[z.param];
-		editar (z.param, p.a_normal (_p->ef->val (z.param)) + d * (p.escala == Escala::Pasos ? 1 / std::max (1., p.max - p.min) : .02));
+		editar (z.param, p.a_normal (_p->ef->val (z.param)) + (z.recorrido < 0 ? -d : d) * (p.escala == Escala::Pasos ? 1 / std::max (1., p.max - p.min) : .02));
 	}
 	void pintar ()
 	{
