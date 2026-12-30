@@ -344,6 +344,9 @@ with_rubberband (Audio const& in, samplecnt_t n, std::vector<std::pair<samplepos
 FlexDSP::Vibrato
 FlexAnalysis::vibrato (FlexState const& s, size_t i) const
 {
+	if (i >= s.notes.size ()) {
+		return FlexDSP::Vibrato ();
+	}
 	auto joined = [&] (size_t k) { return k + 1 < s.notes.size () && s.notes[k + 1].from - s.notes[k].until < track.rate * .025; };
 	FlexState::Note const& n = s.notes[i];
 	if (fabsf (n.vibrato - 100) < .5f) {

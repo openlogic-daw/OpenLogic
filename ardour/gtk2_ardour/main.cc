@@ -64,6 +64,7 @@
 #include "ardour_ui.h"
 #include "ui_config.h"
 #include "opts.h"
+#include "logic_update.h"
 #include "enums.h"
 #include "bundle_env.h"
 
@@ -204,6 +205,28 @@ int main (int argc, char *argv[])
 #endif
 {
 	console_madness_begin();
+
+	/* OpenLogic: the arguments in UTF-8, or a project with accents in its name
+	 * could not be opened from the Explorer */
+	static std::vector<std::string> utf8_args;
+	static std::vector<char*>       utf8_argv;
+	{
+		int     n = 0;
+		LPWSTR* w = CommandLineToArgvW (GetCommandLineW (), &n);
+		if (w && n == argc) {
+			for (int i = 0; i < n; ++i) {
+				char* s = g_utf16_to_utf8 ((gunichar2 const*) w[i], -1, 0, 0, 0);
+				utf8_args.push_back (s ? s : argv[i]);
+				g_free (s);
+			}
+			for (auto& s : utf8_args) {
+				utf8_argv.push_back (&s[0]);
+			}
+			utf8_argv.push_back (0);
+			argv = utf8_argv.data ();
+		}
+		LocalFree (w);
+	}
 
 	ARDOUR::check_for_old_configuration_files();
 
@@ -353,6 +376,15 @@ int main (int argc, char *argv[])
 		EnumWindows (&another_openlogic, (LPARAM) &other);
 		if (other) {
 			SetForegroundWindow (other);
+			if (!session_name.empty ()) {
+				/* that one opens the project */
+				EnumWindows ([] (HWND w, LPARAM mate) -> BOOL {
+					DWORD a = 0, b = 0;
+					GetWindowThreadProcessId (w, &a);
+					GetWindowThreadProcessId ((HWND) mate, &b);
+					return !(a == b && Logic::send_project (w, session_name));
+				}, (LPARAM) other);
+			}
 			exit (EXIT_SUCCESS);
 		}
 		if (tries == 100) {
@@ -449,6 +481,8 @@ int main (int argc, char *argv[])
 #endif
 
 	console_madness_end ();
+
+	Logic::install_update (); /* only if it was asked for */
 
 	return 0;
 }

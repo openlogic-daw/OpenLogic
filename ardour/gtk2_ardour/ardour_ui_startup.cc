@@ -62,6 +62,7 @@
 #include "nsm.h"
 #include "opts.h"
 #include "pingback.h"
+#include "logic_update.h"
 #include "plugin_scan_dialog.h"
 #include "public_editor.h"
 #include "splash.h"
@@ -518,6 +519,7 @@ ARDOUR_UI::starting ()
 	Application* app = Application::instance();
 
 	app->ShouldLoad.connect (sigc::mem_fun (*this, &ARDOUR_UI::load_from_application_api));
+	Logic::listen_for_projects ();
 
 	if (ARDOUR_COMMAND_LINE::check_announcements
 #ifndef MIXBUS
@@ -645,6 +647,7 @@ ARDOUR_UI::startup_done ()
 	BootMessage (string_compose (_("%1 is ready for use"), PROGRAM_NAME));
 
 	startup_fsm->set_complete ();
+	Logic::begin_updates ();
 }
 
 void

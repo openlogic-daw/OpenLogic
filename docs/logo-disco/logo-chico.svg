@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Para 16 a 32 px: sin los anillos finos y con trazo grueso -->
-  <rect width="1024" height="1024" rx="230"/>
-  <g transform="translate(512 512) scale(8.9) translate(-50 -48)" fill="none" stroke="#fff" stroke-width="7">
-    <circle cx="50" cy="48" r="43"/>
-    <path stroke-width="5" d="M50 28V5M67 38l21-13M64 62l16 17M36 62 20 79M33 38 12 25"/>
-    <circle cx="50" cy="48" r="13" fill="#fff" stroke="none"/>
-  </g>
-</svg>

@@ -193,12 +193,10 @@ Compilado y probado con el plug-in de prueba de Celemony. Detalle en `ara.md`.
 - [ ] Comprobar en Logic cómo se llama y dónde sale en el menú; aquí es una segunda entrada, `Nombre (ARA)`.
 - [ ] Lo que falta, en `ara.md`: fundidos cruzados, Flex y efectos de región.
 
-### Instalador (para el final, pedido el 28-12-2026)
-- [ ] Un instalador clásico de Windows: se instala en `Archivos de programa`, con accesos directos en el menú Inicio y el escritorio, y desinstalador en «Aplicaciones instaladas». El usuario pidió dejarlo para el final.
-  - `makensis.exe` (NSIS) ya está en `D:\msys64\ucrt64\bin`; Inno Setup no está instalado, pero está en winget.
-  - Se empaqueta la carpeta `OpenLogic` que arma `reunir.py` (317 MB, 1399 archivos), compilada con `compilar.ps1 -Publico` para no llevar el icono de `.local`.
-  - La configuración y la caché van a la carpeta del usuario, no a la del programa. Falta probarlo instalado en `Archivos de programa`, sin permisos de administrador.
-  - Por decidir: abrir los proyectos `.ardour` con doble clic. Al terminarlo, cambiar también las instrucciones del README y la página de descarga.
+### Instalador y actualizaciones (hecho el 29-12-2026)
+- [x] Instalador, versión propia (0.6.0), logo nuevo y actualizaciones firmadas. Detalle en `ardour-cambios.md`. Probado: instalar, actualizar de 0.6.0 a 0.6.1, archivo alterado o cortado, casilla apagada, doble clic en un proyecto y desinstalar.
+- [ ] Publicar la 0.6.0: subir los commits y los paquetes de `paquetes/0.6.0`, y poner en la web la versión, el enlace, el tamaño y el SHA-256.
+- [ ] `PBD::equivalent_paths` (de Ardour) da por iguales todos los archivos del mismo disco en Windows. Por eso el programa cree que cualquier archivo del disco está dentro del proyecto (`path_is_within`). Falta arreglarlo y ver qué cambia.
 
 ## 4. Orden de trabajo
 El de `resumen-cambios.md`:
@@ -207,4 +205,4 @@ El de `resumen-cambios.md`:
 3. Oír Flex con una voz real, y Free Tempo con una interpretación de verdad.
 4. Repasar lo corregido sin volver a mirar.
 5. El resto de comprobaciones y lo que falta por programar.
-6. Al final de todo, el instalador.
+6. ~~El instalador~~: hecho el 29-12-2026; falta publicar.

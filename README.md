@@ -56,8 +56,10 @@ Also included:
 
 ## Install
 
-1. Download the `.zip` from [Releases](https://github.com/openlogic-daw/OpenLogic/releases) and extract all of it.
-2. Open `OpenLogic.exe`, in the `OpenLogic\bin` folder.
+1. Download `OpenLogic-Setup.exe` from [Releases](https://github.com/openlogic-daw/OpenLogic/releases) and open it.
+2. Choose whether OpenLogic looks for new versions by itself. You can change it later in *Settings ▸ General ▸ Updates*.
+
+There is also a `.zip` that needs no installation: extract all of it and open `OpenLogic.exe`, in the `OpenLogic\bin` folder.
 
 SmartScreen may show a warning, because the program is not signed.
 
@@ -72,7 +74,7 @@ Found something else? [Open an issue](https://github.com/openlogic-daw/OpenLogic
 
 ## Credits
 
-OpenLogic is based on [Ardour](https://ardour.org/) 9.11, by Paul Davis and its contributors.
+OpenLogic is developed by [Edowave](https://edowave.org/openlogic). It is based on [Ardour](https://ardour.org/) 9.11, by Paul Davis and its contributors.
 
 ## License
 

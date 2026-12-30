@@ -797,6 +797,8 @@ void
 FlexView::paint_pitch (cairo_t* cr, RegionPtr r, FlexWave& wave, double w, double h)
 {
 	const double x0 = x_of (r->position_sample ()), a = std::max (left (), x0), b = std::min (w, x_of (r->position_sample () + r->length_samples ())), y0 = body_y ();
+	cairo_rectangle (cr, 0, y0, w, h - y0); /* the highest notes stay below the title */
+	cairo_clip (cr);
 	for (int k = 0; k < 128; ++k) {
 		const double y = y_of (k) - key_h / 2;
 		if (y < h && y + key_h > y0) {
@@ -872,6 +874,9 @@ FlexView::paint_curve (cairo_t* cr, RegionPtr r, FlexState const& f, std::vector
 		return;
 	}
 	const std::vector<FlexState::Mark> map = f.map ();
+	/* until something is edited the region has no notes of its own: they are those of the analysis */
+	FlexState shown = f;
+	shown.notes     = all;
 	cairo_set_line_width (cr, 1.2);
 	set_color (cr, 0xb9d6f8ff);
 	const std::pair<double, double> now = strip (cr);
@@ -879,7 +884,7 @@ FlexView::paint_curve (cairo_t* cr, RegionPtr r, FlexState const& f, std::vector
 		if (x_of (sample_of (r, n.at)) > now.second || x_of (sample_of (r, n.end)) < now.first) {
 			continue;
 		}
-		const FlexDSP::Vibrato wave = a->vibrato (f, &n - &all[0]);
+		const FlexDSP::Vibrato wave = a->vibrato (shown, &n - &all[0]);
 		const double xa = std::max (left () - 4, x_of (sample_of (r, n.at))), xb = std::min (std::min (w + 4, now.second), x_of (sample_of (r, n.end)));
 		bool         pen = false;
 		/* at the same places as when all of it is painted */

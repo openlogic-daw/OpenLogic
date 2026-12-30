@@ -200,3 +200,6 @@ UI_CONFIG_VARIABLE (std::string, logic_recent_commands, "logic-recent-commands",
 UI_CONFIG_VARIABLE (std::string, logic_info_artist, "logic-info-artist", "")
 UI_CONFIG_VARIABLE (std::string, logic_info_composer, "logic-info-composer", "")
 UI_CONFIG_VARIABLE (std::string, logic_info_album, "logic-info-album", "")
+UI_CONFIG_VARIABLE (bool, logic_updates, "logic-updates", true)
+UI_CONFIG_VARIABLE (std::string, logic_updates_stamp, "logic-updates-stamp", "") /* the installation whose choice was taken */
+UI_CONFIG_VARIABLE (std::string, logic_updates_last, "logic-updates-last", "") /* seconds since 1970 */

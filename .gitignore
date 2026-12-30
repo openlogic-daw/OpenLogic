@@ -13,3 +13,5 @@ __pycache__/
 /docs/vidrio-real-y-calculado.png
 # Publicar la web en el servidor: solo en este PC
 /herramientas/web-vps/
+# Instaladores hechos con herramientas/empaquetar.py
+/paquetes/

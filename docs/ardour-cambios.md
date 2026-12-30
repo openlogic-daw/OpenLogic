@@ -204,7 +204,7 @@ Con una voz de 12 s, Flex Pitch y su editor abiertos, en fps:
 - **`resampled_source.cc`:** tabla de filtros (Kaiser, 140 dB, plana hasta el 93 % del límite) en lugar de libsamplerate, que queda para frecuencias raras. Cada muestra depende solo de la entrada, así que se reparte entre todos los núcleos; usa AVX2 si lo hay.
 - **`plugin_insert.cc`:** con una entrada mono, que el efecto acepte MIDI ya no impide repartirla a sus dos canales (`can_split`).
 - **`ImportRun`** (`editor_audio_import.cc`): retiene los clics mientras importa y enseña el progreso solo si tarda.
-- **Icono local:** `.local/icono.png` no va en git. `herramientas/icono.py` lo pone en la carpeta del programa después de compilar. **Para repartir el programa: `compilar.ps1 -Publico`**, que deja el del repositorio.
+- **Icono local** (sin uso desde el logo nuevo)**:** `.local/icono.png` no va en git. `herramientas/icono.py` lo pone en la carpeta del programa después de compilar. **Para repartir el programa: `compilar.ps1 -Publico`**, que deja el del repositorio.
 
 ## Servidor MCP ampliado (28-12-2026)
 - **Puente:** `Remote` (`libs/ardour/remote.cc`) lleva cada orden del hilo del servidor al de la interfaz; `logic_remote.cc` la ejecuta. 23 herramientas nuevas: acciones, menús, diálogos, Flex, importar y exportar. Lista en `libs/surfaces/mcp_http/README.md`.
@@ -215,6 +215,16 @@ Con una voz de 12 s, Flex Pitch y su editor abiertos, en fps:
 - **Flex Pitch:** cuantizar y buscar la nota de la escala son funciones sueltas que usan el editor y el servidor.
 - **Red:** solo escucha en `127.0.0.1` y rechaza las peticiones de páginas web.
 - **`herramientas/control.py`** abre una copia de un proyecto con el servidor encendido.
+
+## Versión, instalador y actualizaciones (29-12-2026)
+- **Versión propia** en `gtk2_ardour/logic_version.h`; la de Ardour (9.11) no se toca, porque de ella dependen la carpeta de ajustes y los proyectos. Sale en la pantalla de carga, en About, en Settings y en las propiedades del `.exe` (`openlogic_version.rc`).
+- **Logo nuevo:** lo dibuja `herramientas/logo.py`, que lo pone en el programa, el icono, el instalador, el README y la web. Por debajo de 48 px lleva menos líneas.
+- **Actualizaciones** (`logic_update.cc`): lee las versiones de GitHub, como mucho una vez al día, y descarga el instalador en `%LOCALAPPDATA%\OpenLogic9\updates`. Solo avisa con el programa quieto. Red y firma, con WinHTTP y BCrypt de Windows.
+- **Firma:** ECDSA P-256 sobre `OpenLogic <versión> <SHA-256>`. La clave está en `.local/firma`, fuera de git; la pública, en `logic_update_key.h`. **Si se pierde la clave, los OpenLogic instalados no aceptan más actualizaciones.**
+- **`install.ini`**, junto a `bin`, dice cómo llegó la copia: `setup` se actualiza sola, `zip` solo avisa. La que se compila aquí no lo tiene y no busca nunca por su cuenta. La casilla del instalador cuenta una vez; después manda Settings.
+- **Proyectos con doble clic:** si OpenLogic ya está abierto, el segundo le pasa la ruta (`WM_COPYDATA`) y se cierra. Los argumentos se leen en UTF-8, para los nombres con acentos.
+- **Hacer una versión:** cambiar `logic_version.h`, `compilar.ps1 -Publico`, `python herramientas/empaquetar.py` y subir a la release `v<versión>-alpha` `OpenLogic-Setup.exe`, `OpenLogic-Setup.exe.sig` y el `.zip`. Sin el `.sig` nadie recibe la actualización.
+- **Probar sin GitHub:** `OPENLOGIC_UPDATE_URL` con un servidor en `http://127.0.0.1`. La firma se exige igual.
 
 ## Diferencias con Logic
 - Choose a Project: sin la sección `Sound Library` (la ventana sí existe, aparte); `Live Loops Grids` y `Demo Projects` salen vacíos. `Details` no tiene `Spatial Audio` ni `Surround`.

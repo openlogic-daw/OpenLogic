@@ -44,6 +44,7 @@
 
 #ifdef WAF_BUILD
 #include "gtk2ardour-version.h"
+#include "logic_version.h"
 #endif
 
 using namespace Gtk;
@@ -639,14 +640,14 @@ About::About ()
 #endif
 
 	set_translator_credits (t);
-	set_copyright (_("Copyright (C) 1999-2026 Paul Davis\n"));
+	set_copyright (_("Based on Ardour, copyright (C) 1999-2026 Paul Davis\n"));
 	set_license (gpl);
-	set_name (X_("Ardour"));
-	set_website (X_("https://ardour.org/"));
-	set_website_label (_("http://ardour.org/"));
-	set_version ((string_compose(_("%1%2\n(rev %3)\n%4%5"),
-				     VERSIONSTRING,
-				     codename,
+	set_name (X_("OpenLogic"));
+	set_comments (_("Developed by Edowave"));
+	set_website (X_("https://edowave.org/openlogic"));
+	set_website_label (X_("edowave.org/openlogic"));
+	set_version ((string_compose(_("%1\nBased on Ardour %2\n%3%4"),
+				     OPENLOGIC_VERSION " " OPENLOGIC_STAGE,
 				     revision, cpu_arch, suffix)));
 
 

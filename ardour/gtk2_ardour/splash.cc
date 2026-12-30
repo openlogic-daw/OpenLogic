@@ -42,6 +42,7 @@
 #include "logic_widgets.h"
 #include "opts.h"
 #include "splash.h"
+#include "logic_version.h"
 #include "ui_config.h"
 
 #include "pbd/i18n.h"
@@ -300,7 +301,8 @@ Splash::paint_card (cairo_t* cr)
 	fill_rect (cr, 0, 0, card_w, card_h, 0x262422ff);
 	app_icon (cr, 55, 54, 137);
 	text (cr, PROGRAM_NAME, 249, 114, 27, 0xfefcfbff, Left, 700, 0, Display);
-	text (cr, string_compose ("Version %1", VERSIONSTRING), 250, 150, 11.5, 0xbdbbb9ff);
+	text (cr, "Version " OPENLOGIC_VERSION " " OPENLOGIC_STAGE, 250, 150, 11.5, 0xbdbbb9ff);
+	text (cr, "Developed by Edowave", 250, 168, 11.5, 0xfefcfbff, Left, 500);
 	text (cr, _status, 250, 207, 11.5, 0xcbc9c7ff, Left, 300, card_w - 250 - 20);
 	text (cr, "Based on Ardour, \u00a9 Paul Davis and others.", 249, 233, 11.5, 0xd1cecfff);
 	text (cr, "Free software under the GNU General Public", 249, 248, 11.5, 0xd1cecfff);

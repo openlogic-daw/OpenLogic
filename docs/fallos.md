@@ -46,6 +46,7 @@ Todos tienen corrección compilada.
 | Stop/Start al cambiar de dispositivo | El audio se para y vuelve solo desde Settings ▸ Audio. Si el nuevo no arranca, vuelve al anterior | Sí: driver, salida y búfer. Sin probar: que falle el nuevo |
 | Al cambiar de dispositivo, las pistas perdían su entrada | Ardour recuerda las conexiones por dispositivo. En uno nuevo se copian las del anterior (`Port::reconnect`) | Sí |
 | Cierre al arrancar si el ratón se movía antes de cargar el proyecto | `Editor::motion_handler` | Sí |
+| Cierre al ver Flex Pitch de una voz sin editar (29-12-2026) | La curva pedía el vibrato a las notas guardadas de la región, que no existen hasta la primera edición (`FlexView::paint_curve`) | Sí, con la misma acapella: 519 notas, editar, reproducir, deshacer y todos los modos |
 
 Sin explicar: un cierre dentro de `libwinpthread` al salir, visto una vez.
 

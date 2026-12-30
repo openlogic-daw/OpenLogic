@@ -32,6 +32,8 @@
 #include "engine_dialog.h"
 #include "logic_dialogs.h"
 #include "logic_menus.h"
+#include "logic_update.h"
+#include "logic_version.h"
 #include "ui_config.h"
 
 #include "pbd/i18n.h"
@@ -142,7 +144,11 @@ public:
 					check (N_("Turning On Cycle Starts Playback"), RC (roll_will_loop)) } },
 				{ _("Notifications"), {
 					check (N_("Ask Before Removing the Last Recording"), RC (verify_remove_last_capture)),
-					check (N_("Tell When Plug-ins Are Missing"), UI (show_manager_if_plugins_are_missing)) } } } },
+					check (N_("Tell When Plug-ins Are Missing"), UI (show_manager_if_plugins_are_missing)) } },
+				{ _("Updates"), {
+					info (N_("Version:"), [] () { return std::string (OPENLOGIC_VERSION " " OPENLOGIC_STAGE); }),
+					check (N_("Check for Updates Automatically"), UI (logic_updates)),
+					action (N_("Check Now\u2026"), [this] () { response (Gtk::RESPONSE_OK); Glib::signal_idle ().connect_once ([] () { check_for_updates (); }); }) } } } },
 			{ "audio", _("Audio"), {
 				{ _("Devices"), audio_rows () },
 				{ _("General"), {

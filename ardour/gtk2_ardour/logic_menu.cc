@@ -44,6 +44,7 @@
 #include "ui_config.h"
 #include "logic_strip.h"
 #include "logic_tracks.h"
+#include "logic_update.h"
 #include "midi_time_axis.h"
 #include "region_view.h"
 #include "route_time_axis.h"
@@ -251,6 +252,7 @@ void
 Menus::application (Gtk::Menu& m)
 {
 	action_item (m, "Window", "toggle-about", _("About OpenLogic"));
+	item (m, _("Check for Updates…"), [] () { check_for_updates (); });
 	separator (m);
 	Gtk::Menu& o = submenu (m, _("Settings"));
 	for (int i = 0; settings_pages[i]; ++i) {

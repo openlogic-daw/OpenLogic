@@ -143,6 +143,7 @@ gtk2_ardour_sources = [
         'logic_steps.cc',
         'logic_takes.cc',
         'logic_undo.cc',
+        'logic_update.cc',
         'logic_pan.cc',
         'logic_panels.cc',
         'logic_smart_controls.cc',
@@ -582,7 +583,7 @@ def build(bld):
 
     if bld.is_defined('HAVE_USB'):
         obj.uselib += ' USB'
-    obj.source += [ 'bundle_env_mingw.cc', 'windows_icon.rc' ]
+    obj.source += [ 'bundle_env_mingw.cc', 'windows_icon.rc', 'openlogic_version.rc' ]
 
     obj.includes += ['../libs']
     obj.includes += ['../libs/vst3']
@@ -590,7 +591,7 @@ def build(bld):
     if bld.env['build_target'] == 'mingw' or bld.env['build_target'] == 'msvc':
         obj.use += [ 'PANGOFT2' ]
         obj.linkflags += bld.env['compiler_flags_dict']['mwindows']
-        obj.lib = [ 'ole32', 'uuid', 'comdlg32', 'mfplat', 'mfreadwrite', 'mfuuid' ] # OpenLogic: files dragged over the tracks, and movies
+        obj.lib = [ 'ole32', 'uuid', 'comdlg32', 'mfplat', 'mfreadwrite', 'mfuuid', 'winhttp', 'bcrypt' ] # OpenLogic: files dragged over the tracks, and movies
 
     if bld.is_defined('HAVE_SUIL'):
         obj.source += [ 'lv2_plugin_ui.cc' ]
