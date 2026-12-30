@@ -74,9 +74,11 @@ public:
 	}
 
 	/** of the ladders: how loud the resonance can be by itself, how much of the bass it leaves (0..1),
-	 * and from where what comes in is rounded. 0 and 2 are as Quick Sampler */
-	void set_loop (double top, double bass = 0, double in = 2)
+	 * and from where what comes in is rounded. 0 and 2 are as Quick Sampler. @p cubic is the
+	 * rounding of ES E, the same as that of its oscillators */
+	void set_loop (double top, double bass = 0, double in = 2, bool cubic = false)
 	{
+		_cubic = cubic;
 		_loop = top;
 		_bass = bass;
 		_in   = in;
@@ -119,6 +121,13 @@ private:
 		return x * (27 + x * x) / (27 + 9 * x * x);
 	}
 
+	/** the same, with a corner nearer: it gets to 1 at 1.5 */
+	static double round (double x)
+	{
+		x = std::max (-1.5, std::min (1.5, x));
+		return x - 4 * x * x * x / 27;
+	}
+
 	double step (double x)
 	{
 		x = soft (x * _pre / _in) * _in / _pre;
@@ -133,7 +142,8 @@ private:
 		if (_loop > 0) {
 			/* what goes around is rounded, so that alone it never gets very loud */
 			const double G4 = G * G * G * G, y4 = (G4 * x * (1 + _k * _bass) + S) / (1 + _k * G4);
-			u               = x - _loop * soft (_k * (y4 - _bass * x) / _loop);
+			const double back = _k * (y4 - _bass * x) / _loop;
+			u                 = x - _loop * (_cubic ? round (back) : soft (back));
 		} else {
 			u = 2 * soft (.5 * (x - _k * S) / (1 + _k * G * G * G * G));
 		}
@@ -172,7 +182,7 @@ private:
 	}
 
 	FilterType _type   = LP12Lush;
-	bool       _ladder = true, _twice = true;
+	bool       _ladder = true, _twice = true, _cubic = false;
 	double     _g = .1, _k = 0, _gain = 1, _pre = 1, _last = 0, _loop = 0, _bass = 0, _in = 2;
 	double     _s[4] = { 0, 0, 0, 0 };
 };
