@@ -9,6 +9,9 @@ Instrumentos propios, inspirados en los de Logic Pro 13. Se compilan sin OpenLog
 | ES E | 0.1.0: probado en OpenLogic, onda comparada con Logic |
 | ES1 | 0.1.0: probado en OpenLogic, onda comparada con Logic |
 | Retro Synth | 0.1.0: probado en OpenLogic, onda comparada con Logic; Table lleva tablas propias |
+| EFM1 | 0.1.0: probado en OpenLogic, onda comparada con Logic; ocho ondas del modulador son propias |
+| Klopfgeist | 0.1.0: probado en OpenLogic, onda comparada con Logic |
+| Test Oscillator | 0.1.0: probado en OpenLogic, onda comparada con Logic. Suena siempre, sin notas |
 | Big Dipper | 0.1.0: efecto, reverb y delay de taps. Probado en OpenLogic. Ver `docs/big-dipper.md` |
 
 **Compilar:** `./compilar.sh es-m` desde Git Bash o MSYS2 (UCRT64). Queda en `build/ES M.vst3`. No necesita JUCE ni bibliotecas aparte.

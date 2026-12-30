@@ -107,6 +107,7 @@ struct Spot {
 	int    also = -1; ///< of a fader with two handles, the other control: the nearest one is taken
 	bool   across = false; ///< a fader that goes from side to side
 	bool (*when) (double const* values) = 0; ///< it is only there when this says so
+	void (*act) (double* values) = 0; ///< a choice that moves several controls at once
 };
 
 enum { n_lights = 8 };

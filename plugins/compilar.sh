@@ -12,7 +12,7 @@ hacer() {
 		-ld2d1 -ldwrite -lole32 -luuid -lgdi32 -luser32
 	echo "$destino/$nombre.vst3"
 }
-[ $# -gt 0 ] || set -- es-m es-p es-e es1 retro-synth big-dipper
+[ $# -gt 0 ] || set -- es-m es-p es-e es1 retro-synth klopfgeist test-oscillator efm1 big-dipper
 for p in "$@"; do
 	case $p in
 	es-m) hacer 'ES M' es-m ;;
@@ -21,6 +21,9 @@ for p in "$@"; do
 	es1) hacer 'ES1' es1 ;;
 	retro-synth) hacer 'Retro Synth' retro-synth '-O3 -msse4.2 -fno-math-errno -fno-trapping-math -fassociative-math -fno-signed-zeros -freciprocal-math' ;;
 	big-dipper) hacer 'Big Dipper' big-dipper ;;
+	klopfgeist) hacer 'Klopfgeist' klopfgeist ;;
+	test-oscillator) hacer 'Test Oscillator' test-oscillator ;;
+	efm1) hacer 'EFM1' efm1 ;;
 	probador) g++ $F -static -o build/probador.exe comun/probador.cc $V/pluginterfaces/base/funknown.cpp -lole32 -luuid -lgdi32 -luser32 -lwindowscodecs; echo build/probador.exe ;;
 	*) echo "No conozco $p" >&2; exit 2 ;;
 	esac

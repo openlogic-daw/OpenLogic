@@ -447,6 +447,17 @@ private:
 		if (i < 0) {
 			return;
 		}
+		if (_spots[i].act) {
+			std::vector<double> to (_now);
+			_spots[i].act (to.data ());
+			for (int q = 0; q < about ().n_params; ++q) {
+				if (to[q] != _now[q]) {
+					once (q, about ().params[q].unit01 (to[q]));
+				}
+			}
+			InvalidateRect (_window, 0, FALSE);
+			return;
+		}
 		const int p = which (i, y);
 		if (_spots[i].kind == Spot::Choice) {
 			const bool off = _spots[i].again && fabs (_values->get (p) - _spots[i].worth) < 1e-6;
