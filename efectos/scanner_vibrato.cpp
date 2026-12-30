@@ -1,6 +1,6 @@
 // Scanner Vibrato: la línea de retardo por etapas del órgano y el escáner que la recorre de ida y vuelta.
 #include "nucleo/retardo.hpp"
-#include "nucleo/vintage_vista.hpp"
+#include "nucleo/madera_vista.hpp"
 using namespace ol;
 using namespace ol::vintage;
 
@@ -121,7 +121,7 @@ public:
 			const Param& p = params ()[i];
 			const float n = (float) ((val (i) - p.min) / (p.max - p.min));
 			if (p.pasos.empty ()) for (int j = -5; j <= 5; j++) { const Giro g (x, 146, (j * 30 - 90) * RAD); l.rellenar (g.barra (43, 50, .75f, .75f), Color::hex (0x787878, .75f * k)); }
-			boton (l, x, 146, (-tope + 2 * tope * n - 90) * RAD, k);
+			boton_negro (l, x, 146, (-tope + 2 * tope * n - 90) * RAD, k);
 			l.texto (t, x, i == TIPO ? 213 : 214.8f, 10.8f, oro.alfa (k), Centro, .3f);
 			if (k == 1) zonas.push_back ({ Zona::Perilla, i, x - 40, 106, 80, 80 });
 		};
@@ -139,78 +139,14 @@ public:
 	}
 
 private:
-	/** Ruido suave de una dimensión o dos, para la veta. */
-	static float azar (int x, int y) { uint32_t h = (uint32_t) x * 374761393u + (uint32_t) y * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return ((h ^ (h >> 16)) & 1023) / 1023.f - .5f; }
-	static float suave (float x, float y)
-	{
-		const int i = (int) std::floor (x), j = (int) std::floor (y);
-		float a = x - i, b = y - j;
-		a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
-		return (azar (i, j) * (1 - a) + azar (i + 1, j) * a) * (1 - b) + (azar (i, j + 1) * (1 - a) + azar (i + 1, j + 1) * a) * b;
-	}
-	/** Madera barnizada: u corre a lo largo de la veta. */
-	static Color madera (float u, float v, Color c)
-	{
-		const float n = .09f * suave (u * .012f, v * .11f) + .05f * suave (u * .035f + 7, v * .55f) + .07f * suave (u * .08f, v * 1.7f + 31) + .09f * suave (u * .35f, v * 2.6f) + .05f * grano (u, v);
-		return Color (c.r * (1 + n * 1.5f), c.g * (1 + n * 1.7f), c.b * (1 + n * 1.6f));
-	}
 	static void fondo (Lienzo& l)
 	{
 		static thread_local std::vector<uint32_t> hecho;
 		static thread_local float escala = 0;
 		if (escala == l.s && hecho.size () == l.px.size ()) { l.px = hecho; return; }
-		l.rect (0, 0, 748, 260, Color::hex (0x0c0806));
-		auto liston = [&] (float x, float y, float w, float h, Color a, Color b, bool pie) {
-			l.rect (x, y, w, h, Pintura::funcion ([=] (float X, float Y) { const float t = pie ? (X - x) / w : (Y - y) / h; return pie ? madera (Y, X * 1.3f + x, mezcla (a, b, t)) : madera (X, Y + y * 3, mezcla (a, b, t)); }));
-		};
-		liston (15.5f, 1, 717, 38, Color::hex (0x70361d), Color::hex (0x763a20), false);
-		l.rect (15.5f, 1, 717, 1, Color::hex (0xc08050, .45f));
-		l.rect (15.5f, 37.2f, 717, 1.6f, Color::hex (0xa85a2c, .55f));
-		liston (15.5f, 238.2f, 717, 21, Color::hex (0x5b2b17), Color::hex (0x461f10), false);
-		l.rect (15.5f, 238.2f, 717, 1, Color::hex (0xa06038, .45f));
-		// arañazos del barniz
-		for (int i = 0; i < 60; i++) {
-			const float x = 24 + 700 * (azar (i, 3) + .5f), y = 4 + 29 * (azar (i, 9) + .5f), w = 5 + 13 * (azar (i, 5) + .5f), h = 9 * azar (i, 7);
-			l.linea (x, y, x + w, std::clamp (y + h, 3.f, 36.f), .5f, Color::hex (0xd89060, .10f + .12f * (azar (i, 11) + .5f)));
-		}
-		for (float x : { 1.f, 734.f }) {
-			liston (x, 0, 13.5f, 259, Color::hex (0x713c23), Color::hex (0x683821), true);
-			l.rect (x, 0, 13.5f, 259, Pintura::lineal (0, 0, 0, 259, { { 0, Color::hex (0xffb080, .16f) }, { .3f, Color::hex (0xffb080, 0) }, { .35f, Color (0, 0, 0, 0) }, { 1, Color (0, 0, 0, .5f) } }));
-			l.rect (x, 0, 1, 259, Color::hex (0xffb080, .2f));
-		}
-		// cuero
-		l.rect (15.5f, 39.5f, 717, 198, Pintura::funcion ([] (float x, float y) {
-			const float t = (y - 39.5f) / 198, k = .095f + .05f * std::min (1.f, t * 4) - .015f * t, n = .014f * suave (x * .55f, y * .55f) + .012f * suave (x * 1.3f, y * 1.3f) + .008f * grano (x, y);
-			return Color (k + n, k + n, k + n);
-		}));
-		l.rect (15.5f, 39.5f, 717, 14, Pintura::lineal (0, 39.5f, 0, 53.5f, { { 0, Color (0, 0, 0, .6f) }, { 1, Color (0, 0, 0, 0) } }));
-		l.rect (15.5f, 39.5f, 7, 198, Pintura::lineal (15.5f, 0, 22.5f, 0, { { 0, Color (0, 0, 0, .5f) }, { 1, Color (0, 0, 0, 0) } }));
-		l.rect (725.5f, 39.5f, 7, 198, Pintura::lineal (725.5f, 0, 732.5f, 0, { { 0, Color (0, 0, 0, 0) }, { 1, Color (0, 0, 0, .5f) } }));
-		l.rect (15.5f, 232, 717, 5.5f, Pintura::lineal (0, 232, 0, 237.5f, { { 0, Color (0, 0, 0, 0) }, { 1, Color (0, 0, 0, .55f) } }));
+		marco_madera (l, 748, 260, 38, 238.2f);
 		hecho = l.px;
 		escala = l.s;
-	}
-	/** Perilla de plástico negro con el canto ondulado y una cuña blanca. */
-	static void boton (Lienzo& l, float x, float y, float a, float k)
-	{
-		l.circulo (x, y + 7, 45, Pintura::radial (x, y + 7, 45, { { 0, Color (0, 0, 0, .75f * k) }, { .8f, Color (0, 0, 0, .55f * k) }, { 1, Color (0, 0, 0, 0) } }));
-		l.circulo (x, y, 38.6f, Pintura::lineal (0, y - 39, 0, y + 39, { { 0, Color::hex (0x4c4c4c, k) }, { .3f, Color::hex (0x2c2c2c, k) }, { 1, Color::hex (0x303030, k) } }));
-		l.circulo (x, y, 37.7f, Color::hex (0x191919, k));
-		auto onda = [&] (float r, float dy, float h) {
-			std::vector<Punto> p;
-			for (int i = 0; i < 180; i++) { const float g = i * PI_F / 90, R = r + h * std::cos (30 * g + a * 30); p.push_back ({ x + R * std::cos (g), y + dy + R * std::sin (g) }); }
-			return poligono (p);
-		};
-		// dientes: claros arriba, donde les da la luz
-		for (int i = 0; i < 30; i++) {
-			const float g = a + i * PI_F / 15, luz = std::max (0.f, -std::sin (g));
-			const Giro q (x, y, g);
-			l.rellenar (poligono ({ q (34, -2.7f), q (37.2f, -2.5f), q (37.2f, 2.5f), q (34, 2.7f) }), Color::hex (0x6a6a6a, k * (.08f + .92f * luz)));
-		}
-		l.rellenar (onda (35.1f, .4f, .7f), Color::hex (0x090909, k));
-		l.rellenar (onda (34.2f, 0, .7f), Pintura::lineal (0, y - 35, 0, y + 35, { { 0, Color::hex (0x2b2b2b, k) }, { .5f, Color::hex (0x303030, k) }, { 1, Color::hex (0x292929, k) } }));
-		const Giro g (x, y, a);
-		l.rellenar (g.barra (15.2f, 33.8f, 2.3f, .7f), Color::hex (0xf2f2f2, k));
 	}
 
 	double _sr = 48000, _b0 = 1, _b1 = 0, _a1 = 0, _x[2] = {}, _y[2] = {}, _m[4] = {};
