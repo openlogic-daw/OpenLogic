@@ -1,0 +1,854 @@
+# From herramientas/quick_sampler_ttl.py, cabecera.ttl and params.h: do not edit a-quicksampler.ttl.in
+@prefix atom:  <http://lv2plug.in/ns/ext/atom#> .
+@prefix doap:  <http://usefulinc.com/ns/doap#> .
+@prefix foaf:  <http://xmlns.com/foaf/0.1/> .
+@prefix lv2:   <http://lv2plug.in/ns/lv2core#> .
+@prefix midi:  <http://lv2plug.in/ns/ext/midi#> .
+@prefix patch: <http://lv2plug.in/ns/ext/patch#> .
+@prefix pprop: <http://lv2plug.in/ns/ext/port-props#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix state: <http://lv2plug.in/ns/ext/state#> .
+@prefix time:  <http://lv2plug.in/ns/ext/time#> .
+@prefix urid:  <http://lv2plug.in/ns/ext/urid#> .
+@prefix work:  <http://lv2plug.in/ns/ext/worker#> .
+
+<urn:openlogic:quicksampler#maker>
+	a foaf:Person ;
+	foaf:name "OpenLogic" .
+
+<urn:openlogic:quicksampler:sample>
+	a lv2:Parameter ;
+	rdfs:label "Audio File" ;
+	rdfs:range atom:Path .
+
+<urn:openlogic:quicksampler>
+	a doap:Project, lv2:InstrumentPlugin, lv2:Plugin ;
+	doap:name "Quick Sampler" ;
+	doap:maintainer <urn:openlogic:quicksampler#maker> ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	lv2:microVersion 0 ;
+	lv2:minorVersion 2 ;
+	lv2:requiredFeature urid:map, work:schedule ;
+	lv2:extensionData work:interface, state:interface ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	patch:writable <urn:openlogic:quicksampler:sample> ;
+
+	lv2:port [
+		a lv2:InputPort, atom:AtomPort ;
+		atom:bufferType atom:Sequence ;
+		atom:supports patch:Message, midi:MidiEvent, time:Position ;
+		lv2:designation lv2:control ;
+		lv2:index 0 ;
+		lv2:symbol "control" ;
+		lv2:name "Midi In" ;
+	] , [
+		a lv2:OutputPort, atom:AtomPort ;
+		atom:bufferType atom:Sequence ;
+		atom:supports patch:Message ;
+		lv2:designation lv2:control ;
+		lv2:index 1 ;
+		lv2:symbol "notify" ;
+		lv2:name "UI Notifications" ;
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ;
+		lv2:index 2 ;
+		lv2:symbol "outL" ;
+		lv2:name "Left Output" ;
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ;
+		lv2:index 3 ;
+		lv2:symbol "outR" ;
+		lv2:name "Right Output" ;
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ;
+		lv2:index 4 ;
+		lv2:symbol "playhead" ;
+		lv2:name "Playhead" ;
+		lv2:default -1 ;
+		lv2:minimum -1 ;
+		lv2:maximum 1 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 5 ;
+		lv2:symbol "mode" ;
+		lv2:name "Mode" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 6 ;
+		lv2:symbol "start" ;
+		lv2:name "Sample Start" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 7 ;
+		lv2:symbol "end" ;
+		lv2:name "Sample End" ;
+		lv2:default 1.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 8 ;
+		lv2:symbol "loop_start" ;
+		lv2:name "Loop Start" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 9 ;
+		lv2:symbol "loop_end" ;
+		lv2:name "Loop End" ;
+		lv2:default 1.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 10 ;
+		lv2:symbol "fade_in" ;
+		lv2:name "Fade In" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 11 ;
+		lv2:symbol "fade_out" ;
+		lv2:name "Fade Out" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 12 ;
+		lv2:symbol "crossfade" ;
+		lv2:name "Loop Crossfade" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 13 ;
+		lv2:symbol "crossfade_power" ;
+		lv2:name "Equal Power Crossfade" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 14 ;
+		lv2:symbol "loop" ;
+		lv2:name "Loop" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 3.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 15 ;
+		lv2:symbol "loop_release" ;
+		lv2:name "Play to End on Release" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 16 ;
+		lv2:symbol "reverse" ;
+		lv2:name "Reverse" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 17 ;
+		lv2:symbol "root" ;
+		lv2:name "Root Key" ;
+		lv2:default 60.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 127.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 18 ;
+		lv2:symbol "tune" ;
+		lv2:name "Tune" ;
+		lv2:default 0.0 ;
+		lv2:minimum -50.0 ;
+		lv2:maximum 50.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 19 ;
+		lv2:symbol "lfo1_on" ;
+		lv2:name "LFO 1 On" ;
+		lv2:default 1.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 20 ;
+		lv2:symbol "lfo1_rate" ;
+		lv2:name "LFO 1 Rate" ;
+		lv2:default 4.8 ;
+		lv2:minimum 0.1 ;
+		lv2:maximum 35.0 ;
+		lv2:portProperty pprop:logarithmic ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 21 ;
+		lv2:symbol "lfo1_sync" ;
+		lv2:name "LFO 1 Sync" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 22 ;
+		lv2:symbol "lfo1_beat" ;
+		lv2:name "LFO 1 Note" ;
+		lv2:default 9.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 15.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 23 ;
+		lv2:symbol "lfo1_fade" ;
+		lv2:name "LFO 1 Fade" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 9999.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 24 ;
+		lv2:symbol "lfo1_fade_out" ;
+		lv2:name "LFO 1 Fade Out" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 25 ;
+		lv2:symbol "lfo1_phase" ;
+		lv2:name "LFO 1 Phase" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 360.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 26 ;
+		lv2:symbol "lfo1_wave" ;
+		lv2:name "LFO 1 Waveform" ;
+		lv2:default 1.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 5.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 27 ;
+		lv2:symbol "lfo1_unipolar" ;
+		lv2:name "LFO 1 Unipolar" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 28 ;
+		lv2:symbol "lfo1_mono" ;
+		lv2:name "LFO 1 Mono" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 29 ;
+		lv2:symbol "lfo1_key" ;
+		lv2:name "LFO 1 Key Trigger" ;
+		lv2:default 1.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 30 ;
+		lv2:symbol "lfo1_amount" ;
+		lv2:name "LFO 1 Amount" ;
+		lv2:default 0.0 ;
+		lv2:minimum -100.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 31 ;
+		lv2:symbol "lfo1_via" ;
+		lv2:name "LFO 1 Via" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 132.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 32 ;
+		lv2:symbol "lfo1_target" ;
+		lv2:name "LFO 1 Target" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 32.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 33 ;
+		lv2:symbol "lfo2_on" ;
+		lv2:name "LFO 2 On" ;
+		lv2:default 1.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 34 ;
+		lv2:symbol "lfo2_rate" ;
+		lv2:name "LFO 2 Rate" ;
+		lv2:default 4.8 ;
+		lv2:minimum 0.1 ;
+		lv2:maximum 35.0 ;
+		lv2:portProperty pprop:logarithmic ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 35 ;
+		lv2:symbol "lfo2_sync" ;
+		lv2:name "LFO 2 Sync" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 36 ;
+		lv2:symbol "lfo2_beat" ;
+		lv2:name "LFO 2 Note" ;
+		lv2:default 9.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 15.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 37 ;
+		lv2:symbol "lfo2_fade" ;
+		lv2:name "LFO 2 Fade" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 9999.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 38 ;
+		lv2:symbol "lfo2_fade_out" ;
+		lv2:name "LFO 2 Fade Out" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 39 ;
+		lv2:symbol "lfo2_phase" ;
+		lv2:name "LFO 2 Phase" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 360.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 40 ;
+		lv2:symbol "lfo2_wave" ;
+		lv2:name "LFO 2 Waveform" ;
+		lv2:default 1.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 5.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 41 ;
+		lv2:symbol "lfo2_unipolar" ;
+		lv2:name "LFO 2 Unipolar" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 42 ;
+		lv2:symbol "lfo2_mono" ;
+		lv2:name "LFO 2 Mono" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 43 ;
+		lv2:symbol "lfo2_key" ;
+		lv2:name "LFO 2 Key Trigger" ;
+		lv2:default 1.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 44 ;
+		lv2:symbol "lfo2_amount" ;
+		lv2:name "LFO 2 Amount" ;
+		lv2:default 0.0 ;
+		lv2:minimum -100.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 45 ;
+		lv2:symbol "lfo2_via" ;
+		lv2:name "LFO 2 Via" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 132.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 46 ;
+		lv2:symbol "lfo2_target" ;
+		lv2:name "LFO 2 Target" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 32.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 47 ;
+		lv2:symbol "mod1_source" ;
+		lv2:name "Mod 1 Source" ;
+		lv2:default 9.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 132.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 48 ;
+		lv2:symbol "mod1_amount" ;
+		lv2:name "Mod 1 Amount" ;
+		lv2:default 0.0 ;
+		lv2:minimum -100.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 49 ;
+		lv2:symbol "mod1_target" ;
+		lv2:name "Mod 1 Target" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 32.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 50 ;
+		lv2:symbol "mod2_source" ;
+		lv2:name "Mod 2 Source" ;
+		lv2:default 11.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 132.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 51 ;
+		lv2:symbol "mod2_amount" ;
+		lv2:name "Mod 2 Amount" ;
+		lv2:default 0.0 ;
+		lv2:minimum -100.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 52 ;
+		lv2:symbol "mod2_target" ;
+		lv2:name "Mod 2 Target" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 32.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 53 ;
+		lv2:symbol "mod3_source" ;
+		lv2:name "Mod 3 Source" ;
+		lv2:default 13.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 132.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 54 ;
+		lv2:symbol "mod3_amount" ;
+		lv2:name "Mod 3 Amount" ;
+		lv2:default 0.0 ;
+		lv2:minimum -100.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 55 ;
+		lv2:symbol "mod3_target" ;
+		lv2:name "Mod 3 Target" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 32.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 56 ;
+		lv2:symbol "mod4_source" ;
+		lv2:name "Mod 4 Source" ;
+		lv2:default 12.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 132.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 57 ;
+		lv2:symbol "mod4_amount" ;
+		lv2:name "Mod 4 Amount" ;
+		lv2:default 0.0 ;
+		lv2:minimum -100.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 58 ;
+		lv2:symbol "mod4_target" ;
+		lv2:name "Mod 4 Target" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 32.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 59 ;
+		lv2:symbol "coarse" ;
+		lv2:name "Coarse" ;
+		lv2:default 0.0 ;
+		lv2:minimum -24.0 ;
+		lv2:maximum 24.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 60 ;
+		lv2:symbol "fine" ;
+		lv2:name "Fine" ;
+		lv2:default 0.0 ;
+		lv2:minimum -50.0 ;
+		lv2:maximum 50.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 61 ;
+		lv2:symbol "glide" ;
+		lv2:name "Glide" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 5000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 62 ;
+		lv2:symbol "pitch_depth" ;
+		lv2:name "Pitch Env Depth" ;
+		lv2:default 0.0 ;
+		lv2:minimum -1200.0 ;
+		lv2:maximum 1200.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 63 ;
+		lv2:symbol "key_tracking" ;
+		lv2:name "Key Tracking" ;
+		lv2:default 1.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 64 ;
+		lv2:symbol "bend" ;
+		lv2:name "Bend Range" ;
+		lv2:default 2.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 24.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 65 ;
+		lv2:symbol "filter_on" ;
+		lv2:name "Filter On" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 1.0 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 66 ;
+		lv2:symbol "filter_type" ;
+		lv2:name "Filter Type" ;
+		lv2:default 2.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 21.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 67 ;
+		lv2:symbol "cutoff" ;
+		lv2:name "Cutoff" ;
+		lv2:default 100.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 68 ;
+		lv2:symbol "reso" ;
+		lv2:name "Resonance" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 69 ;
+		lv2:symbol "drive" ;
+		lv2:name "Drive" ;
+		lv2:default 10.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 70 ;
+		lv2:symbol "filter_depth" ;
+		lv2:name "Filter Env Depth" ;
+		lv2:default 0.0 ;
+		lv2:minimum -100.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 71 ;
+		lv2:symbol "keyscale" ;
+		lv2:name "Keyscale" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 72 ;
+		lv2:symbol "pan" ;
+		lv2:name "Pan" ;
+		lv2:default 0.0 ;
+		lv2:minimum -100.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 73 ;
+		lv2:symbol "polyphony" ;
+		lv2:name "Polyphony" ;
+		lv2:default 8.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 11.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 74 ;
+		lv2:symbol "volume" ;
+		lv2:name "Volume" ;
+		lv2:default 0.0 ;
+		lv2:minimum -60.0 ;
+		lv2:maximum 6.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 75 ;
+		lv2:symbol "penv_type" ;
+		lv2:name "Pitch Env Type" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 3.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 76 ;
+		lv2:symbol "penv_a" ;
+		lv2:name "Pitch Env Attack" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 77 ;
+		lv2:symbol "penv_h" ;
+		lv2:name "Pitch Env Hold" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 78 ;
+		lv2:symbol "penv_d" ;
+		lv2:name "Pitch Env Decay" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 79 ;
+		lv2:symbol "penv_s" ;
+		lv2:name "Pitch Env Sustain" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 80 ;
+		lv2:symbol "penv_r" ;
+		lv2:name "Pitch Env Release" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 81 ;
+		lv2:symbol "penv_vel" ;
+		lv2:name "Pitch Env Velocity" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 82 ;
+		lv2:symbol "fenv_type" ;
+		lv2:name "Filter Env Type" ;
+		lv2:default 2.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 3.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 83 ;
+		lv2:symbol "fenv_a" ;
+		lv2:name "Filter Env Attack" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 84 ;
+		lv2:symbol "fenv_h" ;
+		lv2:name "Filter Env Hold" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 85 ;
+		lv2:symbol "fenv_d" ;
+		lv2:name "Filter Env Decay" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 86 ;
+		lv2:symbol "fenv_s" ;
+		lv2:name "Filter Env Sustain" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 87 ;
+		lv2:symbol "fenv_r" ;
+		lv2:name "Filter Env Release" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 88 ;
+		lv2:symbol "fenv_vel" ;
+		lv2:name "Filter Env Velocity" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 89 ;
+		lv2:symbol "aenv_type" ;
+		lv2:name "Amp Env Type" ;
+		lv2:default 2.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 3.0 ;
+		lv2:portProperty lv2:integer ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 90 ;
+		lv2:symbol "aenv_a" ;
+		lv2:name "Amp Env Attack" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 91 ;
+		lv2:symbol "aenv_h" ;
+		lv2:name "Amp Env Hold" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 92 ;
+		lv2:symbol "aenv_d" ;
+		lv2:name "Amp Env Decay" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 93 ;
+		lv2:symbol "aenv_s" ;
+		lv2:name "Amp Env Sustain" ;
+		lv2:default 100.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 100.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 94 ;
+		lv2:symbol "aenv_r" ;
+		lv2:name "Amp Env Release" ;
+		lv2:default 0.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 10000.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 95 ;
+		lv2:symbol "aenv_vel" ;
+		lv2:name "Amp Env Velocity" ;
+		lv2:default 30.0 ;
+		lv2:minimum 0.0 ;
+		lv2:maximum 48.0 ;
+	] , [
+		a lv2:InputPort, lv2:ControlPort ;
+		lv2:index 96 ;
+		lv2:symbol "enable" ;
+		lv2:name "Enable" ;
+		lv2:default 1 ;
+		lv2:minimum 0 ;
+		lv2:maximum 1 ;
+		lv2:portProperty lv2:integer, lv2:toggled ;
+		lv2:designation lv2:enabled ;
+	] .

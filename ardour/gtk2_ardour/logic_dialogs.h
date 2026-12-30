@@ -25,6 +25,7 @@
 #include "logic_widgets.h"
 
 namespace ARDOUR {
+	class PluginInsert;
 	class Session;
 	class Region;
 	class Route;
@@ -297,6 +298,9 @@ struct SamplerZone {
 	bool        one_shot;
 	double      softest; ///< dB of the softest note, less than 0
 };
+/** Quick Sampler plays this file: a copy goes to the project. @p optimized, without the
+ * silence of its ends, as loud as it can be, and in tune */
+void quick_sampler_load (std::shared_ptr<ARDOUR::PluginInsert>, std::string const& path, bool optimized);
 /** The instrument of the track is changed for the sampler with these sounds. @return what is there now, or nothing */
 std::shared_ptr<ARDOUR::Processor> sampler_with (std::shared_ptr<ARDOUR::Route>, std::string const& name, std::vector<SamplerZone> const&);
 

@@ -148,6 +148,7 @@ gtk2_ardour_sources = [
         'logic_panels.cc',
         'logic_smart_controls.cc',
         'logic_editors_panel.cc',
+        'logic_quick_sampler.cc',
         'logic_region.cc',
         'logic_strip.cc',
         'logic_strip_edit.cc',

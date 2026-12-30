@@ -453,7 +453,8 @@ PluginHeader::paint (cairo_t* cr, double w, double h)
 bool
 PluginHeader::own_face () const
 {
-	return !dynamic_cast<PluginControls*> (&_ui) || _pib->plugin ()->name () == "ACE EQ";
+	const std::string id = _pib->plugin ()->unique_id ();
+	return !dynamic_cast<PluginControls*> (&_ui) || id == "urn:ardour:a-eq" || id == "urn:openlogic:quicksampler";
 }
 
 /** Controls, or Editor */
@@ -862,11 +863,13 @@ PluginControls::PluginControls (std::shared_ptr<PlugInsertBase> p)
 	: PlugUIBase (p)
 	, _face (0)
 {
-	_face = p->plugin ()->unique_id () == "urn:ardour:a-eq" ? channel_eq (p) : new Knobs (p);
+	const std::string id = p->plugin ()->unique_id ();
+	const bool        qs = id == "urn:openlogic:quicksampler";
+	_face = id == "urn:ardour:a-eq" ? channel_eq (p) : qs ? quick_sampler (p) : new Knobs (p);
 	const double max_h = 560;
 	int          rw = 0, rh = 0;
 	_face->get_size_request (rw, rh);
-	if (rh > px (max_h)) {
+	if (rh > px (max_h) && !qs) {
 		Gtk::ScrolledWindow* s = Gtk::manage (new Gtk::ScrolledWindow);
 		s->set_policy (Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC);
 		s->add (*Gtk::manage (_face));

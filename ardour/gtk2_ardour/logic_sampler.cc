@@ -13,8 +13,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <string>
 #include <vector>
+
+#ifdef PLATFORM_WINDOWS
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#define ENABLE_SNDFILE_WINDOWS_PROTOTYPES 1
+#endif
+#include <sndfile.h>
 
 #include <glib/gstdio.h>
 #include <glibmm/fileutils.h>
@@ -487,6 +497,89 @@ Logic::sampler_with (std::shared_ptr<Route> r, std::string const& name, std::vec
 	}
 	::load (pi, path);
 	return pi;
+}
+
+/** 32 bit floats */
+static bool
+write_wav (std::string const& path, Channels const& all, samplecnt_t rate)
+{
+	SF_INFO info;
+	memset (&info, 0, sizeof (info));
+	info.samplerate = rate;
+	info.channels   = all.size ();
+	info.format     = SF_FORMAT_WAV | SF_FORMAT_FLOAT;
+#ifdef PLATFORM_WINDOWS
+	gunichar2* w = g_utf8_to_utf16 (path.c_str (), -1, 0, 0, 0);
+	SNDFILE*   f = w ? sf_wchar_open ((wchar_t const*) w, SFM_WRITE, &info) : 0;
+	g_free (w);
+#else
+	SNDFILE* f = sf_open (path.c_str (), SFM_WRITE, &info);
+#endif
+	if (!f) {
+		return false;
+	}
+	const size_t       n = all[0].size (), c = all.size ();
+	std::vector<float> buf (4096 * c);
+	bool               ok = true;
+	for (size_t i = 0; ok && i < n; i += 4096) {
+		const size_t k = std::min<size_t> (4096, n - i);
+		for (size_t j = 0; j < k * c; ++j) {
+			buf[j] = all[j % c][i + j / c];
+		}
+		ok = sf_writef_float (f, buf.data (), k) == (sf_count_t) k;
+	}
+	return sf_close (f) == 0 && ok;
+}
+
+void
+Logic::quick_sampler_load (std::shared_ptr<PluginInsert> pi, std::string const& path, bool optimized)
+{
+	std::shared_ptr<LV2Plugin> p = std::dynamic_pointer_cast<LV2Plugin> (pi->plugin ());
+	Session&                   s = pi->session ();
+	if (!p) {
+		return;
+	}
+	const samplecnt_t rate = s.nominal_sample_rate ();
+	Channels          all  = read_file (s, path);
+	if (all.empty ()) {
+		notice (_("This file could not be read"));
+		return;
+	}
+	double root = 60, cents = 0;
+	if (optimized) {
+		optimize (all, rate);
+		const float note = note_of (all, rate);
+		if (note > 0) {
+			root  = std::min (127., std::max (0., rint ((double) note)));
+			cents = std::max (-50., std::min (50., rint ((root - note) * 100)));
+		}
+	}
+	std::string name = Glib::path_get_basename (path);
+	if (name.rfind ('.') != std::string::npos && name.rfind ('.') > 0) {
+		name.resize (name.rfind ('.'));
+	}
+	name = legalize_for_path (name);
+	const std::string dir = Glib::build_filename (s.session_directory ().root_path (), "samplers");
+	std::string       to  = Glib::build_filename (dir, name + ".wav");
+	for (int n = 2; Glib::file_test (to, Glib::FILE_TEST_EXISTS); ++n) {
+		to = Glib::build_filename (dir, name + "-" + std::to_string (n) + ".wav");
+	}
+	g_mkdir_with_parents (dir.c_str (), 0755);
+	if (!write_wav (to, all, rate)) {
+		notice (_("The samples could not be written"));
+		return;
+	}
+	/* another sound has other places */
+	for (auto const& v : std::vector<std::pair<char const*, double>> { { "start", 0 }, { "end", 1 }, { "loop_start", 0 }, { "loop_end", 1 }, { "fade_in", 0 }, { "fade_out", 0 }, { "crossfade", 0 }, { "root", root }, { "tune", cents } }) {
+		if (std::shared_ptr<AutomationControl> c = pi->automation_control (Evoral::Parameter (PluginAutomation, 0, p->port_index (v.first)))) {
+			c->set_value (v.second, Controllable::NoGroup);
+		}
+	}
+	for (auto const& d : p->get_supported_properties (false)) {
+		if (d.second.datatype == Variant::PATH) {
+			p->set_property (d.first, Variant (Variant::PATH, to));
+		}
+	}
 }
 
 /** @p kind is one of Logic::TrackDrop::Kind */

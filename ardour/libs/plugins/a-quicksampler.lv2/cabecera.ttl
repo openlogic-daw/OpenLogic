@@ -1,0 +1,71 @@
+# From herramientas/quick_sampler_ttl.py, cabecera.ttl and params.h: do not edit a-quicksampler.ttl.in
+@prefix atom:  <http://lv2plug.in/ns/ext/atom#> .
+@prefix doap:  <http://usefulinc.com/ns/doap#> .
+@prefix foaf:  <http://xmlns.com/foaf/0.1/> .
+@prefix lv2:   <http://lv2plug.in/ns/lv2core#> .
+@prefix midi:  <http://lv2plug.in/ns/ext/midi#> .
+@prefix patch: <http://lv2plug.in/ns/ext/patch#> .
+@prefix pprop: <http://lv2plug.in/ns/ext/port-props#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix state: <http://lv2plug.in/ns/ext/state#> .
+@prefix time:  <http://lv2plug.in/ns/ext/time#> .
+@prefix urid:  <http://lv2plug.in/ns/ext/urid#> .
+@prefix work:  <http://lv2plug.in/ns/ext/worker#> .
+
+<urn:openlogic:quicksampler#maker>
+	a foaf:Person ;
+	foaf:name "OpenLogic" .
+
+<urn:openlogic:quicksampler:sample>
+	a lv2:Parameter ;
+	rdfs:label "Audio File" ;
+	rdfs:range atom:Path .
+
+<urn:openlogic:quicksampler>
+	a doap:Project, lv2:InstrumentPlugin, lv2:Plugin ;
+	doap:name "Quick Sampler" ;
+	doap:maintainer <urn:openlogic:quicksampler#maker> ;
+	doap:license <http://usefulinc.com/doap/licenses/gpl> ;
+	lv2:microVersion 0 ;
+	lv2:minorVersion 2 ;
+	lv2:requiredFeature urid:map, work:schedule ;
+	lv2:extensionData work:interface, state:interface ;
+	lv2:optionalFeature lv2:hardRTCapable ;
+	patch:writable <urn:openlogic:quicksampler:sample> ;
+
+	lv2:port [
+		a lv2:InputPort, atom:AtomPort ;
+		atom:bufferType atom:Sequence ;
+		atom:supports patch:Message, midi:MidiEvent, time:Position ;
+		lv2:designation lv2:control ;
+		lv2:index 0 ;
+		lv2:symbol "control" ;
+		lv2:name "Midi In" ;
+	] , [
+		a lv2:OutputPort, atom:AtomPort ;
+		atom:bufferType atom:Sequence ;
+		atom:supports patch:Message ;
+		lv2:designation lv2:control ;
+		lv2:index 1 ;
+		lv2:symbol "notify" ;
+		lv2:name "UI Notifications" ;
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ;
+		lv2:index 2 ;
+		lv2:symbol "outL" ;
+		lv2:name "Left Output" ;
+	] , [
+		a lv2:OutputPort, lv2:AudioPort ;
+		lv2:index 3 ;
+		lv2:symbol "outR" ;
+		lv2:name "Right Output" ;
+	] , [
+		a lv2:OutputPort, lv2:ControlPort ;
+		lv2:index 4 ;
+		lv2:symbol "playhead" ;
+		lv2:name "Playhead" ;
+		lv2:default -1 ;
+		lv2:minimum -1 ;
+		lv2:maximum 1 ;
+	]

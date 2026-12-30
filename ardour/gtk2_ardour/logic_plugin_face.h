@@ -23,7 +23,7 @@ class PluginControls::Face : public Area
 public:
 	Face (std::shared_ptr<ARDOUR::PlugInsertBase> p, double w, double h) : Area (w, h), _pib (p), _state (0) {}
 
-	void poll ()
+	virtual void poll ()
 	{
 		std::shared_ptr<ARDOUR::PluginInsert> pi = std::dynamic_pointer_cast<ARDOUR::PluginInsert> (_pib);
 		size_t                        h  = pi && pi->enabled ();

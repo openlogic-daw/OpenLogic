@@ -1,6 +1,6 @@
 # Plan: Quick Sampler
 
-30-12-2026. Propuesto, sin programar nada. Primer instrumento propio; los efectos de audio los hace otra persona en paralelo.
+30-12-2026. **Hechos los pasos 1, 3 y 4, y el 2 casi entero; OpenLogic sin compilar.** Detalle en `quick-sampler.md`. Primer instrumento propio; los efectos de audio los hace otra persona en paralelo.
 
 **Meta:** la misma ventana, los mismos controles y el mismo comportamiento que en Logic 13. El sonido se ajusta midiendo contra Logic, porque su código es cerrado.
 

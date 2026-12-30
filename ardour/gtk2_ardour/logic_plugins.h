@@ -133,8 +133,10 @@ private:
 	class Face;
 	class Knobs;
 	class Eq;
+	class Sampler;
 
 	static Face*       channel_eq (std::shared_ptr<ARDOUR::PlugInsertBase>);
+	static Face*       quick_sampler (std::shared_ptr<ARDOUR::PlugInsertBase>);
 	static std::string value_text (Control);
 
 	Face*            _face;

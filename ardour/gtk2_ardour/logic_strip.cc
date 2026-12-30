@@ -360,7 +360,7 @@ Strip::shown_name (std::string const& n) const
 		char const *all, *brief;
 	} const names[] = {
 		{ "Channel EQ", "Chan EQ" }, { "Compressor", "Compr" }, { "Multipressor", "Multipr" }, { "Limiter", "Limit" }, { "Adaptive Limiter", "AdLimit" },
-		{ "Single Band EQ", "Single EQ" }, { "Expander", "Expand" }, { "Reverb", "Reverb" }, { "Arpeggiator", "Arp" }, { "Fluid Synth", "Fluid" },
+		{ "Single Band EQ", "Single EQ" }, { "Expander", "Expand" }, { "Reverb", "Reverb" }, { "Arpeggiator", "Arp" }, { "Fluid Synth", "Fluid" }, { "Quick Sampler", "Q-Sampler" },
 	};
 	const std::string e = effect_name (n);
 	if (_where == Mixer && !StripParts::wide ()) {
