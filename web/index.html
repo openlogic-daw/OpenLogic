@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>OpenLogic for Windows</title>
-<meta name="claude:search" content="Download page for OpenLogic, a free recording studio (DAW) for Windows built on Ardour. Shows its windows, what is new in 0.4.0 alpha, install steps and known issues, in English or Spanish. Full-bleed screen-print style illustrations, light monospaced type and a lavender footer. Also: landing page, software website.">
+<meta name="claude:search" content="Download page for OpenLogic, a free recording studio (DAW) for Windows built on Ardour. Shows its windows, what is new in 0.6.0 alpha, install steps and known issues, in English or Spanish. Full-bleed screen-print style illustrations, light monospaced type and a lavender footer. Also: landing page, software website.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="A free recording studio for Windows with the look and workflow of Logic Pro, built on Ardour.">
 <link rel="icon" href="img/icono.png">
@@ -12,7 +12,7 @@
 </head>
 <body>
 
-<div id="aviso"><a href="#new" data-es="Ya está OpenLogic 0.4.0 alpha">OpenLogic 0.4.0 alpha is out</a><button id="cerrar-aviso" aria-label="Close announcement" data-es-label="Cerrar aviso">×</button></div>
+<div id="aviso"><a href="#new" data-es="Ya está OpenLogic 0.6.0 alpha">OpenLogic 0.6.0 alpha is out</a><button id="cerrar-aviso" aria-label="Close announcement" data-es-label="Cerrar aviso">×</button></div>
 
 <header>
   <nav class="pill wide" aria-label="Main">
@@ -33,7 +33,7 @@
   <span class="right">
     <button class="pill" id="idioma" lang="es" aria-label="Cambiar a español">ES</button>
     <span class="pill wide"><a href="https://discord.gg/fYT4PQxzkA">Discord</a><a href="https://github.com/openlogic-daw/OpenLogic">GitHub</a></span>
-    <a class="pill" href="#download"><span data-es="Descargar">Download</span><sup>(0.4)</sup></a>
+    <a class="pill" href="#download"><span data-es="Descargar">Download</span><sup>(0.6)</sup></a>
   </span>
 </header>
 <a id="logo" href="#top" aria-label="OpenLogic">
@@ -48,8 +48,8 @@
     <div>
       <h1 data-es="OpenLogic para Windows">OpenLogic for Windows</h1>
       <p data-es="Un estudio de grabación gratis, con el aspecto y la forma de trabajar de Logic Pro, hecho sobre Ardour.">A free recording studio with the look and workflow of Logic Pro, built on Ardour.</p>
-      <a class="btn" href="https://github.com/openlogic-daw/OpenLogic/releases/download/v0.4.0-alpha/OpenLogic-windows-x64.zip" data-es="Descargar 0.4 alpha">Download 0.4 alpha</a>
-      <small data-es=".zip de 108 MB, Windows de 64 bits">108 MB .zip, 64-bit Windows</small>
+      <a class="btn" href="https://github.com/openlogic-daw/OpenLogic/releases/download/v0.6.0-alpha/OpenLogic-Setup.exe" data-es="Descargar 0.6 alpha">Download 0.6 alpha</a>
+      <small data-es="Instalador de 78 MB, Windows 10 u 11 de 64 bits">78 MB installer, 64-bit Windows 10 or 11</small>
     </div>
   </section>
 
@@ -77,43 +77,42 @@
     <div class="lista"></div>
   </section>
 
-  <a id="cinta" href="#new" aria-label="What’s new in 0.4" data-es-label="Novedades de la 0.4"><span></span><b aria-hidden="true">→</b></a>
+  <a id="cinta" href="#new" aria-label="What’s new in 0.6" data-es-label="Novedades de la 0.6"><span></span><b aria-hidden="true">→</b></a>
 
   <section id="download">
     <div>
-      <h2 data-es="Descarga la 0.4.0 alpha">Download 0.4.0 alpha</h2>
+      <h2 data-es="Descarga la 0.6.0 alpha">Download 0.6.0 alpha</h2>
       <p data-es="Es una versión de prueba y sigue en desarrollo. Gratis y de código abierto.">This is a preview build, still in development. Free and open source.</p>
-      <a class="btn lime" href="https://github.com/openlogic-daw/OpenLogic/releases/download/v0.4.0-alpha/OpenLogic-windows-x64.zip" data-es="Descargar para Windows">Download for Windows</a>
+      <a class="btn lime" href="https://github.com/openlogic-daw/OpenLogic/releases/download/v0.6.0-alpha/OpenLogic-Setup.exe" data-es="Descargar para Windows">Download for Windows</a>
       <dl>
-        <div><dt data-es="Archivo">File</dt><dd>OpenLogic-windows-x64.zip</dd></div>
-        <div><dt data-es="Tamaño">Size</dt><dd>108 MB</dd></div>
-        <div><dt data-es="Sistema">System</dt><dd data-es="Windows de 64 bits">64-bit Windows</dd></div>
-        <div><dt>SHA-256</dt><dd><code id="sha">6c1e5ed89f0c5112d4d2c75440e5aa2f998baac361bf6a48b6350f36cb0aa672</code> <button id="copiar" data-es="Copiar">Copy</button></dd></div>
+        <div><dt data-es="Archivo">File</dt><dd>OpenLogic-Setup.exe</dd></div>
+        <div><dt data-es="Tamaño">Size</dt><dd>78 MB</dd></div>
+        <div><dt data-es="Sistema">System</dt><dd data-es="Windows 10 u 11 de 64 bits">64-bit Windows 10 or 11</dd></div>
+        <div><dt>SHA-256</dt><dd><code id="sha">6145f5a8875bb6a1aa96e83d5ec1ccc97e7109f514c56b41013b33e0b6be7208</code> <button id="copiar" data-es="Copiar">Copy</button></dd></div>
       </dl>
     </div>
     <ol>
-      <li><b data-es="Extrae todo el .zip">Extract the whole .zip</b><span data-es="El programa necesita los archivos que vienen a su lado, así que no saques solo el .exe.">The program needs the files next to it, so don’t take out just the .exe.</span></li>
-      <li><b data-es="Abre OpenLogic.exe">Open OpenLogic.exe</b><span data-es="Está en la carpeta OpenLogic\bin.">It is in the OpenLogic\bin folder.</span></li>
+      <li><b data-es="Abre OpenLogic-Setup.exe">Open OpenLogic-Setup.exe</b><span data-es="Se instala en Archivos de programa, así que Windows te pedirá permiso.">It installs in Program Files, so Windows asks for your permission.</span></li>
+      <li><b data-es="Elige si quieres actualizaciones">Choose whether you want updates</b><span data-es="OpenLogic puede buscar versiones nuevas por su cuenta. Se cambia después en Settings ▸ General ▸ Updates.">OpenLogic can look for new versions by itself. You can change it later in Settings ▸ General ▸ Updates.</span></li>
       <li><b data-es="Si sale el aviso de SmartScreen">If SmartScreen shows a warning</b><span data-es="Puede salir porque el programa no está firmado. Compara el SHA-256 si quieres comprobar la descarga.">It may appear because the program is not signed. Compare the SHA-256 if you want to check your download.</span></li>
     </ol>
   </section>
 
   <section id="notes">
     <div id="new">
-      <h2 data-es="Novedades de la 0.4">What’s new in 0.4</h2>
+      <h2 data-es="Novedades de la 0.6">What’s new in 0.6</h2>
       <ul>
-        <li><b data-es="ASIO y WASAPI">ASIO and WASAPI</b><span data-es="ASIO se usa primero si tienes un controlador instalado; no se incluye ninguno. Settings muestra la latencia.">ASIO is used first when you have a driver installed; none is included. Settings shows the latency.</span></li>
-        <li><b data-es="Plug-ins VST2 de 32 bits">32-bit VST2 plug-ins</b><span data-es="Cada uno funciona en su propio proceso.">Each one runs in its own process.</span></li>
-        <li><b>Open Movie</b><span data-es="Una ventana de vídeo que sigue al cabezal.">A video window that follows the playhead.</span></li>
-        <li><b data-es="Freeze y Track Alternatives">Freeze and Track Alternatives</b><span data-es="Los dos, en el menú de la pista.">Both in the track menu.</span></li>
-        <li><b data-es="Undo en Separate MIDI Events">Undo for Separate MIDI Events</b><span data-es="También deshace las pistas creadas.">It also undoes the tracks it created.</span></li>
+        <li><b data-es="Instalador y actualizaciones">Installer and updates</b><span data-es="Se instala como cualquier programa y puede actualizarse solo.">It installs like any other program and can update itself.</span></li>
+        <li><b data-es="Proyectos de Logic">Logic projects</b><span data-es="Importa y exporta proyectos .logicx, con mezcla, envíos, automatización y Flex.">Import and export .logicx projects, with the mix, sends, automation and Flex.</span></li>
+        <li><b data-es="Flex Pitch más fiel">Better Flex Pitch</b><span data-es="Vibrato y notas como en Logic, y ya no se cierra con una voz sin editar.">Vibrato and notes as in Logic, and it no longer closes with a voice you have not edited yet.</span></li>
+        <li><b data-es="ARA 2 y VCA">ARA 2 and VCA</b><span data-es="Plug-ins VST3 con ARA, y faders VCA en el Mixer.">VST3 plug-ins with ARA, and VCA faders in the Mixer.</span></li>
+        <li><b data-es="Más formas de editar">More ways to edit</b><span data-es="Shuffle, Slip, Rotate, automatización en el Piano Roll y Undo al mover pistas.">Shuffle, Slip, Rotate, automation in the Piano Roll, and Undo for moving tracks.</span></li>
       </ul>
     </div>
     <div id="issues">
       <h2 data-es="Fallos conocidos">Known issues</h2>
       <ul>
-        <li><b data-es="Record no arma la pista">Record does not arm the track</b><span data-es="Pulsa R en la pista antes de grabar.">Press R on the track before you record.</span></li>
-        <li><b data-es="Lo grabado puede caer tarde con WASAPI">Recordings can land late with WASAPI</b><span data-es="56 ms en nuestro equipo de pruebas.">56 ms on our test computer.</span></li>
+        <li><b data-es="Lo grabado puede caer tarde con WASAPI">Recordings can land late with WASAPI</b><span data-es="56 ms en nuestro equipo de pruebas. Se corrige con Recording Delay, en Settings ▸ Audio.">56 ms on our test computer. Correct it with Recording Delay, in Settings ▸ Audio.</span></li>
         <li><b data-es="FL Studio ASIO puede grabar ruido">FL Studio ASIO can record noise</b><span data-es="Elige Windows WASAPI en Settings ▸ Audio ▸ Audio Driver.">Choose Windows WASAPI in Settings ▸ Audio ▸ Audio Driver.</span></li>
         <li><b data-es="ASIO, sin probar con una interfaz">ASIO is untested with an interface</b><span data-es="Todavía no se ha probado con una interfaz de audio física.">It has not been tried with a hardware audio interface yet.</span></li>
       </ul>
@@ -124,9 +123,9 @@
 
 <a id="arriba" href="#top" data-es="↑ Volver arriba">↑ Back to top</a>
 <footer>
-  <p class="big">OpenLogic<br>0.4.0 alpha</p>
-  <div><h3 data-es="Descargas">Downloads</h3><a href="https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.4.0-alpha">0.4.0 alpha</a><a href="https://github.com/openlogic-daw/OpenLogic/releases" data-es="Todas las versiones">All versions</a></div>
-  <div><h3 data-es="Código">Code</h3><a href="https://github.com/openlogic-daw/OpenLogic">GitHub</a><a href="https://github.com/openlogic-daw/OpenLogic/tree/e70623a68089a6e3ac0ba8f97520d09ce2b7f652" data-es="Código de esta versión">Source of this build</a></div>
+  <p class="big">OpenLogic<br>0.6.0 alpha</p>
+  <div><h3 data-es="Descargas">Downloads</h3><a href="https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.6.0-alpha">0.6.0 alpha</a><a href="https://github.com/openlogic-daw/OpenLogic/releases" data-es="Todas las versiones">All versions</a></div>
+  <div><h3 data-es="Código">Code</h3><a href="https://github.com/openlogic-daw/OpenLogic">GitHub</a><a href="https://github.com/openlogic-daw/OpenLogic/tree/v0.6.0-alpha" data-es="Código de esta versión">Source of this build</a></div>
   <div><h3 data-es="Comunidad">Community</h3><a href="https://discord.gg/fYT4PQxzkA">Discord</a></div>
   <div><h3 data-es="Licencia">License</h3><a href="https://github.com/openlogic-daw/OpenLogic/blob/main/ardour/COPYING" data-es="Código: GPL v2+">Code: GPL v2+</a><a href="https://github.com/openlogic-daw/OpenLogic/blob/main/ardour/COPYING.GPL3" data-es="Descarga: GPL v3">Download: GPL v3</a></div>
   <p class="legal" data-es="Desarrollado por Edowave. Basado en Ardour 9.11. OpenLogic no está afiliado a Apple ni al proyecto Ardour, y no incluye sonidos ni instrumentos de Apple. Logic Pro es una marca de Apple Inc. ASIO es una marca de Steinberg Media Technologies GmbH.">Developed by Edowave. Based on Ardour 9.11. OpenLogic is not affiliated with Apple or the Ardour project, and does not include any Apple sounds or instruments. Logic Pro is a trademark of Apple Inc. ASIO is a trademark of Steinberg Media Technologies GmbH.</p>

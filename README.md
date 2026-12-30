@@ -30,6 +30,8 @@
 
 Also included:
 
+* Logic projects (`.logicx`): import and export, with the mix, automation and Flex.
+* ARA 2 for VST3 plug-ins, and VCA faders.
 * A Library with patches, instruments and SoundFonts.
 * Open Movie: a video window that follows the playhead.
 * Freeze and Track Alternatives.
@@ -65,8 +67,7 @@ SmartScreen may show a warning, because the program is not signed.
 
 ## Known issues
 
-* **Record does not arm the track.** Press R on the track before you record.
-* **Recordings can land late with WASAPI:** 56 ms on our test computer.
+* **Recordings can land late with WASAPI:** 56 ms on our test computer. Correct it with *Recording Delay*, in *Settings ▸ Audio*.
 * **FL Studio ASIO can record noise.** Choose Windows WASAPI in *Settings ▸ Audio ▸ Audio Driver*.
 * **ASIO has not been tested with a hardware audio interface yet.**
 

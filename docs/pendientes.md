@@ -195,7 +195,8 @@ Compilado y probado con el plug-in de prueba de Celemony. Detalle en `ara.md`.
 
 ### Instalador y actualizaciones (hecho el 29-12-2026)
 - [x] Instalador, versión propia (0.6.0), logo nuevo y actualizaciones firmadas. Detalle en `ardour-cambios.md`. Probado: instalar, actualizar de 0.6.0 a 0.6.1, archivo alterado o cortado, casilla apagada, doble clic en un proyecto y desinstalar.
-- [ ] Publicar la 0.6.0: subir los commits y los paquetes de `paquetes/0.6.0`, y poner en la web la versión, el enlace, el tamaño y el SHA-256.
+- [x] Publicada la 0.6.0 el 29-12-2026, en GitHub y en la web.
+- [ ] **Para la próxima versión:** que no salga nunca el cartel *Welcome to OpenLogic*, el asistente de Ardour que aparece la primera vez que se abre (`new_user_wizard.cc` y `startup_fsm.cc`). Pedido el 29-12-2026.
 - [ ] `PBD::equivalent_paths` (de Ardour) da por iguales todos los archivos del mismo disco en Windows. Por eso el programa cree que cualquier archivo del disco está dentro del proyecto (`path_is_within`). Falta arreglarlo y ver qué cambia.
 
 ## 4. Orden de trabajo
