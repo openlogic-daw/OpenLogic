@@ -16,10 +16,16 @@ struct Param {
 	int decimales = 1;
 	std::vector<const char*> pasos = {}; // nombres, con Escala::Pasos
 	double curva = 1;                    // exponente del recorrido, con Escala::Lineal
+	std::vector<double> puntos = {};     // valores a distancias iguales del recorrido; manda sobre lo anterior
 
 	double a_valor (double n) const
 	{
 		n = std::clamp (n, 0., 1.);
+		if (!puntos.empty ()) {
+			const double k = n * (puntos.size () - 1);
+			const int i = std::min ((int) k, (int) puntos.size () - 2);
+			return puntos[i] + (puntos[i + 1] - puntos[i]) * (k - i);
+		}
 		if (escala == Escala::Log) return min * std::pow (max / min, n);
 		if (escala == Escala::Pasos) return min + std::round (n * (max - min));
 		return min + (max - min) * (curva == 1 ? n : std::pow (n, curva));
@@ -28,6 +34,11 @@ struct Param {
 	{
 		v = std::clamp (v, min, max);
 		if (max <= min) return 0;
+		if (!puntos.empty ()) {
+			size_t i = 0;
+			while (i + 2 < puntos.size () && v > puntos[i + 1]) i++;
+			return (i + (v - puntos[i]) / (puntos[i + 1] - puntos[i])) / (puntos.size () - 1);
+		}
 		if (escala == Escala::Log) return std::log (v / min) / std::log (max / min);
 		double n = (v - min) / (max - min);
 		return curva == 1 ? n : std::pow (n, 1 / curva);
