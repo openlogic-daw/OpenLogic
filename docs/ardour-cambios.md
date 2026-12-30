@@ -1,6 +1,6 @@
 # Cambios hechos sobre Ardour 9.11
 
-Código en `ardour/`, rama `openlogic`. Se compila con `compilar.ps1`.
+Código en `ardour/`, rama `main`. Se compila con `compilar.ps1`.
 Cada zona de la pantalla es un widget propio, dibujado con cairo en las coordenadas de la maqueta:
 
 | Archivo (`ardour/gtk2_ardour/`) | Zona |
@@ -216,7 +216,16 @@ Con una voz de 12 s, Flex Pitch y su editor abiertos, en fps:
 - **Red:** solo escucha en `127.0.0.1` y rechaza las peticiones de páginas web.
 - **`herramientas/control.py`** abre una copia de un proyecto con el servidor encendido.
 
+## Flex, plug-ins y proyectos de Logic (29-12-2026)
+- **Vibrato** (`Vibrato`, en `flex_dsp.cc`): multiplica lo que la voz se aparta de la nota y se apaga en la unión con otra pegada. `FlexAnalysis::vibrato` lo calcula para cada nota.
+- **Notas detectadas:** `Note::end_before` y `loose_end` evitan que una nota se alargue dentro del silencio.
+- **Mover una nota** estira también la anterior (`move_notes`, en `logic_flex_editor.cc`).
+- **Ventana de plug-ins** (`logic_plugins`): cabecera de dos filas. Side Chain entra por un envío; Undo y Redo son de cada ventana.
+- **Flex en `.logicx`:** `Region::flex` y `Track::flex` en `logic_project_file`; los campos, en `logicx-campos.md`.
+- **Plug-ins de terceros en `.logicx`:** se escriben con la ficha de Logic 13 (`audio_unit`, en `logic_project_write.cc`). COFFEE cambia además el identificador de su estado al pasar de un sistema a otro.
+
 ## Versión, instalador y actualizaciones (29-12-2026)
+**Publicada la 0.6.0 alpha** ese día, con `OpenLogic-Setup.exe`, su `.sig` y el `.zip`.
 - **Versión propia** en `gtk2_ardour/logic_version.h`; la de Ardour (9.11) no se toca, porque de ella dependen la carpeta de ajustes y los proyectos. Sale en la pantalla de carga, en About, en Settings y en las propiedades del `.exe` (`openlogic_version.rc`).
 - **Logo nuevo:** lo dibuja `herramientas/logo.py`, que lo pone en el programa, el icono, el instalador, el README y la web. Por debajo de 48 px lleva menos líneas.
 - **Actualizaciones** (`logic_update.cc`): lee las versiones de GitHub, como mucho una vez al día, y descarga el instalador en `%LOCALAPPDATA%\OpenLogic9\updates`. Solo avisa con el programa quieto. Red y firma, con WinHTTP y BCrypt de Windows.

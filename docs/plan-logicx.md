@@ -1,6 +1,6 @@
 # Plan: compatibilidad con Logic Pro en los dos sentidos
 
-28-12-2026, aprobado por el usuario. **Hecha la fase 0** (29-12-2026): la importación básica de `formato-logicx.md` está compilada y probada. **Fase 1 casi completa**: campos en `logicx-campos.md`, versiones en `referencias/logicx-control/`; lo que falta está al final de ese documento. **Fases 2 y 3 hechas al leer** (29-12-2026), con las salvedades que se dicen en cada una. **Fase 4 hecha para los plug-ins de JUCE y fase 6 hecha como exportación** (29-12-2026).
+Aprobado por el usuario el 28-12-2026. Estado al 29-12-2026: hechas las fases 0, 2, 3 (menos los plug-ins) y 6 (como exportación); la 1, casi completa (`logicx-campos.md`); la 4, para los plug-ins de JUCE; de la 5, Flex, los colores y los Track Stacks. **Sigue:** tomas y crossfades, automatización de plug-ins y conservar lo que no se entiende.
 
 ## Objetivo
 Todo lo que OpenLogic sabe hacer se lee de un proyecto de Logic y se escribe en uno que Logic abra. Lo que no se pueda usar se ve y se conserva; nunca desaparece en silencio.
@@ -11,32 +11,36 @@ Todo lo que OpenLogic sabe hacer se lee de un proyecto de Logic y se escribe en 
 3. **Se comprueba contra Logic,** no contra nuestro lector.
 
 ## Qué hay de cada cosa
-Se sabe = comprobado en archivos reales. Indicio = se ve en los bytes, falta confirmarlo. Falta = hay que descifrarlo.
+Sí = OpenLogic lo hace, comprobado en archivos reales. En parte = se dice qué. No = falta hacerlo, y a veces descifrarlo.
 
 | | Leer | Escribir |
 |---|---|---|
-| Faders y pan | Se sabe (volumen con decimales) | Se sabe |
-| Mute y solo del canal | Falta (hay una pista publicada para mute) | Falta |
-| Salida de cada canal, buses y auxiliares | Indicio | Falta |
-| Envíos: destino, nivel, pre/post | Falta | Falta |
-| Qué efectos hay y en qué ranura | Se sabe | Falta |
-| Efecto apagado (bypass) | Falta | Falta |
-| Ajustes de plug-ins de terceros | Indicio: Logic guarda el preset AU entero | Falta |
-| Ajustes de los plug-ins de Logic | Falta, uno a uno | Falta |
-| Posición y recorte de regiones | Se sabe | Se sabe |
-| Notas, controladores, pitch bend | Se sabe | Se sabe (notas) |
-| Automatización de volumen, pan, envíos y plug-ins | Indicio: canal y ranura en el tipo de evento, parámetro y valor detrás | Falta |
-| Marcadores, tempo, compás | Se sabe | Se sabe |
-| Tonalidad | Se sabe | Se sabe |
-| Tomas, comps y alternativas de pista | Se sabe | Se sabe |
-| Fundidos y crossfades | Se sabe | Se sabe |
-| Colores | Se sabe el número; falta la paleta | Falta (otro proyecto lo intentó y Logic rechazaba el archivo) |
-| Track Stacks, Freeze, Groove, Smart Tempo, Step Sequencer, Articulations | Falta | Falta |
+| Faders y pan | Sí | Sí |
+| Mute y Solo del canal, grupos | Sí | Sí |
+| Salida de cada canal, buses y auxiliares | Sí; salidas 3–4 en adelante, sin mirar | Sí |
+| Envíos: destino, nivel, pre/post, apagado | Sí | Sí |
+| Qué efectos hay y en qué ranura | Sí | Sí, si se conoce su AU |
+| Efecto apagado (bypass) | Sí | Sí |
+| Ajustes de plug-ins de terceros | Los de JUCE | Los de JUCE |
+| Ajustes de los plug-ins de Logic | No se aplican; se guardan | Vuelven tal como vinieron |
+| Posición y recorte de regiones | Sí | Sí |
+| Notas, controladores, pitch bend | Sí | Sí |
+| Automatización de volumen, pan, Mute y envíos | Sí | Sí |
+| Automatización de plug-ins | No; se avisa. Se conoce el sitio | No |
+| Marcadores, tempo, compás | Sí | Sí |
+| Tonalidad | Sí | Sí |
+| Flex: modo, controles, marcadores y notas | Sí | Sí |
+| Tomas, comps y alternativas de pista | Solo lo que suena; se avisa del resto | No |
+| Fundidos | Sí, rectos: sin su curva | Sí, rectos |
+| Crossfades | No; se avisa | No |
+| Colores | De pista; los de región, no | Sí: la región lleva el de su pista |
+| Track Stacks | Sí | Sí |
+| Freeze, Groove, Smart Tempo, Step Sequencer, Articulations | No | No |
 
 ## Plug-ins del Mac: COFFEE The Pun, The God Particle…
 En el Mac son AU y aquí VST3: el archivo es distinto, pero el plug-in es el mismo.
 
-- **Los dos están instalados en este PC en VST3 y los dos están hechos con JUCE** (visto en sus archivos). Con JUCE, el AU y el VST3 suelen guardar los mismos datos en un envoltorio distinto: se saca la configuración de uno y se mete en el otro. Es lo esperado, **no está probado**.
+- **Los dos están instalados en este PC en VST3 y los dos están hechos con JUCE.** Con JUCE, el AU y el VST3 guardan los mismos datos en un envoltorio distinto: se saca la configuración de uno y se mete en el otro. **Comprobado con COFFEE The Pun en los dos programas;** The God Particle, solo en Windows.
 - Cada plug-in se reconoce por los códigos de su AU, no solo por el nombre, con una tabla AU ↔ VST3. Los que no estén en ella se buscan por nombre y fabricante.
 - La configuración pasa según la familia:
   1. JUCE: directa (los dos de arriba, UAD 1176, Valhalla).
@@ -77,6 +81,7 @@ Primero COFFEE The Pun y The God Particle; después las otras familias.
 ### 5. El resto de lo que ya hace OpenLogic
 Crossfades, tomas y comps, alternativas, colores, Track Stacks, Freeze, Groove, Dynamics de región y Channel EQ.
 **Prueba:** una tabla con cada función en Sí, En parte o No; ninguna sin mirar.
+**Estado (29-12-2026):** hechos Flex, los colores de pista y los Track Stacks. Siguen las tomas y los crossfades.
 
 ### 6. Guardar como `.logicx`
 - **Si el proyecto vino de Logic:** se modifica su propio `ProjectData`. Es lo más seguro y va primero.
@@ -102,5 +107,5 @@ Logic → OpenLogic → Logic, y al revés, sin tocar nada y tocando una cosa.
 - **El emulador** sirve para saber si Logic abre el archivo y qué valores muestra, no para juzgar el sonido.
 
 ## Qué hace falta de fuera
-1. Un proyecto de un Mac con **COFFEE The Pun y The God Particle**, con algún control movido, y una captura de cada ventana. Sin él no se puede hacer la fase 4 (salvo que se instalen en el emulador).
-2. Permiso para descargar los datos base de LogicProFormatWriter (62 KB, MIT), solo si el proyecto vacío hecho en el emulador no basta. Fase 6.
+1. Un proyecto de un Mac con **The God Particle**, con algún control movido, y una captura de su ventana. COFFEE The Pun ya está comprobado.
+2. ~~Los datos base de LogicProFormatWriter~~: no hicieron falta; basta el proyecto vacío propio.

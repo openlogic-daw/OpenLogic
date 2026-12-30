@@ -1,6 +1,6 @@
 # Fallos encontrados y sus causas
 
-Historial de fallos, del 25 al 27-12-2026: qué pasaba, por qué y cómo se arregló. **Lo que sigue abierto está en `resumen-cambios.md` y `pendientes.md`.**
+Historial de fallos, del 25 al 29-12-2026: qué pasaba, por qué y cómo se arregló. **Lo que sigue abierto está en `resumen-cambios.md` y `pendientes.md`.**
 
 ## Los doce primeros (25-12-2026)
 Todos tienen corrección compilada.
@@ -47,6 +47,18 @@ Todos tienen corrección compilada.
 | Al cambiar de dispositivo, las pistas perdían su entrada | Ardour recuerda las conexiones por dispositivo. En uno nuevo se copian las del anterior (`Port::reconnect`) | Sí |
 | Cierre al arrancar si el ratón se movía antes de cargar el proyecto | `Editor::motion_handler` | Sí |
 | Cierre al ver Flex Pitch de una voz sin editar (29-12-2026) | La curva pedía el vibrato a las notas guardadas de la región, que no existen hasta la primera edición (`FlexView::paint_curve`) | Sí, con la misma acapella: 519 notas, editar, reproducir, deshacer y todos los modos |
+
+## Proyectos de Logic, Flex y Mixer (29-12-2026)
+Arreglados y probados.
+
+| Fallo | Causa y arreglo |
+|---|---|
+| COFFEE The Pun no aparecía al importar de Logic, y al exportar llegaba con los valores de fábrica | Otro nombre (`x64`), otro identificador dentro de su estado y una ficha de formato antiguo. Ahora se traducen los tres |
+| Flex sonaba roto en Logic al abrir lo exportado | Los controles del modo iban a cero, que en Flex Pitch baja los formantes 24 semitonos. Ahora se escriben todos |
+| Los marcadores de Flex caían hasta 6 muestras fuera de sitio | Se redondeaba a ticks de Ardour. Ahora la conversión es exacta |
+| Lo exportado salía siempre en Do mayor | No se escribía la tonalidad |
+| Undo no deshacía mover una pista | Ahora sí |
+| `Overload Protection Only` subía el volumen a 0 dB en Bounce y Export | No se copiaba esa opción (`ExportFormatSpecification`) |
 
 Sin explicar: un cierre dentro de `libwinpthread` al salir, visto una vez.
 

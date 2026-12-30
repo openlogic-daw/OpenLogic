@@ -8,7 +8,7 @@ Sin probar en el programa: marcadores, fundidos, cambios de tempo a mitad, arras
 
 **Mixer y automatización (29-12-2026):**
 - Faders, pan, Mute, Solo, grupos, salidas, buses con su Aux, envíos (nivel, Pre/Post, apagados), Track Stacks y Stereo Out. Si un número de bus está ocupado, se usa el primero libre.
-- Lo que no está instalado queda en su ranura, en gris oscuro y con su nombre (`UnknownProcessor` con tipo `logic`): el sonido pasa sin cambios y se conserva al guardar. Un instrumento que falta deja la pista muda. Los de terceros que sí están se ponen en su sitio con sus valores de fábrica; el aviso lo dice.
+- Lo que no está instalado queda en su ranura, en gris oscuro y con su nombre (`UnknownProcessor` con tipo `logic`): el sonido pasa sin cambios y se conserva al guardar. Un instrumento que falta deja la pista muda. Los de terceros que sí están se ponen en su sitio: los de JUCE con sus ajustes, los demás con los de fábrica, y el aviso lo dice.
 - Automatización de volumen, pan, Mute y envíos, de pista y de región. Entre dos puntos, la curva del motor no es la de Logic: se añaden puntos solo donde se separaría más de 0,4 dB.
 - Se guarda una copia del `ProjectData` original en la carpeta `logic` del proyecto.
 - Un envío o una salida a un bus sin Aux no se conecta: en Logic tampoco sonaría.
@@ -35,7 +35,7 @@ macOS lo llama *paquete*. Logic declara en su `Info.plist` que `.logicx` es de e
 
 Fuentes: [Apple, Mac y iPad](https://support.apple.com/en-ug/101624), [Apple, paquetes de documentos](https://developer.apple.com/library/archive/documentation/CoreFoundation/Conceptual/CFBundles/DocumentPackages/DocumentPackages.html), [Biblioteca del Congreso](https://www.loc.gov/preservation/digital/formats/fdd/fdd000640.shtml) y los 14 proyectos de este PC.
 
-**Corregido el 29-12-2026, sin compilar el programa:** lo exportado llevaba siempre Do mayor y contaba una pista de más. Probado aparte escribiendo y releyendo los 14 proyectos en tres tonalidades.
+**Corregido el 29-12-2026 y visto en Logic 13:** lo exportado llevaba siempre Do mayor y contaba una pista de más. Probado aparte escribiendo y releyendo los 14 proyectos en tres tonalidades.
 
 El formato se conoce por [LogicProFormatWriter](https://github.com/jonkubis/LogicProFormatWriter) (licencia MIT, `PROJECTDATA_FORMAT.md`) y por los 13 proyectos de Apple de `Documents\Logic-Pro-Library-bundle`. Descubierto aquí: el número que sigue al nombre de un canal, menos 1, es su tira del mezclador (253 de 253, y vale para las versiones que no guardan identificador). Desde Logic 11.1 el identificador de la tira ya no está al final del registro.
 
@@ -44,8 +44,8 @@ El formato se conoce por [LogicProFormatWriter](https://github.com/jonkubis/Logi
 
 - **Entra:** pistas de audio e instrumento con nombre, volumen y pan; regiones de audio (recorte, ganancia, fundidos, mute, bucle y Flex: modo, marcadores y notas con sus seis ajustes); regiones MIDI (notas, controladores, transposición, velocidad); lo que suena de las carpetas de tomas; tempo, compás, tonalidad y marcadores.
 - **No entra, y se avisa al terminar:** ajustes de plug-ins que no son de JUCE, automatización de plug-ins, crossfades, tomas que no suenan, alternativas de pista y notas silenciadas.
-- **No entra, y no se avisa:** celdas de Live Loops, colores de región, la curva de los fundidos (salen rectos), Dynamics de las regiones MIDI y a qué bus va cada canal.
-- Un instrumento VST con el mismo nombre que el del Mac se pone solo, con su sonido de fábrica.
+- **No entra, y no se avisa:** celdas de Live Loops, colores de región, la curva de los fundidos (salen rectos) y Dynamics de las regiones MIDI.
+- Un instrumento VST con el mismo nombre que el del Mac se pone solo; con sus ajustes si es de JUCE, y si no, con su sonido de fábrica.
 - Si el proyecto abierto ya tiene pistas, conserva su tempo.
 
 `test.logicx`, del usuario y guardado con Logic 13.0 (7801), sale igual que en la captura que lleva dentro: es la primera prueba propia con audio y MIDI en la línea de tiempo.
@@ -55,7 +55,7 @@ Comprobado solo el lector: los 13 proyectos de Apple, unos 45 de muestra públic
 ## Exportar (29-12-2026)
 `logic_project_export` recorre la sesión y `logic_project_write` escribe el `ProjectData`, sin depender de Ardour. La base es `logic_project_seed.h`: un proyecto vacío hecho por nosotros en Logic 13, con una pieza de cada clase, 14 KB comprimido y sin datos personales.
 
-- **Va:** pistas, stacks, Aux, buses, envíos, salidas, faders, pan, Mute, Solo, grupos y colores; audio (recorte, ganancia, fundidos rectos, bucles, Mute), notas y controladores; automatización de volumen, pan, Mute y envíos; tempo, compás, tonalidad y marcadores; plug-ins de Logic en gris, tal como vinieron, y los VST3 de JUCE con sus ajustes.
+- **Va:** pistas, stacks, Aux, buses, envíos, salidas, faders, pan, Mute, Solo, grupos y colores; audio (recorte, ganancia, fundidos rectos, bucles, Mute), notas y controladores; Flex; automatización de volumen, pan, Mute y envíos; tempo, compás, tonalidad y marcadores; plug-ins de Logic en gris, tal como vinieron, y los VST3 de JUCE con sus ajustes.
 - El audio se escribe en WAV de 24 bits con los dos lados juntos. Si pasa de 0 dB se baja y la región lo devuelve.
 - **No va:** instrumentos y efectos propios de OpenLogic (ACE), VST2, VST3 que no sean de JUCE, automatización de plug-ins, tomas y crossfades. Lo que es de plug-ins se avisa al terminar.
 - Los puntos que OpenLogic añade para imitar una curva de Logic vuelven como puntos visibles.
@@ -67,10 +67,10 @@ Comprobado solo el lector: los 13 proyectos de Apple, unos 45 de muestra públic
 Una región en la pista principal de un stack pasa a sus subpistas de instrumento, porque aquí esa pista no tiene regiones.
 
 ## Guardar: propuesta de antes
+*Sin hacer: hoy se exporta aparte y el guardado normal sigue siendo el de OpenLogic. Los datos de partida ya están resueltos con el proyecto vacío propio.*
+
 Guardar *solo* en el formato de Logic perdería datos: Logic no entiende los VST de Windows, y del formato se conoce en torno al 65 %. La propuesta es un `.logicx` con las dos cosas:
 1. `ProjectData` y el audio, para que Logic lo abra.
 2. El proyecto completo de OpenLogic en una carpeta aparte, para no perder nada al volver a abrirlo aquí. Si Logic lo ha modificado después, se lee lo de Logic.
 
-Falta saber:
-- si Logic conserva esa carpeta al guardar (se prueba en el macOS emulado);
-- los datos de partida: Logic no abre un archivo hecho desde cero, hay que rellenar uno suyo. LogicProFormatWriter trae uno (unos 62 KB, MIT); los de Apple no se pueden repartir.
+Falta saber si Logic conserva esa carpeta al guardar (se prueba en el macOS emulado).

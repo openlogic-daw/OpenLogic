@@ -32,7 +32,7 @@ Ordenado por lo que más se nota al trabajar. Programado el 26-12-2026.
 
 **Escrito sin probar uno a uno:** los otros siete filtros, Copy Pan to Send, Paste Sends Only, Group, Bounce con Selected Track, One File per Region, Normalize y cola, Apply Changes, y la mayoría de órdenes de Edit ▸, Track, Navigate, Mix y Select del Piano Roll.
 
-**Falta:** automatización Relative · Create New VCA · Mixer Undo · I/O Labels · Long Faders, Notes y Configure Components · atajos `⇧A`, `⇧S`… del Mixer · Cut del Mixer · Shuffle, Slip y Rotate de regiones · Similar Regions · opciones de Play y Stop · Auto Set Locators · Alignment Guides · modos nuevos del LCD · filtros de la lista Event · Tempo Variable en Smart Tempo · Binaural Panner · buscador en los menús.
+**Falta:** Mixer Undo · I/O Labels · Long Faders, Notes y Configure Components · atajos `⇧A`, `⇧S`… del Mixer · Cut del Mixer · Similar Regions · opciones de Play y Stop · Auto Set Locators · Alignment Guides · modos nuevos del LCD · filtros de la lista Event · Tempo Variable en Smart Tempo · Binaural Panner · buscador en los menús.
 
 ## 1. Barra de menús
 

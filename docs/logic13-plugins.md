@@ -36,7 +36,7 @@ Ningún otro plug-in de esta lista existe. Marco de la ventana comparado en el a
 
 **Menú View** (`ventana-menu-view`): Controls, ✓ Editor | 50, 75, 100, 125, 150, 175, 200 %.
 
-*OpenLogic* (`logic_plugins.cc`): tiene Compare, Copy, Paste, y en el menú Save Setting, Save Setting As…, Delete Setting, Reset Setting. También Next y Previous, con `]` y `[` y flechas en la cabecera. Faltan Load…, Save As Default, Recall Default, deshacer y rehacer propios y el tamaño en porcentaje. `Send Keyboard to Plug-in`, `Inputs and Outputs…` y `Latency…` no están en Logic.
+*OpenLogic* (`logic_plugins.cc`), rehecha el 29-12-2026: las dos filas de Logic, con Compare, Copy, Paste, Undo y Redo propios, Side Chain, View (Controls y Editor), eslabón, Next y Previous (`]` y `[`), nombre grande en el pie y borde blanco. En el menú, Save Setting, Save Setting As…, Save As Default, Recall Default, Delete Setting y Reset Setting. **Faltan** Load… y el tamaño en porcentaje. `Send Keyboard to Plug-in`, `Inputs and Outputs…` y `Latency…` no están en Logic.
 
 ### Los estilos
 | Estilo | Aspecto | Quién |

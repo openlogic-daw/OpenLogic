@@ -1,6 +1,14 @@
 # Cambios recientes, correcciones y pendientes
 
-Resumen al 28-12-2026 de lo hecho entre el 26 y el 27-12-2026 (hasta el commit `e70623a`). **Es el documento de estado: si otro lo contradice, manda este.** Contrastado con el código el 28-12-2026, sin abrir el programa. El detalle de cada pendiente está en `pendientes.md`.
+Estado al 29-12-2026. **Es el documento de estado: si otro lo contradice, manda este.** El detalle de cada pendiente está en `pendientes.md`.
+
+## Versión publicada: 0.6.0 alpha (29-12-2026)
+- En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.6.0-alpha), con todo lo hecho hasta ese día. La publicó el usuario.
+- **Instalador propio:** `OpenLogic-Setup.exe`, con su firma (`.sig`), y un `.zip` que no necesita instalarse.
+- **Se actualiza sola** desde la 0.6.0, y solo acepta versiones firmadas. Quien tenga la 0.5 o una anterior la instala a mano.
+- Logo nuevo, versión propia y proyectos `.ardour` que se abren con doble clic. Detalle en `ardour-cambios.md`.
+- Corregido en ella: Flex Pitch cerraba el programa con una voz sin editar.
+- **Para la siguiente:** quitar el cartel *Welcome to OpenLogic*.
 
 ## 1. Cambios recientes
 
@@ -102,6 +110,7 @@ Visto en el programa, o medido, sobre copias de *Prueba VST* y *Paper Moons*. Me
 - **Ventana de plug-ins como en Logic 13:** dos filas, Side Chain, Undo y Redo propios, View (Controls o Editor), eslabón, pie con el nombre grande y borde blanco.
 - **COFFEE The Pun entre Mac y Windows:** entra y sale con sus ajustes, visto en las dos ventanas. Antes solo se había simulado, y no funcionaba. El LA-2A usa la misma ficha, sin comparar sus controles.
 - **Flex en `.logicx`:** modo, controles, marcadores y notas con sus seis ajustes, al importar y al exportar. Lo exportado se abre y suena igual en Logic 13.
+- **ARA 2** para plug-ins VST3, probado con el de Celemony (`ara.md`). Melodyne lo probará el usuario cuando lo tenga.
 - **`.logicx`:** la tonalidad salía siempre en Do mayor. Corregido y visto en Logic 13.
 
 ## 2. Qué se corrigió
@@ -171,29 +180,34 @@ Compilado; falta confirmarlo en el programa.
 ### Por comprobar
 - [ ] **Importar proyectos de Logic (`.logicx`):** compilado y probado el 29-12-2026 con cuatro proyectos. Falta probar marcadores, fundidos, cambios de tempo, arrastrar la carpeta, el menú y escucharlo. Ver `formato-logicx.md`.
 - [ ] **Proporciones:** vistas y bien las cabeceras normales, con Flex y con automatización, el LCD centrado en modo normal, en Custom y con el Browser abierto, y la letra. Faltan Freeze, Track Stacks y pistas altas. El Piano Roll y el Mixer no se han medido todavía.
-- [ ] **Flex, de oído y con una voz real:** hasta ahora hay medidas, no escucha.
+- [ ] **Flex, de oído:** medido con dos voces reales y comparado con Logic 13; falta escucharlo.
+- [ ] **Ventana de plug-ins:** volver de Controls a Editor, el eslabón, ventanas estrechas y el sonido por Side Chain.
+- [ ] **ARA** con Melodyne: lo prueba el usuario cuando lo tenga.
 - [ ] Mixer: filtros, Group, órdenes de envíos y opciones de Bounce in Place.
 - [ ] Órdenes de los menús Edit, Track, Navigate y Mix, y Select del Piano Roll.
 - [ ] VST: Add VST Folder, Full Reset & Rescan, Change Instrument y plug-ins colgados.
 - [ ] Insert Time y Cut Time, Save A Copy As, Save as Template, Clean Up e importar AAF.
 - [ ] Soltar archivos desde el Explorador de Windows.
 - [ ] Dispositivo de audio nuevo que no arranca: que vuelva al anterior.
-- [ ] Detección de Flex Pitch con otras voces.
+- [~] Detección de Flex Pitch: comparada con Logic en dos voces. En la producida coincide el 80 %; Logic parte en más notas las oscilaciones lentas.
 - [ ] Library: guardar y borrar.
 - [ ] De oído: Varispeed, Multi-timbral y el glissando del Piano Roll.
 
 ### Por programar
-- [ ] **`.logicx` en los dos sentidos:** exportar está compilado y probado el 29-12-2026, y Logic 13 abre lo exportado (*File ▸ Export ▸ Logic Project…*). COFFEE The Pun y The God Particle pasan con sus ajustes, probado solo en Windows. Falta: confirmarlo con un Mac que los tenga, escuchar en Logic lo exportado, conservar lo que OpenLogic no entiende de un proyecto de Logic, la automatización de plug-ins y la fase 5. Ver `plan-logicx.md`.
+- [~] **`.logicx` en los dos sentidos:** importa y exporta, y Logic 13 abre lo exportado (*File ▸ Export ▸ Logic Project…*), con Flex y con los ajustes de COFFEE The Pun. **Falta, en este orden:** tomas y crossfades, automatización de plug-ins y conservar lo que OpenLogic no entiende. Sin comprobar: abrir en Logic las fichas de plug-in de la última versión compilada, los controles del LA-2A, The God Particle en un Mac y escuchar lo exportado. Ver `plan-logicx.md`.
 - [x] **Grupos:** los creados desde el Mixer o al importar no se guardaban con el proyecto. Arreglado el 29-12-2026; el del menú del Mixer, sin probar.
 - [ ] **Mixer:** Undo propio, atajos y Binaural Panner.
 - [ ] **Edición:** Similar Regions, Auto Set Locators, Alignment Guides y Drag en Shuffle R y L.
 - [ ] **Tempo:** Smart Tempo de la región y Tempo: Variable.
-- [ ] **Plug-ins:** Load, deshacer propio y tamaño de 50 a 200 %.
+- [ ] **Plug-ins:** Load… y tamaño de 50 a 200 %.
+- [ ] **Primer arranque:** que no salga nunca *Welcome to OpenLogic*, para la próxima versión.
 - [ ] **Otros:** buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
 
 ## 4. Orden propuesto
 1. ~~Record~~: hecho el 29-12-2026. El retraso y la fluidez, sin prioridad (dicho por el usuario).
 2. ~~Multi-Output~~: sin prioridad, MONSTER Drum funciona bien (dicho por el usuario).
-3. Oír Flex con una voz real.
-4. Repasar lo corregido sin volver a mirar.
-5. El resto de comprobaciones y lo que falta por programar.
+3. ~~Flex comparado con Logic en voces reales~~: hecho el 29-12-2026; falta oírlo.
+4. `.logicx`: tomas y crossfades, automatización de plug-ins y conservar lo que no se entiende.
+5. Quitar *Welcome to OpenLogic*, antes de la próxima versión.
+6. Repasar lo corregido sin volver a mirar.
+7. El resto de comprobaciones y lo que falta por programar.

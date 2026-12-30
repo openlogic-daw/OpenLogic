@@ -109,7 +109,7 @@ Notas y marcadores van detrás de la colocación de la región, 80 bytes cada un
 | `+0x40` float | Pitch Drift del principio, en semitonos |
 | `+0x48` float | Formant Shift, partido por 100 |
 | `+0x4c` float | Pitch Drift del final |
-| `+0x24`, `+0x34`, `+0x44` u16 altos | Tres puntos dentro de la nota. Sin descifrar; Logic los calcula |
+| `+0x24`, `+0x34`, `+0x44` u16 altos | Tres tiempos en ms: dónde ocurre el paso a la nota siguiente, si va pegada. Logic los calcula |
 
 En los modos de tiempo, lo que va detrás del último marcador se desplaza con él y la región se alarga; para que no pase, un marcador en el final. **Solo los principios de nota son anclas.** Al mover una nota, Logic pone un marcador en su final para que no cambie de largo, y la anterior se estira hasta ella. Leído editando un control distinto en cada nota (`referencias/logicx-control/flex/`).
 
@@ -136,4 +136,4 @@ Las tiras de *Preview* y *Click* son de Logic: no se reutilizan.
 **Paleta:** 96 colores, leídos de una captura en `logic_project_file.cc`.
 
 ## Sin mirar todavía
-Freeze, Groove Track, Track Alternatives, Step Sequencer, articulaciones, Smart Tempo, salidas 3–4 en adelante, más de un envío por canal, fundidos nuevos, panorama independiente del envío, y los Audio Units de terceros con su estado.
+Freeze, Groove Track, Track Alternatives, Step Sequencer, articulaciones, Smart Tempo, salidas 3–4 en adelante, más de un envío por canal, fundidos nuevos, tomas y comps al escribir, y panorama independiente del envío.

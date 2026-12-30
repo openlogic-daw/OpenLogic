@@ -114,7 +114,7 @@ Sale sola en el editor, en su sitio, como un **bloque azul liso** (`#2c4463`). H
 - Flex Time Monophonic: una nota movida 0,15 s conserva su altura.
 - Cerrar y reabrir conserva las ediciones.
 
-Los demás modos están compilados y medidos en parte. **Falta oírlos con una voz real.**
+**El 29-12-2026, comparado con Logic 13 sobre las mismas voces:** en Flex Pitch, menos de 3 cents de diferencia mediana por nota (al final de un Pitch Drift, hasta unos 50 en el peor 10 %); el mismo color al mover formantes; y los seis modos de tiempo con el mismo reparto de frecuencias. **Falta oírlo.**
 
 ### La idea
 Lo que se hace con Flex es **una propiedad más de cada región** (`flex`, un texto). Por eso se guarda con el proyecto, se copia, se parte y se deshace con ella, y el archivo de audio no se toca. Un hilo aparte prepara solo los trozos cambiados; mientras tanto se sigue oyendo lo anterior.
@@ -195,7 +195,7 @@ Píxeles de captura; uno vale 1,32 puntos reales. La sensibilidad es aproximada.
 ### Notas
 | Logic | OpenLogic |
 |---|---|
-| Encontró exactamente 4 notas en 1–2 s, sin partirlas por el vibrato | Mismo objetivo; falta la misma prueba con el mismo audio |
+| Encontró exactamente 4 notas en 1–2 s, sin partirlas por el vibrato | Comparado el 29-12: el mismo semitono el 94–95 % del tiempo en una voz en seco y el 80 % en una producida. Logic parte en más notas las oscilaciones lentas |
 | Las notas llevan el color de la pista; la elegida, verde vivo en esta | Igual: color de la pista |
 | La curva une las notas con una línea fina de portamento | Curva dentro de la nota |
 | Arrastrar en vertical: globo `Position: 1 2 4 202.` y `Pitch: D#2`, y la curva se queda atrás hasta soltar [31] | Globo igual, sin los dos puntos |
@@ -259,4 +259,4 @@ Con el mismo audio en los dos programas:
 3. Una guitarra rasgueada en Polyphonic y una batería en Rhythmic, un 20 % más lentas.
 4. Rebotar los dos, igualar el volumen y compararlos sin saber cuál es cuál. Medir además la afinación y el sitio de los ataques.
 
-**Para esto hacen falta los rebotes de Logic**, que se pueden sacar del Mac emulado.
+Los rebotes de Logic salen del Mac emulado. Hecho el 29-12-2026 lo que se mide; **falta la escucha a ciegas**.

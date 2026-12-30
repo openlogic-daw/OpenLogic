@@ -1,11 +1,11 @@
 # Pendientes de OpenLogic
 
-Al 28-12-2026. Detalle de lo que queda por arreglar, comprobar o programar. **El estado general y el orden de trabajo están en `resumen-cambios.md`, que manda si algo no coincide.** Reunido de `fallos.md`, `logic13-en-vivo.md`, `logic13-plugins.md`, `flex.md`, `logic13-video-usuario.md`, `logic13-video-explicado.md` y `ardour-cambios.md`. Al terminar algo, se marca aquí y el detalle se anota en su documento.
+Al 29-12-2026, con la 0.6.0 publicada. Detalle de lo que queda por arreglar, comprobar o programar. **El estado general y el orden de trabajo están en `resumen-cambios.md`, que manda si algo no coincide.** Reunido de `fallos.md`, `logic13-en-vivo.md`, `logic13-plugins.md`, `flex.md`, `logic13-video-usuario.md`, `logic13-video-explicado.md` y `ardour-cambios.md`. Al terminar algo, se marca aquí y el detalle se anota en su documento.
 
 - **Por arreglar:** falla, visto en el programa.
 - **Por comprobar:** ya está programado y compilado, pero nadie lo ha visto funcionar.
 - **Por programar:** no existe todavía.
-- **[x] Hecho:** compilado y visto funcionar el 27-12-2026 en una copia de `Prueba VST`.
+- **[x] Hecho:** compilado y visto funcionar en una copia de un proyecto.
 - **[~] A medias:** compilado y visto en parte; se dice qué falta por ver.
 
 ## 1. Por arreglar
@@ -17,8 +17,8 @@ Al 28-12-2026. Detalle de lo que queda por arreglar, comprobar o programar. **El
 - [x] **Separate MIDI Events** muestra su progreso. Además separa todas las regiones elegidas (antes, solo la primera) y el menú ya no queda dibujado detrás. Sigue cargando un instrumento por altura y región: con dos regiones salen ocho pistas, sin compartirlas.
 - [x] **Undo tras Separate MIDI Events** quita también las pistas creadas, y Redo las vuelve a crear. Visto con cuatro Serum 2: deshacer tarda 3–4 s, porque los descarga.
 - [x] **OTT.dll, Serum.dll, Xpand!2.dll, dblue_Crusher.dll y dblue_TapeStop.dll.** Los detecta solos. Vistos en el programa: Xpand!2 suena, también al reabrir; por dblue Crusher y TapeStop pasa el sonido; OTT mueve sus medidores; Serum abre y pide su número de serie. De OTT y Serum se usa la versión de 64 bits.
-- [~] **Submenús `More`** borrados, con lo útil en su sitio de Logic. Vistos: Freeze (Pre Fader), Track Alternatives (New y cambiar entre dos) y arrastrar pistas dentro y fuera de un Track Stack. Sin ejecutar una a una: Freeze en Source Only, Remove Fades, Lock SMPTE Position, Search and Select Track, Create Marker for Region Selection. Queda de Ardour el menú contextual de una selección de rango. En Track Alternatives faltan Show Inactive y Delete Inactive.
-- [~] **`Open Movie`** sin programa externo. Visto: abrir, pista con miniaturas, ventana que sigue al cabezal, Import Audio from Movie, Remove Movie y reabrir el proyecto. Faltan Export Audio to Movie y sacar la película del proyecto.
+- [~] **Submenús `More`** borrados, con lo útil en su sitio de Logic. Vistos: Freeze (Pre Fader), Track Alternatives (New y cambiar entre dos) y arrastrar pistas dentro y fuera de un Track Stack. Sin ejecutar una a una: Freeze en Source Only, Remove Fades, Lock SMPTE Position, Search and Select Track, Create Marker for Region Selection. El menú de una selección de rango, Show Inactive y Delete Inactive: hechos el 29-12-2026.
+- [~] **`Open Movie`** sin programa externo. Visto: abrir, pista con miniaturas, ventana que sigue al cabezal, Import Audio from Movie, Remove Movie y reabrir el proyecto. Export Audio to Movie, hecho el 29-12-2026. Falta sacar la película del proyecto.
 - [~] **Multi-Output de los instrumentos:** MONSTER Drum funciona bien, dicho por el usuario el 29-12-2026: ya no es un fallo. La opción *Multi-Output* del menú sigue apagada; queda como función por hacer, sin prioridad. Si se hace, como Logic: los efectos solo en las salidas 1-2 y un botón `+` que añade un Aux por clic. La prueba anterior, con 16 salidas, paró el programa más de medio minuto.
 - [~] **ASIO y WASAPI en vez de MME.** Hecho: ASIO de partida, WASAPI si no hay ASIO, panel del controlador, latencia en Settings. Si no abre al arrancar sale Settings ▸ Audio, y al cerrarlo se reintenta y después se prueba WASAPI; con el programa abierto solo hay un aviso. MME y DirectSound se pueden elegir todavía. Visto en el programa: arranca en ASIO, el búfer sigue al panel, WASAPI graba limpio. Falta: probar una interfaz de verdad, desenchufarla y el paso a WASAPI cuando ASIO no abre.
 - [x] **FL Studio ASIO:** cerrado por el usuario (28 y 29-12-2026). El ruido del micrófono (fifine) era del controlador; ASIO sigue de partida.
@@ -42,7 +42,7 @@ Capturas 81 a 86 de `referencias/logic13-mac/`. Compilado y visto en el programa
 
 - [x] **Líneas negras y bordes arrastrables.**
 - [x] **Regla de una canción muy larga:** igual que [82]. El control de zoom solo llega a 8 px por compás; para ver la canción entera, `Z`.
-- [~] **Customize Control Bar and Display…** Apagado, porque aquí no hace nada: Skip Cycle, Set Punch In/Out Locator by Playhead, Software Monitoring, Pre-Fader Metering, Low Latency Monitoring Mode, Set Left/Right Locator Numerically, Tuner, las casillas del LCD y el menú *Output Meter*. Los iconos de los botones nuevos son propios: no hay captura de los de Logic.
+- [~] **Customize Control Bar and Display…** Apagado, porque aquí no hace nada: Skip Cycle, Set Punch In/Out Locator by Playhead, Software Monitoring, Pre-Fader Metering, Low Latency Monitoring Mode, Set Left/Right Locator Numerically, las casillas del LCD y el menú *Output Meter*. Los iconos de los botones nuevos son propios: no hay captura de los de Logic.
   - Nombres sin comprobar en inglés: *Skip Cycle*, *Output Meter* y *Restore* (aquí deja la barra como estaba al abrir el panel).
   - La elección es del programa, no de cada proyecto.
 - [~] **Progreso al importar.** Visto: 55 minutos sacan la ventana y `katseye.mp3` no. Textos sin comprobar en inglés: *Importing large audio file.* y *Converting…*. En Logic la barra del LCD sale también mientras trabaja por detrás; aquí, solo al importar.
@@ -99,7 +99,7 @@ Capturas 81 a 86 de `referencias/logic13-mac/`. Compilado y visto en el programa
 - [ ] Dispositivo de audio nuevo que no arranca: que vuelva al anterior.
 
 ### Sonido y otros
-- [ ] **Flex con una voz real.** También Slicing, Rhythmic, Polyphonic, Speed y Tempophone.
+- [~] **Flex con una voz real:** medido con dos voces y comparado con Logic 13, en Flex Pitch y en los seis modos de tiempo. Falta oírlo.
 - [ ] Glissando del teclado del Piano Roll: se vio, no se oyó.
 - [ ] Varispeed: el efecto en el sonido.
 - [ ] Multi-timbral: canales y sonidos.
@@ -116,7 +116,7 @@ Compilado el 27-12. Detalle en `logic13-video-explicado.md`.
 - [x] Sound Library, con los 16 paquetes de Logic del usuario.
 - [ ] De esos paquetes, lo que usa instrumentos que aún no existen (aplazado por el usuario): 2441 patches, ajustes de Alchemy, Sampler, Quick Sampler y Sample Alchemy, 92 respuestas de Space Designer y las cuadrículas de Live Loops.
 - [ ] Loops MIDI y de patrón: entran como audio; en Logic son notas con su instrumento.
-- [ ] Detección de Flex Pitch, ajustada con `Audio 1.wav` contra Logic: verla en el programa y con otras voces.
+- [~] Detección de Flex Pitch: el mismo semitono que Logic el 94–95 % del tiempo en una voz en seco, y el 80 % en una producida. Falta partir en más notas las oscilaciones lentas, como Logic.
 
 ## 3. Por programar
 
@@ -159,13 +159,14 @@ Detalle en `logic13-video-usuario.md`.
 ### Ventana de los plug-ins
 - [x] Setting siguiente y anterior con `]` y `[`, y flechas en la cabecera. Con el foco dentro de la ventana propia del VST, la tecla puede no llegar.
 - [~] Save As Default y Recall Default, escritos el 29-12-2026 y sin probar. Falta Load….
-- [ ] Deshacer y rehacer propios.
+- [x] Dos filas, Side Chain, Undo y Redo propios, View (Controls y Editor), nombre grande en el pie y borde blanco, 29-12-2026.
+- [ ] Sin probar: volver de Controls a Editor, el eslabón, ventanas estrechas y el sonido por Side Chain.
 - [ ] Tamaño en porcentaje, de 50 a 200 %.
 
 ### Flex
 Detalle y orden en `flex.md`, apartado 6.
 - [~] **Fácil:** vistos los menús contextuales, las notas con el color de la pista y mover una nota. Sin probar: límites y rapidez de los seis puntos, Reset All, Slice at Flex Markers y *Don't ask again* (vale hasta cerrar el programa).
-- [~] **Sonido, poco código:** Complex (R3), Grain Size, Crossfade y Decay infinito están compilados. **Hay que oírlos**, mejor con una voz real.
+- [~] **Sonido, poco código:** Complex (R3), Grain Size, Crossfade y Decay infinito están compilados. **Hay que oírlos.**
 - [x] Visto en el programa: Create MIDI Track, límites de Vibrato, cápsula, Rhythmic, Slicing, Percussive, Formants, Freeze Mode, casilla Flex, y guardar y reabrir.
 - [ ] **Zoom con un audio largo:** 120–129 fps con la onda normal (con Flex a la vista, 143). El proyecto de VST, con audios cortos, da 144.
 - [ ] Una pista silenciada sigue moviendo su medidor: mirar si Logic hace lo mismo.
@@ -189,13 +190,21 @@ Medido en Logic; detalle en `timeline-logic.md`.
 
 ### ARA (pedido el 28-12-2026)
 Compilado y probado con el plug-in de prueba de Celemony. Detalle en `ara.md`.
-- [ ] Probarlo con Melodyne, y mirar tempo, ciclo y la ventana del plug-in.
+- [ ] Probarlo con Melodyne (lo hará el usuario cuando lo tenga), y mirar tempo, ciclo y la ventana del plug-in.
 - [ ] Comprobar en Logic cómo se llama y dónde sale en el menú; aquí es una segunda entrada, `Nombre (ARA)`.
 - [ ] Lo que falta, en `ara.md`: fundidos cruzados, Flex y efectos de región.
 
+### Proyectos de Logic (`.logicx`)
+Detalle en `plan-logicx.md` y `formato-logicx.md`.
+- [x] Mixer, automatización del canal, notas, audio y Flex, en los dos sentidos. COFFEE The Pun, con sus ajustes.
+- [ ] Tomas y crossfades. Hay que hacer proyectos de muestra en Logic.
+- [ ] Automatización de plug-ins.
+- [ ] Conservar lo que OpenLogic no entiende.
+- [ ] Por comprobar: abrir en Logic las fichas de plug-in de la última versión compilada (se vieron con un archivo corregido a mano), los controles del LA-2A y The God Particle en un Mac.
+
 ### Instalador y actualizaciones (hecho el 29-12-2026)
 - [x] Instalador, versión propia (0.6.0), logo nuevo y actualizaciones firmadas. Detalle en `ardour-cambios.md`. Probado: instalar, actualizar de 0.6.0 a 0.6.1, archivo alterado o cortado, casilla apagada, doble clic en un proyecto y desinstalar.
-- [x] Publicada la 0.6.0 el 29-12-2026, en GitHub y en la web.
+- [x] Publicada la 0.6.0 el 29-12-2026, en GitHub y en la web, con todo lo hecho hasta ese día.
 - [ ] **Para la próxima versión:** que no salga nunca el cartel *Welcome to OpenLogic*, el asistente de Ardour que aparece la primera vez que se abre (`new_user_wizard.cc` y `startup_fsm.cc`). Pedido el 29-12-2026.
 - [ ] `PBD::equivalent_paths` (de Ardour) da por iguales todos los archivos del mismo disco en Windows. Por eso el programa cree que cualquier archivo del disco está dentro del proyecto (`path_is_within`). Falta arreglarlo y ver qué cambia.
 
@@ -203,7 +212,10 @@ Compilado y probado con el plug-in de prueba de Celemony. Detalle en `ara.md`.
 El de `resumen-cambios.md`:
 1. ~~Record~~: hecho el 29-12-2026.
 2. ~~Multi-Output~~: sin prioridad.
-3. Oír Flex con una voz real, y Free Tempo con una interpretación de verdad.
-4. Repasar lo corregido sin volver a mirar.
-5. El resto de comprobaciones y lo que falta por programar.
-6. ~~El instalador~~: hecho el 29-12-2026; falta publicar.
+3. ~~Flex comparado con Logic en voces reales~~: hecho el 29-12-2026; falta oírlo.
+4. `.logicx`: tomas y crossfades, automatización de plug-ins y conservar lo que no se entiende.
+5. Quitar *Welcome to OpenLogic*, antes de la próxima versión.
+6. Repasar lo corregido sin volver a mirar.
+7. El resto de comprobaciones, entre ellas Free Tempo con una interpretación de verdad, y lo que falta por programar.
+
+~~El instalador~~: hecho y publicado el 29-12-2026.
