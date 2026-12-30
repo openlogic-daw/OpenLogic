@@ -194,6 +194,7 @@ Compilado; falta confirmarlo en el programa.
 - [ ] De oído: Varispeed, Multi-timbral y el glissando del Piano Roll.
 
 ### Por programar
+- [~] **Instrumentos en VST3** (`plugins/`, decidido por el usuario el 30-12-2026: todos en VST3 desde ahora). **ES M** hecho: compila sin OpenLogic y pasa sus pruebas; falta probarlo en un DAW y oírlo. Ver `es-m.md`. Quick Sampler se hizo en LV2 y se convierte después.
 - [~] **Quick Sampler,** primer instrumento propio: motor y ventana escritos el 30-12-2026, **sin compilar OpenLogic ni ver la ventana**. El motor, probado aparte contra Logic 13. Faltan Slice, Recorder, Flex y usarlo al arrastrar audio y al importar `.logicx`. Ver `quick-sampler.md`. Los efectos de audio los hace otra persona.
 - [~] **`.logicx` en los dos sentidos:** importa y exporta, y Logic 13 abre lo exportado (*File ▸ Export ▸ Logic Project…*), con Flex y con los ajustes de COFFEE The Pun. **Falta, en este orden:** tomas y crossfades, automatización de plug-ins y conservar lo que OpenLogic no entiende. Sin comprobar: abrir en Logic las fichas de plug-in de la última versión compilada, los controles del LA-2A, The God Particle en un Mac y escuchar lo exportado. Ver `plan-logicx.md`.
 - [x] **Grupos:** los creados desde el Mixer o al importar no se guardaban con el proyecto. Arreglado el 29-12-2026; el del menú del Mixer, sin probar.

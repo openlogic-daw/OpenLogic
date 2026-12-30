@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Compila los plug-ins VST3 propios, sin OpenLogic. Uso, desde MSYS2 UCRT64 o Git Bash: compilar.sh [es-m ...]
+set -euo pipefail
+cd "$(dirname "$0")"
+[ -d /ucrt64/bin ] && export PATH=/ucrt64/bin:$PATH || export PATH=/d/msys64/ucrt64/bin:$PATH
+V=../ardour/libs/vst3; F="-std=c++17 -O2 -Wall -D_USE_MATH_DEFINES -DUNICODE -D_UNICODE -I$V -isystem $V -Wno-multichar -Wno-format"
+mkdir -p build
+hacer() {
+	local nombre=$1 carpeta=$2 destino="build/$1.vst3/Contents/x86_64-win"
+	mkdir -p "$destino"
+	g++ $F -shared -static -s -o "$destino/$nombre.vst3" "$carpeta"/*.cc comun/vst3.cc comun/view.cc $V/pluginterfaces/base/funknown.cpp \
+		-ld2d1 -ldwrite -lole32 -luuid -lgdi32 -luser32
+	echo "$destino/$nombre.vst3"
+}
+for p in "${@:-es-m}"; do
+	case $p in
+	es-m) hacer 'ES M' es-m ;;
+	probador) g++ $F -static -o build/probador.exe comun/probador.cc $V/pluginterfaces/base/funknown.cpp -lole32 -luuid -lgdi32 -luser32 -lwindowscodecs; echo build/probador.exe ;;
+	*) echo "No conozco $p" >&2; exit 2 ;;
+	esac
+done

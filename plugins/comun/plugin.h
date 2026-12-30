@@ -1,0 +1,111 @@
+/*
+ * OpenLogic - what our VST3 plug-ins have in common
+ *
+ * An instrument gives a table of controls, its sound and how its window is
+ * painted. The rest, with the interfaces of VST3 and the window, is in vst3.cc.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace OL {
+
+struct Param {
+	char const* name;
+	char const* unit;
+	double      lo, hi, def;
+	double      curve;  ///< 1 is even; with 3 the low ones have more room
+	int         steps;  ///< 0 is a number, 1 on and off, n that there are n + 1 choices
+	char const* names;  ///< of the choices, with | between them
+	int         decimals;
+
+	double value (double unit01) const;
+	double unit01 (double value) const;
+	std::string text (double value) const;
+};
+
+struct Id {
+	uint32_t a, b, c, d;
+};
+
+struct About {
+	char const*  name;
+	char const*  version;
+	Id           id;
+	Param const* params;
+	int          n_params;
+	double       width, height; ///< of the window at 100 %, in its own points
+	double       first_scale;   ///< when it opens
+};
+
+class Sound
+{
+public:
+	virtual ~Sound () {}
+	/** what each control is worth, for as long as the sound lives */
+	virtual void set_params (double const*)                 = 0;
+	virtual void note_on (int key, double velocity)         = 0;
+	virtual void note_off (int key)                         = 0;
+	virtual void bend (double)                              = 0; ///< -1..1
+	virtual void silence ()                                 = 0;
+	virtual void run (float* left, float* right, uint32_t n) = 0;
+	virtual void wheel (double) {}   ///< 0..1
+	virtual void pedal (bool) {}
+	virtual void touch (double) {}   ///< 0..1
+	virtual void tempo (double) {}
+};
+
+typedef uint32_t Color; /* 0xRRGGBBAA */
+
+struct Picture {
+	int                   w = 0, h = 0;
+	std::vector<uint32_t> bgra; ///< without transparency
+};
+
+enum Align { Left, Center, Right };
+
+/** Everything is painted in the points of the window at 100 % */
+class Canvas
+{
+public:
+	virtual ~Canvas () {}
+	virtual void picture (Picture const&, double x, double y, double w, double h)                           = 0;
+	virtual void rect (double x, double y, double w, double h, Color, double radius = 0)                     = 0;
+	virtual void frame (double x, double y, double w, double h, Color, double line, double radius = 0)       = 0;
+	virtual void circle (double x, double y, double r, Color)                                               = 0;
+	virtual void ring (double x, double y, double r, Color, double line)                                    = 0;
+	virtual void line (double x0, double y0, double x1, double y1, Color, double width)                      = 0;
+	/** @p turn degrees around x, y. The text is centred up and down on y */
+	virtual void text (std::string const&, double x, double y, double size, Color, Align = Center, char const* font = 0, bool italic = false, bool bold = false, double turn = 0) = 0;
+};
+
+/** Something that is taken with the pointer */
+struct Spot {
+	enum Kind { Knob, Choice } kind;
+	double x, y, r; ///< a knob
+	int    param;
+	double w = 0, h = 0; ///< a choice: a box from x, y
+	double worth = 0;    ///< what the control gets
+};
+
+struct Look {
+	double const* values;
+	int           hover, grab; ///< of the spots, or -1
+};
+
+/** what each plug-in defines */
+About const&           about ();
+std::unique_ptr<Sound> make_sound (double rate);
+std::vector<Spot>      spots ();
+void                   paint (Canvas&, Look const&);
+
+} // namespace OL

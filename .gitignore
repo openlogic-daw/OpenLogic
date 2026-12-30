@@ -15,3 +15,5 @@ __pycache__/
 /herramientas/web-vps/
 # Instaladores hechos con herramientas/empaquetar.py
 /paquetes/
+# Plug-ins VST3 compilados con plugins/compilar.sh
+/plugins/build/
