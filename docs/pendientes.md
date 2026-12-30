@@ -101,7 +101,7 @@ Capturas 81 a 86 de `referencias/logic13-mac/`. Compilado y visto en el programa
 ### Sonido y otros
 - [~] **Flex con una voz real:** medido con dos voces y comparado con Logic 13, en Flex Pitch y en los seis modos de tiempo. Falta oírlo.
 - [ ] Glissando del teclado del Piano Roll: se vio, no se oyó.
-- [ ] Varispeed: el efecto en el sonido.
+- [~] Varispeed: el efecto en el sonido está programado (`varispeed.cc`); falta oírlo, y el Bounce no lo aplica.
 - [ ] Multi-timbral: canales y sonidos.
 - [ ] Botón Level Overview, rebote en Browser y loops, y brillo al pulsar.
 

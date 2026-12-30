@@ -1542,6 +1542,8 @@ public:
 	void logic_set_tempo_adapts (bool);
 	void logic_set_tempo_at (Temporal::timepos_t const&, double);
 	void logic_fit_tempo (std::shared_ptr<ARDOUR::Region>, double bpm);
+	/** Alt and the edge of a region: with the Flex mode of each track, or else with new audio */
+	void logic_stretch (RegionSelection const&, Temporal::ratio_t const&, bool fixed_end);
 	void logic_align_downbeat (std::shared_ptr<ARDOUR::Region>, double first);
 	void logic_bounce ();
 	void logic_new_tracks ();
@@ -2129,7 +2131,7 @@ private:
 	static void* timefx_thread (void* arg);
 	void do_timefx (bool fixed_end);
 
-	int time_stretch (RegionSelection&, Temporal::ratio_t const & fraction, bool fixed_end);
+	int time_stretch (RegionSelection&, Temporal::ratio_t const & fraction, bool fixed_end, bool ask = true);
 	int pitch_shift (RegionSelection&, float cents);
 	void pitch_shift_region ();
 
@@ -2342,7 +2344,7 @@ private:
 	void toggle_show_touched_automation ();
 	void set_show_touched_automation (bool);
 
-	int time_fx (ARDOUR::RegionList&, Temporal::ratio_t ratio, bool pitching, bool fixed_end);
+	int time_fx (ARDOUR::RegionList&, Temporal::ratio_t ratio, bool pitching, bool fixed_end, bool ask = true);
 	void toggle_sound_midi_notes ();
 
 	/** Flag for a bit of a hack wrt control point selection; see set_selected_control_point_from_click */

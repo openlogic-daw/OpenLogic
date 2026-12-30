@@ -592,6 +592,34 @@ Editor::logic_fit_tempo (std::shared_ptr<Region> r, double bpm)
 	time_stretch (rs, Temporal::ratio_t ((int64_t) rint (bpm * 100000), (int64_t) rint (project * 100000)), false);
 }
 
+void
+Editor::logic_stretch (RegionSelection const& regions, Temporal::ratio_t const& ratio, bool fixed_end)
+{
+	std::vector<std::shared_ptr<AudioRegion> > flexed;
+	RegionSelection                            rest;
+	for (auto const& v : regions) {
+		RouteTimeAxisView*           t = dynamic_cast<RouteTimeAxisView*> (&v->get_time_axis_view ());
+		std::shared_ptr<AudioRegion> a = std::dynamic_pointer_cast<AudioRegion> (v->region ());
+		if (v->region ()->locked ()) {
+			continue;
+		}
+		const Logic::FlexTrack f = a && t ? Logic::flex_track (t->route ()) : Logic::FlexTrack ();
+		if (f.on && a->flex ()->enabled) {
+			if (a->flex ()->mode == FlexState::Off) {
+				/* it has just been dropped in the track */
+				Logic::set_flex_track (*this, t->route (), f);
+			}
+			flexed.push_back (a);
+		} else {
+			rest.add (v);
+		}
+	}
+	Logic::flex_stretch (*this, flexed, ratio.to_double (), fixed_end);
+	if (!rest.empty ()) {
+		time_stretch (rest, ratio, fixed_end, false);
+	}
+}
+
 /** the first beat of the region, @p first seconds after its start, goes to
  * the nearest bar */
 void

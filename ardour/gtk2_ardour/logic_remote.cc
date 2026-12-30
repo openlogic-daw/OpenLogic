@@ -615,7 +615,7 @@ flex_json (Audio r, std::shared_ptr<Route> track, bool details)
 	std::shared_ptr<FlexAnalysis const> k = Flex::analysis (r);
 	Json                                j;
 	j.raw ("region", region_json (r, track)).text ("mode", mode_names[f.mode]).yes ("enabled", f.enabled).yes ("edited", !f.neutral ()).yes ("analysed", k != 0)
-	    .sample ("lowestSource", f.lo).sample ("highestSource", f.hi);
+	    .sample ("lowestSource", f.lo).sample ("highestSource", f.hi).sample ("highestHeard", f.end ());
 	j.raw ("options", Json ().yes ("fillGaps", f.fill).number ("decayMs", f.decay * 1000).number ("sliceLength", f.slice).yes ("percussive", f.percussive)
 	    .number ("loopLength", f.loop).number ("loopOffsetMs", f.offset).yes ("complex", f.complex).number ("grainSizeMs", f.grain).number ("crossfade", f.cross)
 	    .number ("formantTrack", f.formant_track * 100).number ("formantShift", f.formant_shift).yes ("keepUnvoicedFormants", f.keep_unvoiced).str ());
@@ -633,7 +633,7 @@ flex_json (Audio r, std::shared_ptr<Route> track, bool details)
 			}
 		}
 	}
-	std::vector<FlexState::Note> const& all = f.notes.empty () && k ? k->notes : f.notes;
+	std::vector<FlexState::Note> const all = f.notes.empty () && k ? f.rested (k->notes) : f.notes;
 	for (size_t i = 0; i < all.size (); ++i) {
 		FlexState::Note const& n = all[i];
 		notes.add (Json ().number ("index", i).number ("key", n.key).text ("name", note_name (n.key)).number ("sungPitch", n.pitch).sample ("from", n.from).sample ("until", n.until)
@@ -748,13 +748,13 @@ flex_set_markers (Tree const& a)
 			wrong ("Every marker needs from");
 		}
 		to = from;
-		number (i.second, "to", f.lo, f.hi, to);
+		number (i.second, "to", f.lo, f.end (), to);
 		f.marks.push_back ({ (samplepos_t) from, (samplepos_t) to });
 	}
 	/* as when they are dragged: in order, and nothing is left flat */
 	FlexState::Mark before = { f.lo, f.lo };
 	for (size_t i = 0; i <= f.marks.size (); ++i) {
-		const FlexState::Mark m = i < f.marks.size () ? f.marks[i] : FlexState::Mark { f.hi, f.hi };
+		const FlexState::Mark m = i < f.marks.size () ? f.marks[i] : FlexState::Mark { f.hi, f.end () };
 		if (m.from - before.from < 64 || m.to - before.to < std::max<samplepos_t> (64, (m.from - before.from) / 20)) {
 			wrong (string_compose ("Marker %1 is not in order, or it is too near the one before or the end", i));
 		}
@@ -782,7 +782,7 @@ change_notes (Tree const& a, std::string const& name, char const* which_name, No
 		if (!k) {
 			wrong ("Its notes are still being looked for. Try again when flex_get says analysed");
 		}
-		f.notes = k->notes;
+		f.notes = f.rested (k->notes);
 	}
 	std::vector<int> which;
 	if (which_name) {

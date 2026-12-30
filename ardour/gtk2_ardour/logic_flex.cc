@@ -127,19 +127,20 @@ flex_state (std::shared_ptr<AudioRegion> r)
 {
 	FlexState         f = *r->flex ();
 	const samplepos_t a = r->start ().samples (), b = a + r->length_samples ();
-	if (f.hi <= f.lo || (f.marks.empty () && f.notes.empty ())) {
+	if (f.hi <= f.lo || (f.marks.empty () && f.notes.empty () && !f.extra)) {
 		f.lo = a;
 		f.hi = b;
 		return f;
 	}
 	/* it is longer now: what was at the ends stays where it was */
 	if (a < f.lo) {
-		if (!f.marks.empty ()) {
+		if (!f.marks.empty () || f.extra) {
 			f.marks.insert (f.marks.begin (), { f.lo, f.lo });
 		}
 		f.lo = a;
 	}
-	if (b > f.hi) {
+	/* a stretched one never goes further than its end */
+	if (b > f.hi && !f.extra) {
 		if (!f.marks.empty ()) {
 			f.marks.push_back ({ f.hi, f.hi });
 		}
@@ -164,7 +165,7 @@ fit (std::shared_ptr<AudioRegion> r, FlexTrack const& t)
 		std::shared_ptr<FlexAnalysis const> a = Flex::analysis (r);
 		if (a && a->from <= f.lo && a->until >= f.hi) {
 			std::vector<FlexState::Note> before, after;
-			for (FlexState::Note const& n : a->notes) {
+			for (FlexState::Note const& n : f.rested (a->notes)) {
 				if (n.until <= std::min (f.notes.front ().from, f.notes.front ().at)) {
 					before.push_back (n);
 				} else if (n.from >= std::max (f.notes.back ().until, f.notes.back ().end)) {
@@ -475,6 +476,11 @@ flex_reset (PublicEditor& e, FlexRegions const& all, bool both)
 	edit.begin (all);
 	for (auto const& h : edit.held) {
 		FlexState f = h.base;
+		if (f.extra) {
+			/* back to the length of its audio */
+			f.stretch ((double) (f.hi - f.lo) / (f.end () - f.lo));
+			f.extra = 0;
+		}
 		if (both || f.time ()) {
 			f.marks.clear ();
 		}
@@ -692,6 +698,43 @@ FlexEdit::finish (std::string const& name)
 	_editor.commit_reversible_command ();
 }
 
+/* ---- the length of a region ---- */
+
+bool
+flex_stretch (PublicEditor& e, FlexRegions const& all, double ratio, bool fixed_end)
+{
+	if (all.empty () || !(ratio > 0)) {
+		return false;
+	}
+	bool     some = false;
+	FlexEdit edit (e);
+	edit.begin (all);
+	for (auto const& h : edit.held) {
+		AudioRegion& r = *h.region;
+		FlexState    f = h.base;
+		if (r.locked () || f.mode == FlexState::Off || !f.enabled || f.hi <= f.lo) {
+			continue;
+		}
+		/* from a tenth to ten times what it is in the file */
+		const double      now = (double) (f.end () - f.lo) / (f.hi - f.lo), k = std::max (.1, std::min (10., now * ratio)) / now;
+		const samplepos_t a = r.start_sample (), b = a + r.length_samples (), stop = r.position_sample () + r.length_samples ();
+		f.stretch (k);
+		/* all that there is from lo on moves, also what was cut and is not heard */
+		const samplepos_t start = f.lo + (samplepos_t) llrint ((a - f.lo) * k);
+		const samplecnt_t length = std::min<samplepos_t> (f.lo + (samplepos_t) llrint ((b - f.lo) * k), f.end ()) - start;
+		if (length < 64 || (fixed_end && length > stop)) {
+			continue;
+		}
+		r.set_flex (f, start, length);
+		if (fixed_end) {
+			r.set_position (timepos_t (stop - length));
+		}
+		some = true;
+	}
+	edit.finish (_("Time Stretch"));
+	return some;
+}
+
 /* ---- waveform ---- */
 
 void
@@ -774,7 +817,7 @@ FlexMarks::spot (std::shared_ptr<AudioRegion> r, double heard, double reach, boo
 {
 	Spot            s;
 	const FlexState f = flex_state (r);
-	if (!f.time () || heard <= f.lo || heard >= f.hi) {
+	if (!f.time () || heard <= f.lo || heard >= f.end ()) {
 		return s;
 	}
 	double best = reach;
@@ -863,7 +906,7 @@ FlexMarks::drag (double samples)
 	FlexState              f = _state;
 	FlexState::Mark&       m = f.marks[_mark];
 	const FlexState::Mark  p = _mark > 0 ? f.marks[_mark - 1] : FlexState::Mark { f.lo, f.lo };
-	const FlexState::Mark  n = _mark + 1 < (int) f.marks.size () ? f.marks[_mark + 1] : FlexState::Mark { f.hi, f.hi };
+	const FlexState::Mark  n = _mark + 1 < (int) f.marks.size () ? f.marks[_mark + 1] : FlexState::Mark { f.hi, f.end () };
 	/* only what is between its neighbours, and never flat */
 	const samplepos_t a = p.to + std::max<samplepos_t> (64, (m.from - p.from) / 20), b = n.to - std::max<samplepos_t> (64, (n.from - m.from) / 20);
 	if (a < b) {
@@ -1062,7 +1105,7 @@ FlexItem::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> 
 		std::shared_ptr<FlexState const>    f     = r->flex ();
 		std::shared_ptr<FlexAnalysis const> a     = f->notes.empty () ? Flex::analysis (r) : std::shared_ptr<FlexAnalysis const> ();
 		const double                        mid   = rint (self.y0 + self.height () / 2), amp = std::max (2., self.height () / 2 - 5 * s), start = r->start ().samples ();
-		for (FlexState::Note const& n : a ? a->notes : f->notes) {
+		for (FlexState::Note const& n : a ? f->rested (a->notes) : f->notes) {
 			const double x0 = self.x0 + (n.at - start) / _spp, x1 = self.x0 + (n.end - start) / _spp;
 			if (x1 < d.x0 || x0 > d.x1) {
 				continue;

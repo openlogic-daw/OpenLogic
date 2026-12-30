@@ -1564,7 +1564,7 @@ Region::_set_state (const XMLNode& node, int version, PropertyChange& what_chang
 		   that requires the same "flagged" status (i.e. domain) to be
 		   match.
 		*/
-		if ((length().time_domain() == Temporal::AudioTime) && (_sources.front()->length().time_domain() == Temporal::AudioTime) && (length().distance() > _sources.front()->length())) {
+		if ((length().time_domain() == Temporal::AudioTime) && (_sources.front()->length().time_domain() == Temporal::AudioTime) && (length().distance() > _sources.front()->length()) && !other_length_than_source ()) {
 			/* A bug in the 8.x release series led to Regions which
 			   were a fractional sample longer than their
 			   sources. This bug has been fixed, and we can now
@@ -2221,7 +2221,7 @@ Region::can_trim () const
 	}
 
 	if (!_sources.empty()) {
-		if ((start() + length()) < _sources.front()->length ()) {
+		if ((start() + length()) < source_length (0)) {
 			ct = CanTrim (ct | EndTrimLater);
 		}
 	}

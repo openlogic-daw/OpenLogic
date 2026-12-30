@@ -2,6 +2,22 @@
 
 Historial de fallos, del 25 al 29-12-2026: qué pasaba, por qué y cómo se arregló. **Lo que sigue abierto está en `resumen-cambios.md` y `pendientes.md`.**
 
+## Para la próxima compilación: `Alt` + borde de una región (30-12-2026)
+**Escrito y sin compilar.** Está en la rama `claude/optimistic-antonelli-5d4c95`; hay que traerla a `main` antes de compilar. Cómo funciona: `flex.md`, *Estirar la región entera*. Cambia `region.h`, así que recompila casi todo.
+
+Qué probar, con un audio en una pista en Flex **Speed (FX)**:
+1. `Alt` + borde derecho hasta el doble: dura 200 % y suena 12 semitonos más grave, hasta el final y sin silencio. A la mitad, 12 más agudo.
+2. Con el borde izquierdo, el final no se mueve. Sin `Alt`, el borde sigue recortando y su parte alta sigue repitiendo.
+3. Undo y Redo devuelven duración, sitio y sonido de una vez.
+4. **Guardar, cerrar y abrir:** la región sigue estirada y no sale `Correcting region` en el registro.
+5. Apagar y encender Flex en la pista, y la casilla Flex de la región: cambia de duración y vuelve.
+6. Estirar una región ya recortada, partir una estirada, estirar dos veces y mover marcadores después.
+7. Los demás modos, y Flex Pitch: las notas caen sobre su onda, también antes de editarlas.
+8. Bounce de una región estirada. En una pista sin Flex, y con una región MIDI.
+9. Un proyecto anterior con Flex suena igual que antes.
+
+Cuando esté probado, borrar este apartado y apuntarlo en `resumen-cambios.md`.
+
 ## Los doce primeros (25-12-2026)
 Todos tienen corrección compilada.
 
