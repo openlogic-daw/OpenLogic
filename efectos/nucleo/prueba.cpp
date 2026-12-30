@@ -36,6 +36,15 @@ int main (int c, char** v)
 	std::vector<const char*> a;
 	for (int i = 2; i < c; i++) {
 		int p; double x;
+		if (!strncmp (v[i], "estado=", 7)) { // datos propios del efecto
+			std::vector<uint8_t> d (1 << 20);
+			FILE* f = fopen (v[i] + 7, "rb");
+			if (!f) return 1;
+			d.resize (fread (d.data (), 1, d.size (), f));
+			fclose (f);
+			e->cargar (d.data (), d.size ());
+			continue;
+		}
 		if (sscanf (v[i], "%d=%lf", &p, &x) == 2) e->pon (p, x); else a.push_back (v[i]);
 	}
 	if (!strcmp (v[1], "lista")) { for (size_t i = 0; i < e->params ().size (); i++) { auto& p = e->params ()[i]; printf ("%zu %s %g..%g = %s\n", i, p.nombre, p.min, p.max, p.texto (e->val (i)).c_str ()); } return 0; }

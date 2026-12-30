@@ -1,9 +1,12 @@
 // Capa VST3 común: un solo objeto hace de componente, procesador y controlador.
 #include "efecto.hpp"
+#include "wav.hpp"
 #include <vst3/vst3.h>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <windowsx.h>
+#include <shellapi.h>
+#include <commdlg.h>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -82,7 +85,12 @@ public:
 			if (s->read (&v, 8, &n) != kResultOk || n != 8) break;
 			if (i < (int) ef->params ().size () && std::isfinite (v)) ef->pon (i, v);
 		}
-		if (mano) mano->restartComponent (kParamValuesChanged);
+		int32 k = 0;
+		if (s->read (&k, 4, &n) == kResultOk && n == 4 && k > 0 && k < 1 << 24) {
+			std::vector<uint8_t> d (k);
+			if (s->read (d.data (), k, &n) == kResultOk && n == k) ef->cargar (d.data (), d.size ());
+		}
+		if (mano) mano->restartComponent (kParamValuesChanged | (ef->latencia () != _latencia ? kLatencyChanged : 0));
 		return kResultOk;
 	}
 	tresult PLUGIN_API getState (IBStream* s) SMTG_OVERRIDE
@@ -90,6 +98,10 @@ public:
 		int32 cab[2] = { MARCA, (int32) ef->params ().size () };
 		if (!s || s->write (cab, 8, nullptr) != kResultOk) return kResultFalse;
 		for (int i = 0; i < cab[1]; i++) { double v = ef->val (i); s->write (&v, 8, nullptr); }
+		std::vector<uint8_t> d;
+		ef->guardar (d);
+		int32 k = (int32) d.size ();
+		if (k) { s->write (&k, 4, nullptr); s->write (d.data (), k, nullptr); }
 		return kResultOk;
 	}
 
@@ -203,6 +215,13 @@ public:
 		mano->performEdit (i, getParamNormalized (i));
 		if (ef->latencia () != _latencia) mano->restartComponent (kLatencyChanged);
 	}
+	/** Un cambio completo desde la ventana, con los que arrastra. */
+	void editar_uno (int i, double valor)
+	{
+		if (mano) mano->beginEdit (i);
+		editar (i, ef->params ()[i].a_normal (valor));
+		if (mano) mano->endEdit (i);
+	}
 
 	std::unique_ptr<Efecto> ef;
 	IComponentHandler* mano = nullptr;
@@ -247,6 +266,7 @@ public:
 		_w = CreateWindowExW (0, MAKEINTATOM (clase), L"", WS_CHILD | WS_VISIBLE, 0, 0, ancho (), alto (), (HWND) padre, nullptr, g_dll, this);
 		if (!_w) return kResultFalse;
 		SetTimer (_w, 1, 33, nullptr);
+		DragAcceptFiles (_w, TRUE);
 		return kResultOk;
 	}
 	tresult PLUGIN_API removed () SMTG_OVERRIDE
@@ -291,12 +311,18 @@ private:
 		if (_p->mano && !_arrastra) _p->mano->beginEdit (i);
 		_p->editar (i, std::clamp (n, 0., 1.));
 		if (_p->mano && !_arrastra) _p->mano->endEdit (i);
+		for (auto& o : _p->ef->seguir (i)) _p->editar_uno (o.first, o.second);
 		InvalidateRect (_w, nullptr, FALSE);
 	}
 	void soltar ()
 	{
 		if (!_arrastra) return;
 		_arrastra = false;
+		if (_z.tipo == Zona::Raton) {
+			_p->ef->raton (_z.param, 2, _mx / _esc, _my / _esc, false, false);
+			if (GetCapture () == _w) ReleaseCapture ();
+			return;
+		}
 		if (_p->mano) _p->mano->endEdit (_z.param);
 		if (_p->mano && _z.tipo == Zona::Plano) _p->mano->endEdit (_z.param2);
 		if (GetCapture () == _w) ReleaseCapture ();
@@ -304,6 +330,15 @@ private:
 	void pulsar (int x, int y)
 	{
 		if (!busca (x, y, _z)) return;
+		if (_z.tipo == Zona::Accion) return acciones ();
+		if (_z.tipo == Zona::Raton) {
+			_mx = x; _my = y;
+			_p->ef->raton (_z.param, 0, x / _esc, y / _esc, GetKeyState (VK_SHIFT) < 0, GetKeyState (VK_MENU) < 0);
+			_arrastra = true;
+			SetCapture (_w);
+			InvalidateRect (_w, nullptr, FALSE);
+			return;
+		}
 		const Param& p = _p->ef->params ()[_z.param];
 		if (GetKeyState (VK_MENU) < 0) return editar (_z.param, p.a_normal (p.def)); // Alt clic: valor de fábrica
 		if (_z.tipo == Zona::Opcion) return editar (_z.param, p.a_normal (_z.valor));
@@ -322,6 +357,51 @@ private:
 		_arrastra = true;
 		SetCapture (_w);
 	}
+	void acciones ()
+	{
+		const int id = _z.param;
+		auto v = _p->ef->acciones (id);
+		HMENU m = CreatePopupMenu ();
+		for (size_t i = 0; i < v.size (); i++) {
+			wchar_t t[128];
+			MultiByteToWideChar (CP_UTF8, 0, v[i], -1, t, 128);
+			AppendMenuW (m, MF_STRING, i + 1, t);
+		}
+		POINT q = { (LONG) (_z.x * _esc), (LONG) ((_z.y + _z.h) * _esc) };
+		ClientToScreen (_w, &q);
+		int r = TrackPopupMenu (m, TPM_RETURNCMD | TPM_NONOTIFY, q.x, q.y, 0, _w, nullptr);
+		DestroyMenu (m);
+		if (r && _p->ef->accion (id, r - 1)) {
+			wchar_t ruta[1024] = L"";
+			OPENFILENAMEW o = {};
+			o.lStructSize = sizeof o;
+			o.hwndOwner = _w;
+			o.lpstrFilter = L"WAV\0*.wav\0";
+			o.lpstrFile = ruta;
+			o.nMaxFile = 1024;
+			o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
+			if (GetOpenFileNameW (&o)) abrir (id, ruta);
+		}
+		InvalidateRect (_w, nullptr, FALSE);
+	}
+	void abrir (int id, const wchar_t* ruta)
+	{
+		std::vector<float> v[2];
+		int sr = 0;
+		if (leer_wav (_wfopen (ruta, L"rb"), v, sr)) _p->ef->audio (id, v, sr);
+	}
+	void soltado (HDROP h)
+	{
+		POINT q;
+		wchar_t ruta[1024];
+		DragQueryPoint (h, &q);
+		if (DragQueryFileW (h, 0, ruta, 1024)) for (const Zona& z : _p->ef->zonas) {
+			const float X = q.x / _esc, Y = q.y / _esc;
+			if (z.tipo == Zona::Accion && X >= z.x && X < z.x + z.w && Y >= z.y && Y < z.y + z.h) { abrir (z.param, ruta); break; }
+		}
+		DragFinish (h);
+		InvalidateRect (_w, nullptr, FALSE);
+	}
 	void menu (const Param& p)
 	{
 		HMENU m = CreatePopupMenu ();
@@ -339,6 +419,12 @@ private:
 	void mover (int x, int y)
 	{
 		if (!_arrastra) return;
+		if (_z.tipo == Zona::Raton) {
+			_mx = x; _my = y;
+			_p->ef->raton (_z.param, 1, x / _esc, y / _esc, GetKeyState (VK_SHIFT) < 0, false);
+			InvalidateRect (_w, nullptr, FALSE);
+			return;
+		}
 		float d = _z.tipo == Zona::Horizontal || _z.tipo == Zona::Plano ? x - _mx : _my - y, e = _my - y;
 		if (GetKeyState (VK_SHIFT) < 0) { d /= 10; e /= 10; } // Mayúsculas: ajuste fino
 		_mx = x; _my = y;
@@ -352,7 +438,7 @@ private:
 	void rueda (int x, int y, float d)
 	{
 		Zona z;
-		if (_arrastra || !busca (x, y, z) || z.tipo == Zona::Boton || z.tipo == Zona::Opcion) return;
+		if (_arrastra || !busca (x, y, z) || z.tipo == Zona::Boton || z.tipo == Zona::Opcion || z.tipo >= Zona::Raton) return;
 		const Param& p = _p->ef->params ()[z.param];
 		editar (z.param, p.a_normal (_p->ef->val (z.param)) + d * (p.escala == Escala::Pasos ? 1 / std::max (1., p.max - p.min) : .02));
 	}
@@ -386,6 +472,7 @@ private:
 		switch (m) {
 			case WM_PAINT: v->pintar (); return 0;
 			case WM_ERASEBKGND: return 1;
+			case WM_DROPFILES: v->soltado ((HDROP) a); return 0;
 			case WM_TIMER: if (v->_p->ef->animado () || v->_visto != v->_p->ef->cambios.load (std::memory_order_relaxed)) InvalidateRect (w, nullptr, FALSE); return 0;
 			case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: v->pulsar (GET_X_LPARAM (b), GET_Y_LPARAM (b)); return 0;
 			case WM_MOUSEMOVE: v->mover (GET_X_LPARAM (b), GET_Y_LPARAM (b)); return 0;

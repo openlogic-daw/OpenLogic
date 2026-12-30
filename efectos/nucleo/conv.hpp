@@ -123,7 +123,8 @@ public:
 	Espectro () { std::fill_n (db, P, -200.f); }
 	void meter (float l, float r) { const uint32_t i = _n.load (std::memory_order_relaxed); _v[i % N].store ((l + r) / 2, std::memory_order_relaxed); _n.store (i + 1, std::memory_order_release); }
 	float db[P];
-	static double hz (double i) { return 20 * std::pow (1000., i / (P - 1)); }
+	double techo = 20000; // frecuencia del último punto
+	double hz (double i) const { return 20 * std::pow (techo / 20, i / (P - 1)); }
 
 	/** Llamar una vez por dibujo. seg: lo que ha pasado desde el anterior. */
 	void calcular (double sr, double caida, double seg)

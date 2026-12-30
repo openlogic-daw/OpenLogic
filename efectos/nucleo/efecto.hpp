@@ -63,8 +63,8 @@ struct Ficha {
 
 /** Zona de la ventana que mueve un parámetro. La registra pintar (). */
 struct Zona {
-	enum Tipo { Perilla, Horizontal, Vertical, Boton, Opcion, Menu, Plano } tipo;
-	int param;
+	enum Tipo { Perilla, Horizontal, Vertical, Boton, Opcion, Menu, Plano, Raton, Accion } tipo;
+	int param; // en Raton y Accion, un número que elige el efecto
 	float x, y, w, h;
 	double valor = 0;     // Opcion: el que pone
 	float recorrido = 200; // píxeles de extremo a extremo
@@ -85,6 +85,19 @@ public:
 	virtual void pintar (Lienzo& l) = 0;
 	/** Falso si la ventana solo cambia cuando se mueve un parámetro: entonces no se repinta sin motivo. */
 	virtual bool animado () const { return true; }
+
+	/** Lo que haya que guardar además de los parámetros. */
+	virtual void guardar (std::vector<uint8_t>&) const {}
+	virtual void cargar (const uint8_t*, size_t) {}
+	/** Al mover el usuario el parámetro i: otros que cambian con él. */
+	virtual std::vector<std::pair<int, double>> seguir (int) { return {}; }
+	/** Zona Raton. fase: 0 pulsa, 1 arrastra, 2 suelta. */
+	virtual void raton (int, int fase, float x, float y, bool mayus, bool alt) { (void) fase; (void) x; (void) y; (void) mayus; (void) alt; }
+	/** Zona Accion: líneas de su menú. accion () dice si esa línea necesita un archivo de audio, que llega por audio (). */
+	virtual std::vector<const char*> acciones (int) { return {}; }
+	virtual bool accion (int, int) { return false; }
+	/** Audio elegido o soltado sobre una zona Accion. */
+	virtual void audio (int, const std::vector<float>*, double) {}
 
 	void iniciar ()
 	{
