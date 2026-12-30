@@ -27,6 +27,7 @@ public:
 	virtual ~Values () {}
 	virtual double get (int) const    = 0;
 	virtual double unit01 (int) const = 0;
+	virtual double light (int) const  = 0;
 	virtual void   begin (int)        = 0;
 	virtual void   set (int, double)  = 0;
 	virtual void   end (int)          = 0;

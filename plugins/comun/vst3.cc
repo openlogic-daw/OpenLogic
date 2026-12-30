@@ -48,6 +48,9 @@ Param::unit01 (double v) const
 std::string
 Param::text (double v) const
 {
+	if (show) {
+		return show (v);
+	}
 	if (names) {
 		std::string const s = names;
 		size_t            a = 0;
@@ -99,6 +102,9 @@ public:
 	{
 		_u.reset (new std::atomic<double>[about ().n_params]);
 		_v.resize (about ().n_params);
+		for (auto& l : _lights) {
+			l = 0;
+		}
 		for (int i = 0; i < about ().n_params; ++i) {
 			_u[i] = about ().params[i].unit01 (about ().params[i].def);
 			_v[i] = about ().params[i].def;
@@ -191,7 +197,7 @@ public:
 	tresult PLUGIN_API setIoMode (Vst::IoMode) { return kNotImplemented; }
 	int32 PLUGIN_API getBusCount (Vst::MediaType t, Vst::BusDirection d)
 	{
-		return (t == Vst::kAudio && d == Vst::kOutput) || (t == Vst::kEvent && d == Vst::kInput) ? 1 : 0;
+		return (t == Vst::kAudio && (d == Vst::kOutput || about ().effect)) || (t == Vst::kEvent && d == Vst::kInput && !about ().effect) ? 1 : 0;
 	}
 	tresult PLUGIN_API getBusInfo (Vst::MediaType t, Vst::BusDirection d, int32 i, Vst::BusInfo& b)
 	{
@@ -200,10 +206,10 @@ public:
 		}
 		b.mediaType    = t;
 		b.direction    = d;
-		b.channelCount = t == Vst::kAudio ? 2 : 16;
+		b.channelCount = t != Vst::kAudio ? 16 : d == Vst::kInput ? _ins : _outs;
 		b.busType      = Vst::kMain;
 		b.flags        = Vst::BusInfo::kDefaultActive;
-		to16 (b.name, t == Vst::kAudio ? "Output" : "MIDI In");
+		to16 (b.name, t != Vst::kAudio ? "MIDI In" : d == Vst::kInput ? "Input" : "Output");
 		return kResultOk;
 	}
 	tresult PLUGIN_API getRoutingInfo (Vst::RoutingInfo&, Vst::RoutingInfo&) { return kNotImplemented; }
@@ -221,16 +227,26 @@ public:
 
 	/* ---- IAudioProcessor ---- */
 
-	tresult PLUGIN_API setBusArrangements (Vst::SpeakerArrangement*, int32 in, Vst::SpeakerArrangement* outs, int32 out)
+	tresult PLUGIN_API setBusArrangements (Vst::SpeakerArrangement* ins, int32 in, Vst::SpeakerArrangement* outs, int32 out)
 	{
+		if (about ().effect) {
+			/* one or two, at each side */
+			const auto good = [] (Vst::SpeakerArrangement a) { return a == Vst::SpeakerArr::kStereo || a == Vst::SpeakerArr::kMono || a == 1; };
+			if (in != 1 || out != 1 || !good (ins[0]) || !good (outs[0])) {
+				return kResultFalse;
+			}
+			_ins  = ins[0] == Vst::SpeakerArr::kStereo ? 2 : 1;
+			_outs = outs[0] == Vst::SpeakerArr::kStereo ? 2 : 1;
+			return kResultTrue;
+		}
 		return in == 0 && out == 1 && outs[0] == Vst::SpeakerArr::kStereo ? kResultTrue : kResultFalse;
 	}
 	tresult PLUGIN_API getBusArrangement (Vst::BusDirection d, int32 i, Vst::SpeakerArrangement& a)
 	{
-		if (d != Vst::kOutput || i != 0) {
+		if (i != 0 || !getBusCount (Vst::kAudio, d)) {
 			return kInvalidArgument;
 		}
-		a = Vst::SpeakerArr::kStereo;
+		a = (d == Vst::kInput ? _ins : _outs) == 1 ? Vst::SpeakerArr::kMono : Vst::SpeakerArr::kStereo;
 		return kResultOk;
 	}
 	tresult PLUGIN_API canProcessSampleSize (int32 s) { return s == Vst::kSample32 ? kResultTrue : kResultFalse; }
@@ -238,6 +254,7 @@ public:
 	tresult PLUGIN_API setupProcessing (Vst::ProcessSetup& s)
 	{
 		_rate = s.sampleRate;
+		_own.resize (2 * std::max<int32> (1, s.maxSamplesPerBlock));
 		return s.symbolicSampleSize == Vst::kSample32 ? kResultOk : kResultFalse;
 	}
 	tresult PLUGIN_API setProcessing (TBool yn)
@@ -247,7 +264,7 @@ public:
 		}
 		return kResultOk;
 	}
-	uint32 PLUGIN_API getTailSamples () { return Vst::kNoTail; }
+	uint32 PLUGIN_API getTailSamples () { return about ().effect ? Vst::kInfiniteTail : Vst::kNoTail; }
 
 	tresult PLUGIN_API process (Vst::ProcessData& d)
 	{
@@ -269,6 +286,9 @@ public:
 		}
 		if (d.processContext && (d.processContext->state & Vst::ProcessContext::kTempoValid)) {
 			_sound->tempo (d.processContext->tempo);
+		}
+		if (about ().effect) {
+			return through (d);
 		}
 		if (d.numSamples <= 0 || d.numOutputs < 1 || d.outputs[0].numChannels < 2) {
 			return kResultOk;
@@ -303,7 +323,7 @@ public:
 	/* ---- IEditController ---- */
 
 	tresult PLUGIN_API setComponentState (IBStream* s) { return setState (s); }
-	int32 PLUGIN_API getParameterCount () { return about ().n_params + 4; }
+	int32 PLUGIN_API getParameterCount () { return about ().n_params + (about ().effect ? 0 : 4); }
 	tresult PLUGIN_API getParameterInfo (int32 i, Vst::ParameterInfo& p)
 	{
 		memset (&p, 0, sizeof (p));
@@ -348,6 +368,19 @@ public:
 			return kResultFalse;
 		}
 		Param const& q = about ().params[id];
+		if (q.show) {
+			/* the nearest of what it can say */
+			double best = 1e30;
+			for (int i = 0; i <= 1000; ++i) {
+				const std::string t = q.text (q.value (i / 1000.));
+				const double      e = t == b ? -1 : fabs (atof (t.c_str ()) - atof (b));
+				if (e < best) {
+					best = e;
+					u    = i / 1000.;
+				}
+			}
+			return best < 1e30 ? kResultOk : kResultFalse;
+		}
 		if (q.names) {
 			for (int i = 0; i <= q.steps; ++i) {
 				if (q.text (q.lo + i) == b) {
@@ -386,7 +419,7 @@ public:
 
 	tresult PLUGIN_API getMidiControllerAssignment (int32 bus, int16, Vst::CtrlNumber c, Vst::ParamID& id)
 	{
-		if (bus != 0) {
+		if (bus != 0 || about ().effect) {
 			return kResultFalse;
 		}
 		switch (c) {
@@ -403,6 +436,7 @@ public:
 
 	double get (int i) const { return about ().params[i].value (_u[i]); }
 	double unit01 (int i) const { return _u[i]; }
+	double light (int i) const { return _lights[i]; }
 	void   begin (int i)
 	{
 		if (_handler) {
@@ -429,6 +463,44 @@ public:
 private:
 	static const int32 magic = 0x504C4F31; /* 1OLP */
 
+	/** Sound that goes in and comes out. The host may give the same place for both */
+	tresult through (Vst::ProcessData& d)
+	{
+		if (d.numSamples <= 0 || d.numOutputs < 1 || d.outputs[0].numChannels < 1) {
+			return kResultOk;
+		}
+		const int ins = d.numInputs > 0 ? d.inputs[0].numChannels : 0, outs = d.outputs[0].numChannels, most = _own.size () / 2;
+		for (int32 at = 0; at < d.numSamples;) {
+			const int32 n = std::min<int32> (most, d.numSamples - at);
+			float*      p[2] = { _own.data (), _own.data () + most };
+			for (int c = 0; c < 2; ++c) {
+				if (ins > 0) {
+					memcpy (p[c], d.inputs[0].channelBuffers32[std::min (c, ins - 1)] + at, n * sizeof (float));
+				} else {
+					memset (p[c], 0, n * sizeof (float));
+				}
+			}
+			_sound->run (p[0], p[1], n);
+			if (outs == 1) {
+				for (int32 i = 0; i < n; ++i) {
+					d.outputs[0].channelBuffers32[0][at + i] = .5f * (p[0][i] + p[1][i]);
+				}
+			}
+			for (int c = 0; c < outs && outs > 1; ++c) {
+				if (c < 2) {
+					memcpy (d.outputs[0].channelBuffers32[c] + at, p[c], n * sizeof (float));
+				} else {
+					memset (d.outputs[0].channelBuffers32[c] + at, 0, n * sizeof (float));
+				}
+			}
+			at += n;
+		}
+		for (int i = 0; i < n_lights; ++i) {
+			_lights[i] = _sound->light (i);
+		}
+		d.outputs[0].silenceFlags = 0;
+		return kResultOk;
+	}
 	void change (Vst::ParamID id, double u)
 	{
 		if (id < (Vst::ParamID) about ().n_params) {
@@ -450,6 +522,9 @@ private:
 	std::unique_ptr<Sound>                 _sound;
 	std::unique_ptr<std::atomic<double>[]> _u; ///< 0..1
 	std::vector<double>                    _v; ///< what the sound reads
+	std::atomic<double>                    _lights[n_lights];
+	std::vector<float>                     _own  = std::vector<float> (2 * 512); ///< of an effect
+	int                                    _ins = 2, _outs = 2;
 };
 
 /* ---- factory ---- */
@@ -495,7 +570,7 @@ public:
 		}
 		memset ((void*) i, 0, sizeof (*i));
 		fill (*i);
-		to8 (i->subCategories, "Instrument|Synth", sizeof (i->subCategories));
+		to8 (i->subCategories, about ().kind, sizeof (i->subCategories));
 		to8 (i->vendor, "OpenLogic", sizeof (i->vendor));
 		to8 (i->version, about ().version, sizeof (i->version));
 		to8 (i->sdkVersion, kVstVersionString, sizeof (i->sdkVersion));

@@ -163,8 +163,12 @@ main (int argc, char** argv)
 	CHECK (get);
 	IPluginFactory* f = get ();
 	PClassInfo      c;
+	PClassInfo2     c2;
+	IPluginFactory2* f2 = 0;
 	CHECK (f->countClasses () == 1 && f->getClassInfo (0, &c) == kResultOk);
-	printf ("%s, %s\n", c.name, c.category);
+	CHECK (f->queryInterface (IPluginFactory2::iid, (void**) &f2) == kResultOk && f2->getClassInfo2 (0, &c2) == kResultOk);
+	const bool effect = !strncmp (c2.subCategories, "Fx", 2);
+	printf ("%s, %s\n", c.name, c2.subCategories);
 
 	Vst::IComponent *a = 0, *b = 0;
 	CHECK (f->createInstance (c.cid, Vst::IComponent::iid, (void**) &a) == kResultOk && a);
@@ -227,6 +231,10 @@ main (int argc, char** argv)
 	CHECK (a->activateBus (Vst::kAudio, Vst::kOutput, 0, true) == kResultOk);
 	CHECK (a->setActive (true) == kResultOk);
 	p->setProcessing (true);
+	if (effect) {
+		CHECK (a->getBusCount (Vst::kAudio, Vst::kInput) == 1 && a->getBusCount (Vst::kEvent, Vst::kInput) == 0);
+		CHECK (a->activateBus (Vst::kAudio, Vst::kInput, 0, true) == kResultOk);
+	}
 	std::vector<float> l (512), r (512), out;
 	float*             ch[] = { l.data (), r.data () };
 	static struct { int64_t at; int on, key; } const notes[] = { { 0, 1, 36 }, { 43200, 0, 36 }, { 48000, 1, 48 }, { 86400, 1, 51 }, { 91200, 0, 48 }, { 129600, 0, 51 } };
@@ -252,7 +260,13 @@ main (int argc, char** argv)
 		o.numChannels      = 2;
 		o.silenceFlags     = 0;
 		o.channelBuffers32 = ch;
+		/* an effect gets a click, in the same place where it writes */
+		if (effect && now == 0) {
+			l[0] = r[0] = .5;
+		}
 		Vst::ProcessData d;
+		d.numInputs          = effect;
+		d.inputs             = effect ? &o : 0;
 		d.processMode        = Vst::kRealtime;
 		d.symbolicSampleSize = Vst::kSample32;
 		d.numSamples         = 512;
@@ -261,6 +275,10 @@ main (int argc, char** argv)
 		d.inputEvents        = &ev;
 		CHECK (p->process (d) == kResultOk);
 		out.insert (out.end (), l.begin (), l.end ());
+		if (effect) {
+			std::fill (l.begin (), l.end (), 0.f);
+			std::fill (r.begin (), r.end (), 0.f);
+		}
 	}
 	float top = 0, tail = 0;
 	bool  ok = true;
@@ -272,7 +290,7 @@ main (int argc, char** argv)
 		}
 	}
 	printf ("pico %.3f, al final %.6f, 4 s en %lu ms\n", top, tail, GetTickCount () - t0);
-	CHECK (ok && top > .05 && tail < 1e-3);
+	CHECK (ok && top > .05 && tail < (effect ? 5e-3 : 1e-3));
 	FILE* w = fopen (argv[2], "wb");
 	fwrite (out.data (), 4, out.size (), w);
 	fclose (w);

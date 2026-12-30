@@ -106,12 +106,14 @@ public:
 
 	void picture (Picture const& p, double x, double y, double w, double h)
 	{
-		ID2D1Bitmap*& b = _bitmaps[&p];
-		if (!b) {
-			_t->CreateBitmap (D2D1::SizeU (p.w, p.h), p.bgra.data (), p.w * 4, D2D1::BitmapProperties (D2D1::PixelFormat (DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE)), &b);
-		}
-		if (b) {
+		if (ID2D1Bitmap* b = bitmap (p)) {
 			_t->DrawBitmap (b, D2D1::RectF (x, y, x + w, y + h), 1, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+		}
+	}
+	void part (Picture const& p, double u, double v, double du, double dv, double w, double h)
+	{
+		if (ID2D1Bitmap* b = bitmap (p)) {
+			_t->DrawBitmap (b, D2D1::RectF (u * w, v * h, (u + du) * w, (v + dv) * h), 1, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1::RectF (u * p.w, v * p.h, (u + du) * p.w, (v + dv) * p.h));
 		}
 	}
 	void rect (double x, double y, double w, double h, Color c, double radius)
@@ -139,7 +141,7 @@ public:
 		_brush->SetColor (color_of (c));
 		_t->DrawLine (D2D1::Point2F (x0, y0), D2D1::Point2F (x1, y1), _brush, width);
 	}
-	void text (std::string const& s, double x, double y, double size, Color c, Align a, char const* font, bool italic, bool bold, double turn)
+	void text (std::string const& s, double x, double y, double size, Color c, Align a, char const* font, bool italic, bool bold, double turn, double wide_by)
 	{
 		const std::string   key = std::string (font ? font : "Segoe UI") + (italic ? "/i" : "/") + (bold ? "/b" : "/") + std::to_string (size);
 		IDWriteTextFormat*& f   = _formats[key];
@@ -159,18 +161,27 @@ public:
 		}
 		f->SetTextAlignment (a == Left ? DWRITE_TEXT_ALIGNMENT_LEADING : a == Center ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_TRAILING);
 		_brush->SetColor (color_of (c));
-		if (turn) {
-			_t->SetTransform (D2D1::Matrix3x2F::Rotation (turn, D2D1::Point2F (x, y)) * base ());
+		const bool moved = turn || wide_by != 1;
+		if (moved) {
+			_t->SetTransform (D2D1::Matrix3x2F::Scale (wide_by, 1, D2D1::Point2F (x, y)) * D2D1::Matrix3x2F::Rotation (turn, D2D1::Point2F (x, y)) * base ());
 		}
 		const std::wstring w = wide (s);
 		const double       l = a == Left ? x : a == Center ? x - 500 : x - 1000;
 		_t->DrawText (w.c_str (), (UINT32) w.size (), f, D2D1::RectF (l, y - size, l + 1000, y + size), _brush);
-		if (turn) {
+		if (moved) {
 			_t->SetTransform (base ());
 		}
 	}
 
 private:
+	ID2D1Bitmap* bitmap (Picture const& p)
+	{
+		ID2D1Bitmap*& b = _bitmaps[&p];
+		if (!b) {
+			_t->CreateBitmap (D2D1::SizeU (p.w, p.h), p.bgra.data (), p.w * 4, D2D1::BitmapProperties (D2D1::PixelFormat (DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE)), &b);
+		}
+		return b;
+	}
 	D2D1::Matrix3x2F base () const { return D2D1::Matrix3x2F::Scale (_sx, _sy); }
 	void             forget ()
 	{
@@ -373,8 +384,11 @@ private:
 			_now[i]  = _values->get (i);
 			_seen[i] = _now[i];
 		}
+		for (int i = 0; i < n_lights; ++i) {
+			_lights[i] = _values->light (i);
+		}
 		if (_canvas->begin (w, sx (), sy ())) {
-			Look l = { _now.data (), _hover, _grab };
+			Look l = { _now.data (), _hover, _grab, _lights };
 			paint (*_canvas, l);
 			_canvas->end ();
 		}
@@ -384,6 +398,12 @@ private:
 	{
 		for (int i = 0; i < about ().n_params; ++i) {
 			if (_seen[i] != _values->get (i)) {
+				InvalidateRect (_window, 0, FALSE);
+				return;
+			}
+		}
+		for (int i = 0; i < n_lights; ++i) {
+			if (_lights[i] != _values->light (i)) {
 				InvalidateRect (_window, 0, FALSE);
 				return;
 			}
@@ -415,7 +435,8 @@ private:
 		const int p = _spots[i].param;
 		if (_spots[i].kind == Spot::Choice) {
 			const bool off = _spots[i].again && fabs (_values->get (p) - _spots[i].worth) < 1e-6;
-			once (p, off ? 0 : about ().params[p].unit01 (_spots[i].worth));
+			const double to = _spots[i].then ? _spots[i].then (_values->get (p), _spots[i].worth) : _spots[i].worth;
+			once (p, off ? 0 : about ().params[p].unit01 (to));
 		} else if (GetKeyState (VK_MENU) < 0) {
 			once (p, about ().params[p].unit01 (about ().params[p].def));
 		} else {
@@ -489,6 +510,7 @@ private:
 	std::unique_ptr<D2DCanvas> _canvas;
 	int                        _hover = -1, _grab = -1;
 	double                     _y = 0, _u = 0;
+	double                     _lights[n_lights] = {};
 };
 
 } // namespace

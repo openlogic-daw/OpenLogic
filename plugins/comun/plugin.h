@@ -27,6 +27,7 @@ struct Param {
 	int         steps;  ///< 0 is a number, 1 on and off, n that there are n + 1 choices
 	char const* names;  ///< of the choices, with | between them
 	int         decimals;
+	std::string (*show) (double) = 0; ///< when it is not read as a number and its unit
 
 	double value (double unit01) const;
 	double unit01 (double value) const;
@@ -45,6 +46,8 @@ struct About {
 	int          n_params;
 	double       width, height; ///< of the window at 100 %, in its own points
 	double       first_scale;   ///< when it opens
+	bool         effect = false; ///< it takes sound instead of notes
+	char const*  kind   = "Instrument|Synth";
 };
 
 class Sound
@@ -57,7 +60,9 @@ public:
 	virtual void note_off (int key)                         = 0;
 	virtual void bend (double)                              = 0; ///< -1..1
 	virtual void silence ()                                 = 0;
+	/** An effect finds in them what comes in */
 	virtual void run (float* left, float* right, uint32_t n) = 0;
+	virtual double light (int) const { return 0; } ///< what the window may show, 0..n_lights - 1
 	virtual void wheel (double) {}   ///< 0..1
 	virtual void pedal (bool) {}
 	virtual void touch (double) {}   ///< 0..1
@@ -79,13 +84,15 @@ class Canvas
 public:
 	virtual ~Canvas () {}
 	virtual void picture (Picture const&, double x, double y, double w, double h)                           = 0;
+	/** Only a part of a picture that takes @p w by @p h from the corner: its place there, 0..1 */
+	virtual void part (Picture const&, double u, double v, double du, double dv, double w, double h) = 0;
 	virtual void rect (double x, double y, double w, double h, Color, double radius = 0)                     = 0;
 	virtual void frame (double x, double y, double w, double h, Color, double line, double radius = 0)       = 0;
 	virtual void circle (double x, double y, double r, Color)                                               = 0;
 	virtual void ring (double x, double y, double r, Color, double line)                                    = 0;
 	virtual void line (double x0, double y0, double x1, double y1, Color, double width)                      = 0;
 	/** @p turn degrees around x, y. The text is centred up and down on y */
-	virtual void text (std::string const&, double x, double y, double size, Color, Align = Center, char const* font = 0, bool italic = false, bool bold = false, double turn = 0) = 0;
+	virtual void text (std::string const&, double x, double y, double size, Color, Align = Center, char const* font = 0, bool italic = false, bool bold = false, double turn = 0, double wide = 1) = 0;
 };
 
 /** Something that is taken with the pointer */
@@ -96,11 +103,15 @@ struct Spot {
 	double w = 0, h = 0; ///< a choice or a fader: a box from x, y
 	double worth = 0;    ///< what the control gets from a choice
 	bool   again = false; ///< when it is chosen again, it goes to its lowest value
+	double (*then) (double now, double worth) = 0; ///< a choice that depends on what there was
 };
+
+enum { n_lights = 8 };
 
 struct Look {
 	double const* values;
 	int           hover, grab; ///< of the spots, or -1
+	double const* lights;
 };
 
 /** what each plug-in defines */
