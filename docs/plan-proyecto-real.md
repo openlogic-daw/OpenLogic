@@ -39,7 +39,7 @@ Después se compararon las dos ventanas en vivo: Logic 13 y OpenLogic 0.6.0. Sin
 | Drums, cerrado | Sus regiones normales, con nombre y notas | Un bloque `*Drums` a rayas |
 | Fondo con el grupo abierto | Tinte del color del grupo en la fila principal y en las subpistas | Tinte solo en la fila principal |
 | Nombre en la fila principal | A la izquierda y también a la derecha | Solo a la izquierda |
-| Vocals, cerrado | Azul, el color de sus subpistas; una región suelta enseña su onda | Morado, el color del grupo; solo rayas |
+| Vocals, cerrado (el grupo tiene asignado el morado y sus subpistas, el azul; los dos colores se importan bien) | Icono morado y resumen azul, como las subpistas; una región suelta enseña su onda. Visto solo en la imagen guardada por Logic 11: confirmar en Logic 13 | Icono y resumen morados; solo rayas |
 
 ## Datos nuevos del formato
 Vistos en este archivo; los dos últimos hay que confirmarlos con proyectos de control.
