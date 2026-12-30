@@ -23,7 +23,7 @@ case $CXX in zig*) est=;; *) est=-static;; esac
 
 [ $# -gt 0 ] || set -- $(cd efectos && ls *.cpp | sed 's/\.cpp$//')
 for e in "$@"; do
-	n=$(sed -n 's/.*Ficha f = { "\([^"]*\)".*/\1/p' "efectos/$e.cpp")
+	n=$(sed -n 's|.*{ "\([^"]*\)", "Fx.*|\1|p' "efectos/$e.cpp")
 	d="$sal/$n.vst3/Contents/x86_64-win"
 	mkdir -p "$d"
 	$CXX $op -c "efectos/$e.cpp" -o "$obj/$e.o"
