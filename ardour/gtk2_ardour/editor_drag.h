@@ -1412,7 +1412,8 @@ private:
 class TimeFXDrag : public RegionDrag
 {
 public:
-	TimeFXDrag (Editor&, ArdourCanvas::Item *, RegionView *, std::list<RegionView*> const &, Temporal::TimeDomain td);
+	/** @p edge: Alt and the edge of a region, as in Logic. Nothing is asked */
+	TimeFXDrag (Editor&, ArdourCanvas::Item *, RegionView *, std::list<RegionView*> const &, Temporal::TimeDomain td, bool edge = false);
 
 	void start_grab (GdkEvent *, Gdk::Cursor* c = 0);
 	void motion (GdkEvent *, bool);
@@ -1420,6 +1421,7 @@ public:
 	void aborted (bool);
 private:
 	bool _dragging_start;
+	bool _edge;
 };
 
 /** Drag in range select mode */

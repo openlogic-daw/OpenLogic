@@ -27,7 +27,8 @@ struct PeakData;
  * so it is saved, copied and undone with it, and the audio file is never touched.
  *
  * All positions are samples of the source. "from" is the place in the file,
- * "to" where it is heard. Out of lo..hi nothing changes. */
+ * "to" where it is heard. Out of lo..hi nothing changes, unless all of it was stretched:
+ * then hi is heard at end (), and there is nothing after it. */
 struct LIBARDOUR_API FlexState {
 	enum Mode { Off, Pitch, Monophonic, Slicing, Rhythmic, Polyphonic, Speed, Tempophone };
 
@@ -61,6 +62,7 @@ struct LIBARDOUR_API FlexState {
 	Mode              mode      = Off;
 	bool              automatic = false; ///< the mode was chosen by the program
 	samplepos_t       lo = 0, hi = 0;
+	samplecnt_t       extra = 0;            ///< how much later than hi its sound ends, because the region was stretched
 	bool              fill          = true; ///< Slicing: Fill Gaps
 	float             decay         = 0;    ///< Slicing and Rhythmic, seconds; 0: it does not fade
 	float             slice         = 100;  ///< percent
@@ -81,6 +83,16 @@ struct LIBARDOUR_API FlexState {
 	static FlexState parse (std::string const&);
 
 	bool time () const { return mode > Pitch; }
+	/** where hi is heard */
+	samplepos_t end () const { return hi + extra; }
+	/** the region has another length than its part of the file, and that is heard */
+	bool stretched () const { return extra && mode != Off && enabled; }
+	/** all of it, from lo on, takes @p ratio times what it takes now */
+	void stretch (double ratio);
+	/** the notes of an analysis, where they are heard while nobody has moved them */
+	std::vector<Note> rested (std::vector<Note>) const;
+	/** the same for one place of the file */
+	samplepos_t rest_of (samplepos_t from) const;
 	/** the points that fix the time in this mode, lo and hi among them */
 	std::vector<Mark> map () const;
 	/** the audio sounds as it is in the file */

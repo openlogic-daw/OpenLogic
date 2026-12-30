@@ -131,7 +131,7 @@ FlexView::notes (RegionPtr r)
 		return f->notes;
 	}
 	std::shared_ptr<FlexAnalysis const> a = Flex::analysis (r);
-	return a ? a->notes : std::vector<Note> ();
+	return a ? f->rested (a->notes) : std::vector<Note> ();
 }
 
 /** notes that sound in the region: it may have been cut */
@@ -410,7 +410,7 @@ FlexView::change (Change const& what)
 			if (!a) {
 				continue;
 			}
-			f.notes = a->notes;
+			f.notes = f.rested (a->notes);
 		}
 		const std::vector<int> which = chosen (h.region, f.notes);
 		if (!which.empty () && what (f, which, h.region)) {
@@ -504,7 +504,7 @@ flex_quantize (FlexState& f, std::vector<int> const& which, std::shared_ptr<Audi
 	samplepos_t last = f.lo;
 	for (size_t i = 0; i < count; ++i) {
 		Note& n = f.notes[i];
-		n.at    = std::min (std::max (n.at, last + (i ? least : 0)), f.hi - (samplecnt_t) (count - i) * 2 * least);
+		n.at    = std::min (std::max (n.at, last + (i ? least : 0)), f.end () - (samplecnt_t) (count - i) * 2 * least);
 		if (i && (touch[i - 1] || f.notes[i - 1].end > n.at)) {
 			f.notes[i - 1].end = n.at;
 		}
@@ -512,7 +512,7 @@ flex_quantize (FlexState& f, std::vector<int> const& which, std::shared_ptr<Audi
 		last  = n.at;
 	}
 	if (count) {
-		f.notes.back ().end = std::min (f.notes.back ().end, f.hi);
+		f.notes.back ().end = std::min (f.notes.back ().end, f.end ());
 	}
 }
 
@@ -577,6 +577,7 @@ FlexView::preview (RegionPtr r, Note const& n)
 	k.end = k.until;
 	f.notes.assign (1, k);
 	f.formant_shift = 0;
+	f.extra         = 0;
 	one->set_flex (f);
 	one->set_flex_sound (Flex::make (one->flex_sources (), f, f.to_string (), std::shared_ptr<FlexSound const> ()));
 	one->set_locked (false);
@@ -1065,7 +1066,7 @@ move_notes (FlexState& f, std::vector<int> const& which, double d, bool start, b
 			lo = std::max<double> (lo, i == 0 ? f.lo - k.at : own[i - 1] && end ? -1e12 : f.notes[i - 1].at + least - k.at);
 		}
 		if (end) {
-			hi = std::min<double> (hi, i + 1 == n ? f.hi - k.end : own[i + 1] && start ? 1e12 : f.notes[i + 1].end - least - k.end);
+			hi = std::min<double> (hi, i + 1 == n ? f.end () - k.end : own[i + 1] && start ? 1e12 : f.notes[i + 1].end - least - k.end);
 		}
 		if (start && !end) {
 			hi = std::min<double> (hi, k.end - least - k.at);
@@ -1572,8 +1573,8 @@ FlexView::put_back ()
 		std::vector<char>      own (count, 0);
 		for (int i : which) {
 			own[i]         = 1;
-			f.notes[i].at  = f.notes[i].from;
-			f.notes[i].end = f.notes[i].until;
+			f.notes[i].at  = f.rest_of (f.notes[i].from);
+			f.notes[i].end = f.rest_of (f.notes[i].until);
 		}
 		bool fits = !which.empty ();
 		for (int i = 0; i + 1 < count; ++i) {

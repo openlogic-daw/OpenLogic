@@ -640,9 +640,9 @@ add_flex (AudioRegion& a, ProjectFile::Region& o)
 		for (auto const& m : f->marks) {
 			mark (m.from, m.to);
 		}
-		if (!f->marks.empty () && f->marks.back ().from < f->hi) {
+		if ((!f->marks.empty () || f->extra) && (f->marks.empty () || f->marks.back ().from < f->hi)) {
 			/* what is after the last one moves with it, if the end is not held */
-			mark (f->hi, f->hi);
+			mark (f->hi, f->end ());
 		}
 		return;
 	}
@@ -662,7 +662,7 @@ add_flex (AudioRegion& a, ProjectFile::Region& o)
 		x.gain      = n.gain;
 		o.flex.push_back (x);
 		const bool last = i + 1 == f->notes.size ();
-		if (!n.loose_end (last ? f->hi : f->notes[i + 1].from, last ? f->hi : f->notes[i + 1].at)) {
+		if (!n.loose_end (last ? f->hi : f->notes[i + 1].from, last ? f->end () : f->notes[i + 1].at)) {
 			/* its end is held too */
 			mark (n.until, n.end);
 		}

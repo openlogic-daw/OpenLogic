@@ -208,6 +208,9 @@ class LIBARDOUR_API AudioRegion : public Region, public AudioReadable
 	std::shared_ptr<FlexState const> flex (std::string& text, std::shared_ptr<FlexSound const>& sound) const;
 	/** part of a command: clear_changes () before, StatefulDiffCommand after */
 	void set_flex (FlexState const&);
+	/** the same, with the part that is heard from then on, in samples of FlexState::Mark::to */
+	void set_flex (FlexState const&, samplepos_t start, samplecnt_t length);
+	timepos_t source_length (uint32_t n) const;
 	void set_flex_sound (std::shared_ptr<FlexSound const>);
 	std::vector<std::shared_ptr<AudioSource> > flex_sources () const;
 
@@ -263,6 +266,7 @@ class LIBARDOUR_API AudioRegion : public Region, public AudioReadable
 	std::shared_ptr<FlexState const> _flex_state;
 	std::shared_ptr<FlexSound const> _flex_sound;
 	void flex_changed ();
+	bool other_length_than_source () const;
 	void copy_flex (std::shared_ptr<const AudioRegion>);
 
 	void register_properties ();

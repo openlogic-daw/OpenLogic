@@ -65,7 +65,7 @@ using namespace Gtkmm2ext;
 
 /** @return -1 in case of error, 1 if operation was cancelled by the user, 0 if everything went ok */
 int
-Editor::time_stretch (RegionSelection& regions, Temporal::ratio_t const & ratio, bool fixed_end)
+Editor::time_stretch (RegionSelection& regions, Temporal::ratio_t const & ratio, bool fixed_end, bool ask)
 {
 	RegionList audio;
 	RegionList midi;
@@ -80,7 +80,7 @@ Editor::time_stretch (RegionSelection& regions, Temporal::ratio_t const & ratio,
 		}
 	}
 
-	int aret = time_fx (audio, ratio, false, fixed_end);
+	int aret = time_fx (audio, ratio, false, fixed_end, ask);
 	if (aret < 0) {
 		abort_reversible_command ();
 		return aret;
@@ -113,11 +113,11 @@ Editor::time_stretch (RegionSelection& regions, Temporal::ratio_t const & ratio,
 		timepos_t newpos;
 
 		if (fixed_end)
-			newpos = regions.front()->region()->end_position().earlier(stretch.results[0]->length());
+			newpos = (*i)->end_position().earlier(stretch.results[0]->length());
 		else
-			newpos = regions.front()->region()->position();
+			newpos = (*i)->position();
 
-		playlist->replace_region (regions.front()->region(), stretch.results[0], newpos);
+		playlist->replace_region (*i, stretch.results[0], newpos);
 		midi_playlists_affected.insert (playlist);
 	}
 
@@ -164,7 +164,7 @@ Editor::pitch_shift (RegionSelection& regions, float fraction)
  *  @param pitching true to pitch shift, false to time stretch.
  *  @return -1 in case of error, otherwise number of regions processed */
 int
-Editor::time_fx (RegionList& regions, Temporal::ratio_t ratio, bool pitching, bool fixed_end)
+Editor::time_fx (RegionList& regions, Temporal::ratio_t ratio, bool pitching, bool fixed_end, bool ask)
 {
 	delete current_timefx;
 	current_timefx = 0;
@@ -176,7 +176,8 @@ Editor::time_fx (RegionList& regions, Temporal::ratio_t ratio, bool pitching, bo
 	current_timefx = new Logic::TimeFXForm (*this, pitching, ratio, regions.front()->position (), fixed_end);
 	current_timefx->regions = regions;
 
-	switch (current_timefx->run ()) {
+	/* without the question, the algorithm is the last one that was chosen */
+	switch (ask ? current_timefx->run () : (int) RESPONSE_ACCEPT) {
 	case RESPONSE_ACCEPT:
 		break;
 	default:

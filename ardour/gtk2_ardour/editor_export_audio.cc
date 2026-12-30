@@ -41,6 +41,7 @@
 #include "ardour/audioregion.h"
 #include "ardour/chan_count.h"
 #include "ardour/clip_library.h"
+#include "ardour/flex.h"
 #include "ardour/midi_region.h"
 #include "ardour/session.h"
 #include "ardour/session_directory.h"
@@ -222,7 +223,7 @@ Editor::write_region (string path, std::shared_ptr<AudioRegion> region)
 
 	/* don't do duplicate of the entire source if that's what is going on here */
 
-	if (region->start().is_zero () && region->length() == region->source_length(0)) {
+	if (region->start().is_zero () && region->length() == region->source_length(0) && region->flex ()->neutral ()) {
 		/* XXX should link(2) to create a new inode with "path" */
 		return true;
 	}

@@ -137,6 +137,14 @@ Lo que se hace con Flex es **una propiedad más de cada región** (`flex`, un te
 | Speed (FX) | Como una cinta: cambia también la altura |
 | Tempophone (FX) | Granos, con Grain Size y Crossfade |
 
+### Estirar la región entera (30-12-2026, **sin compilar**)
+- **`Alt` + arrastrar un borde** estira la región con el modo Flex de su pista, sin ventana. Con Speed (FX), más larga suena más grave. Sin Flex en la pista crea un audio nuevo con el último algoritmo elegido en Time Stretch. Las MIDI también se estiran.
+- `FlexState::extra`: cuánto después de `hi` acaba su sonido. `end ()` = `hi + extra`. Es el último campo del estado y solo se escribe si no es cero, así que los proyectos anteriores no cambian.
+- `AudioRegion::source_length` da `end ()` si está estirada: por eso puede durar más que su archivo. Al leer el proyecto, `other_length_than_source` evita que Ardour la recorte.
+- Al apagar Flex (pista o casilla de la región) vuelve a la duración de su audio; al encenderlo, a la estirada. *Reset Flex Edits* también quita el estirado.
+- Límite: del 10 al 1000 % del archivo.
+- **Falta:** la curva de ganancia de la región no se estira con ella; después de estirar no se puede descubrir más audio por la derecha; y en `.logicx` no se sabe si Logic entiende la duración nueva, ni se lee al importar.
+
 ### Diferencias con Logic
 - **Falta:** Smart Tempo de la región (antes Flex & Follow), con File Tempo, Is a Loop y Speed; *Analyze Audio for Flex Editing*; la caja fantasma de Formant Shift; y elegir otras teclas del editor.
 - En Tracks el `⊗` sale junto al cabezal del marcador, no en el título de la región. En el editor sí sale en el título.

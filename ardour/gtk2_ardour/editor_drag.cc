@@ -5636,8 +5636,10 @@ RubberbandSelectDrag::aborted (bool)
 	editing_context.rubberband_rect->hide ();
 }
 
-TimeFXDrag::TimeFXDrag (Editor& e, ArdourCanvas::Item* i, RegionView* p, std::list<RegionView*> const& v, Temporal::TimeDomain td)
+TimeFXDrag::TimeFXDrag (Editor& e, ArdourCanvas::Item* i, RegionView* p, std::list<RegionView*> const& v, Temporal::TimeDomain td, bool edge)
 	: RegionDrag (e, i, p, v, td)
+	, _dragging_start (false)
+	, _edge (edge)
 {
 	DEBUG_TRACE (DEBUG::Drags, "New TimeFXDrag\n");
 	_preview_video = false;
@@ -5701,6 +5703,9 @@ TimeFXDrag::finished (GdkEvent* event, bool movement_occurred)
 	if (!movement_occurred) {
 		_primary->get_time_axis_view ().hide_timestretch ();
 
+		if (_edge) {
+			return;
+		}
 		if (_editor.time_stretch (editing_context.get_selection ().regions, ratio_t (1, 1), false) == -1) {
 			error << _("An error occurred while executing time stretch operation") << endmsg;
 		}
@@ -5735,6 +5740,14 @@ TimeFXDrag::finished (GdkEvent* event, bool movement_occurred)
 		ratio = ratio_t (newlen.ticks (), _primary->region ()->length ().ticks ());
 	} else {
 		ratio = ratio_t (newlen.samples (), _primary->region ()->length ().samples ());
+	}
+
+	if (_edge) {
+		if (ratio.to_double () > 0) {
+			const RegionSelection chosen = editing_context.get_selection ().regions;
+			_editor.logic_stretch (chosen, ratio, _dragging_start);
+		}
+		return;
 	}
 
 	/* primary will already be included in the selection, and edit

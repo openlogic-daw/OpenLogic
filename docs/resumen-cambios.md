@@ -178,6 +178,7 @@ Compilado; falta confirmarlo en el programa.
 - [x] El menú de una selección de rango ya es el de Logic.
 
 ### Por comprobar
+- [ ] **`Alt` + borde de una región, para estirarla con Flex** (30-12-2026): escrito, **sin compilar ni probar**. Qué hacer y qué mirar, al principio de `fallos.md`.
 - [ ] **Importar proyectos de Logic (`.logicx`):** compilado y probado el 29-12-2026 con cuatro proyectos. Falta probar marcadores, fundidos, cambios de tempo, arrastrar la carpeta, el menú y escucharlo. Ver `formato-logicx.md`.
 - [ ] **Proporciones:** vistas y bien las cabeceras normales, con Flex y con automatización, el LCD centrado en modo normal, en Custom y con el Browser abierto, y la letra. Faltan Freeze, Track Stacks y pistas altas. El Piano Roll y el Mixer no se han medido todavía.
 - [ ] **Flex, de oído:** medido con dos voces reales y comparado con Logic 13; falta escucharlo.

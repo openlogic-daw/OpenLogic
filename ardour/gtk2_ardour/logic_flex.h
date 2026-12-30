@@ -153,6 +153,10 @@ private:
 	bool              _made = false;
 };
 
+/** Makes a region longer or shorter with the Flex mode of its track, that has to be on.
+ * With @p fixed_end its end stays where it is. @return false if it can not be done */
+bool flex_stretch (PublicEditor&, std::vector<std::shared_ptr<ARDOUR::AudioRegion> > const&, double ratio, bool fixed_end);
+
 /** the state of a region with room for all of it */
 ARDOUR::FlexState flex_state (std::shared_ptr<ARDOUR::AudioRegion>);
 

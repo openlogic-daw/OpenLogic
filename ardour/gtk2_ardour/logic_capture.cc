@@ -307,7 +307,7 @@ Editor::logic_flex_to_midi ()
 	const samplepos_t start = a->start ().samples (), length = a->length_samples ();
 	Pass              p;
 	std::vector<float> loud;
-	for (FlexState::Note const& n : f->notes.empty () ? k->notes : f->notes) {
+	for (FlexState::Note const& n : f->notes.empty () ? f->rested (k->notes) : f->notes) {
 		const samplepos_t from = std::max<samplepos_t> (0, n.at - start), to = std::min<samplepos_t> (length, n.end - start);
 		if (to <= from) {
 			continue;

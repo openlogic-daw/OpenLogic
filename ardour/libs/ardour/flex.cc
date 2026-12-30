@@ -54,18 +54,22 @@ FlexState::Note::same_sound () const
 	return key == (int) rintf (pitch) && fabsf (fine - sung ()) < .5f && fabsf (in) < .5f && fabsf (out) < .5f && fabsf (vibrato - 100) < .5f && fabsf (gain) < .05f && fabsf (formant) < .5f;
 }
 
-/* mode automatic lo hi fill decay slice track shift grain cross complex percussive loop offset keep enabled | from to ; ... | from until at end pitch key fine in out vibrato gain formant correct ; ... */
+/* mode automatic lo hi fill decay slice track shift grain cross complex percussive loop offset keep enabled [extra] | from to ; ... | from until at end pitch key fine in out vibrato gain formant correct ; ... */
 
 std::string
 FlexState::to_string () const
 {
-	if (mode == Off && marks.empty () && notes.empty () && enabled) {
+	if (mode == Off && marks.empty () && notes.empty () && enabled && !extra) {
 		return "";
 	}
 	std::ostringstream o;
 	o.imbue (std::locale::classic ());
 	o << (int) mode << ' ' << automatic << ' ' << lo << ' ' << hi << ' ' << fill << ' ' << decay << ' ' << slice << ' ' << formant_track << ' ' << formant_shift << ' ' << grain << ' ' << cross << ' ' << complex << ' '
-	  << percussive << ' ' << loop << ' ' << offset << ' ' << keep_unvoiced << ' ' << enabled << '|';
+	  << percussive << ' ' << loop << ' ' << offset << ' ' << keep_unvoiced << ' ' << enabled;
+	if (extra) {
+		o << ' ' << extra;
+	}
+	o << '|';
 	for (Mark const& m : marks) {
 		o << m.from << ' ' << m.to << ';';
 	}
@@ -110,6 +114,9 @@ FlexState::parse (std::string const& s)
 		f.offset  = 0;
 		f.enabled = true;
 	}
+	if (!(i >> f.extra) || f.end () <= f.lo) {
+		f.extra = 0;
+	}
 	f.loop   = std::max (1.f, std::min (100.f, f.loop));
 	f.offset = std::max (0.f, std::min (100.f, f.offset));
 	f.grain = std::max (.1f, std::min (500.f, f.grain));
@@ -138,6 +145,39 @@ FlexState::parse (std::string const& s)
 	return f;
 }
 
+void
+FlexState::stretch (double ratio)
+{
+	auto at = [&] (samplepos_t p) { return lo + (samplepos_t) llrint ((p - lo) * ratio); };
+	const samplepos_t e = at (end ());
+	for (Mark& m : marks) {
+		m.to = at (m.to);
+	}
+	for (Note& n : notes) {
+		n.at  = at (n.at);
+		n.end = at (n.end);
+	}
+	extra = e - hi;
+}
+
+samplepos_t
+FlexState::rest_of (samplepos_t from) const
+{
+	return !extra || hi <= lo || from <= lo ? from : lo + (samplepos_t) llrint ((from - lo) * (double) (end () - lo) / (hi - lo));
+}
+
+std::vector<FlexState::Note>
+FlexState::rested (std::vector<Note> all) const
+{
+	if (extra) {
+		for (Note& n : all) {
+			n.at  = rest_of (n.from);
+			n.end = rest_of (n.until);
+		}
+	}
+	return all;
+}
+
 std::vector<FlexState::Mark>
 FlexState::map () const
 {
@@ -148,7 +188,7 @@ FlexState::map () const
 	m.push_back ({ lo, lo });
 	auto add = [&] (samplepos_t from, samplepos_t to) {
 		/* always forward, or there would be nothing to stretch */
-		if (from > m.back ().from && to > m.back ().to && from < hi && to < hi) {
+		if (from > m.back ().from && to > m.back ().to && from < hi && to < end ()) {
 			m.push_back ({ from, to });
 		}
 	};
@@ -162,7 +202,7 @@ FlexState::map () const
 			add (n.until, n.end);
 		}
 	}
-	m.push_back ({ hi, hi });
+	m.push_back ({ hi, end () });
 	return m;
 }
 
@@ -170,8 +210,11 @@ template<double (*A) (FlexState::Mark const&), double (*B) (FlexState::Mark cons
 static double
 through (std::vector<FlexState::Mark> const& m, double x)
 {
-	if (m.size () < 2 || x <= A (m.front ()) || x >= A (m.back ())) {
+	if (m.size () < 2 || x <= A (m.front ())) {
 		return x;
+	}
+	if (x >= A (m.back ())) {
+		return B (m.back ()) + (x - A (m.back ()));
 	}
 	auto         i = std::upper_bound (m.begin (), m.end (), x, [] (double v, FlexState::Mark const& k) { return v < A (k); });
 	auto const & q = *i, &p = *(i - 1);
@@ -205,7 +248,7 @@ changed (FlexState const& s, std::vector<FlexState::Mark> const& map, samplecnt_
 	}
 	const bool whole = (s.mode == FlexState::Slicing && s.slice < 99.5f) || ((s.mode == FlexState::Pitch || s.mode == FlexState::Monophonic) && fabsf (s.formant_shift) > .5f);
 	if (whole) {
-		all.push_back ({ s.lo, s.hi });
+		all.push_back ({ s.lo, s.end () });
 		return all;
 	}
 	for (size_t i = 1; i < map.size (); ++i) {
@@ -519,12 +562,14 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 	const bool                         voice  = s.mode == FlexState::Pitch || s.mode == FlexState::Monophonic;
 
 	const Spans spans = changed (s, map, (samplecnt_t) (rate * .6));
+	/* a stretched region ends where its sound does, before or after the end of the file */
+	const samplepos_t limit = s.extra ? s.end () : len;
 	if (s.mode == FlexState::Monophonic && s.percussive && !spans.empty ()) {
 		map = with_attacks (map, analyse (src, s.lo, s.hi)->transients, rate);
 	}
 
 	for (auto const& span : spans) {
-		const samplepos_t A = std::max<samplepos_t> (0, span.first - margin), B = std::min<samplepos_t> (len, span.second + margin);
+		const samplepos_t A = std::max<samplepos_t> (0, span.first - margin), B = std::min<samplepos_t> (limit, span.second + margin);
 		const samplecnt_t out_n = B - A;
 		if (out_n <= 0) {
 			continue;
@@ -710,7 +755,7 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 					out[c][i] = o[i] + (out[c][i] - o[i]) * i / f;
 				}
 			}
-			if (B < len) {
+			if (B < len && !s.extra) {
 				const std::vector<Sample> o = read_source (src[c], B - f, f);
 				for (samplecnt_t i = 0; i < f; ++i) {
 					Sample& x = out[c][out_n - f + i];
@@ -1000,8 +1045,12 @@ Flex::peaks (std::shared_ptr<AudioRegion const> r, std::vector<FlexState::Mark> 
 	size_t              k = 0;
 	for (int i = 0; i <= n; ++i) {
 		const double heard = start + i * per_pixel;
-		if (map.size () < 2 || heard <= map.front ().to || heard >= map.back ().to) {
+		if (map.size () < 2 || heard <= map.front ().to) {
 			at[i] = heard;
+			continue;
+		}
+		if (heard >= map.back ().to) {
+			at[i] = heard - map.back ().to + map.back ().from;
 			continue;
 		}
 		while (k + 2 < map.size () && map[k + 1].to <= heard) {

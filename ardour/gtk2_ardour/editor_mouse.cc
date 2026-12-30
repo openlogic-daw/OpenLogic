@@ -917,6 +917,12 @@ Editor::button_press_handler_1 (ArdourCanvas::Item* item, GdkEvent* event, ItemT
 			case RegionViewNameHighlight:
 			case LeftFrameHandle:
 			case RightFrameHandle:
+				if (item_type != RegionViewNameHighlight && Keyboard::modifier_state_equals (event->button.state, Keyboard::SecondaryModifier)
+				    && !clicked_regionview->region()->locked() && !dynamic_cast<AutomationRegionView*> (clicked_regionview)) {
+					/* as in Logic: it stretches, it is not cut nor repeated */
+					_drags->set (new TimeFXDrag (*this, item, clicked_regionview, selection->regions.by_layer(), drag_time_domain (clicked_regionview->region()), true), event);
+					return true;
+				}
 				if (item_type == RightFrameHandle && _logic_loop_edge) {
 					_drags->set (new RegionLoopDrag (*this, item, clicked_regionview), event);
 					return true;

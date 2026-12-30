@@ -1172,6 +1172,20 @@ AudioRegion::read_from_sources (SourceList const & srcs, samplecnt_t limit, Samp
 {
 	sampleoffset_t const internal_offset = pos - position().samples();
 
+	/* OpenLogic: a region that Flex has made longer goes on after the end of its file, and
+	 * not all the kinds of file can be read there */
+	const bool stretched = flex ()->extra != 0;
+	auto read_file = [stretched] (std::shared_ptr<AudioSource> src, Sample* to, samplepos_t from, samplecnt_t n) {
+		samplecnt_t const there = stretched ? max<samplecnt_t> (0, min<samplecnt_t> (n, src->length ().samples () - from)) : n;
+		if (there > 0 && src->read (to, from, there) != there) {
+			return false;
+		}
+		if (there < n) {
+			memset (to + there, 0, sizeof (Sample) * (n - there));
+		}
+		return true;
+	};
+
 	if (_session.exporting() && transient()) {
 		/* pretend we read it */
 		return cnt;
@@ -1190,7 +1204,7 @@ AudioRegion::read_from_sources (SourceList const & srcs, samplecnt_t limit, Samp
 
 		std::shared_ptr<AudioSource> src = std::dynamic_pointer_cast<AudioSource> (srcs[chan_n]);
 
-		if (src->read (buf, _start.val().samples() + internal_offset, to_read) != to_read) {
+		if (!read_file (src, buf, _start.val().samples() + internal_offset, to_read)) {
 			return 0; /* "read nothing" */
 		}
 
@@ -1207,7 +1221,7 @@ AudioRegion::read_from_sources (SourceList const & srcs, samplecnt_t limit, Samp
 			uint32_t channel = chan_n % n_channels();
 			std::shared_ptr<AudioSource> src = std::dynamic_pointer_cast<AudioSource> (srcs[channel]);
 
-			if (src->read (buf, _start.val().samples() + internal_offset, to_read) != to_read) {
+			if (!read_file (src, buf, _start.val().samples() + internal_offset, to_read)) {
 				return 0; /* "read nothing" */
 			}
 
@@ -1269,9 +1283,75 @@ AudioRegion::set_flex (FlexState const& f)
 	if (s == _flex.val ()) {
 		return;
 	}
+	std::shared_ptr<FlexState const> const was = flex ();
+	if (was->stretched () != f.stretched ()) {
+		/* without Flex the region has the length of its audio, and with it again that of before */
+		samplepos_t a = start_sample (), b = a + length_samples ();
+		if (was->stretched ()) {
+			std::vector<FlexState::Mark> const map = was->map ();
+			a = llrint (FlexState::source_of (map, a));
+			b = min<samplepos_t> (llrint (FlexState::source_of (map, b)), Region::source_length (0).samples ());
+		} else {
+			std::vector<FlexState::Mark> const map = f.map ();
+			a = llrint (FlexState::heard_of (map, a));
+			b = min<samplepos_t> (llrint (FlexState::heard_of (map, b)), f.end ());
+		}
+		if (b > a) {
+			set_flex (f, a, b - a);
+			return;
+		}
+	}
 	_flex = s;
 	flex_changed ();
 	send_change (PropertyChange (Properties::flex));
+}
+
+void
+AudioRegion::set_flex (FlexState const& f, samplepos_t start, samplecnt_t length)
+{
+	PropertyChange    what;
+	std::string const s = f.to_string ();
+	if (s != _flex.val ()) {
+		_flex = s;
+		flex_changed ();
+		what.add (Properties::flex);
+	}
+	if (start != start_sample ()) {
+		set_start_internal (timepos_t (start));
+		if (!_sync_marked) {
+			_sync_position = _start;
+		}
+		what.add (Properties::start);
+	}
+	if (length > 0 && length != length_samples ()) {
+		set_length_internal (timecnt_t (length));
+		if (!property_changes_suspended ()) {
+			recompute_at_end ();
+		}
+		what.add (Properties::length);
+	}
+	if (what.empty ()) {
+		return;
+	}
+	if (what.contains (Properties::start) || what.contains (Properties::length)) {
+		set_whole_file (false);
+		first_edit ();
+	}
+	send_change (what);
+}
+
+timepos_t
+AudioRegion::source_length (uint32_t n) const
+{
+	std::shared_ptr<FlexState const> const f = flex ();
+	return f->stretched () ? timepos_t (f->end ()) : Region::source_length (n);
+}
+
+/** Asked while the project is being read, when only the property is there */
+bool
+AudioRegion::other_length_than_source () const
+{
+	return !_flex.val ().empty () && FlexState::parse (_flex.val ()).extra != 0;
 }
 
 /** The property is another one: here, by Undo, or because the project is being read.

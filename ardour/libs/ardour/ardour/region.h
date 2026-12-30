@@ -162,7 +162,8 @@ public:
 
 	void set_selected_for_solo(bool yn);
 
-	timepos_t source_length (uint32_t n) const;
+	/** how far it can reach. OpenLogic: with Flex, more or less than the file */
+	virtual timepos_t source_length (uint32_t n) const;
 	uint32_t   max_source_level () const;
 
 	/* these 3 are valid ONLY during a StateChanged signal handler */
@@ -593,6 +594,8 @@ protected:
 	bool verify_start_and_length (timepos_t const &, timecnt_t&);
 	void first_edit ();
 	virtual void ensure_length_sanity () {}
+	/** OpenLogic: Flex has stretched it, so it is not a mistake that it is longer than its file */
+	virtual bool other_length_than_source () const { return false; }
 
 	void override_opaqueness (bool yn) {
 		_opaque = yn;
