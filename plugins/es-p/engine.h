@@ -63,7 +63,7 @@ private:
 	LogicDSP::HalfBand _half;
 	std::vector<float> _line; ///< of the chorus
 	size_t             _at;
-	double             _sweep;
+	double             _sweep, _hp_x, _hp_y;
 };
 
 } // namespace ESP

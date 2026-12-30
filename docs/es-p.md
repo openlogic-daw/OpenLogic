@@ -2,7 +2,7 @@
 
 Sintetizador polifónico de ocho voces, VST3, en `plugins/es-p` (30-12-2026). Estudiado en Logic Pro 13; capturas en `referencias/logic13-mac/es-p/`.
 
-**Estado:** compila solo, pasa el probador y el escáner VST3 de OpenLogic lo reconoce. Instalado. **Sin abrir dentro de OpenLogic y sin oírlo.**
+**Estado:** compila solo, pasa el probador y el escáner VST3 de OpenLogic lo reconoce. Instalado. **Abierto y exportado dentro de OpenLogic el 30-12-2026;** falta oírlo.
 
 ## Controles
 Nombres y valores de *View ▸ Controls*:
@@ -26,27 +26,28 @@ Nombres y valores de *View ▸ Controls*:
 | Bend Up, Bend Down, Tune | 12, Linked, 0 ct | supuesto como en ES M |
 
 ## El sonido, medido
-- **Osciladores:** 4' suena una octava sobre la tecla. El triángulo tiene el primer armónico algo más fuerte.
+- **Osciladores:** 4' suena una octava sobre la tecla. El triángulo tiene el primer armónico algo más fuerte. Las cuadradas caen a la vez que la sierra, y el triángulo está en lo más alto en ese salto: con otra fase la suma suena distinta aunque cada onda sea igual.
+- **La mezcla satura antes del filtro:** `q − 4q³/27`, con q = x / 0,368. ES M hace lo mismo.
 - **Filtro:** el ladder de 24 dB de `logic-dsp` (Lush), con el mismo Cutoff que Quick Sampler. Full lo mueve una octava por octava, con centro en E3.
-- **Resonancia al máximo:** oscila sola, pero floja: lo que vuelve al filtro se satura en 0,5 (`Filter::set_loop`). **Conviene probar lo mismo en Quick Sampler,** que al extremo suena fuerte de más.
-- **Envolvente:** ataque en línea recta. Decay y Release recorren nueve décimas del camino en su tiempo (20 dB).
-- **Fuerza:** proporcional en el filtro, al cuadrado en el volumen.
+- **Resonancia al máximo:** oscila sola, pero floja: lo que vuelve al filtro se satura (`Filter::set_loop`), en 0,96 hasta la mitad del mando y en 0,5 al final. **Conviene probar lo mismo en Quick Sampler,** que al extremo suena fuerte de más.
+- **Envolvente:** el ataque apunta al doble y se corta al llegar. Sustain es proporcional. Decay y Release recorren nueve décimas del camino en su tiempo (20 dB).
+- **Fuerza:** proporcional en el filtro, al cuadrado en el volumen. Volume Vel cuenta como `1 − (1 − v)²`: sale de un solo punto medido (21 %) y de los extremos.
 - **Vibrato:** mueve la frecuencia ±70 %, y no las notas por igual.
 - **Overdrive:** después de sumar las voces, `sin(π/2 · g · x)`, con g = 9,04 al 100 % y 2,8 al 50 %.
 - **Chorus:** mitad directa y mitad retardada al 100 %, con izquierda y derecha distintas.
 
 ### Comparado con Logic
-Dieciocho ajustes, con las mismas notas:
+Onda contra onda, con la fase incluida. −30 dB significa que lo que sobra o falta es un 3 % de la señal.
 
-| Parte | Diferencia |
-|---|---|
-| Triángulo, sierra y cuadradas | casi siempre 0–0,6 dB; hasta 1,4 en un grave |
-| Ruido y filtro | 0–2 dB (el ruido no se repite igual) |
-| Resonancia al 50 y 100 % | 0–2 dB |
-| Envolvente de volumen | 0–0,5 dB; hasta 1,9 al empezar el ataque |
-| Overdrive al 100 % | 0–2,5 dB |
-| Overdrive al 50 % | el tercer armónico queda 6–9 dB bajo; el resto, 0–2,4 |
-| Sonido de fábrica | 0–2,5 dB en los armónicos que se oyen |
+| Sonido | Resto | Volumen |
+|---|---|---|
+| "Classic Octave Bass", C1 a C4, exportado desde OpenLogic | −26 a −39 dB | ±0,3 dB |
+| De fábrica | −21 a −34 dB | |
+| Cada oscilador solo | −27 a −43 dB | ±0,3 dB |
+| Overdrive al 50 y 100 % | −31 a −41 dB | ±0,2 dB |
+| Resonancia al 100 %, con ruido | 0–3 dB por banda | |
+
+En C4 (72 en MIDI), los veinte primeros armónicos quedan a menos de 1 dB, y los siete primeros a 0,4 o menos. Más arriba de unos 5 kHz, con el filtro ya cerrado, el nuestro deja pasar 1–3 dB más; ahí está 75 dB o más por debajo de la nota. **Comparar siempre la onda y no solo los armónicos:** así se vieron el triángulo invertido y la saturación de la mezcla.
 
 ## Supuesto, por medir
 Recorrido exacto del wah (probado a ±50 % de Cutoff; parecido) · velocidad y retardo del Chorus · Octave en 8' y 16' · Gate · número de voces (ocho, por la documentación conocida, sin contarlas).

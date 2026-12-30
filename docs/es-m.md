@@ -24,26 +24,26 @@ En Logic, los tres últimos y el nombre exacto de cada uno solo se ven en *View 
 
 ## El sonido, medido
 - **Una voz.** Si se ligan dos notas, cambia el tono con Glide y las envolventes siguen; si no, empieza de nuevo y sin Glide.
-- **Sierra** con el primer armónico 1,3 dB más fuerte. **La cuadrada suena una octava por debajo.**
+- **La mezcla satura:** `m − 0,266 m³`. Por eso la sierra se curva y la cuadrada no. Al 50 % es una sierra una octava más grave. **La cuadrada suena una octava por debajo.**
 - **Filtro de 18 dB:** tres polos de un ladder de cuatro. Sigue al teclado 0,77 octavas por octava. En C1 con Octave en 16, `5,5 Hz · 2^(10,15 · Cutoff)`.
+- **Resonancia:** lo que vuelve es la salida menos el 79 % de la entrada, saturado en 0,515; así no pierde graves.
 - **Envolventes:** caen 20 dB (o 1/10 de lo que abren el filtro) en el tiempo de Decay. Depth usa la misma escala que Cutoff.
 - **Fuerza:** en el filtro, proporcional; en el volumen, al cuadrado. Entre 0 y 100 % de Velo, supuesto.
 - **Al soltar:** unos 1000 dB por segundo. **Paso alto** a 20 Hz.
 - **Overdrive:** después de la envolvente, y recorta en 0 dB.
 
 ### Comparado con Logic
-Diferencia media de los ocho primeros armónicos, en C1, C2 y C3:
+Onda contra onda, con la fase incluida, en C1, C2 y C3 (−30 dB es un 3 % de la señal):
 
-| Ajuste | dB |
+| Ajuste | Resto, dB |
 |---|---|
-| Sierra, filtro abierto | 0,1 · 0,3 · 0,4 |
-| Cuadrada | 0,1 · 0,4 · 0,5 |
-| Cutoff al 50 % | 0,3 · 0,8 · 1,4 |
-| Envolvente de filtro | 0,2 · 1,0 · 1,8 |
-| Resonance al 60 % | 3,3 · 2,2 · 1,9 |
-| Resonance al 100 % | 1,3 · 1,5 · 2,5 |
+| Sierra | −43 · −34 · −41 |
+| Mix al 50 % | −43 · −34 · −41 |
+| Cutoff al 50 % | −37 · −38 · −38 |
+| Resonance al 60 % | −25 · −34 · −29 |
+| Resonance al 100 % | −24 · −31 · −25 |
 
-El Overdrive al máximo se parece menos (4–7 dB) y solo se midió junto con Resonance al 100 %.
+El Overdrive al máximo se parece menos en los armónicos altos (hasta 8 dB) y solo se midió junto con Resonance al 100 %. **El sonido de fábrica completo no se ha exportado de Logic para compararlo.**
 
 ## La ventana
 El panel se genera por código, sin imágenes de Apple. Arrastrar mueve; Mayúsculas, más fino; doble clic o Alt, valor de fábrica; rueda, a pasos; clic derecho, tamaño de 50 a 300 %. Se abre al 150 %. La tipografía es la condensada de Windows, no la de Logic.

@@ -17,7 +17,7 @@ namespace ESM {
 static const double pi = 3.14159265358979323846;
 
 /* fitted to what Logic exported, see docs/es-m.md */
-static const double most_k = 2.8, input_top = 1.5, most_drive = 40;
+static const double most_k = 6.6, kept_bass = .79, loop_top = .515, most_drive = 40;
 
 static double
 clamp (double v, double lo, double hi)
@@ -53,7 +53,7 @@ Engine::silence ()
 	_keys.clear ();
 	_on = _held = false;
 	_phase = .5;
-	_sub   = 0;
+	_sub   = .25;
 	_attack = _env = _filter_env = 0;
 	_release                     = 1;
 	_hp_x = _hp_y = 0;
@@ -73,7 +73,7 @@ Engine::note_on (int key, double velocity)
 	}
 	if (!_on) {
 		_phase  = .5;
-		_sub    = 0;
+		_sub    = .25;
 		_attack = 0;
 	} else {
 		/* what still sounds is not cut */
@@ -108,16 +108,17 @@ Engine::all_off ()
 	_held = false;
 }
 
-/** Four poles with their feedback, heard after the third. What goes in is
- * rounded, and so the resonance never goes too far */
+/** Four poles with their feedback, heard after the third. What goes around is
+ * what comes out less most of what goes in, and it is rounded: the bass stays,
+ * and the resonance alone never goes too far */
 double
 Engine::ladder (double x, double g, double k)
 {
 	const double G = g / (1 + g), h = 1 / (1 + g);
 	const double S = h * (G * G * G * _s[0] + G * G * _s[1] + G * _s[2] + _s[3]);
-	const double c = 1 + k, G4 = G * G * G * G;
-	const double y4 = (G4 * x * c + S) / (1 + k * G4);
-	double       y  = input_top * soft ((x * c - k * y4) / input_top), third = 0;
+	const double G4 = G * G * G * G;
+	const double y4 = (G4 * x * (1 + k * kept_bass) + S) / (1 + k * G4);
+	double       y  = x - loop_top * soft (k * (y4 - kept_bass * x) / loop_top), third = 0;
 	for (int i = 0; i < 4; ++i) {
 		const double v = (y - _s[i]) * G;
 		y              = v + _s[i];
@@ -162,19 +163,21 @@ Engine::run (float* l, float* r, uint32_t n)
 		const double a = _attack * _env * _release * force * force;
 
 		const double key = _note + bend + octave + _p[Tune] / 100, hz = 440 * pow (2, (key - 69) / 12);
-		const double inc = std::min (.45, hz / (2 * _rate)), low = clamp ((48 + octave - (_note + octave)) / 12 + 1, 0, 2);
-		/* a bit louder below, as there */
-		const double level = pow (10, (.65 * low - .6) / 20);
-		const double fc = clamp (5.5 * pow (2, 10.15 * (_p[Cutoff] / 100 + depth * _filter_env) + .766 * (_note + bend - 36) / 12), 5, _rate * .45);
+		const double inc = std::min (.45, hz / (2 * _rate));
+		const double fc = clamp (5.5 * pow (2, 10.15 * (_p[Cutoff] / 100 + depth * _filter_env) + .766 * (_note + bend - 36) / 12) * (1 - .025 * std::min (1., _p[Resonance] / 60)), 5, _rate * .45);
+		/* it loses a bit when it is wide open */
+		const double level = pow (10, (.6 + std::min (1., _p[Resonance] / 60) - 1.15 * pow (fc / 18000, 1.4)) / 20);
 		const double g = tan (pi * fc / (2 * _rate));
 
 		double two[2];
 		for (double& o : two) {
-			_phase += inc;
-			_phase -= floor (_phase);
+			/* the one below falls with every second fall of the saw: half of each make a saw an octave lower */
 			_sub += inc / 2;
 			_sub -= floor (_sub);
-			double x = (1 - mix) * (.443 * LogicDSP::saw (_phase, inc) - .046 * sin (2 * pi * _phase)) - .43 * mix * LogicDSP::pulse (_sub, inc / 2);
+			_phase = 2 * _sub - floor (2 * _sub);
+			/* the mix is rounded: the saw bends, and the square stays as it is */
+			const double m = (1 - mix) * LogicDSP::saw (_phase, inc) - mix * LogicDSP::pulse (_sub, inc / 2);
+			double       x = .6036 * (m - .266 * m * m * m);
 			x        = ladder (x * level, g, k) * a;
 			_hp_y    = hp * (_hp_y + x - _hp_x);
 			_hp_x    = x;

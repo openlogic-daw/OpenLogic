@@ -73,8 +73,14 @@ public:
 		}
 	}
 
-	/** of the ladders: how loud the resonance can be by itself. 0 is as Quick Sampler */
-	void set_loop (double top) { _loop = top; }
+	/** of the ladders: how loud the resonance can be by itself, how much of the bass it leaves (0..1),
+	 * and from where what comes in is rounded. 0 and 2 are as Quick Sampler */
+	void set_loop (double top, double bass = 0, double in = 2)
+	{
+		_loop = top;
+		_bass = bass;
+		_in   = in;
+	}
 
 	float process (float x)
 	{
@@ -115,7 +121,7 @@ private:
 
 	double step (double x)
 	{
-		x = soft (x * _pre * .5) / (_pre * .5);
+		x = soft (x * _pre / _in) * _in / _pre;
 		return _ladder ? ladder (x) : variable (x);
 	}
 
@@ -126,8 +132,8 @@ private:
 		double       u;
 		if (_loop > 0) {
 			/* what goes around is rounded, so that alone it never gets very loud */
-			const double G4 = G * G * G * G, y4 = (G4 * x + S) / (1 + _k * G4);
-			u               = x - _loop * soft (_k * y4 / _loop);
+			const double G4 = G * G * G * G, y4 = (G4 * x * (1 + _k * _bass) + S) / (1 + _k * G4);
+			u               = x - _loop * soft (_k * (y4 - _bass * x) / _loop);
 		} else {
 			u = 2 * soft (.5 * (x - _k * S) / (1 + _k * G * G * G * G));
 		}
@@ -167,7 +173,7 @@ private:
 
 	FilterType _type   = LP12Lush;
 	bool       _ladder = true, _twice = true;
-	double     _g = .1, _k = 0, _gain = 1, _pre = 1, _last = 0, _loop = 0;
+	double     _g = .1, _k = 0, _gain = 1, _pre = 1, _last = 0, _loop = 0, _bass = 0, _in = 2;
 	double     _s[4] = { 0, 0, 0, 0 };
 };
 
