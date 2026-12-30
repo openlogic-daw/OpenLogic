@@ -269,13 +269,10 @@ MidiPlaylist::contained_automation()
 	return ret;
 }
 
-void
-MidiPlaylist::render (MidiChannelFilter* filter)
+/** The caller holds the lock of the regions */
+std::list<std::shared_ptr<MidiRegion>>
+MidiPlaylist::heard_regions ()
 {
-	Playlist::RegionReadLock rl (this);
-
-	DEBUG_TRACE (DEBUG::MidiPlaylistIO, string_compose ("---- MidiPlaylist::render (regions: %1)-----\n", regions.size()));
-
 	std::list<std::shared_ptr<MidiRegion>> regs;
 
 	for (RegionList::iterator i = regions.begin(); i != regions.end(); ++i) {
@@ -296,6 +293,53 @@ MidiPlaylist::render (MidiChannelFilter* filter)
 		}
 
 		regs.push_back (mr);
+	}
+	return regs;
+}
+
+void
+MidiPlaylist::render (MidiChannelFilter* filter, std::shared_ptr<MidiPlaylist> lead, int in, int out)
+{
+	Playlist::RegionReadLock rl (this);
+
+	DEBUG_TRACE (DEBUG::MidiPlaylistIO, string_compose ("---- MidiPlaylist::render (regions: %1)-----\n", regions.size()));
+
+	std::list<std::shared_ptr<MidiRegion>> regs = heard_regions ();
+
+	if (lead && lead.get () != this) {
+		Evoral::EventList<samplepos_t> evlist, more;
+		if (!regs.empty ()) {
+			collect (evlist, regs, filter);
+		}
+		{
+			Playlist::RegionReadLock lrl (lead.get ());
+			std::list<std::shared_ptr<MidiRegion>> theirs = lead->heard_regions ();
+			if (!theirs.empty ()) {
+				lead->collect (more, theirs, 0);
+			}
+		}
+		for (auto const& ev : more) {
+			uint8_t*   b    = ev->buffer ();
+			const bool note = ev->size () == 3 && ((b[0] & 0xf0) == MIDI_CMD_NOTE_ON || (b[0] & 0xf0) == MIDI_CMD_NOTE_OFF);
+			if (!note || in < 0 || b[1] == in) {
+				if (note && in >= 0 && out >= 0) {
+					b[1] = out;
+				}
+				evlist.write (ev->time (), ev->event_type (), ev->size (), b);
+			}
+			delete ev;
+		}
+		EventsSortByTimeAndType<samplepos_t> cmp;
+		evlist.sort (cmp);
+
+		RTMidiBuffer::WriteProtectRender wpr (_rendered);
+		wpr.acquire ();
+		_rendered.clear ();
+		for (auto const& ev : evlist) {
+			_rendered.write (ev->time (), ev->event_type (), ev->size (), ev->buffer ());
+			delete ev;
+		}
+		return;
 	}
 
 	/* RAII */
@@ -318,6 +362,26 @@ MidiPlaylist::render (MidiChannelFilter* filter)
 		return;
 	}
 
+	Evoral::EventList<samplepos_t> evlist;
+	collect (evlist, regs, filter);
+
+	wpr.acquire ();
+	_rendered.clear ();
+
+	/* Copy ordered events from event list to _rendered. */
+	for (Evoral::EventList<samplepos_t>::iterator e = evlist.begin(); e != evlist.end(); ++e) {
+		Evoral::Event<samplepos_t>* ev (*e);
+		_rendered.write (ev->time(), ev->event_type(), ev->size(), ev->buffer());
+		delete ev;
+	}
+
+	DEBUG_TRACE (DEBUG::MidiPlaylistIO, string_compose ("---- End MidiPlaylist::render, events: %1\n", _rendered.size()));
+}
+
+/** the events of @p regs, in order. The caller holds the lock of the regions */
+void
+MidiPlaylist::collect (Evoral::EventList<samplepos_t>& evlist, std::list<std::shared_ptr<MidiRegion>>& regs, MidiChannelFilter* filter)
+{
 	RegionSortByLayer cmp;
 	regs.sort (cmp);
 
@@ -339,8 +403,6 @@ MidiPlaylist::render (MidiChannelFilter* filter)
 			break;
 		}
 	}
-
-	Evoral::EventList<samplepos_t> evlist;
 
 	if (all_transparent || no_layers) {
 
@@ -454,18 +516,6 @@ MidiPlaylist::render (MidiChannelFilter* filter)
 			evlist.sort (cmp);
 		}
 	}
-
-	wpr.acquire ();
-	_rendered.clear ();
-
-	/* Copy ordered events from event list to _rendered. */
-	for (Evoral::EventList<samplepos_t>::iterator e = evlist.begin(); e != evlist.end(); ++e) {
-		Evoral::Event<samplepos_t>* ev (*e);
-		_rendered.write (ev->time(), ev->event_type(), ev->size(), ev->buffer());
-		delete ev;
-	}
-
-	DEBUG_TRACE (DEBUG::MidiPlaylistIO, string_compose ("---- End MidiPlaylist::render, events: %1\n", _rendered.size()));
 }
 
 RTMidiBuffer*

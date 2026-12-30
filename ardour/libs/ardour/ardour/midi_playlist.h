@@ -67,7 +67,9 @@ public:
 
 	~MidiPlaylist ();
 
-	void render (MidiChannelFilter*);
+	/** OpenLogic: with what is in @p lead too, that is the main track of its stack.
+	 * Of its notes only @p in, that sounds as @p out; all of them if it is less than 0 */
+	void render (MidiChannelFilter*, std::shared_ptr<MidiPlaylist> lead = std::shared_ptr<MidiPlaylist> (), int in = -1, int out = -1);
 	RTMidiBuffer* rendered();
 
 	int set_state (const XMLNode&, int version);
@@ -85,6 +87,8 @@ public:
 
   private:
 	void dump () const;
+	void collect (Evoral::EventList<samplepos_t>&, std::list<std::shared_ptr<MidiRegion>>&, MidiChannelFilter*);
+	std::list<std::shared_ptr<MidiRegion>> heard_regions ();
 
 	NoteMode     _note_mode;
 

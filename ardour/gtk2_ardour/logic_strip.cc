@@ -385,7 +385,7 @@ std::shared_ptr<Processor>
 absent_instrument (std::shared_ptr<Route> r)
 {
 	std::shared_ptr<Processor> found, other;
-	if (!r || !(r->presentation_info ().flags () & PresentationInfo::MidiTrack) || r->the_instrument ()) {
+	if (!r || !plays_notes (r) || r->the_instrument ()) {
 		return found;
 	}
 	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
@@ -437,7 +437,7 @@ was_off (std::shared_ptr<Processor> p)
 static bool
 is_midi_effect (std::shared_ptr<Route> r, std::shared_ptr<PluginInsert> pi)
 {
-	if (!pi || pi->is_instrument () || !(r->presentation_info ().flags () & PresentationInfo::MidiTrack)) {
+	if (!pi || pi->is_instrument () || !plays_notes (r)) {
 		return false;
 	}
 	std::shared_ptr<Processor> i = r->the_instrument ();
@@ -462,7 +462,7 @@ route_effects (std::shared_ptr<Route> r, bool midi = false)
 	std::vector<std::shared_ptr<Processor> > v;
 	/* no locks inside of the loop below: this is asked first */
 	std::vector<std::shared_ptr<Processor> > notes;
-	if (r->presentation_info ().flags () & PresentationInfo::MidiTrack) {
+	if (plays_notes (r)) {
 		std::vector<std::shared_ptr<PluginInsert> > all;
 		r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
 			std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (w.lock ());
@@ -560,6 +560,20 @@ Strip::equalizer () const
 	return find_eq (effects ());
 }
 
+std::shared_ptr<PluginInsert>
+new_channel_eq (std::shared_ptr<Route> r)
+{
+	std::shared_ptr<Plugin> pl = find_plugin (r->session (), "urn:ardour:a-eq", ARDOUR::LV2);
+	return pl ? std::shared_ptr<PluginInsert> (new PluginInsert (r->session (), *r, pl)) : std::shared_ptr<PluginInsert> ();
+}
+
+bool
+is_channel_eq (std::shared_ptr<Processor> p)
+{
+	std::shared_ptr<PluginInsert> i = std::dynamic_pointer_cast<PluginInsert> (p);
+	return i && i->plugin ()->unique_id () == "urn:ardour:a-eq";
+}
+
 void
 Strip::open_channel_eq (std::shared_ptr<Route> r)
 {
@@ -654,10 +668,43 @@ io_label (std::string s, bool input, bool midi)
 	return s;
 }
 
+void
+set_route_name (std::shared_ptr<Route> r, std::string const& name)
+{
+	std::string plain = name;
+	std::replace (plain.begin (), plain.end (), '/', '_');
+	std::replace (plain.begin (), plain.end (), ':', '_');
+	if (r->name () != plain) {
+		std::string free = plain;
+		for (int i = 1; !r->session ().route_name_unique (free) && i < 1000; ++i) {
+			free = string_compose ("%1 %2", plain, i);
+		}
+		r->set_name (free);
+	}
+	GUIObjectState&   g  = *ARDOUR_UI::instance ()->gui_object_state;
+	const std::string id = string_compose ("logic %1", r->id ());
+	g.set_property (id, X_("title"), r->name () == name ? std::string () : name);
+	g.set_property (id, X_("title-of"), r->name ());
+}
+
+bool
+plays_notes (std::shared_ptr<Route> r)
+{
+	return (r->presentation_info ().flags () & PresentationInfo::MidiTrack) && !Stacks::lead (r);
+}
+
+std::string
+instrument_name (std::shared_ptr<Processor> p)
+{
+	const std::string as = ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", p->id ()), X_("as"));
+	return as.empty () ? p->display_name () : as;
+}
+
 bool
 is_strip_track (std::shared_ptr<Route> r)
 {
-	return std::dynamic_pointer_cast<Track> (r) != 0;
+	/* the main track of a stack is an Aux, also when it has regions */
+	return std::dynamic_pointer_cast<Track> (r) != 0 && !Stacks::lead (r);
 }
 
 /** is there automation to read? */
@@ -816,7 +863,7 @@ Strip::update ()
 	}
 	mix (h, Buses::number (r));
 	if (r->the_instrument ()) {
-		mix (h, r->the_instrument ()->display_name ());
+		mix (h, instrument_name (r->the_instrument ()));
 	} else if (std::shared_ptr<Processor> i = absent_instrument (r)) {
 		mix (h, i->display_name ());
 	}
@@ -1130,7 +1177,7 @@ Strip::paint (cairo_t* cr, double w, double h)
 			text (cr, "EQ", x + in / 2, rw.eq + 15, 11.5, 0x5e5e5eff, Center);
 		}
 
-		const bool midi = r->presentation_info ().flags () & PresentationInfo::MidiTrack;
+		const bool midi = plays_notes (r);
 		if (midi) {
 			int k = 0;
 			for (auto const& p : midi_effects ()) {
@@ -1151,7 +1198,7 @@ Strip::paint (cairo_t* cr, double w, double h)
 			}
 			std::shared_ptr<Processor> i = r->the_instrument ();
 			if (i) {
-				draw_slot (cr, rw.input, in, _hover.part == Input ? "" : shown_name (i->display_name ()), i->enabled () ? 0x007118ff : 0x2c3540ff, 0, i->enabled () ? fg : 0x7c8894ff, _hover.part == Input, !i->enabled ());
+				draw_slot (cr, rw.input, in, _hover.part == Input ? "" : shown_name (instrument_name (i)), i->enabled () ? 0x007118ff : 0x2c3540ff, 0, i->enabled () ? fg : 0x7c8894ff, _hover.part == Input, !i->enabled ());
 				if (_hover.part == Input) {
 					draw_slot_buttons (cr, rw.input, i->enabled (), 0x007118ff, fg);
 				}

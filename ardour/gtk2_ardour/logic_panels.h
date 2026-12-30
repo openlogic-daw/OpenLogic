@@ -87,6 +87,7 @@ private:
 	void        quantize ();
 	void        for_audio (std::string const&, std::function<void (std::shared_ptr<ARDOUR::AudioRegion>)>);
 	void        toggle_loop ();
+	void        transpose_to (int);
 	bool        looped () const;
 	RegionSelection const& regions () const;
 

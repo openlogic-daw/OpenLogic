@@ -791,6 +791,12 @@ RegionView::logic_look (LogicLook& l) const
 	}
 	l.copy = _logic_copy && !l.dragging;
 
+	if (!l.copy) {
+		if (const int n = Logic::transposition (_region)) {
+			l.name += string_compose (n > 0 ? " (+%1)" : " (%1)", n);
+		}
+	}
+
 	/* a cell of Live Loops is heard in place of the regions */
 	std::shared_ptr<ARDOUR::Route> r = std::dynamic_pointer_cast<ARDOUR::Route> (s);
 	if (r && r->triggerbox () && r->triggerbox ()->currently_playing ()) {

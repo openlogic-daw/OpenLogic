@@ -924,7 +924,7 @@ RouteTimeAxisView::playlist () const
 bool
 RouteTimeAxisView::name_entry_changed (string const& str)
 {
-	if (str == _route->name()) {
+	if (str == Logic::route_name (_route)) {
 		return true;
 	}
 
@@ -939,12 +939,9 @@ RouteTimeAxisView::name_entry_changed (string const& str)
 	if (_session->route_name_internal (x)) {
 		ARDOUR_UI::instance()->popup_error (string_compose (_("The name \"%1\" is reserved for %2"), x, PROGRAM_NAME));
 		return false;
-	} else if (RouteUI::verify_new_route_name (x)) {
-		_route->set_name (x);
-		return true;
 	}
-
-	return false;
+	Logic::set_route_name (_route, x);
+	return true;
 }
 
 std::shared_ptr<Region>

@@ -76,6 +76,10 @@ MidiTrack::MidiTrack (Session& sess, string name, TrackMode mode)
 	, _user_immediate_event_buffer(2048)
 	, _step_edit_ring_buffer(64) // FIXME: size?
 	, _logic_heard (16384)
+	, _logic_stack (false)
+	, _logic_in (-1)
+	, _logic_out (-1)
+	, _logic_reading (false)
 	, _note_mode (Sustained)
 	, _step_editing (false)
 	, _input_active (true)
@@ -185,8 +189,21 @@ MidiTrack::set_state (const XMLNode& node, int version)
 		_note_mode = Sustained;
 	}
 
+	/* before the processors are configured */
+	node.get_property ("logic-stack", _logic_stack);
+
 	if (Track::set_state (node, version)) {
 		return -1;
+	}
+
+	int note = -1;
+	if (node.get_property ("logic-lead", _logic_lead_id)) {
+		if (node.get_property ("logic-note-in", note)) {
+			_logic_in = note;
+		}
+		if (node.get_property ("logic-note-out", note)) {
+			_logic_out = note;
+		}
 	}
 
 	// No destructive MIDI tracks (yet?)
@@ -283,6 +300,14 @@ MidiTrack::state(bool save_template) const
 
 	root.set_property ("note-mode", _note_mode);
 	root.set_property ("step-editing", _step_editing);
+	if (_logic_stack) {
+		root.set_property ("logic-stack", true);
+	}
+	if (std::shared_ptr<MidiTrack> lead = _logic_lead.lock ()) {
+		root.set_property ("logic-lead", lead->id ().to_s ());
+		root.set_property ("logic-note-in", _logic_in.load ());
+		root.set_property ("logic-note-out", _logic_out.load ());
+	}
 	root.set_property ("input-active", _input_active);
 	root.set_property ("restore-pgm", _restore_pgm_on_load);
 	root.set_property ("chase-notes", _chase_notes);
@@ -307,6 +332,8 @@ MidiTrack::set_state_part_two ()
 	/* This is called after all session state has been restored but before
 	   have been made ports and connections are established.
 	*/
+
+	logic_find_lead ();
 
 	if (pending_state == 0) {
 		return;
@@ -1012,6 +1039,109 @@ MidiTrack::filter_input (BufferSet& bufs)
 		if (ev.size () <= 3) {
 			_logic_heard.write (_session.transport_sample () + ev.time (), ev.event_type (), ev.size (), ev.buffer ());
 		}
+	}
+}
+
+void
+MidiTrack::set_logic_stack (bool yn)
+{
+	if (yn == _logic_stack) {
+		return;
+	}
+	_logic_stack = yn;
+	PBD::Mutex::Lock lm (AudioEngine::instance ()->process_lock ());
+	_input->ensure_io (ChanCount (DataType::MIDI, 1) + ChanCount (DataType::AUDIO, yn ? 2 : 0), false);
+}
+
+void
+MidiTrack::set_logic_lead (std::shared_ptr<MidiTrack> lead, int in, int out)
+{
+	if (lead.get () == this) {
+		return;
+	}
+	_logic_connections.drop_connections ();
+	_logic_lead = lead;
+	_logic_in   = in;
+	_logic_out  = out;
+	if (lead) {
+		lead->PlaylistChanged.connect_same_thread (_logic_connections, std::bind (&MidiTrack::logic_follow_playlist, this));
+		lead->DropReferences.connect_same_thread (_logic_connections, [this] () { _logic_lead.reset (); logic_follow_playlist (); });
+	}
+	logic_follow_playlist ();
+}
+
+void
+MidiTrack::logic_find_lead ()
+{
+	if (_logic_lead_id.empty ()) {
+		return;
+	}
+	std::shared_ptr<MidiTrack> lead = std::dynamic_pointer_cast<MidiTrack> (_session.route_by_id (PBD::ID (_logic_lead_id)));
+	_logic_lead_id.clear ();
+	if (lead) {
+		set_logic_lead (lead, _logic_in, _logic_out);
+	}
+}
+
+/** the regions of the main track, that can have another playlist now */
+void
+MidiTrack::logic_follow_playlist ()
+{
+	_logic_playlist_connections.drop_connections ();
+	std::shared_ptr<MidiTrack> lead = _logic_lead.lock ();
+	if (lead && lead->playlist ()) {
+		lead->playlist ()->ContentsChanged.connect_same_thread (_logic_playlist_connections, std::bind (&Track::playlist_modified, this));
+		lead->playlist ()->LayeringChanged.connect_same_thread (_logic_playlist_connections, std::bind (&Track::playlist_modified, this));
+	}
+	if (playlist ()) {
+		playlist_modified ();
+	}
+}
+
+std::shared_ptr<MidiPlaylist>
+MidiTrack::logic_lead_playlist (int& in, int& out) const
+{
+	std::shared_ptr<MidiTrack> lead = _logic_lead.lock ();
+	in  = _logic_in;
+	out = _logic_out;
+	return lead ? lead->midi_playlist () : std::shared_ptr<MidiPlaylist> ();
+}
+
+/** The keyboard is connected to the main track: its subtracks are what sounds */
+void
+MidiTrack::logic_live_input (BufferSet& bufs, pframes_t nframes)
+{
+	std::shared_ptr<MidiTrack> lead = _logic_lead.lock ();
+	if (!lead || _session.exporting () || !bufs.count ().n_midi () || !lead->input_active () || !(lead->monitoring_state () & MonitoringInput)) {
+		return;
+	}
+	std::shared_ptr<MidiPort> port = lead->input ()->midi (0);
+	if (!port) {
+		return;
+	}
+	const int in = _logic_in, out = _logic_out;
+	/* the first one of the cycle fills it, and the main track runs after all of them */
+	while (lead->_logic_reading.exchange (true, std::memory_order_acquire)) {}
+	MidiBuffer& from = port->get_midi_buffer (nframes);
+	lead->_logic_reading.store (false, std::memory_order_release);
+
+	MidiBuffer& to = bufs.get_midi (0);
+	for (auto const& ev : from) {
+		uint8_t b[3];
+		if (ev.size () > 3) {
+			continue;
+		}
+		memcpy (b, ev.buffer (), ev.size ());
+		const bool note = ev.size () == 3 && ((b[0] & 0xf0) == MIDI_CMD_NOTE_ON || (b[0] & 0xf0) == MIDI_CMD_NOTE_OFF);
+		if (note && in >= 0) {
+			if (b[1] != in) {
+				continue;
+			}
+			if (out >= 0) {
+				b[1] = out;
+			}
+		}
+		to.insert_event (Evoral::Event<MidiBuffer::TimeType> (ev.event_type (), ev.time (), ev.size (), b));
 	}
 }
 

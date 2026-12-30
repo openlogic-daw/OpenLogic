@@ -55,8 +55,10 @@
 #include "editor.h"
 #include "gui_object.h"
 #include "logic_flex.h"
+#include "logic_bar.h"
 #include "logic_buses.h"
 #include "logic_dialogs.h"
+#include "logic_menus.h"
 #include "logic_project_file.h"
 #include "logic_stacks.h"
 #include "logic_strip.h"
@@ -108,7 +110,40 @@ public:
 		return "";
 	}
 
+	/** the sound of a sampler, that is in a folder of its own or in the library */
+	std::string sample (std::string const& name)
+	{
+		if (!_looked) {
+			_looked = true;
+			look (Glib::build_filename (_package, "Media", "Samples"), 0);
+			look (Glib::build_filename (_beside, "Samples"), 0);
+			look (Glib::build_filename (Glib::get_user_special_dir (Glib::USER_DIRECTORY_DOCUMENTS), "Logic-Pro-Library-bundle", "Samples"), 0);
+		}
+		auto i = _samples.find (same_name (name));
+		return i == _samples.end () ? std::string () : i->second;
+	}
+
 private:
+	void look (std::string const& dir, int depth)
+	{
+		if (depth > 6 || !Glib::file_test (dir, Glib::FILE_TEST_IS_DIR)) {
+			return;
+		}
+		for (auto const& f : names (dir)) {
+			_samples.insert (f); /* the first one stays */
+		}
+		try {
+			Glib::Dir d (dir);
+			for (std::string const& n : d) {
+				look (Glib::build_filename (dir, n), depth + 1);
+			}
+		} catch (Glib::Error const&) {
+		}
+	}
+
+	std::map<std::string, std::string> _samples;
+	bool                               _looked = false;
+
 	std::map<std::string, std::string> const& names (std::string const& dir)
 	{
 		auto i = _dirs.find (dir);
@@ -308,16 +343,16 @@ move_to_start (ProjectFile::Project& p)
 	}
 }
 
-/** The main track of a stack can play its subtracks in Logic. Here it has no
- * regions: each subtrack gets them. @return the names of those stacks */
+/** The main track of a stack that is not of instruments has no regions here: each
+ * subtrack gets them. @return the names of those stacks */
 std::vector<std::string>
 regions_to_subtracks (ProjectFile::Project& p)
 {
 	std::vector<std::string> names;
 	for (size_t i = 0; i < p.tracks.size (); ++i) {
 		ProjectFile::Track& t = p.tracks[i];
-		if (t.kind != ProjectFile::Track::Aux && t.kind != ProjectFile::Track::Folder) {
-			continue;
+		if (t.kind != ProjectFile::Track::Folder) {
+			continue; /* a summing stack plays them itself */
 		}
 		bool some = false;
 		for (size_t k = i + 1; k < p.tracks.size () && p.tracks[k].depth > t.depth; ++k) {
@@ -334,6 +369,87 @@ regions_to_subtracks (ProjectFile::Project& p)
 		}
 	}
 	return names;
+}
+
+/** In Logic a crossfade takes sound from beyond the edges of the two regions, half
+ * of it from each one. Here they overlap, and the second one fades in over the first */
+void
+open_crossfades (ProjectFile::Project& p)
+{
+	auto seconds = [&] (double from, double to) {
+		double s = 0;
+		for (size_t i = 0; i < p.tempos.size (); ++i) {
+			const double a = i ? p.tempos[i].at : -1e9, b = i + 1 < p.tempos.size () ? p.tempos[i + 1].at : 1e9;
+			s += std::max (0., std::min (b, to) - std::max (a, from)) * 60 / p.tempos[i].bpm;
+		}
+		return s;
+	};
+	auto bpm = [&] (double at) {
+		double v = p.tempos.front ().bpm;
+		for (auto const& i : p.tempos) {
+			v = i.at <= at ? i.bpm : v;
+		}
+		return v;
+	};
+	for (auto& t : p.tracks) {
+		for (size_t i = 0; i < t.regions.size (); ++i) {
+			ProjectFile::Region& a = t.regions[i];
+			if (a.cross <= 0 || !a.audio) {
+				continue;
+			}
+			if (i + 1 >= t.regions.size () || !t.regions[i + 1].audio) {
+				a.fade_out = a.cross;
+				continue;
+			}
+			ProjectFile::Region& b    = t.regions[i + 1];
+			const double         ra   = p.files[a.file].rate ? p.files[a.file].rate : 44100, rb = p.files[b.file].rate ? p.files[b.file].rate : 44100;
+			const double         end  = seconds (a.at, b.at) - a.frames / ra; /* from the end of one to the beginning of the other */
+			double               half = a.cross / 2000;
+			if (fabs (end) > half) {
+				a.fade_out = a.cross;
+				continue;
+			}
+			/* not more than what there is in the files */
+			half = std::min (half, b.start / rb);
+			if (p.files[a.file].frames) {
+				half = std::min (half, std::max (0., (p.files[a.file].frames - a.start - a.frames) / ra - end));
+			}
+			half = std::min (half, std::min (a.frames / ra, b.frames / rb) / 2);
+			if (half < .001) {
+				continue;
+			}
+			a.frames += llrint ((half + end) * ra);
+			const int64_t more = llrint (half * rb);
+			const double  back = half * bpm (b.at) / 60;
+			b.at -= back;
+			b.start -= more;
+			b.frames += more;
+			for (auto& x : b.flex) {
+				x.at += more;
+				x.heard += back;
+			}
+			b.fade_in = half * 2000;
+			b.cross_in = true;
+			--p.crossfades;
+		}
+	}
+}
+
+/** the icons of Logic that have been seen, and the nearest ones here */
+char const*
+icon_of (int n)
+{
+	static std::map<int, char const*> const all = {
+		{ 0x106d, "percusion" }, { 0x1070, "percusion" }, { 0x1072, "percusion" }, { 0x1073, "percusion" }, { 0x1074, "percusion" }, { 0x1076, "percusion" }, { 0x1077, "percusion" }, { 0x1078, "percusion" },
+		{ 0x10c7, "voz" }, { 0x10cc, "voz" }, { 0x10e5, "sinte" }, { 0x10e6, "sinte" }, { 0x10e7, "sinte" }, { 0x1168, "percusion" },
+		{ 0x11a8, "bombo" }, { 0x11a9, "bombo" }, { 0x11aa, "bombo" }, { 0x11ab, "caja" }, { 0x11ad, "caja" }, { 0x11ae, "charles" }, { 0x11af, "charles" }, { 0x11b1, "platillo" }, { 0x11b2, "platillo" }, { 0x11b3, "platillo" },
+		{ 0x11b4, "percusion" }, { 0x11b5, "percusion" }, { 0x11b6, "percusion" }, { 0x11b7, "percusion" }, { 0x11b8, "percusion" }, { 0x11b9, "percusion" }, { 0x11ba, "percusion" }, { 0x11bb, "percusion" }, { 0x11bc, "percusion" },
+		{ 0x11bd, "tom" }, { 0x11be, "tom" }, { 0x11bf, "tom" }, { 0x11d5, "bateria" }, { 0x11d6, "bateria" }, { 0x11da, "bajo" }, { 0x11dc, "cuerdas" }, { 0x11dd, "cuerdas" }, { 0x11de, "cuerdas" },
+		{ 0x11e3, "piano" }, { 0x11e4, "piano" }, { 0x11e5, "piano" }, { 0x11e7, "teclas" }, { 0x11e8, "teclas" }, { 0x11f1, "viento" }, { 0x11f2, "viento" }, { 0x11fa, "voz" }, { 0x11ff, "voz" },
+		{ 0x1219, "percusion" }, { 0x121b, "bateria" }, { 0x1220, "sinte" }, { 0x1221, "sinte" }, { 0x1223, "audio" },
+	};
+	auto i = all.find (n);
+	return i == all.end () ? 0 : i->second;
 }
 
 void
@@ -458,6 +574,7 @@ add_audio (Session& s, Playlist& pl, ProjectFile::Region const& r, SourceList co
 	p.add (ARDOUR::Properties::length, timecnt_t (length));
 	p.add (ARDOUR::Properties::name, r.name.empty () ? std::string (basename_nosuffix (src[0]->name ())) : r.name);
 	p.add (ARDOUR::Properties::layer, 0);
+	p.add (ARDOUR::Properties::opaque, true);
 	p.add (ARDOUR::Properties::whole_file, false);
 	p.add (ARDOUR::Properties::external, true);
 	std::shared_ptr<Region> g = RegionFactory::create (src, p);
@@ -467,7 +584,7 @@ add_audio (Session& s, Playlist& pl, ProjectFile::Region const& r, SourceList co
 		}
 		auto fade = [&] (double ms) { return std::min<samplecnt_t> (llrint (ms * rate / 1000), length); };
 		if (fade (r.fade_in) > 64) {
-			a->set_fade_in (FadeLinear, fade (r.fade_in));
+			a->set_fade_in (r.cross_in ? FadeConstantPower : FadeLinear, fade (r.fade_in));
 		}
 		if (fade (r.fade_out) > 64) {
 			a->set_fade_out (FadeLinear, fade (r.fade_out));
@@ -615,17 +732,42 @@ remember (std::shared_ptr<Processor> q, ProjectFile::Plugin const& p)
 	}
 }
 
+/** as Logic wrote it, to give it back */
+void
+keep_record (std::shared_ptr<Processor> q, ProjectFile::Plugin const& p)
+{
+	gchar* record = g_base64_encode ((guchar const*) p.state.data (), p.state.size ());
+	ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", q->id ()), X_("record"), std::string (record));
+	g_free (record);
+}
+
+/** A sampler of Logic has here the one of OpenLogic, with the same sounds */
+std::shared_ptr<Processor>
+play_samples (std::shared_ptr<Route> r, ProjectFile::Track const& t, ProjectFile::Plugin const& p, Finder& finder)
+{
+	std::vector<SamplerZone> all;
+	for (auto const& z : ProjectFile::zones_of (p, t.note_in >= 0)) {
+		const std::string f = finder.sample (z.file);
+		if (!f.empty ()) {
+			all.push_back ({ f, z.root, z.low, z.high, z.cents, z.gain, z.start, z.end, z.one_shot, z.softest });
+		}
+	}
+	return all.empty () ? std::shared_ptr<Processor> () : sampler_with (r, t.name, all);
+}
+
 /** Puts the plug-ins of a channel in their order. @p here: those that this computer has too */
 void
-add_plugins (Session& s, std::shared_ptr<Route> r, ProjectFile::Track const& t, std::vector<std::string>& here, std::vector<std::string>& gone)
+add_plugins (Session& s, std::shared_ptr<Route> r, ProjectFile::Track const& t, std::vector<std::string>& here, std::vector<std::string>& gone, std::vector<std::string>& alike, Finder& finder, std::vector<std::shared_ptr<Processor>>& placed)
 {
 	bool instrument = false;
 	for (auto const& p : t.plugins) {
+		placed.push_back (std::shared_ptr<Processor> ());
 		std::shared_ptr<Processor> const now = r->the_instrument ();
 		if (p.instrument && !instrument) {
 			instrument = true;
 			/* the track has been made with it, or with one that takes its place */
 			if (!p.apple && same_plugin (p, true)) {
+				placed.back () = now;
 				remember (now, p);
 				if (!load_settings (now, p)) {
 					once (here, p.name);
@@ -633,6 +775,11 @@ add_plugins (Session& s, std::shared_ptr<Route> r, ProjectFile::Track const& t, 
 				if (now && p.off) {
 					now->enable (false);
 				}
+			} else if (std::shared_ptr<Processor> own = now && p.apple ? play_samples (r, t, p, finder) : std::shared_ptr<Processor> ()) {
+				once (alike, p.name);
+				keep_record (own, p);
+				ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", own->id ()), X_("as"), p.name);
+				own->enable (!p.off);
 			} else if (now) {
 				/* the outputs of the track stay as they are */
 				r->replace_processor (now, absent (s, p));
@@ -648,6 +795,14 @@ add_plugins (Session& s, std::shared_ptr<Route> r, ProjectFile::Track const& t, 
 				}
 			}
 		}
+		bool eq = false;
+		if (p.apple && p.name == "Channel EQ") {
+			const std::vector<float> v = ProjectFile::settings_of (p);
+			if (std::shared_ptr<PluginInsert> e = v.size () > 33 ? new_channel_eq (r) : std::shared_ptr<PluginInsert> ()) {
+				q  = e;
+				eq = true;
+			}
+		}
 		const bool ours = (bool) q;
 		if (!q) {
 			q = absent (s, p);
@@ -658,10 +813,14 @@ add_plugins (Session& s, std::shared_ptr<Route> r, ProjectFile::Track const& t, 
 			continue;
 		}
 		if (ours) {
+			placed.back () = q;
 			remember (q, p);
 			q->enable (!p.off);
 		}
-		if (!ours || !load_settings (q, p)) {
+		if (eq) {
+			set_eq_values (std::dynamic_pointer_cast<PluginInsert> (q), ProjectFile::settings_of (p));
+			keep_record (q, p);
+		} else if (!ours || !load_settings (q, p)) {
 			once (ours ? here : gone, p.name);
 		}
 	}
@@ -815,7 +974,7 @@ with_regions (ProjectFile::Track const& t, TempoMap const& map)
 		}
 		for (auto const& a : r.automation) {
 			const double end = r.at + (r.audio && !a.points.empty () ? std::max (a.points.back ().at, r.length) : r.length);
-			auto i = std::find_if (all.begin (), all.end (), [&] (ProjectFile::Automation const& o) { return o.what == a.what && o.index == a.index; });
+			auto i = std::find_if (all.begin (), all.end (), [&] (ProjectFile::Automation const& o) { return o.what == a.what && o.index == a.index && o.plugin == a.plugin; });
 			if (i == all.end ()) {
 				all.push_back (a);
 				all.back ().points.clear ();
@@ -846,14 +1005,44 @@ with_regions (ProjectFile::Track const& t, TempoMap const& map)
 	return all;
 }
 
+/** What the number @p n of a plug-in is here. @p to: from 0 to 1, as it is in Logic, to its own value */
+std::shared_ptr<AutomationControl>
+plugin_value (std::shared_ptr<Processor> p, int n, std::function<double (double)>& to)
+{
+	std::shared_ptr<PluginInsert> i = std::dynamic_pointer_cast<PluginInsert> (p);
+	if (!i) {
+		return std::shared_ptr<AutomationControl> ();
+	}
+	if (is_channel_eq (p)) {
+		++n; /* the automation counts from the one after the first */
+		std::shared_ptr<AutomationControl> c = eq_control (i, n);
+		to = [c, n] (double v) { return std::max (c->lower (), std::min (c->upper (), eq_value (n, eq_from_unit (n, v), false))); };
+		return c;
+	}
+	bool           ok = false;
+	const uint32_t k  = i->plugin ()->nth_parameter (n, ok);
+	if (!ok || !std::dynamic_pointer_cast<VST3Plugin> (i->plugin ())) {
+		return std::shared_ptr<AutomationControl> ();
+	}
+	std::shared_ptr<AutomationControl> c = i->automation_control (Evoral::Parameter (PluginAutomation, 0, k), true);
+	to = [c] (double v) { return c->interface_to_internal (v); };
+	return c;
+}
+
 /** @p sends: by their number in Logic */
 void
-write_automation (Session& s, std::shared_ptr<Route> r, std::vector<ProjectFile::Automation> const& lines, std::map<int, std::shared_ptr<Processor>> const& sends, int& lost)
+write_automation (Session& s, std::shared_ptr<Route> r, std::vector<ProjectFile::Automation> const& lines, std::map<int, std::shared_ptr<Processor>> const& sends, std::vector<std::shared_ptr<Processor>> const& placed, int& lost)
 {
 	const TempoMap::SharedPtr map (TempoMap::use ());
 	for (auto const& a : lines) {
 		std::shared_ptr<AutomationControl> c;
+		std::function<double (double)>     to;
 		switch (a.what) {
+			case ProjectFile::Automation::PluginValue:
+				if (a.plugin < (int) placed.size ()) {
+					c = plugin_value (placed[a.plugin], a.index, to);
+				}
+				break;
 			case ProjectFile::Automation::Volume:
 				c = r->gain_control ();
 				break;
@@ -882,12 +1071,12 @@ write_automation (Session& s, std::shared_ptr<Route> r, std::vector<ProjectFile:
 		l->freeze ();
 		l->clear ();
 		double last = -1;
-		for (auto const& q : needed (a, c->upper ())) {
+		for (auto const& q : to ? a.points : needed (a, c->upper ())) {
 			/* two in the same place are a step */
 			const double     t  = std::max (std::max (0., q.at), last + 1. / 1920);
 			const Beats      b  = Beats::from_double (t);
 			const timepos_t  at = l->time_domain () == Temporal::AudioTime ? timepos_t (map->sample_at (b)) : timepos_t (b);
-			const double     v  = !is_level (a) ? q.value : q.value <= -140 ? 0 : std::min (c->upper (), (double) dB_to_coefficient (q.value));
+			const double     v  = to ? to (q.value) : !is_level (a) ? q.value : q.value <= -140 ? 0 : std::min (c->upper (), (double) dB_to_coefficient (q.value));
 			l->fast_simple_add (at, v);
 			last = t;
 		}
@@ -972,15 +1161,17 @@ import_logic_project (Editor& e, std::string path)
 		return;
 	}
 	move_to_start (p);
+	open_crossfades (p);
 	const std::vector<std::string> shared = regions_to_subtracks (p);
 
-	std::vector<std::string> lost, here, gone, unheard, outside;
+	std::vector<std::string> lost, here, gone, alike, unheard, outside;
 	bool                     tempo_kept = false;
 	PublicEditor&            pe (e);
 
 	/* the files first: they are what takes long */
 	std::map<int, SourceList> have;
 	std::set<int>             used;
+	Finder                    finder (path);
 	{
 		for (auto const& t : p.tracks) {
 			for (auto const& r : t.regions) {
@@ -989,7 +1180,6 @@ import_logic_project (Editor& e, std::string path)
 				}
 			}
 		}
-		Finder   finder (path);
 		Progress progress (_("Importing files…"));
 		size_t   n = 0;
 		for (int i : used) {
@@ -1033,6 +1223,9 @@ import_logic_project (Editor& e, std::string path)
 			}
 			std::string const name = t.name.empty () ? std::string (midi ? _("Inst") : _("Audio")) : t.name;
 			for (auto const& r : create_tracks (e, midi ? InstrumentTracks : AudioTracks, 1, instrument ? &instrument : 0, name.c_str (), 0, t.stereo ? 2 : 1)) {
+				if (!t.name.empty ()) {
+					set_route_name (r, t.name);
+				}
 				made.push_back ({ &t, r });
 			}
 		}
@@ -1046,7 +1239,7 @@ import_logic_project (Editor& e, std::string path)
 	}
 	auto named = [] (std::shared_ptr<Route> r, ProjectFile::Track const& t) {
 		if (r && !t.name.empty ()) {
-			r->set_name (t.name);
+			set_route_name (r, t.name);
 		}
 	};
 	int deepest = 0;
@@ -1080,6 +1273,16 @@ import_logic_project (Editor& e, std::string path)
 				}
 			}
 			if (r) {
+				named (r, t);
+				if (std::shared_ptr<MidiTrack> main = Stacks::lead (r)) {
+					/* in a kit, each one has its note */
+					for (size_t k = i + 1; k < p.tracks.size () && p.tracks[k].depth > d; ++k) {
+						std::shared_ptr<MidiTrack> c = route.count (&p.tracks[k]) ? std::dynamic_pointer_cast<MidiTrack> (route[&p.tracks[k]]) : std::shared_ptr<MidiTrack> ();
+						if (c && c->logic_lead () == main) {
+							c->set_logic_lead (main, p.tracks[k].note_in, p.tracks[k].note_out);
+						}
+					}
+				}
 				route[&t] = r;
 				made.push_back ({ &t, r });
 			}
@@ -1104,13 +1307,20 @@ import_logic_project (Editor& e, std::string path)
 
 	/* now that all of them are there, what each one has and where it goes */
 	std::map<Route*, std::map<int, std::shared_ptr<Processor>>> sends;
+	std::map<Route*, std::vector<std::shared_ptr<Processor>>>   placed;
 	std::map<int, std::shared_ptr<RouteGroup>>                  groups;
 	for (auto const& i : made) {
 		ProjectFile::Track const& t = *i.first;
 		std::shared_ptr<Route>    r = i.second;
-		add_plugins (*s, r, t, here, gone);
+		add_plugins (*s, r, t, here, gone, alike, finder, placed[r.get ()]);
 		if (t.color && !r->is_master ()) {
 			r->presentation_info ().set_color (ProjectFile::color_of (t.color) << 8 | 0xff);
+		}
+		if (t.icon && !r->is_master ()) {
+			ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", r->id ()), X_("icon-of-logic"), string_compose ("%1", t.icon));
+		}
+		if (char const* i = r->is_master () ? 0 : icon_of (t.icon)) {
+			ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", r->id ()), X_("icon"), std::string (i));
 		}
 		if (!t.has_mix) {
 			continue;
@@ -1188,7 +1398,7 @@ import_logic_project (Editor& e, std::string path)
 	samplepos_t       last = 0;
 	for (auto const& i : made) {
 		ProjectFile::Track const& t    = *i.first;
-		const bool                midi = t.kind == ProjectFile::Track::Instrument;
+		const bool                midi = (bool) std::dynamic_pointer_cast<MidiTrack> (i.second);
 		MidiTimeAxisView*         view = midi ? dynamic_cast<MidiTimeAxisView*> (pe.time_axis_view_from_stripable (i.second)) : 0;
 		std::shared_ptr<Track>    tr   = std::dynamic_pointer_cast<Track> (i.second);
 		if (!tr) {
@@ -1214,6 +1424,9 @@ import_logic_project (Editor& e, std::string path)
 				if (g && !i.name.empty ()) {
 					g->set_name (i.name);
 				}
+				if (g) {
+					set_transposition (g, i.shift);
+				}
 			}
 			if (!g) {
 				continue;
@@ -1234,7 +1447,7 @@ import_logic_project (Editor& e, std::string path)
 		}
 	}
 	for (auto const& i : made) {
-		write_automation (*s, i.second, with_regions (*i.first, *map), sends[i.second.get ()], p.automation);
+		write_automation (*s, i.second, with_regions (*i.first, *map), sends[i.second.get ()], placed[i.second.get ()], p.automation);
 	}
 	XMLNode* marks = p.markers.empty () ? 0 : &s->locations ()->get_state ();
 	for (auto const& m : p.markers) {
@@ -1247,8 +1460,18 @@ import_logic_project (Editor& e, std::string path)
 	e.commit_reversible_command ();
 	if (fresh) {
 		write_key (e, p);
+		if (p.varispeed || p.speed != 1) {
+			Lcd::set_varispeed (*s, p.varispeed, p.speed_mode, std::max (.5, std::min (2., p.speed)));
+		}
 	}
 	s->set_dirty ();
+
+	/* Logic does not write in the song if they were open */
+	for (auto const& i : made) {
+		if (Stacks::kind (i.second) != Stacks::None) {
+			Stacks::set_open (i.second, false);
+		}
+	}
 
 	/* what Logic wrote, for when all of it can be read */
 	try {
@@ -1271,6 +1494,9 @@ import_logic_project (Editor& e, std::string path)
 	}
 	if (!gone.empty ()) {
 		say (string_compose (_("These plug-ins are not available. They are in their slots, in grey: %1"), some_of (gone)));
+	}
+	if (!alike.empty ()) {
+		say (string_compose (_("These instruments play the same sounds here, but without their filters, envelopes and modulation: %1"), some_of (alike)));
 	}
 	if (!here.empty ()) {
 		say (string_compose (_("The settings of these plug-ins could not be read. They have the default ones: %1"), some_of (here)));

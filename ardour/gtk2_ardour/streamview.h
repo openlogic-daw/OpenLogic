@@ -175,6 +175,11 @@ protected:
 	ArdourCanvas::Container* _canvas_group;
 	ArdourCanvas::Rectangle*  canvas_rect; /* frame around the whole thing */
 
+public:
+	ArdourCanvas::Rectangle* logic_lane () { return canvas_rect; }
+
+protected:
+
 	typedef std::list<RegionView* > RegionViewList;
 	RegionViewList region_views;
 

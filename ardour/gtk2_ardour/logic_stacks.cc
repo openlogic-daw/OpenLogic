@@ -17,6 +17,8 @@
 #include "ardour/playlist.h"
 #include "ardour/port.h"
 #include "ardour/region.h"
+#include "ardour/audioregion.h"
+#include "ardour/midi_track.h"
 #include "ardour/route.h"
 #include "ardour/selection.h"
 #include "ardour/session.h"
@@ -26,6 +28,7 @@
 #include "ardour/vca_manager.h"
 
 #include "editor.h"
+#include "logic_buses.h"
 #include "logic_dialogs.h"
 #include "logic_menus.h"
 #include "logic_region.h"
@@ -87,6 +90,25 @@ implicitly_muted (std::shared_ptr<Route> r)
 	std::shared_ptr<Route> p = parent (r);
 	for (int i = 0; p && i < 8; ++i, p = parent (p)) {
 		if (p->mute_control ()->muted ()) {
+			return true;
+		}
+	}
+	return false;
+}
+
+std::shared_ptr<MidiTrack>
+lead (std::shared_ptr<Route> r)
+{
+	std::shared_ptr<MidiTrack> t = std::dynamic_pointer_cast<MidiTrack> (r);
+	return t && t->logic_stack () ? t : std::shared_ptr<MidiTrack> ();
+}
+
+bool
+folded (std::shared_ptr<Route> r)
+{
+	std::shared_ptr<Route> p = parent (r);
+	for (int i = 0; p && i < 8; ++i, p = parent (p)) {
+		if (!open (p)) {
 			return true;
 		}
 	}
@@ -204,6 +226,10 @@ add (std::shared_ptr<Route> stack, std::shared_ptr<Route> r)
 	set_prop (r, X_("in"), stack->id ().to_s ());
 	if (kind (stack) == Summing) {
 		route_into (r, stack);
+		std::shared_ptr<MidiTrack> t = std::dynamic_pointer_cast<MidiTrack> (r), l = lead (stack);
+		if (t && l) {
+			t->set_logic_lead (l);
+		}
 	} else if (std::shared_ptr<VCA> v = vca_of (stack)) {
 		r->assign (v);
 	}
@@ -222,6 +248,10 @@ remove (std::shared_ptr<Route> r)
 	}
 	if (kind (p) == Summing) {
 		route_like (r, p);
+		std::shared_ptr<MidiTrack> t = std::dynamic_pointer_cast<MidiTrack> (r);
+		if (t && t->logic_lead () == p) {
+			t->set_logic_lead (std::shared_ptr<MidiTrack> ());
+		}
 	} else if (std::shared_ptr<VCA> v = vca_of (p)) {
 		r->unassign (v);
 	}
@@ -346,11 +376,24 @@ make (Editor& e, Kind k, Routes const& in, std::string name, int color)
 	}
 	const PresentationInfo::order_t order = in[0]->presentation_info ().order ();
 
-	RouteList made = s->new_audio_route (2, 2, std::shared_ptr<RouteGroup> (), 1, name, PresentationInfo::AudioBus, order);
-	if (made.empty ()) {
-		return std::shared_ptr<Route> ();
+	std::shared_ptr<Route> bus;
+	if (k == Summing && std::any_of (in.begin (), in.end (), [] (std::shared_ptr<Route> const& r) { return (bool) std::dynamic_pointer_cast<MidiTrack> (r); })) {
+		/* what is played in it goes to all of its instruments */
+		const ChanCount midi (DataType::MIDI, 1);
+		auto            made = s->new_midi_track (midi, midi, true, PluginInfoPtr (), 0, std::shared_ptr<RouteGroup> (), 1, name, order, Normal, true);
+		if (made.empty ()) {
+			return std::shared_ptr<Route> ();
+		}
+		made.front ()->set_logic_stack (true);
+		bus = made.front ();
+		Buses::output_to_master (bus);
+	} else {
+		RouteList made = s->new_audio_route (2, 2, std::shared_ptr<RouteGroup> (), 1, name, PresentationInfo::AudioBus, order);
+		if (made.empty ()) {
+			return std::shared_ptr<Route> ();
+		}
+		bus = made.front ();
 	}
-	std::shared_ptr<Route> bus = made.front ();
 	set_prop (bus, X_("stack"), k == Summing ? X_("sum") : X_("folder"));
 	set_prop (bus, X_("closed"), "");
 	if (prop (bus, X_("icon")).empty ()) {
@@ -475,8 +518,7 @@ poll (Session& s)
 
 } // namespace Stacks
 
-/** 13% of the colour of the stack */
-static Color
+Color
 lane_color (Color stack)
 {
 	const Color c = tones (stack).body, d = 0x1b1b1cff;
@@ -485,6 +527,19 @@ lane_color (Color stack)
 		o |= (Color) rint (((c >> s) & 255) * .13 + ((d >> s) & 255) * .87) << s;
 	}
 	return o;
+}
+
+void
+lane_title (cairo_t* cr, std::string const& name, Color stack, double x, double y, double from, double to)
+{
+	const double s = scale (), step = 960 * s;
+	for (double k = std::max (0., floor ((from - x) / step)); x + k * step < to; ++k) {
+		cairo_save (cr);
+		cairo_translate (cr, x + k * step, y);
+		cairo_scale (cr, s, s);
+		text (cr, name, 5, 0, 12.5, tones (stack).title, Left, 500);
+		cairo_restore (cr);
+	}
 }
 
 StackLane::StackLane (ArdourCanvas::Item* parent, RouteTimeAxisView& v)
@@ -520,9 +575,9 @@ StackLane::poll ()
 		}
 		std::shared_ptr<Track> t = std::dynamic_pointer_cast<Track> (c);
 		if (t && t->playlist ()) {
-			const Color col = tones ((Color) c->presentation_info ().color () | 0xff).content;
+			const Color col = (Color) c->presentation_info ().color () | 0xff;
 			t->playlist ()->foreach_region ([&] (std::shared_ptr<Region> x) {
-				bits.push_back ({ x->position_sample (), x->position_sample () + x->length_samples (), rows, col });
+				bits.push_back ({ x->position_sample (), x->position_sample () + x->length_samples (), rows, col, x });
 			});
 		}
 		++rows;
@@ -570,7 +625,6 @@ StackLane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 	cairo_t*     cr   = ctx->cobj ();
 	const double s    = scale ();
 	const bool   open = Stacks::open (r);
-	const Tones  t    = tones ((Color) r->presentation_info ().color () | 0xff);
 	cairo_save (cr);
 	cairo_rectangle (cr, d.x0, d.y0, d.width (), d.height ());
 	cairo_clip (cr);
@@ -582,27 +636,28 @@ StackLane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 
 	const double h = hh / s;
 	if (open) {
-		cairo_translate (cr, std::max (self.x0, 0.), self.y0);
-		cairo_scale (cr, s, s);
-		text (cr, r->name (), 24, h / 2 - 1, 12.5, t.title, Left, 400);
+		lane_title (cr, route_name (r), (Color) r->presentation_info ().color () | 0xff, self.x0, self.y0 + hh / 2 - 1, d.x0, d.x1);
 		cairo_restore (cr);
 		return;
 	}
 
 	/* stretches of the timeline with regions of any subtrack */
 	struct Span {
-		double a, b;
-		size_t first, last;
+		double  a, b;
+		size_t  first, last;
+		int64_t end;
 	};
 	std::vector<Span> spans;
 	auto              x_of = [&] (samplepos_t p) { return self.x0 + _view.editor ().sample_to_pixel (p); };
 	for (size_t i = 0; i < _bits.size (); ++i) {
 		const double x0 = x_of (_bits[i].a), x1 = x_of (_bits[i].b);
-		if (!spans.empty () && x0 <= spans.back ().b + 1) {
+		if (!spans.empty () && _bits[i].a < spans.back ().end) {
+			/* they sound together: one box */
+			spans.back ().end  = std::max (spans.back ().end, _bits[i].b);
 			spans.back ().b    = std::max (spans.back ().b, x1);
 			spans.back ().last = i;
 		} else {
-			spans.push_back ({ x0, x1, i, i });
+			spans.push_back ({ x0, x1, i, i, _bits[i].b });
 		}
 	}
 	const double title = std::min (17., h - 2);
@@ -617,7 +672,9 @@ StackLane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 		const double w = (b - a) / s;
 		rounded (cr, 0, 0, w, h - 2, std::min (4.5, w / 2));
 		cairo_clip (cr);
-		set_color (cr, t.body);
+		/* what is inside gives it its colour, and not the stack */
+		const Tones own = tones (_bits[p.first].color);
+		set_color (cr, own.body);
 		cairo_paint_with_alpha (cr, .85);
 		fill_rect (cr, 0, 0, w, 1, 0xffffff26);
 		const double tx = (std::max (p.a, 0.) - a) / s + 5;
@@ -625,13 +682,27 @@ StackLane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 			text (cr, "*" + r->name (), tx, title / 2, 12, 0xf3f6f7ff, Left, 300, w - tx - 5);
 		}
 		const double room = h - 4 - title;
-		if (room > 3 && _rows) {
+		std::shared_ptr<AudioRegion> const one = p.first == p.last ? std::dynamic_pointer_cast<AudioRegion> (_bits[p.first].region.lock ()) : std::shared_ptr<AudioRegion> ();
+		if (room > 3 && one) {
+			/* a region alone has its wave */
+			const double          x0  = x_of (_bits[p.first].a), spp = _view.editor ().get_current_zoom ();
+			const int             n   = std::max (1, (int) (b - a));
+			const samplecnt_t     off = std::max<samplecnt_t> (0, (samplecnt_t) ((a - x0) * spp)), cnt = std::min<samplecnt_t> ((samplecnt_t) (n * spp), one->length_samples () - off);
+			std::vector<PeakData> pk (n + 1);
+			const samplecnt_t     got = cnt > 0 ? one->read_peaks (&pk[0], n, off, cnt, 0, spp) : 0;
+			set_color (cr, (own.content & 0xffffff00) | 0xe0);
+			for (samplecnt_t k = 0; k < got; ++k) {
+				const double top = std::min (1.f, pk[k].max) * room / 2, low = std::max (-1.f, pk[k].min) * room / 2;
+				cairo_rectangle (cr, k / s, title + room / 2 - top, 1 / s, std::max (1., top - low));
+			}
+			cairo_fill (cr);
+		} else if (room > 3 && _rows) {
 			const double lane = room / _rows;
 			for (size_t i = p.first; i <= p.last; ++i) {
 				Bit const&   k  = _bits[i];
 				const double x0 = x_of (k.a), x1 = x_of (k.b);
 				if (x1 > a && x0 < b) {
-					fill_rect (cr, (x0 - a) / s + 1, title + k.row * lane, std::max (1., (x1 - x0) / s - 2), std::max (1., lane - 1), (k.color & 0xffffff00) | 0xb0);
+					fill_rect (cr, (x0 - a) / s + 1, title + k.row * lane, std::max (1., (x1 - x0) / s - 2), std::max (1., lane - 1), 0x00000044);
 				}
 			}
 		}

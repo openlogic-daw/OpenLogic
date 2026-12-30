@@ -23,6 +23,7 @@
 #include "gui_thread.h"
 #include "logic_plugin_face.h"
 #include "logic_plugins.h"
+#include "logic_strip.h"
 #include "timers.h"
 
 #include "pbd/i18n.h"
@@ -556,6 +557,141 @@ PluginControls::Face*
 PluginControls::channel_eq (std::shared_ptr<PlugInsertBase> p)
 {
 	return new Eq (p);
+}
+
+/* ---- the Channel EQ of a project of Logic ----
+ * For each band: on, frequency, gain (or slope), and Q. The slope is in steps of
+ * 6 dB for each octave, and here in steps of 12 */
+
+static char const* const eq_bands[] = { "LC", "L", "1", "2", "3", "4", "H", "HC" };
+
+typedef std::map<std::string, std::shared_ptr<AutomationControl>> EqControls;
+
+static EqControls
+eq_controls (std::shared_ptr<PluginInsert> p)
+{
+	EqControls                    by;
+	std::shared_ptr<Plugin> const g = p->plugin ();
+	for (uint32_t i = 0; i < g->parameter_count (); ++i) {
+		bool           ok = false;
+		const uint32_t n  = g->nth_parameter (i, ok);
+		if (std::shared_ptr<AutomationControl> c = ok ? std::dynamic_pointer_cast<AutomationControl> (p->control (Evoral::Parameter (PluginAutomation, 0, n))) : std::shared_ptr<AutomationControl> ()) {
+			by[c->desc ().label] = c;
+		}
+	}
+	return by;
+}
+
+std::shared_ptr<AutomationControl>
+eq_control (std::shared_ptr<PluginInsert> p, int number)
+{
+	EqControls by = eq_controls (p);
+	if (number == 33) {
+		return by["Master Gain"];
+	}
+	if (number < 1 || number > 32) {
+		return std::shared_ptr<AutomationControl> ();
+	}
+	const int         band = (number - 1) / 4;
+	const bool        cut  = band == 0 || band == 7;
+	const std::string k    = eq_bands[band];
+	switch ((number - 1) % 4) {
+		case 0: return by[cut ? (band ? "High Cut" : "Low Cut") : "Filter " + k];
+		case 1: return by["Frequency " + k];
+		case 2: return by[(cut ? "Order " : "Gain ") + k];
+		default: return by[(cut ? "Q " : "Bandwidth ") + k];
+	}
+}
+
+double
+eq_value (int number, double v, bool to_logic)
+{
+	const int  band = (number - 1) / 4, what = (number - 1) % 4;
+	const bool cut  = band == 0 || band == 7;
+	if (number < 1 || number > 32) {
+		return v;
+	}
+	if (cut && what == 2) {
+		return to_logic ? v * 2 : std::max (1., std::min (4., ceil (v / 2)));
+	}
+	if (!cut && what == 3) {
+		/* from the Q of a bell to its width in octaves */
+		return to_logic ? 1 / (2 * sinh (M_LN2 / 2 * v)) : 2 / M_LN2 * asinh (1 / (2 * std::max (.05, v)));
+	}
+	return v;
+}
+
+/** the range of each one in Logic, and if it is even in the ear */
+static bool
+eq_range (int number, double& lo, double& hi)
+{
+	const int  band = (number - 1) / 4, what = (number - 1) % 4;
+	const bool cut  = band == 0 || band == 7;
+	lo = 0;
+	hi = 1;
+	if (number == 33) {
+		lo = -24;
+		hi = 24;
+		return false;
+	}
+	if (what == 1) {
+		lo = 20;
+		hi = 20000;
+		return true;
+	}
+	if (what == 2) {
+		lo = cut ? 1 : -24;
+		hi = cut ? 8 : 24;
+		return false;
+	}
+	if (what == 3) {
+		lo = .1;
+		hi = 100;
+		return true;
+	}
+	return false;
+}
+
+double
+eq_from_unit (int number, double v)
+{
+	double     lo, hi;
+	const bool ear = eq_range (number, lo, hi);
+	return ear ? lo * pow (hi / lo, v) : lo + v * (hi - lo);
+}
+
+double
+eq_to_unit (int number, double v)
+{
+	double     lo, hi;
+	const bool ear = eq_range (number, lo, hi);
+	return ear ? log (v / lo) / log (hi / lo) : (v - lo) / (hi - lo);
+}
+
+void
+set_eq_values (std::shared_ptr<PluginInsert> p, std::vector<float> const& v)
+{
+	for (int i = 1; i <= 33 && i < (int) v.size (); ++i) {
+		if (std::shared_ptr<AutomationControl> c = eq_control (p, i)) {
+			c->set_value (std::max (c->lower (), std::min (c->upper (), eq_value (i, v[i], false))), Controllable::NoGroup);
+		}
+	}
+}
+
+std::vector<float>
+eq_values (std::shared_ptr<PluginInsert> p, std::vector<float> v)
+{
+	v.resize (std::max<size_t> (v.size (), 34));
+	for (int i = 1; i <= 33; ++i) {
+		if (std::shared_ptr<AutomationControl> c = eq_control (p, i)) {
+			const double now = c->get_value ();
+			/* what was not changed stays as it was, also if it is not the same here */
+			if (fabs (eq_value (i, v[i], false) - now) > 1e-4 * std::max (1., fabs (now))) {
+				v[i] = eq_value (i, now, true);
+			}
+		}
+	}
+	return v;
 }
 
 } // namespace Logic

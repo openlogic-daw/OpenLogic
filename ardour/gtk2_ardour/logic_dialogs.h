@@ -280,8 +280,24 @@ std::vector<std::shared_ptr<ARDOUR::Region> > copies_after (std::shared_ptr<ARDO
 std::shared_ptr<ARDOUR::Region> loop_head (std::shared_ptr<ARDOUR::Region>);
 /** it repeats the region that ends where it starts */
 bool is_loop_copy (std::shared_ptr<ARDOUR::Region>);
+
+/** semitones that the notes of a region have been moved with Transpose, as its title says */
+int  transposition (std::shared_ptr<ARDOUR::Region>);
+void set_transposition (std::shared_ptr<ARDOUR::Region>, int);
 /** the copies of a region end there. The last one can be cut */
 /** @param own_step false inside of a command that has already begun */
 void loop_until (Editor&, std::shared_ptr<ARDOUR::Region>, Temporal::timepos_t const&, bool own_step = true);
+
+/** A sound for the sampler: which file, the keys that play it and the part that is heard */
+struct SamplerZone {
+	std::string path;
+	int         root, low, high, cents;
+	double      gain; ///< dB
+	int64_t     start, end;
+	bool        one_shot;
+	double      softest; ///< dB of the softest note, less than 0
+};
+/** The instrument of the track is changed for the sampler with these sounds. @return what is there now, or nothing */
+std::shared_ptr<ARDOUR::Processor> sampler_with (std::shared_ptr<ARDOUR::Route>, std::string const& name, std::vector<SamplerZone> const&);
 
 } // namespace Logic

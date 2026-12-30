@@ -136,8 +136,19 @@ meter_db (std::shared_ptr<ARDOUR::Route> r, uint32_t i)
 inline std::string
 route_name (std::shared_ptr<ARDOUR::Route> r)
 {
-	return r->is_master () && r->name () == "Master" ? "Stereo Out" : r->name ();
+	const std::string n = r->name ();
+	if (r->is_master () && n == "Master") {
+		return "Stereo Out";
+	}
+	/* two tracks can be called the same in Logic, but not in the engine */
+	GUIObjectState&   g  = *ARDOUR_UI::instance ()->gui_object_state;
+	const std::string id = string_compose ("logic %1", r->id ()), t = g.get_string (id, "title");
+	return !t.empty () && g.get_string (id, "title-of") == n ? t : n;
 }
+
+/** any name, also that of another track or with a slash */
+void set_route_name (std::shared_ptr<ARDOUR::Route>, std::string const&);
+
 
 /** entry that opens another menu, returns that menu */
 /** the icons for a track, by kind */

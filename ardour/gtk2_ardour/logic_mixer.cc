@@ -54,7 +54,7 @@ kind_of (std::shared_ptr<Route> r)
 	if (!is_strip_track (r)) {
 		return AuxKind;
 	}
-	if (r->presentation_info ().flags () & PresentationInfo::MidiTrack) {
+	if (plays_notes (r)) {
 		return r->the_instrument () || r->n_outputs ().n_audio () ? InstKind : MidiKind;
 	}
 	return AudioKind;

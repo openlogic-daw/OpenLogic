@@ -57,6 +57,7 @@
 #include "logic_tracks.h"
 #include "route_time_axis.h"
 #include "selection.h"
+#include "streamview.h"
 #include "tempo_map_change.h"
 #include "timers.h"
 #include "ui_config.h"
@@ -165,6 +166,14 @@ state_menu (Gtk::Menu& m, AutomationTimeAxisView& v)
 }
 
 static const double NumberWidth = 20;
+
+/** the first track that is seen of its stack */
+static bool
+first_inside (std::shared_ptr<Route> r)
+{
+	std::shared_ptr<Route> p = Stacks::parent (r);
+	return p && Stacks::children (p).front () == r;
+}
 
 Header::Layout
 Header::layout (double w, double h) const
@@ -311,14 +320,15 @@ Header::update_meter ()
 	}
 }
 
-/** its number: which one it is of those that are seen */
+/** its number: which one it is, without those that have been hidden */
 int
 Header::place () const
 {
 	int n = 0;
 	for (auto const& t : _view._editor.get_track_views ()) {
-		if (t->hidden () || !dynamic_cast<RouteTimeAxisView*> (t)) {
-			continue;
+		RouteTimeAxisView* v = dynamic_cast<RouteTimeAxisView*> (t);
+		if (!v || (t->hidden () && !Stacks::folded (v->route ()))) {
+			continue; /* those of a closed stack keep their numbers */
 		}
 		++n;
 		if (t == &_view) {
@@ -337,7 +347,7 @@ Header::update ()
 	}
 
 	const Stacks::Kind stack = Stacks::kind (r);
-	if (stack != Stacks::None && !_lane) {
+	if (stack != Stacks::None && !Stacks::lead (r) && !_lane) {
 		_lane = new StackLane (_view.canvas_display (), _view);
 	} else if (stack == Stacks::None && _lane) {
 		delete _lane;
@@ -355,6 +365,14 @@ Header::update ()
 		}
 		_view.logic_poll_takes ();
 		_number = place ();
+		_first  = first_inside (r);
+	}
+
+	if (_view.view ()) {
+		if (Lane* l = dynamic_cast<Lane*> (_view.view ()->logic_lane ())) {
+			std::shared_ptr<Route> const p = Stacks::kind (r) != Stacks::None && Stacks::open (r) ? r : Stacks::parent (r);
+			l->set_stack (p ? (uint32_t) p->presentation_info ().color () | 0xff : 0, p == r ? route_name (r) : std::string ());
+		}
 	}
 
 	std::shared_ptr<AutomationTimeAxisView> curve = _view.logic_curve ();
@@ -384,6 +402,7 @@ Header::update ()
 	mix (h, (int) stack);
 	mix (h, stack != Stacks::None && Stacks::open (r));
 	mix (h, Stacks::parent (r) != 0);
+	mix (h, _first);
 	mix (h, _has_takes);
 	mix (h, _view.logic_takes_shown ());
 	mix (h, header_title (_view));
@@ -495,16 +514,27 @@ Header::paint (cairo_t* cr, double w, double h)
 	const bool child = Stacks::parent (r) != 0;
 	if (child) {
 		fill_rect (cr, NumberWidth, 0, 8, h, 0x333333ff);
+		if (_first) {
+			/* the corner of what is inside of the stack */
+			fill_rect (cr, NumberWidth + 8, 0, 6, 6, 0x333333ff);
+			cairo_save (cr);
+			cairo_rectangle (cr, NumberWidth + 8, 0, w - NumberWidth - 9, 12);
+			cairo_clip (cr);
+			fill_rounded (cr, NumberWidth + 8, 0, w, h + 12, 6, bg);
+			cairo_restore (cr);
+		}
+	}
+	if (cfg.icons && stack != Stacks::None && h < 150) {
+		/* the arrow and the icon are one button */
+		const double bh = std::min (38., h - 5);
+		fill_rounded (cr, NumberWidth + 2, (h - 1 - bh) / 2, 43, bh, 6, 0xffffff14);
 	}
 	if (lanes) {
-		icon (cr, "derecha", l.arrow.x + 1.5 + (child ? 4 : 0), l.arrow.y + 5.5, 11, _hover == Arrow ? 0xffffffff : 0xecececff, bg, 0, open ? 90 : 0);
-	}
-	if (cfg.icons && stack != Stacks::None && h >= 40 && h < 150) {
-		fill_rounded (cr, l.icon.x - 2, l.icon.y + (l.icon.h - 32) / 2, l.icon.w + 4, 32, 6, 0xffffff12);
+		icon (cr, "derecha", l.arrow.x + (stack != Stacks::None ? 4 : 1.5), l.arrow.y + 5.5, 11, _hover == Arrow ? 0xffffffff : 0xecececff, bg, 0, open ? 90 : 0);
 	}
 
 	if (cfg.icons) {
-		icon (cr, route_icon (r).c_str (), l.icon.x + (child ? 4 : 0) + (l.icon.w - l.icon_size) / 2, l.icon.y + (l.icon.h - l.icon_size) / 2, l.icon_size, t.icon, bg, 1.4);
+		icon (cr, route_icon (r).c_str (), l.icon.x + (stack != Stacks::None ? 2 : 0) + (l.icon.w - l.icon_size) / 2, l.icon.y + (l.icon.h - l.icon_size) / 2, l.icon_size, t.icon, bg, 1.4);
 	}
 
 	/* pairs of buttons */
@@ -612,7 +642,7 @@ Header::rename ()
 		return;
 	}
 	Gtk::Window*       top = dynamic_cast<Gtk::Window*> (get_toplevel ());
-	FloatingTextEntry* e   = new FloatingTextEntry (top, _view.name ());
+	FloatingTextEntry* e   = new FloatingTextEntry (top, route_name (_view.route ()));
 	e->set_name ("TrackNameEditor");
 	e->use_text.connect (sigc::mem_fun (_view, &RouteTimeAxisView::end_name_edit));
 	const Layout l = layout (design_width (), design_height ());

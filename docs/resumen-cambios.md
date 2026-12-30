@@ -204,7 +204,7 @@ Compilado; falta confirmarlo en el programa.
 - [ ] **Otros:** buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
 
 ## 4. Orden propuesto
-0. **Urgente, para una 0.6.1** (visto el 29-12-2026 con un proyecto real, `plan-proyecto-real.md`): cierre al dibujar regiones y recortes de audio equivocados al importar y exportar `.logicx`.
+0. **Publicar una 0.6.1.** El cierre al dibujar regiones, los recortes de audio y el resto de `plan-proyecto-real.md` están arreglados desde el 30-12-2026, pero la 0.6.0 publicada tiene los fallos.
 1. ~~Record~~: hecho el 29-12-2026. El retraso y la fluidez, sin prioridad (dicho por el usuario).
 2. ~~Multi-Output~~: sin prioridad, MONSTER Drum funciona bien (dicho por el usuario).
 3. ~~Flex comparado con Logic en voces reales~~: hecho el 29-12-2026; falta oírlo.

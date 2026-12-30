@@ -20,6 +20,7 @@
 
 #include "editor.h"
 #include "logic_region.h"
+#include "logic_stacks.h"
 #include "logic_widgets.h"
 #include "route_time_axis.h"
 #include "streamview.h"
@@ -226,6 +227,16 @@ RegionFrame::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Contex
 }
 
 void
+Lane::set_stack (uint32_t color, std::string const& name)
+{
+	if (color != _stack || name != _name) {
+		_stack = color;
+		_name  = name;
+		redraw ();
+	}
+}
+
+void
 Lane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx) const
 {
 	const ArdourCanvas::Rect self = item_to_window (_rect);
@@ -239,7 +250,7 @@ Lane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx)
 	cairo_rectangle (cr, d.x0, d.y0, d.width (), d.height ());
 	cairo_clip (cr);
 	const bool old = logic11 ();
-	set_color (cr, old ? (sel ? 0x363636ff : 0x2e2e2eff) : sel ? 0x303030ff : 0x2a2a2aff);
+	set_color (cr, _stack ? lane_color (_stack) : old ? (sel ? 0x363636ff : 0x2e2e2eff) : sel ? 0x303030ff : 0x2a2a2aff);
 	cairo_paint (cr);
 	for (double b : bars) {
 		const double x = b + self.x0;
@@ -248,6 +259,9 @@ Lane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx)
 		}
 	}
 	fill_rect (cr, d.x0, self.y1 - 1, d.width (), 1, old ? 0x262626ff : 0x1d1d1dff);
+	if (_stack && !_name.empty ()) {
+		lane_title (cr, _name, _stack, self.x0, (self.y0 + self.y1) / 2 - 1, d.x0, d.x1);
+	}
 	cairo_restore (cr);
 	render_children (area, ctx);
 }

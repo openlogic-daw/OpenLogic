@@ -41,6 +41,7 @@
 #include "ardour/session.h"
 #include "ardour/solo_control.h"
 #include "ardour/unknown_processor.h"
+#include "ardour/varispeed.h"
 #include "ardour/vst3_plugin.h"
 
 #include "temporal/tempo.h"
@@ -51,9 +52,11 @@
 #include "logic_flex.h"
 #include "logic_buses.h"
 #include "logic_dialogs.h"
+#include "logic_menus.h"
 #include "logic_project_file.h"
 #include "logic_project_seed.h"
 #include "logic_stacks.h"
+#include "logic_strip.h"
 
 #include "pbd/i18n.h"
 
@@ -254,6 +257,7 @@ region_of (Region& r)
 	o.at                                            = quarters (r.position ());
 	o.length                                        = quarters (r.end_position ()) - o.at;
 	o.muted                                         = r.muted ();
+	o.shift                                         = transposition (std::dynamic_pointer_cast<Region> (r.shared_from_this ()));
 	std::vector<std::shared_ptr<Region>> const more = copies_after (std::dynamic_pointer_cast<Region> (r.shared_from_this ()));
 	if (!more.empty ()) {
 		o.looped = true;
@@ -414,6 +418,33 @@ plugin_of (std::shared_ptr<Processor> p, bool instrument, ProjectFile::Plugin& o
 		return n > 0;
 	}
 	std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (p);
+	if (instrument && pi && !is_channel_eq (p)) {
+		/* a sampler of Logic, that is played by the one of OpenLogic */
+		const std::string record = ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", p->id ()), X_("record"));
+		if (!record.empty ()) {
+			gsize   n = 0;
+			guchar* d = g_base64_decode (record.c_str (), &n);
+			o.state.assign ((char const*) d, n);
+			g_free (d);
+			o.apple = true;
+			return n > 0;
+		}
+	}
+	if (is_channel_eq (p)) {
+		o.name                   = "Channel EQ";
+		o.apple                  = true;
+		const std::string record = ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", p->id ()), X_("record"));
+		if (!record.empty ()) {
+			gsize   n = 0;
+			guchar* d = g_base64_decode (record.c_str (), &n);
+			o.state.assign ((char const*) d, n);
+			g_free (d);
+		} else {
+			ProjectFile::put_settings (o, std::vector<float> (), 2);
+		}
+		ProjectFile::put_settings (o, eq_values (pi, ProjectFile::settings_of (o)), 2);
+		return true;
+	}
 	std::shared_ptr<VST3Plugin>   v  = pi ? std::dynamic_pointer_cast<VST3Plugin> (pi->plugin ()) : std::shared_ptr<VST3Plugin> ();
 	if (!v) {
 		return false;
@@ -462,6 +493,48 @@ struct Lost {
 	int   off = 0, parameters = 0;
 };
 
+/** the automation of a plug-in that Logic knows, from 0 to 1. @p k: its place */
+void
+add_values (ProjectFile::Track& t, std::shared_ptr<Processor> p, int k, Lost& lost)
+{
+	std::shared_ptr<PluginInsert> i  = std::dynamic_pointer_cast<PluginInsert> (p);
+	const bool                    eq = is_channel_eq (p);
+	if (!i) {
+		return;
+	}
+	auto add = [&] (std::shared_ptr<AutomationControl> c, int n, std::function<double (double)> to) {
+		if (!c || !c->list () || c->list ()->empty ()) {
+			return;
+		}
+		ProjectFile::Automation a;
+		a.what   = ProjectFile::Automation::PluginValue;
+		a.plugin = k;
+		a.index  = n;
+		for (auto const& e : *c->list ()) {
+			a.points.push_back ({ quarters (e->when), std::max (0., std::min (1., to (e->value))), true });
+		}
+		t.automation.push_back (a);
+	};
+	if (eq) {
+		for (int n = 1; n <= 33; ++n) {
+			add (eq_control (i, n), n - 1, [n] (double v) { return eq_to_unit (n, eq_value (n, v, true)); });
+		}
+	} else if (std::dynamic_pointer_cast<VST3Plugin> (i->plugin ())) {
+		for (uint32_t n = 0; n < i->plugin ()->parameter_count () && n < 256; ++n) {
+			bool           ok = false;
+			const uint32_t q  = i->plugin ()->nth_parameter (n, ok);
+			if (ok) {
+				std::shared_ptr<AutomationControl> c = i->automation_control (Evoral::Parameter (PluginAutomation, 0, q));
+				add (c, n, [c] (double v) { return c->internal_to_interface (v); });
+			}
+		}
+	} else {
+		for (auto const& c : p->controls ()) {
+			lost.parameters += c.second && c.second->list () && !c.second->list ()->empty ();
+		}
+	}
+}
+
 /** all but its regions */
 ProjectFile::Track
 track_of (Session& s, std::shared_ptr<Route> r, Lost& lost)
@@ -469,9 +542,10 @@ track_of (Session& s, std::shared_ptr<Route> r, Lost& lost)
 	ProjectFile::Track t;
 	const bool         audio = (bool) std::dynamic_pointer_cast<AudioTrack> (r), midi = (bool) std::dynamic_pointer_cast<MidiTrack> (r);
 	const Stacks::Kind stack = Stacks::kind (r);
-	t.name                   = r->name ();
+	t.name                   = route_name (r);
+	t.icon                   = atoi (ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", r->id ()), X_("icon-of-logic")).c_str ());
 	t.has_mix                = true;
-	t.kind                   = r->is_master () ? ProjectFile::Track::StereoOut : audio ? ProjectFile::Track::Audio : midi ? ProjectFile::Track::Instrument : stack == Stacks::Folder ? ProjectFile::Track::Folder : ProjectFile::Track::Aux;
+	t.kind                   = r->is_master () ? ProjectFile::Track::StereoOut : audio ? ProjectFile::Track::Audio : midi && stack == Stacks::None ? ProjectFile::Track::Instrument : stack == Stacks::Folder ? ProjectFile::Track::Folder : ProjectFile::Track::Aux;
 	t.stereo                 = !audio || r->input ()->n_ports ().n_audio () > 1;
 	t.volume                 = decibels (r->gain_control ()->get_value ());
 	t.pan                    = r->pan_azimuth_control () ? r->pan_azimuth_control ()->get_value () : .5;
@@ -513,7 +587,8 @@ track_of (Session& s, std::shared_ptr<Route> r, Lost& lost)
 			add_line (t, ProjectFile::Automation::SendLevel, t.sends.size () - 1, Buses::level (p), lost.off);
 		}
 	}
-	std::shared_ptr<Processor> const instrument = r->the_instrument ();
+	std::shared_ptr<Processor> const          instrument = r->the_instrument ();
+	std::vector<std::shared_ptr<Processor>> order, order_fx;
 	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
 		std::shared_ptr<Processor> p = w.lock ();
 		if (!p || !p->display_to_user () || (!std::dynamic_pointer_cast<PluginInsert> (p) && !std::dynamic_pointer_cast<UnknownProcessor> (p))) {
@@ -522,15 +597,23 @@ track_of (Session& s, std::shared_ptr<Route> r, Lost& lost)
 		ProjectFile::Plugin o;
 		if (plugin_of (p, p == instrument, o)) {
 			t.plugins.push_back (o);
+			if (o.notes) {
+				order.push_back (p);
+			} else {
+				order_fx.push_back (p);
+			}
 		} else {
 			once (lost.plugins, p->name ());
-		}
-		for (auto const& c : p->controls ()) {
-			lost.parameters += c.second && c.second->list () && !c.second->list ()->empty ();
 		}
 	});
 	/* Logic has those of the notes apart */
 	std::stable_sort (t.plugins.begin (), t.plugins.end (), [] (ProjectFile::Plugin const& a, ProjectFile::Plugin const& b) { return a.notes < b.notes; });
+	order.insert (order.end (), order_fx.begin (), order_fx.end ());
+	/* the place of the instrument is always the first one, also if it is empty */
+	const size_t skip = t.kind == ProjectFile::Track::Instrument && !order_fx.empty () && order_fx.front () != instrument;
+	for (size_t k = 0; k < order.size (); ++k) {
+		add_values (t, order[k], k + skip, lost);
+	}
 	add_line (t, ProjectFile::Automation::Volume, 0, r->gain_control (), lost.off);
 	add_line (t, ProjectFile::Automation::Pan, 0, r->pan_azimuth_control (), lost.off);
 	add_line (t, ProjectFile::Automation::Mute, 0, r->mute_control (), lost.off);
@@ -638,6 +721,41 @@ flex_mode (std::shared_ptr<Route> r, bool& automatic)
 	}
 }
 
+/** Two regions that overlap, with the second one fading in: in Logic they meet in
+ * the middle, and the sound of the crossfade is taken from beyond their edges */
+void
+close_crossfades (ProjectFile::Project const& p, ProjectFile::Track& t, std::shared_ptr<Track> track)
+{
+	const TempoMap::SharedPtr map (TempoMap::use ());
+	const double              rate = track->session ().nominal_sample_rate ();
+	auto                      at   = [&] (double quarters) { return map->sample_at (Beats::from_double (quarters)) / rate; };
+	for (size_t i = 0; i + 1 < t.regions.size (); ++i) {
+		ProjectFile::Region& a = t.regions[i];
+		ProjectFile::Region& b = t.regions[i + 1];
+		if (!a.audio || !b.audio || b.fade_in <= 0) {
+			continue;
+		}
+		const double ra = p.files[a.file].rate, rb = p.files[b.file].rate, from = at (b.at), over = at (a.at) + a.frames / ra - from;
+		if (over < .002 || fabs (over * 1000 - b.fade_in) > 3 || over >= b.frames / rb) {
+			continue;
+		}
+		const int64_t less = llrint (over / 2 * rb);
+		const double  on   = quarters (timepos_t ((samplepos_t) llrint ((from + over / 2) * rate))) - b.at;
+		a.frames -= llrint (over / 2 * ra);
+		a.cross    = over * 1000;
+		a.fade_out = 0;
+		b.at += on;
+		b.start += less;
+		b.frames -= less;
+		for (auto& x : b.flex) {
+			x.at -= less;
+			x.heard -= on;
+		}
+		b.fade_in  = 0;
+		b.cross_in = true;
+	}
+}
+
 void
 add_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile::Track& t, Files& files, Lost& lost)
 {
@@ -686,6 +804,7 @@ add_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile:
 		}
 		t.regions.push_back (o);
 	}
+	close_crossfades (p, t, track);
 }
 
 /* ---- the package ---- */
@@ -822,6 +941,12 @@ write_logic_project (Editor& e, std::string const& path, std::string& said)
 			progress.at (++n, std::max<uint32_t> (n, s->nroutes ()));
 			ProjectFile::Track t = track_of (*s, r, lost);
 			t.depth              = depth;
+			if (std::shared_ptr<MidiTrack> m = std::dynamic_pointer_cast<MidiTrack> (r)) {
+				if (m->logic_lead () && m->logic_note_in () >= 0) {
+					t.note_in  = m->logic_note_in ();
+					t.note_out = m->logic_note_out ();
+				}
+			}
 			if (std::shared_ptr<Track> k = std::dynamic_pointer_cast<Track> (r)) {
 				add_regions (k, p, t, files, lost);
 			}
@@ -845,6 +970,10 @@ write_logic_project (Editor& e, std::string const& path, std::string& said)
 			p.master = decibels (s->master_out ()->volume_control ()->get_value ());
 		}
 	}
+
+	p.varispeed  = Varispeed::on ();
+	p.speed      = Varispeed::ratio ();
+	p.speed_mode = Varispeed::mode ();
 
 	const std::string data = ProjectFile::compose (seed (), p);
 	bool              good = !data.empty () && write_package (part, basename_nosuffix (path), data, p);

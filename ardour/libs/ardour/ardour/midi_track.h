@@ -111,6 +111,19 @@ public:
 	/** OpenLogic: what arrives while the transport rolls without recording, for Capture as Recording */
 	MidiRingBuffer<samplepos_t>& logic_heard () { return _logic_heard; }
 
+	/** OpenLogic: this is the main track of a stack of instruments. Its regions are
+	 * played by the tracks that follow it, and their audio goes through this one */
+	void set_logic_stack (bool yn);
+	bool logic_stack () const { return _logic_stack; }
+
+	/** OpenLogic: plays the regions of @p lead too, and what arrives to it. Only the
+	 * note @p in, that sounds as @p out, or all of them if it is less than 0 */
+	void set_logic_lead (std::shared_ptr<MidiTrack> lead, int in = -1, int out = -1);
+	std::shared_ptr<MidiTrack>    logic_lead () const { return _logic_lead.lock (); }
+	std::shared_ptr<MidiPlaylist> logic_lead_playlist (int& in, int& out) const;
+	int logic_note_in () const { return _logic_in; }
+	int logic_note_out () const { return _logic_out; }
+
 	PBD::Signal<void(bool)> StepEditStatusChange;
 
 	std::shared_ptr<SMFSource> write_source (uint32_t n = 0);
@@ -167,6 +180,7 @@ protected:
 	void write_out_of_band_data (BufferSet& bufs, samplecnt_t /* nframes */) const;
 
 	void input_change_handler (IOChange);
+	void logic_live_input (BufferSet&, pframes_t);
 
 
 private:
@@ -176,6 +190,14 @@ private:
 	MidiBuffer                  _user_immediate_event_buffer;
 	MidiRingBuffer<samplepos_t> _step_edit_ring_buffer;
 	MidiRingBuffer<samplepos_t> _logic_heard;
+	bool                        _logic_stack;
+	std::weak_ptr<MidiTrack>    _logic_lead;
+	std::string                 _logic_lead_id; ///< while the session is being read
+	std::atomic<int>            _logic_in, _logic_out;
+	std::atomic<bool>           _logic_reading;
+	PBD::ScopedConnectionList   _logic_connections, _logic_playlist_connections;
+	void logic_find_lead ();
+	void logic_follow_playlist ();
 	NoteMode                    _note_mode;
 	bool                        _step_editing;
 	bool                        _input_active;

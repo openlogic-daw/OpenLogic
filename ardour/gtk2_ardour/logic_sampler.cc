@@ -76,7 +76,8 @@ public:
 	{
 		add (key, key, key, 0, true, channels);
 	}
-	void add (int root, int low, int high, int cents, bool one_shot, std::vector<std::vector<Sample> > const& channels)
+	/** @p softest dB of the softest note, less than 0; 0 is the usual of a SoundFont */
+	void add (int root, int low, int high, int cents, bool one_shot, std::vector<std::vector<Sample> > const& channels, double softest = 0)
 	{
 		const bool stereo = channels.size () > 1;
 		for (size_t c = 0; c < channels.size (); ++c) {
@@ -96,7 +97,15 @@ public:
 			u16 (_shdr, stereo ? (c ? own - 1 : own + 1) : 0);
 			u16 (_shdr, stereo ? (c ? 2 : 4) : 1); /* right, left, mono */
 
-			bag (_ibag, _igen);
+			bag (_ibag, _igen, _imod);
+			if (softest < 0) {
+				/* from the velocity to the volume, in place of the 96 dB of the format. As it was measured in Logic */
+				u16 (_imod, 0x0502);
+				u16 (_imod, 48);
+				u16 (_imod, (uint16_t) std::min (960L, lrint (-softest * 15)));
+				u16 (_imod, 0);
+				u16 (_imod, 0);
+			}
 			gen (_igen, 43, low | high << 8); /* the keys go first */
 			gen (_igen, 17, stereo ? (c ? 500 : -500) : 0);
 			/* one shot: a short note does not cut it. If not, a fifth of a second */
@@ -114,7 +123,7 @@ public:
 
 	std::string file () const
 	{
-		std::string phdr, pbag, pgen, inst, ibag = _ibag, igen = _igen, shdr = _shdr;
+		std::string phdr, pbag, pgen, inst, ibag = _ibag, igen = _igen, imod = _imod, shdr = _shdr;
 		preset (phdr, _name, 0);
 		preset (phdr, "EOP", 1);
 		bag (pbag, pgen);
@@ -125,7 +134,7 @@ public:
 		u16 (inst, 0);
 		text (inst, "EOI");
 		u16 (inst, ibag.size () / 4);
-		bag (ibag, igen);
+		bag (ibag, igen, imod);
 		gen (igen, 0, 0);
 		text (shdr, "EOS");
 		shdr.append (26, '\0');
@@ -138,7 +147,7 @@ public:
 		              + chunk ("LIST", "INFO" + chunk ("ifil", version) + chunk ("isng", zeroed ("EMU8000")) + chunk ("INAM", zeroed (_name)))
 		              + chunk ("LIST", "sdta" + chunk ("smpl", _data))
 		              + chunk ("LIST", "pdta" + chunk ("phdr", phdr) + chunk ("pbag", pbag) + chunk ("pmod", no_mod) + chunk ("pgen", pgen)
-		                       + chunk ("inst", inst) + chunk ("ibag", ibag) + chunk ("imod", no_mod) + chunk ("igen", igen) + chunk ("shdr", shdr)));
+		                       + chunk ("inst", inst) + chunk ("ibag", ibag) + chunk ("imod", imod + no_mod) + chunk ("igen", igen) + chunk ("shdr", shdr)));
 	}
 
 private:
@@ -171,10 +180,10 @@ private:
 		u16 (s, what);
 		u16 (s, (uint16_t) amount);
 	}
-	static void bag (std::string& bags, std::string const& gens)
+	static void bag (std::string& bags, std::string const& gens, std::string const& mods = std::string ())
 	{
 		u16 (bags, gens.size () / 4);
-		u16 (bags, 0);
+		u16 (bags, mods.size () / 10);
 	}
 	static void preset (std::string& s, std::string const& name, uint16_t bag)
 	{
@@ -193,7 +202,7 @@ private:
 
 	std::string _name;
 	uint32_t    _rate, _samples = 0;
-	std::string _data, _shdr, _ibag, _igen;
+	std::string _data, _shdr, _ibag, _igen, _imod;
 };
 
 /** From one transient to the next, not shorter than 50 ms */
@@ -419,6 +428,66 @@ note_of (Channels const& all, samplecnt_t rate)
 }
 
 } // namespace
+
+std::shared_ptr<Processor>
+Logic::sampler_with (std::shared_ptr<Route> r, std::string const& name, std::vector<SamplerZone> const& zones)
+{
+	Session&                         s     = r->session ();
+	const PluginInfoPtr              synth = fluid_synth ();
+	const samplecnt_t                rate  = s.nominal_sample_rate ();
+	std::shared_ptr<Processor> const now   = r->the_instrument ();
+	if (!synth || !now) {
+		return std::shared_ptr<Processor> ();
+	}
+	SoundFont font (name, rate);
+	for (auto const& z : zones) {
+		SoundFileInfo info;
+		std::string   err;
+		Channels      all = read_file (s, z.path);
+		if (all.empty () || !AudioFileSource::get_soundfile_info (z.path, info, err) || info.samplerate <= 0) {
+			continue;
+		}
+		const double  ratio = rate / (double) info.samplerate;
+		const int64_t n     = all[0].size (), a = std::max<int64_t> (0, llrint (z.start * ratio)), b = z.end > z.start ? std::min<int64_t> (n, llrint (z.end * ratio)) : n;
+		if (b - a < 2) {
+			continue;
+		}
+		const float gain = dB_to_coefficient (z.gain);
+		for (auto& c : all) {
+			c = std::vector<Sample> (c.begin () + a, c.begin () + b);
+			for (Sample& x : c) {
+				x *= gain;
+			}
+		}
+		font.add (z.root, z.low, z.high, z.cents, z.one_shot, all, z.softest);
+	}
+	if (font.empty ()) {
+		return std::shared_ptr<Processor> ();
+	}
+	const std::string dir = Glib::build_filename (s.session_directory ().root_path (), "samplers");
+	std::string       path;
+	for (int n = 1; path.empty () || Glib::file_test (path, Glib::FILE_TEST_EXISTS); ++n) {
+		path = Glib::build_filename (dir, legalize_for_path (name) + "-" + std::to_string (n) + ".sf2");
+	}
+	g_mkdir_with_parents (dir.c_str (), 0755);
+	const std::string file = font.file ();
+	if (!g_file_set_contents (path.c_str (), file.data (), file.size (), 0)) {
+		return std::shared_ptr<Processor> ();
+	}
+	std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (now);
+	if (!pi || pi->plugin ()->unique_id () != synth->unique_id) {
+		PluginPtr p = synth->load (s);
+		if (!p) {
+			return std::shared_ptr<Processor> ();
+		}
+		pi.reset (new PluginInsert (s, *r, p));
+		if (r->replace_processor (now, pi)) {
+			return std::shared_ptr<Processor> ();
+		}
+	}
+	::load (pi, path);
+	return pi;
+}
 
 /** @p kind is one of Logic::TrackDrop::Kind */
 void

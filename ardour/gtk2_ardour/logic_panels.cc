@@ -255,12 +255,93 @@ is_loop_copy (std::shared_ptr<Region> r)
 	if (!pl) {
 		return false;
 	}
-	for (auto const& o : *pl->region_list ()) {
+	/* it is a copy: it has to live as long as the loop */
+	std::shared_ptr<RegionList> const all = pl->region_list ();
+	for (auto const& o : *all) {
 		if (o != r && o->position () < r->position () && o->end_position ().distance (r->position ()).abs ().samples () < 8 && is_copy (r, o)) {
 			return true;
 		}
 	}
 	return false;
+}
+
+static std::string
+transposed_id (std::shared_ptr<Region> r)
+{
+	/* copies share the source, and so the notes */
+	return string_compose ("logic notes %1", r->source (0)->id ());
+}
+
+int
+transposition (std::shared_ptr<Region> r)
+{
+	return std::dynamic_pointer_cast<MidiRegion> (r) ? atoi (ARDOUR_UI::instance ()->gui_object_state->get_string (transposed_id (r), X_("transpose")).c_str ()) : 0;
+}
+
+void
+set_transposition (std::shared_ptr<Region> r, int n)
+{
+	if (std::dynamic_pointer_cast<MidiRegion> (r) && transposition (r) != n) {
+		ARDOUR_UI::instance ()->gui_object_state->set_property (transposed_id (r), X_("transpose"), n ? string_compose ("%1", n) : std::string ());
+		r->session ().set_dirty ();
+	}
+}
+
+/** the title goes back with the notes */
+class TransposedCommand : public PBD::Command
+{
+public:
+	TransposedCommand (std::shared_ptr<Region> r, int before, int after)
+		: _region (r)
+		, _before (before)
+		, _after (after)
+	{
+	}
+	~TransposedCommand () { drop_references (); }
+
+	void     operator() () { set (_after); }
+	void     undo () { set (_before); }
+	XMLNode& get_state () const { return *new XMLNode ("LogicTransposedCommand"); }
+
+private:
+	void set (int n)
+	{
+		if (std::shared_ptr<Region> r = _region.lock ()) {
+			set_transposition (r, n);
+		}
+	}
+	std::weak_ptr<Region> _region;
+	const int             _before, _after;
+};
+
+void
+Sections::transpose_to (int n)
+{
+	bool begun = false;
+	for (auto const& mv : _editor.filter_to_unique_midi_region_views (_editor.midiviews_from_region_selection (regions ()))) {
+		std::shared_ptr<Region> r   = mv->midi_region ();
+		const int               was = transposition (r);
+		if (was == n) {
+			continue;
+		}
+		Transpose     op (n - was);
+		PBD::Command* c = _editor.apply_midi_note_edit_op_to_region_no_selection (op, *mv);
+		if (!c) {
+			continue;
+		}
+		if (!begun) {
+			_editor.begin_reversible_command (_("Transpose"));
+			begun = true;
+		}
+		(*c) ();
+		_editor.add_command (c);
+		PBD::Command* t = new TransposedCommand (r, was, n);
+		(*t) ();
+		_editor.add_command (t);
+	}
+	if (begun) {
+		_editor.commit_reversible_command ();
+	}
 }
 
 void
@@ -586,15 +667,12 @@ Sections::build ()
 				x.on              = flexed;
 				x.click           = [this, flexed] () { flex_of_regions (!flexed); };
 			} else {
-				Row& g  = push (Number, 28, _("Transpose"), "0");
-				g.lo    = -24;
-				g.hi    = 24;
-				g.set   = [this] (double v) {
-					if (v != 0) {
-						Transpose op ((int) v);
-						_editor.apply_midi_note_edit_op_no_selection (op, _editor.midiviews_from_region_selection (regions ()));
-					}
-				};
+				const int now = r ? transposition (r) : 0;
+				Row&      g   = push (Number, 28, _("Transpose"), now > 0 ? string_compose ("+%1", now) : string_compose ("%1", now));
+				g.v           = now;
+				g.lo          = -96;
+				g.hi          = 96;
+				g.set         = [this] (double v) { transpose_to ((int) rint (v)); };
 			}
 		}
 		y += 1;

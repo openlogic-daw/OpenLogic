@@ -19,6 +19,8 @@
 #include "logic_widgets.h"
 
 namespace ARDOUR {
+	class MidiTrack;
+	class Region;
 	class Route;
 	class Session;
 }
@@ -44,6 +46,11 @@ Routes                         children (std::shared_ptr<ARDOUR::Route>);
 
 /** not heard because of a solo or of the stack it is in, and not muted itself */
 bool implicitly_muted (std::shared_ptr<ARDOUR::Route>);
+
+/** a summing stack of instruments: its main track has regions, that its subtracks play */
+std::shared_ptr<ARDOUR::MidiTrack> lead (std::shared_ptr<ARDOUR::Route>);
+/** in a stack that is closed, or that is inside of a closed one */
+bool folded (std::shared_ptr<ARDOUR::Route>);
 
 /** asks for the kind, and makes a stack with the selected tracks */
 void create_dialog (Editor&);
@@ -74,6 +81,11 @@ void poll (ARDOUR::Session&);
 
 } // namespace Stacks
 
+/** 13% of the colour of the stack, for the lanes of the tracks inside of an open one */
+Color lane_color (Color stack);
+/** the name of an open stack, that is repeated along its lane. @p x: where bar 1 is, in pixels */
+void lane_title (cairo_t*, std::string const&, Color stack, double x, double y, double from, double to);
+
 /** Lane of the main track: its name, or an overview of the subtracks */
 class StackLane : public ArdourCanvas::Item
 {
@@ -89,6 +101,7 @@ private:
 		int64_t a, b;
 		int     row;
 		Color   color;
+		std::weak_ptr<ARDOUR::Region> region;
 	};
 	RouteTimeAxisView& _view;
 	size_t             _state;

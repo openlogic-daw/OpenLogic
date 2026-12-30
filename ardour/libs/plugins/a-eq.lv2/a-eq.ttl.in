@@ -59,8 +59,8 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Gain L" ;
         lv2:symbol "gl" ;
         lv2:default 0.000000 ;
-        lv2:minimum -20.000000 ;
-        lv2:maximum 20.000000 ;
+        lv2:minimum -24.000000 ;
+        lv2:maximum 24.000000 ;
         unit:unit unit:db1 ;
     ],
     [
@@ -80,8 +80,8 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Gain 1" ;
         lv2:symbol "g1" ;
         lv2:default 0.000000 ;
-        lv2:minimum -20.000000 ;
-        lv2:maximum 20.000000 ;
+        lv2:minimum -24.000000 ;
+        lv2:maximum 24.000000 ;
         unit:unit unit:db1 ;
     ],
     [
@@ -90,8 +90,8 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Bandwidth 1" ;
         lv2:symbol "bw1" ;
         lv2:default 1.000000 ;
-        lv2:minimum 0.1000000 ;
-        lv2:maximum 4.000000 ;
+        lv2:minimum 0.0140000 ;
+        lv2:maximum 7.000000 ;
         lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ;
     ],
     [
@@ -111,8 +111,8 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Gain 2" ;
         lv2:symbol "g2" ;
         lv2:default 0.000000 ;
-        lv2:minimum -20.000000 ;
-        lv2:maximum 20.000000 ;
+        lv2:minimum -24.000000 ;
+        lv2:maximum 24.000000 ;
         unit:unit unit:db1 ;
     ],
     [
@@ -121,8 +121,8 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Bandwidth 2" ;
         lv2:symbol "bw2" ;
         lv2:default 1.000000 ;
-        lv2:minimum 0.1000000 ;
-        lv2:maximum 4.000000 ;
+        lv2:minimum 0.0140000 ;
+        lv2:maximum 7.000000 ;
         lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ;
     ],
     [
@@ -142,8 +142,8 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Gain 3" ;
         lv2:symbol "g3" ;
         lv2:default 0.000000 ;
-        lv2:minimum -20.000000 ;
-        lv2:maximum 20.000000 ;
+        lv2:minimum -24.000000 ;
+        lv2:maximum 24.000000 ;
         unit:unit unit:db1 ;
     ],
     [
@@ -152,8 +152,8 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Bandwidth 3" ;
         lv2:symbol "bw3" ;
         lv2:default 1.000000 ;
-        lv2:minimum 0.1000000 ;
-        lv2:maximum 4.000000 ;
+        lv2:minimum 0.0140000 ;
+        lv2:maximum 7.000000 ;
         lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ;
     ],
     [
@@ -173,8 +173,8 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Gain 4" ;
         lv2:symbol "g4" ;
         lv2:default 0.000000 ;
-        lv2:minimum -20.000000 ;
-        lv2:maximum 20.000000 ;
+        lv2:minimum -24.000000 ;
+        lv2:maximum 24.000000 ;
         unit:unit unit:db1 ;
     ],
     [
@@ -183,8 +183,8 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Bandwidth 4" ;
         lv2:symbol "bw4" ;
         lv2:default 1.000000 ;
-        lv2:minimum 0.1000000 ;
-        lv2:maximum 4.000000 ;
+        lv2:minimum 0.0140000 ;
+        lv2:maximum 7.000000 ;
         lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ;
     ],
     [
@@ -204,8 +204,8 @@ idpy:interface a lv2:ExtensionData .
         lv2:name "Gain H" ;
         lv2:symbol "gh" ;
         lv2:default 0.000000 ;
-        lv2:minimum -20.000000 ;
-        lv2:maximum 20.000000 ;
+        lv2:minimum -24.000000 ;
+        lv2:maximum 24.000000 ;
         unit:unit unit:db1 ;
     ],
     [

@@ -681,7 +681,7 @@ Writer::mixer ()
 	l.p16 (0x28, count (Main));
 	l.body.resize (0x80);
 	for (size_t i = 0; i < _strips.size (); ++i) {
-		l.body += little (1);
+		l.body += little (i > 0);
 	}
 	_r.erase (_r.begin () + from + 1, _r.begin () + to);
 	_r.insert (_r.begin () + from + 1, out.begin (), out.end ());
@@ -689,7 +689,7 @@ Writer::mixer ()
 	/* the objects with their names */
 	Items    names;
 	uint32_t slot  = 0x54;
-	int      audio = 0;
+	int      audio = 0, place = 0;
 	for (auto& m : _made) {
 		Item e = _part[m.type == Audio ? "audio" : m.type == Aux ? "aux" : m.type == Inst ? "instrument" : "folder"].at (0);
 		m.slot = slot += 4;
@@ -698,11 +698,19 @@ Writer::mixer ()
 		e.p32 (0x18, m.t->group > 0 && m.t->group <= 32 ? 1u << (m.t->group - 1) : 0);
 		e.p8 (0x2d, m.only_mixer ? 0 : m.type == Inst ? 1 : 2);
 		e.p8 (0x50, 0);
-		e.p16 (0x52, 9 + 0x42 * names.size ());
+		e.p16 (0x52, 9 + 0x42 * place);
 		if (m.t->color > 0) {
 			e.p8 (0x9b, m.t->color);
 		}
 		const size_t a = set_name (e.body, 0x9e, cut (m.t->name));
+		if (m.t->icon > 0) {
+			e.p16 (0x94, m.t->icon);
+		}
+		if (m.t->note_in >= 0) {
+			e.p8 (0x60, 0x80);
+			e.p8 (0x62, m.t->note_in);
+			e.p8 (0x63, m.t->note_out);
+		}
 		e.p16 (a, number[m.id]);
 		e.p8 (a + 3, m.type == Audio ? audio++ : 0xff);
 		if (m.t->flex) {
@@ -719,6 +727,29 @@ Writer::mixer ()
 		}
 		e.body.replace (a + 287, 16, m.id);
 		names.push_back (e);
+		++place;
+		/* without this, Logic does not know the values of the plug-ins that move */
+		for (auto const& a : m.t->automation) {
+			if (a.what != Automation::PluginValue || a.points.empty () || a.index > 255 || a.plugin > 29) {
+				continue;
+			}
+			Item v;
+			v.tag  = "AuEv";
+			v.head = std::string ("\x01\0\0\0\0\0\xff\xff\xff\xff\0\0\0\0\0\0\0\0\x02\0\0\0\x02\0", 24);
+			v.body.assign (52, '\0');
+			Item::put16 (v.head, 10, 0x51 + a.plugin);
+			Item::put16 (v.head, 14, a.index);
+			const uint32_t now = std::max (0., std::min (1., a.points.front ().value)) * 127 * 16777216;
+			v.p32 (0x00, now);
+			v.p32 (0x08, 0x7f000000);
+			v.p32 (0x0c, now);
+			v.p32 (0x14, event_origin);
+			v.p32 (0x1c, 0x3fffffff);
+			v.p32 (0x28, 0x7fffffff);
+			v.p32 (0x2c, 3);
+			v.p32 (0x30, now);
+			names.push_back (v);
+		}
 	}
 	size_t at = 0;
 	for (size_t i = 0; i < _r.size (); ++i) {
@@ -735,6 +766,16 @@ Writer::mixer ()
 	}
 	_r.insert (_r.begin () + at, names.begin (), names.end ());
 	Item::put32 (_r.front ().body, 0x5c, slot << 16);
+	if ((_p.varispeed || _p.speed != 1) && _r.front ().body.size () > 0x1cc) {
+		std::string& b = _r.front ().body;
+		const float  x = _p.speed;
+		uint32_t     v;
+		memcpy (&v, &x, 4);
+		Item::put8 (b, 0x1c3, _p.varispeed);
+		Item::put32 (b, 0x1c4, v);
+		Item::put8 (b, 0x1c8, _p.varispeed);
+		Item::put8 (b, 0x1c9, _p.speed_mode);
+	}
 }
 
 /* ---- what is played ---- */
@@ -747,15 +788,17 @@ Writer::lines (std::vector<Automation> const& all) const
 		int      what;
 		uint32_t value;
 		bool     node;
+		int      where; /* 0 the channel, and then its plug-ins */
 	};
 	std::vector<Event> v;
 	for (auto const& a : all) {
-		const int what = a.what == Automation::Volume ? 7 : a.what == Automation::Pan ? 10 : a.what == Automation::Mute ? 9 : a.what == Automation::SendLevel ? 28 + a.index : -1;
+		const int what = a.what == Automation::Volume ? 7 : a.what == Automation::Pan ? 10 : a.what == Automation::Mute ? 9 : a.what == Automation::SendLevel ? 28 + a.index : a.what == Automation::PluginValue && a.index < 256 && a.plugin < 30 ? a.index : -1;
+		const int where = a.what == Automation::PluginValue ? a.plugin + 1 : 0;
 		if (what < 0) {
 			continue;
 		}
 		for (auto const& q : a.points) {
-			v.push_back ({ q.at, what, what == 10 ? (uint32_t) llrint (position (q.value) * 16777216) : what == 9 ? (q.value > .5 ? 1u << 24 : 0) : level (q.value), q.node });
+			v.push_back ({ q.at, what, where ? (uint32_t) llrint (std::max (0., std::min (1., q.value)) * 127 * 16777216) : what == 10 ? (uint32_t) llrint (position (q.value) * 16777216) : what == 9 ? (q.value > .5 ? 1u << 24 : 0) : level (q.value), q.node, where });
 		}
 	}
 	std::stable_sort (v.begin (), v.end (), [] (Event const& a, Event const& b) { return a.at < b.at; });
@@ -763,7 +806,7 @@ Writer::lines (std::vector<Automation> const& all) const
 	for (auto const& i : v) {
 		const double t = std::max (0., i.at) * ppq, whole = floor (t);
 		std::string  e (16, '\0');
-		e[0] = 0x50;
+		e[0] = (char) (0x50 + i.where);
 		Item::put16 (e, 2, std::min (65535., (t - whole) * 65536));
 		Item::put32 (e, 4, event_origin + (uint32_t) whole);
 		Item::put32 (e, 8, i.value);
@@ -796,7 +839,7 @@ Writer::notes (Region const& r) const
 		e[0] = (char) (0x90 | (n.channel & 15));
 		when (e, n.at);
 		e[0x0b] = (char) n.velocity;
-		e[0x0c] = (char) n.pitch;
+		e[0x0c] = (char) std::max (0, std::min (127, n.pitch - r.shift));
 		e[0x0f] = 1;
 		e[0x10] = 0x40;
 		e[0x17] = '\x89';
@@ -821,6 +864,7 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 {
 	Items               bin;
 	std::map<int, int>  number, pieces; /* of the files that are used */
+	std::map<int, std::pair<size_t, size_t>> count_at; /* where each one says how many pieces it has */
 	for (auto const& m : _made) {
 		if (m.only_mixer) {
 			continue;
@@ -851,9 +895,11 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 				i.p16 (e + 0x1a, f.bits);
 				i.p16 (e + 0x38, f.channels);
 				i.p32 (e + 0x4a, 0);
+				count_at[r.file] = { bin.size (), i.body.find ("LFUA") + 0x1fc };
 				bin.push_back (i);
 			}
 			const int k = number[r.file], piece = pieces[r.file]++;
+			bin[count_at[r.file].first].p16 (count_at[r.file].second, piece + 1); /* Logic forgets those that are not counted */
 			Item      i = _part["piece"].at (0);
 			i.index (k << 18);
 			Item::put16 (i.head, 10, piece);
@@ -871,7 +917,7 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 			bin.push_back (i);
 
 			std::string e = _part["audio event"].at (0).body;
-			Item::put32 (e, 0x28, piece << 16);
+			Item::put32 (e, 0x28, piece);
 			Item::put32 (e, 0x2c, k * 4);
 			const long tenths = lrint (std::max (-60., std::min (30., r.gain)) * 10);
 			long       whole = lrint (tenths / 10.), part = tenths - whole * 10;
@@ -886,6 +932,13 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 			ms (0x48, r.fade_out);
 			Item::put8 (e, 0x4f, r.curve_in);
 			Item::put8 (e, 0x4b, r.curve_out);
+			if (r.cross > 0) {
+				ms (0x48, r.cross);
+				Item::put8 (e, 0x43, 5);
+			}
+			if (r.cross_in) {
+				Item::put8 (e, 0x42, (uint8_t) e[0x42] | 0x80);
+			}
 			Item::put32 (e, 0x0c, r.muted | (r.looped ? 0x200 : 0));
 			if (r.looped && r.loop > 0) {
 				Item::put32 (e, 0x1c, llrint (r.loop * ppq));
@@ -992,7 +1045,7 @@ Writer::sequences ()
 			m.row = ++n;
 			Item w = _part["row"].at (0);
 			w.p32 (8, m.slot);
-			w.p8 (2, m.t->stack);
+			w.p8 (2, 0); /* 1 is the selected one */
 			w.p8 (0x0e, m.t->depth);
 			w.p8 (0x28, 0);
 			w.p8 (0x2b, 0);
@@ -1044,6 +1097,7 @@ Writer::sequences ()
 			Item::put32 (e, 0x10, m.slot);
 			Item::put16 (e, 0x14, m.row);
 			Item::put32 (e, 0x20, next * 4);
+			Item::put8 (e, 0x35, r.shift);
 			events.push_back ({ r.at, e });
 			++next;
 		}
@@ -1073,8 +1127,13 @@ Writer::sequences ()
 		find ("EvSq", 0x17, index).body = e + end_of_events;
 	};
 	/* the height of the list: without it, the ones that do not fit are not seen */
-	Item& main = find ("MSeq", 0x17, 0x40000);
-	main.p32 (0x12 + main.u16 (0x10) + (main.u16 (0x10) & 1) + 10, 60 * rows.size ());
+	auto height = [&] (uint32_t index, size_t n) {
+		Item& list = find ("MSeq", 0x17, index);
+		list.p32 (0x12 + list.u16 (0x10) + (list.u16 (0x10) & 1) + 10, 60 * n);
+	};
+	height (0x40000, rows.size ());
+	/* here, the automation of those that do not fit goes to another channel */
+	height (0x80000, channels.size ());
 	fill (0x40000, rows, play);
 	fill (0x80000, channels, root);
 

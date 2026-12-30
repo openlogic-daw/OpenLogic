@@ -687,7 +687,7 @@ Library::aim (std::shared_ptr<Route> r)
 	if (r == _route.lock () && _root) {
 		return;
 	}
-	const bool midi = r && (r->presentation_info ().flags () & PresentationInfo::MidiTrack);
+	const bool midi = r && plays_notes (r);
 	_route          = r;
 	_chosen         = 0;
 	if (midi != _midi || !_root) {

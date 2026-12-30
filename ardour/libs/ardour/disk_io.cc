@@ -172,7 +172,8 @@ DiskIOProcessor::configure_io (ChanCount in, ChanCount out)
 		RCUWriter<ChannelList> writer (channels);
 		std::shared_ptr<ChannelList> c = writer.get_copy();
 
-		uint32_t n_audio = in.n_audio();
+		/* what goes through a stack is not of the disk */
+		uint32_t n_audio = _track.logic_stack () ? 0 : in.n_audio();
 
 		if (n_audio > c->size()) {
 			add_channel_to (c, n_audio - c->size());

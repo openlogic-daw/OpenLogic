@@ -515,7 +515,7 @@ Route::process_output_buffers (BufferSet& bufs,
 	 * we may need to monitor disk instead.
 	 */
 	const MonitorState ms = monitoring_state ();
-	const bool silent = _have_internal_generator || (_triggerbox && !_triggerbox->empty ()) ? false : (ms == MonitoringSilence);
+	const bool silent = _have_internal_generator || logic_stack () || (_triggerbox && !_triggerbox->empty ()) ? false : (ms == MonitoringSilence);
 
 	_main_outs->no_outs_cuz_we_no_monitor (silent);
 
@@ -567,7 +567,14 @@ Route::process_output_buffers (BufferSet& bufs,
 				 * OOB data is written at the end of the cycle (nframes - 1),
 				 * and jack does not re-order events, so we push them back later */
 				re_inject_oob_data = true;
-				bufs.silence (nframes, 0);
+				if (logic_stack ()) {
+					/* only what it would play itself */
+					for (uint32_t i = 0; i < bufs.count ().n_midi (); ++i) {
+						bufs.get_midi (i).silence (nframes);
+					}
+				} else {
+					bufs.silence (nframes, 0);
+				}
 			}
 		}
 
@@ -615,6 +622,9 @@ Route::process_output_buffers (BufferSet& bufs,
 			write_out_of_band_data (bufs, nframes);
 		}
 
+		if (proc == _disk_reader) {
+			logic_live_input (bufs, nframes);
+		}
 	}
 }
 

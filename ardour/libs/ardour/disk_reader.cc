@@ -835,7 +835,9 @@ DiskReader::overwrite_existing_midi ()
 		minsert.start ();
 #endif
 
-		midi_playlist ()->render (filter);
+		int in = -1, out = -1;
+		std::shared_ptr<MidiPlaylist> lead = mt ? mt->logic_lead_playlist (in, out) : std::shared_ptr<MidiPlaylist> ();
+		midi_playlist ()->render (filter, lead, in, out);
 		assert (midi_playlist ()->rendered ());
 
 #ifdef PROFILE_MIDI_IO

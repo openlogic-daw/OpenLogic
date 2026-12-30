@@ -4,6 +4,26 @@ Estudio del 29-12-2026, sin programar nada. Es un proyecto ajeno hecho en Logic 
 
 Después se compararon las dos ventanas en vivo: Logic 13 y OpenLogic 0.6.0. Sin escuchar ninguno de los dos.
 
+## Estado (30-12-2026)
+Programado y compilado. Probado con el proyecto en OpenLogic con el tema Logic Pro 13, y lo exportado, abierto en Logic 13.
+
+| | Estado |
+|---|---|
+| 1. Cierre al dibujar regiones | Arreglado. Reproducido con zoom sin parar, sin cerrarse |
+| 2. Recortes de audio, al importar y exportar | Arreglado: las 62 regiones, en los dos programas |
+| 3 y 4. Batería | Regiones en la pista principal; cada subpista toca su nota. También con el teclado, sin probar |
+| 5. Varispeed | Se importa y se exporta. El Bounce de OpenLogic no lo aplica todavía |
+| 6. Quick Sampler y Sampler | Suenan 25 de 32 instrumentos, con su volumen y su respuesta a la fuerza; sin filtros ni envolventes |
+| 7. Channel EQ | Con sus ocho bandas, también al exportar. Uno creado en OpenLogic, **sin comprobar en Logic** |
+| 8. Crossfades | 9 de 10; el otro no tiene audio de sobra. Automatización de plug-ins: Channel EQ y VST3; la de los que faltan, no |
+| 9 a 13. Aspecto | Números fijos, cabecera, sangría, tinte, resumen, nombres repetidos, transposición e iconos |
+
+**Pendiente**
+- La última pista de audio de un proyecto exportado sale en Logic con el Solo tachado, y quizá sin poder grabar.
+- Oír el resultado: el usuario notó algo raro al parar, con la batería aún saturada. Falta repetirlo.
+- Los iconos de Logic que no existen aquí (micrófono, palmas) usan el más parecido.
+- Drums queda unos 3 dB por encima de Logic: faltan los efectos que la comprimen.
+
 ## Lo que ya entra bien
 - Los dos grupos y sus subpistas, en su orden. **Agrupar pistas ya existe en OpenLogic:** *Track ▸ Create Track Stack…*, `Ctrl+Shift+D`.
 - Faders, pan, envíos, salidas, buses y orden de efectos: 50 de 52 canales iguales. Los otros dos tienen el volumen automatizado y su fader está donde marca la curva.

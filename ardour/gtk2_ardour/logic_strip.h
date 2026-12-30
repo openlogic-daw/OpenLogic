@@ -255,5 +255,22 @@ private:
 /** the value of a level in decibels */
 double control_db (std::shared_ptr<ARDOUR::AutomationControl>);
 bool   is_strip_track (std::shared_ptr<ARDOUR::Route>);
+/** it has an instrument, or it can have one: not the main track of a stack */
+bool        plays_notes (std::shared_ptr<ARDOUR::Route>);
+/** that of Logic, if this one plays in its place */
+std::string instrument_name (std::shared_ptr<ARDOUR::Processor>);
+
+/** the Channel EQ, that is not in the route yet */
+std::shared_ptr<ARDOUR::PluginInsert> new_channel_eq (std::shared_ptr<ARDOUR::Route>);
+bool                                  is_channel_eq (std::shared_ptr<ARDOUR::Processor>);
+/** its settings as Logic numbers them: from 1, four for each band, and 33 is Gain */
+std::shared_ptr<ARDOUR::AutomationControl> eq_control (std::shared_ptr<ARDOUR::PluginInsert>, int number);
+double                                     eq_value (int number, double, bool to_logic);
+/** of the automation, that goes from 0 to 1 */
+double                                     eq_from_unit (int number, double);
+double                                     eq_to_unit (int number, double);
+void                                       set_eq_values (std::shared_ptr<ARDOUR::PluginInsert>, std::vector<float> const&);
+/** @p v: those that it had in Logic */
+std::vector<float>                         eq_values (std::shared_ptr<ARDOUR::PluginInsert>, std::vector<float> v);
 
 } // namespace Logic

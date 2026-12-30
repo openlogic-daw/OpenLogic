@@ -86,7 +86,7 @@ Strip::at (double px, double y) const
 		if (row (rw.device, 20) && x >= in - 20 && trim_control ()) { return { Device, 0 }; }
 		if (row (rw.setting, 20)) { return { Setting, 0 }; }
 		if (row (rw.eq, 30)) { return { Eq, 0 }; }
-		if (row (rw.midi, _count.midi * 21) && (r->presentation_info ().flags () & PresentationInfo::MidiTrack)) {
+		if (row (rw.midi, _count.midi * 21) && plays_notes (r)) {
 			const int i = (y - rw.midi) / 21, n = midi_effects ().size ();
 			return i < n ? Hit { MidiFx, i } : i == n ? Hit { MidiEmpty, 0 } : none;
 		}
@@ -504,7 +504,7 @@ Strip::on_button_press_event (GdkEventButton* ev)
 		if (twice) {
 			return true;
 		}
-		if (r->presentation_info ().flags () & PresentationInfo::MidiTrack) {
+		if (plays_notes (r)) {
 			std::shared_ptr<Processor> i = r->the_instrument ();
 			if (!i && right && absent_instrument (r)) {
 				absent_menu (absent_instrument (r));

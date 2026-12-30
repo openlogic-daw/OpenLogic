@@ -160,6 +160,10 @@ public:
 
 	virtual void filter_input (BufferSet &) {}
 
+	/** OpenLogic: the main track of a Track Stack with regions of its own. The
+	 * audio of its subtracks goes through it, whatever it reads from the disk */
+	virtual bool logic_stack () const { return false; }
+
 	int roll (pframes_t nframes, samplepos_t start_sample, samplepos_t end_sample, bool& need_butler);
 
 	int no_roll (pframes_t nframes, samplepos_t start_sample, samplepos_t end_sample, bool state_changing);
@@ -603,6 +607,8 @@ protected:
 
 	virtual void snapshot_out_of_band_data (samplecnt_t /* nframes */) {}
 	virtual void write_out_of_band_data (BufferSet&, samplecnt_t /* nframes */) const {}
+	/** OpenLogic: what is being played in the main track of its stack */
+	virtual void logic_live_input (BufferSet&, pframes_t /* nframes */) {}
 	virtual void update_controls (BufferSet const&) {}
 
 	void process_output_buffers (BufferSet& bufs,

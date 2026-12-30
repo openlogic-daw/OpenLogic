@@ -35,7 +35,7 @@ struct Control {
 /** A line of automation. Logic writes the ramps too, point by point: what is
  * in between is only useful for its shape */
 struct Automation {
-	enum What { Volume, Pan, Mute, SendLevel, Other };
+	enum What { Volume, Pan, Mute, SendLevel, PluginValue, Other };
 
 	struct Point {
 		double at, value; /* dB for a level, 0 to 1 for the rest */
@@ -43,7 +43,8 @@ struct Automation {
 	};
 
 	What               what  = Other;
-	int                index = 0; /* which send, from 0 */
+	int                index = 0; /* which send, from 0, or which value of the plug-in */
+	int                plugin = 0; /* its place in Track::plugins */
 	std::vector<Point> points;
 };
 
@@ -76,6 +77,9 @@ struct Region {
 	double      fade_out  = 0;
 	int         curve_in  = 0;  /* -99 to 99 */
 	int         curve_out = 0;
+	bool        cross_in  = false; /* it fades in over the one before */
+	double      cross     = 0;  /* ms with the region after it, 0: no crossfade */
+	int         shift     = 0;  /* semitones that Logic adds to the notes, that already have them here */
 
 	std::vector<Note>       notes;
 	std::vector<Control>    controls;
@@ -130,6 +134,9 @@ struct Track {
 	int                 flex_values[3] = { 0, 0, 0 }; /* the three controls of the mode, as they are written */
 	bool                stack   = false; /* the ones after it are inside, */
 	int                 depth   = 0;     /* those that are deeper */
+	int                 note_in = -1;    /* in a kit, the only note it plays of the main track, */
+	int                 note_out = -1;   /* and as which one */
+	int                 icon    = 0;     /* as Logic numbers them, 0: none */
 	std::vector<Plugin> plugins;
 	std::vector<Send>   sends;
 	std::vector<Region> regions;
@@ -168,6 +175,9 @@ struct Project {
 	double              master = 0; /* dB */
 	int                 rate   = 48000;
 	std::string         key; /* "Cmaj", "F#min", or nothing */
+	bool                varispeed = false;
+	int                 speed_mode = 1; /* 0 only the speed, 1 the pitch too, 2 the notes too */
+	double              speed = 1;
 
 	/* what is in the project and is not given */
 	int crossfades = 0, muted_notes = 0, automation = 0, alternatives = 0, takes = 0;
@@ -186,6 +196,26 @@ std::string parse (std::string const& data, Project&);
 /** A new ProjectData. @p seed: that of logic_project_seed.h, @return nothing if it is not good.
  * Of a File, its size, offset, frames and bits must be there; of a Plugin, its record or its codes */
 std::string compose (std::string const& seed, Project const&);
+
+/** The settings of a plug-in that comes with Logic, as numbers. Nothing if they are written in another way */
+std::vector<float> settings_of (Plugin const&);
+
+/** A sound of a Sampler or a Quick Sampler, and the keys that play it */
+struct Zone {
+	std::string file; /* its name, without a folder */
+	int         root = 60, low = 0, high = 127;
+	int         cents = 0; /* that it has to be moved */
+	double      gain = 0;  /* dB */
+	int64_t     start = 0, end = 0; /* samples of the file */
+	bool        one_shot = false;
+	double      softest = 0; /* dB of the softest note */
+};
+
+/** @p kit: it is one of the sounds of a drum kit, that are played whole */
+std::vector<Zone> zones_of (Plugin const&, bool kit);
+
+/** Writes the first of them in its record. One of a new Channel EQ is made if it had none */
+void put_settings (Plugin&, std::vector<float> const&, int channels);
 
 /** The number that Logic gives to a key ("Cmaj", "F#min"): 7 is C major and 23 is
  * A minor, one more for each sharp and one less for each flat */

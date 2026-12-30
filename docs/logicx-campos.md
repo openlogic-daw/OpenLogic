@@ -113,6 +113,29 @@ Notas y marcadores van detrás de la colocación de la región, 80 bytes cada un
 
 En los modos de tiempo, lo que va detrás del último marcador se desplaza con él y la región se alarga; para que no pase, un marcador en el final. **Solo los principios de nota son anclas.** Al mover una nota, Logic pone un marcador en su final para que no cambie de largo, y la anterior se estira hasta ella. Leído editando un control distinto en cada nota (`referencias/logicx-control/flex/`).
 
+## Al escribir proyectos grandes (visto en Logic 13, 30-12-2026)
+Con pocos canales no se notaba ninguna de las dos cosas:
+- **`AuFl`, `LFUA + 0x1fc` u16:** cuántos trozos (`AuRg`) tiene el archivo. Logic olvida los que pasan de esa cuenta.
+- **`MSeq` de la secuencia 2:** su alto también es 60 × filas, como el de la 1. Si es menor, la automatización de los canales que no caben va a parar a otro.
+- `Trak+0x02` bit 0 y `Envi+0x50`: la pista elegida. **No es que el grupo esté cerrado:** eso no está en la canción.
+
+## Vistos en un proyecto real (Logic 11.0, 29-12-2026)
+| Dónde | Qué | Seguridad |
+|---|---|---|
+| Colocación de audio, `+0x28` u16 bajo | Número de recorte (`AuRg`), no el alto | 62 de 62 encajan, y Logic enseña los mismos nombres |
+| `Envi+0x62` / `+0x63` | En una subpista de kit: la nota a la que responde y la que toca | 23 de 23 coinciden con la nota base de su Quick Sampler |
+| `Envi+0x94` u16 | Icono de la pista. `11a8` bombo, `11ab` caja, `11ae` charles, `11ff` micrófono… | Por los nombres de 14 proyectos |
+| `Song+0x1c3` / `+0x1c4` / `+0x1c9` | Varispeed: encendido, razón (float) y modo | Encendido y razón, sí; modo, deducido |
+| Colocación, `+0x43` = 4 a 6 y `+0x48` | Tipo de crossfade con la región siguiente y su largo en ms | Que el largo se reparta a los dos lados, deducido |
+| Channel EQ: detrás de `GAMETSPP`, 51 o 52 floats | Desde el 1, cuatro por banda: encendido, frecuencia, ganancia (en los cortes, pendiente en pasos de 6 dB) y Q. El 33, Gain | 181 ecualizadores con valores coherentes |
+| Sampler y Quick Sampler | Un `.exs` dentro del registro: trozos `01 01 00 tipo`, tamaño, y `TBOS` + nombre en `+0x10`. Tipo 1 zona, 2 grupo, 3 muestra, 4 parámetros | Nota base, principio, final y volumen, sí; filtros y envolventes, sin mirar |
+| Automatización de plug-ins | Evento `51` + número de efecto, con el valor de 0 al máximo que dice su registro `AuEv` | Leída en este proyecto, y escrita y vista en Logic 13 |
+| `AuEv`, detrás del `Envi` de su canal | Cabecera `+0x0a` el efecto (`51`…), `+0x0e` el parámetro; cuerpo `+0x08`, el máximo en el byte alto. Sin él, Logic no enseña la curva | Visto en Logic 13 |
+| Channel EQ, automatización | El parámetro *n* es el float *n* + 1. Ganancia de −24 a 24; Q de 0,1 a 100 y frecuencia de 20 a 20000, en escala logarítmica | Ganancia y Q vistos; frecuencia, deducida |
+| Quick Sampler y Sampler, parámetros (tipo 4) | Cien números y cien valores: el 7 es el volumen en dB, y el 90, lo que baja la nota más floja | Bombo a 0,2 dB del de Logic |
+
+Zona, desde su principio: `+0x54` banderas (bit 0 one shot), `+0x55` nota base, `+0x56` afinación, `+0x58` volumen en dB, `+0x5a`/`+0x5b` teclas, `+0x60`/`+0x64` principio y final, `+0xb0` muestra. Quick Sampler tiene una por modo, con su nombre (*Classic Zone*, *OneShot Zone*…).
+
 ## Para escribir (comprobado abriéndolo en Logic 13)
 Bastan `Resources/ProjectInformation.plist`, `Alternatives/000/MetaData.plist`, `Alternatives/000/ProjectData` y `Media/Audio Files/`. Las tablas internas de `Song` las rehace Logic al abrir; solo se cambian `+0x5c` (canal más alto, ×65536) y el tempo.
 

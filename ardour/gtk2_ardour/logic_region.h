@@ -54,9 +54,13 @@ class Lane : public ArdourCanvas::Rectangle
 public:
 	Lane (ArdourCanvas::Item* parent, StreamView const& v) : Rectangle (parent), _view (v) {}
 	void render (ArdourCanvas::Rect const&, Cairo::RefPtr<Cairo::Context>) const;
+	/** in an open stack: its colour, and its name if it is the main track. 0: none */
+	void set_stack (uint32_t color, std::string const& name);
 
 private:
 	StreamView const& _view;
+	uint32_t          _stack = 0;
+	std::string       _name;
 };
 
 /** Waveform of the last seconds that are being recorded */

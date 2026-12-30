@@ -476,16 +476,16 @@ run(LV2_Handle instance, uint32_t n_samples)
 				changed = true;
 			}
 
-			if (*aeq->filtog[i] <= 0 || *aeq->enable <= 0) {
-				if (!is_eq(aeq->v_g[i], 0.f, 0.05)) {
-					aeq->v_g[i] += tau * (0.0 - aeq->v_g[i]);
-					changed = true;
+			const float gain = (*aeq->filtog[i] <= 0 || *aeq->enable <= 0) ? 0.f : *aeq->g[i];
+			if (!is_eq(aeq->v_g[i], gain, 0.05)) {
+				if (aeq->v_g[i] == 0.f) {
+					linear_svf_reset (&aeq->v_filter[i]); /* it was not running */
 				}
-			} else {
-				if (!is_eq(aeq->v_g[i], *aeq->g[i], 0.05)) {
-					aeq->v_g[i] += tau * (*aeq->g[i] - aeq->v_g[i]);
-					changed = true;
-				}
+				aeq->v_g[i] += tau * (gain - aeq->v_g[i]);
+				changed = true;
+			} else if (aeq->v_g[i] != gain) {
+				aeq->v_g[i] = gain;
+				changed = true;
 			}
 
 			if (i != 0 && i != 5) {
@@ -551,12 +551,21 @@ run(LV2_Handle instance, uint32_t n_samples)
 			block = MIN (64, n_samples);
 		}
 
+		/* a band without gain changes nothing: most of them, most of the time */
+		uint32_t used[BANDS], n_used = 0;
+		for (uint32_t j = 0; j < BANDS; ++j) {
+			if (aeq->v_g[j] != 0.f) {
+				used[n_used++] = j;
+			}
+		}
+		const float level = from_dB(aeq->v_master);
+
 		for (uint32_t i = 0; i < block; ++i) {
 			float in0, out;
 			in0 = input[i + offset];
 			out = in0;
-			for (uint32_t j = 0; j < BANDS; j++) {
-				out = run_linear_svf(&aeq->v_filter[j], out);
+			for (uint32_t j = 0; j < n_used; j++) {
+				out = run_linear_svf(&aeq->v_filter[used[j]], out);
 			}
 			for (uint32_t j = 0; j < 2; j++) {
 				Cut* c = &aeq->cut[j];
@@ -568,7 +577,7 @@ run(LV2_Handle instance, uint32_t n_samples)
 					out += c->v_mix * (wet - out);
 				}
 			}
-			output[i + offset] = out * from_dB(aeq->v_master);
+			output[i + offset] = out * level;
 		}
 		n_samples -= block;
 		offset += block;

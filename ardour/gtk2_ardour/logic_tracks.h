@@ -235,6 +235,7 @@ private:
 	PanKnob            _pan;
 	double             _grab_x, _grab_value;
 	int                _number;
+	bool                _first = false; ///< the first track inside of its stack
 	Every              _slow { .25 };
 	Stopwatch          _clock;
 	double             _level;

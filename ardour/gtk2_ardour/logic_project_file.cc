@@ -411,7 +411,8 @@ private:
 	void   takes (Placement const&, uint32_t track, double base, bool muted, double end);
 	void   place (Placement const&, uint32_t track, double base, bool muted, double end);
 	double seconds (double a, double b) const;
-	void   lines (Bytes const* first, Bytes const* last, double end, std::vector<Automation>&);
+	void   lines (Bytes const* first, Bytes const* last, double end, std::vector<Automation>&, uint32_t slot);
+	uint32_t slot_of (uint32_t track) const;
 	double seconds_to_ticks (double from, double seconds) const;
 	int    bus (int written, int before) const;
 
@@ -426,6 +427,8 @@ private:
 	std::map<uint32_t, int>                  _colors;
 	std::map<uint32_t, std::pair<int, int>>  _flex; /* the mode, and what goes with it */
 	mutable std::map<uint32_t, std::array<int, 3>> _flex_values;
+	std::map<std::array<uint32_t, 3>, int>   _most;   /* what 1 is in the automation of a channel, a plug-in and a value */
+	std::map<uint32_t, std::array<int, 3>>   _kit;    /* note in, note out and icon */
 	std::map<int, int>                       _count;    /* how many there are of each type of channel */
 	std::map<std::string, int>               _bus_ids;
 };
@@ -513,6 +516,16 @@ Reader::timeline ()
 	std::map<int, std::string>         names;
 	for (auto const& r : _records) {
 		const Bytes b = r.body ();
+		if (r.tag == "Song" && b.n > 0x1cc) {
+			const uint32_t v = b.u32 (0x1c4);
+			float          x;
+			memcpy (&x, &v, 4);
+			if (std::isfinite (x) && x >= .25 && x <= 4) {
+				_p.varispeed  = b.u8 (0x1c3) == 1;
+				_p.speed      = x;
+				_p.speed_mode = std::min<int> (2, b.u8 (0x1c9));
+			}
+		}
 		if (r.tag == "TxSq") {
 			const std::string s = rtf_text (b);
 			if (!s.empty ()) {
@@ -670,10 +683,19 @@ Reader::mixer ()
 			}
 		}
 	}
+	uint32_t last = 0;
 	for (auto const& r : _records) {
+		if (r.tag == "AuEv") {
+			/* it goes after its channel */
+			if (const int most = r.body ().u32 (0x08) >> 24) {
+				_most[{ last, (uint32_t) std::max (0, r.raw.u16 (0x0e) - 0x50), r.raw.u16 (0x12) }] = most;
+			}
+			continue;
+		}
 		if (r.tag != "Envi") {
 			continue;
 		}
+		last = r.index () >> 16;
 		const Bytes  b = r.body ();
 		const size_t l = b.u16 (0x9e), end = 0xa0 + l;
 		if (l > 1024 || end > b.n) {
@@ -682,6 +704,7 @@ Reader::mixer ()
 		const uint32_t slot   = r.index () >> 16;
 		_channel_names[slot]  = clean (b.text (0xa0, l));
 		_colors[slot]         = b.u8 (0x9b);
+		_kit[slot]            = { b.u8 (0x62), b.u8 (0x63), b.u16 (0x94) };
 		if (end + (l & 1) + 244 <= b.n) {
 			_flex[slot] = { b.u8 (end + (l & 1) + 242), b.u8 (end + (l & 1) + 243) };
 			for (size_t i = 0; i < 3 && end + (l & 1) + 258 <= b.n; ++i) {
@@ -766,6 +789,14 @@ Reader::channel (uint32_t slot, Track& t) const
 	t.sends   = s.sends;
 	auto k    = _colors.find (slot);
 	t.color   = k == _colors.end () || k->second > 96 ? 0 : k->second;
+	auto q    = _kit.find (slot);
+	if (q != _kit.end ()) {
+		t.icon = q->second[2];
+		if (t.kind == Track::Instrument && q->second[0] < 128 && q->second[1] > 0 && q->second[1] < 128) {
+			t.note_in  = q->second[0];
+			t.note_out = q->second[1];
+		}
+	}
 	auto f    = _flex.find (slot);
 	if (f != _flex.end () && t.kind == Track::Audio) {
 		t.flex           = f->second.first;
@@ -790,9 +821,23 @@ Reader::channel (uint32_t slot, Track& t) const
 	}
 }
 
+uint32_t
+Reader::slot_of (uint32_t track) const
+{
+	auto s = _sequences.find (1);
+	if (s != _sequences.end ()) {
+		for (auto const& r : s->second.rows) {
+			if (r.number == track) {
+				return r.channel;
+			}
+		}
+	}
+	return 0;
+}
+
 /** the lines of automation of some events */
 void
-Reader::lines (Bytes const* first, Bytes const* last, double end, std::vector<Automation>& to)
+Reader::lines (Bytes const* first, Bytes const* last, double end, std::vector<Automation>& to, uint32_t slot)
 {
 	std::map<std::pair<int, int>, Automation> all;
 	for (Bytes const* v = first; v != last; ++v) {
@@ -817,6 +862,12 @@ Reader::lines (Bytes const* first, Bytes const* last, double end, std::vector<Au
 		} else if (!k && n == 9) {
 			a.what = Automation::Mute;
 			y      = x > 0;
+		} else if (k > 0) {
+			a.what   = Automation::PluginValue;
+			a.plugin = k - 1;
+			a.index  = n;
+			auto m   = _most.find ({ slot, (uint32_t) k, (uint32_t) n });
+			y        = std::min (1., x / (m == _most.end () ? 127 : m->second));
 		}
 		a.points.push_back ({ t / ppq, y, !(v->u8 (0x0f) & 0x40) });
 	}
@@ -855,7 +906,7 @@ Reader::automation ()
 				auto t = of.find (r.channel);
 				if (r.number == p.track && t != of.end ()) {
 					std::vector<Bytes> const e = events (_sequences[p.child].content);
-					lines (e.data (), e.data () + e.size (), 1e15, t->second->automation);
+					lines (e.data (), e.data () + e.size (), 1e15, t->second->automation, r.channel);
 					break;
 				}
 			}
@@ -887,6 +938,7 @@ Reader::sound_files ()
 				if (d != SIZE_MAX) {
 					f.rate     = b.u32 (d + 0x14);
 					f.channels = b.u16 (d + 0x18);
+					f.frames   = b.u32 (d + 0x0c);
 					if (d >= 0x13e) {
 						f.folder = clean (b.text (d - 0x13e, 220));
 					}
@@ -924,7 +976,7 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 	}
 	if (p.audio) {
 		auto f = _files.find (p.file);
-		auto q = _pieces.find ({ p.file, p.piece >> 16 });
+		auto q = _pieces.find ({ p.file, p.piece & 0xffff });
 		if (f == _files.end () || q == _pieces.end ()) {
 			return;
 		}
@@ -942,6 +994,7 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 		if (e.u8 (0x43) >= 4 && e.u8 (0x43) <= 6) {
 			/* into the next region */
 			++_p.crossfades;
+			r.cross    = r.fade_out;
 			r.fade_out = 0;
 		}
 		if (e.u8 (0x42) & 0x80) {
@@ -982,7 +1035,7 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 		}
 		if (p.child != none && _sequences.count (p.child)) {
 			std::vector<Bytes> const v = events (_sequences[p.child].content);
-			lines (v.data (), v.data () + v.size (), seconds_to_ticks (at, r.frames / rate), r.automation);
+			lines (v.data (), v.data () + v.size (), seconds_to_ticks (at, r.frames / rate), r.automation, slot_of (track));
 		}
 	} else {
 		Sequence const& s = _sequences[p.child];
@@ -992,9 +1045,10 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 		if (l < 1) {
 			return;
 		}
-		const int                shift = e.s8 (0x35), louder = e.s8 (0x34);
+		r.shift = e.s8 (0x35);
+		const int                shift = r.shift, louder = e.s8 (0x34);
 		std::vector<Bytes> const all   = events (s.content);
-		lines (all.data (), all.data () + all.size (), l, r.automation);
+		lines (all.data (), all.data () + all.size (), l, r.automation, slot_of (track));
 		for (auto const& v : all) {
 			const int    status = v.u8 (0);
 			const double t      = ticks (v, 0x04, 0x02) - event_origin;
@@ -1319,6 +1373,141 @@ std::string
 parse (std::string const& data, Project& p)
 {
 	return Reader (p).run (data);
+}
+
+/** where they are in the record, and how many */
+static size_t
+place_of_settings (std::string const& state, uint32_t& n)
+{
+	const size_t at = state.find ("GAMETSPP");
+	if (at == std::string::npos || at < 4 || at + 12 > state.size ()) {
+		return 0;
+	}
+	Bytes b;
+	b.p = (uint8_t const*) state.data ();
+	b.n = state.size ();
+	n   = b.u32 (at - 4);
+	return n && n < 4096 && at + 12 + 4 * (size_t) n <= state.size () ? at + 12 : 0;
+}
+
+std::vector<float>
+settings_of (Plugin const& p)
+{
+	std::vector<float> v;
+	uint32_t           n = 0;
+	const size_t       o = place_of_settings (p.state, n);
+	if (o) {
+		v.resize (n);
+		memcpy (v.data (), p.state.data () + o, n * sizeof (float));
+	}
+	return v;
+}
+
+std::vector<Zone>
+zones_of (Plugin const& p, bool kit)
+{
+	/* the instrument as it is in a file .exs: pieces with a name. 1 is a zone, 3 a sample */
+	std::vector<Zone> all;
+	if (p.name != "Sampler" && p.name != "Q-Sampler") {
+		return all;
+	}
+	Bytes b;
+	b.p = (uint8_t const*) p.state.data ();
+	b.n = p.state.size ();
+	std::vector<std::string>                 samples;
+	int                                      volume = 0, softest = 0;
+	std::vector<std::pair<std::string, Zone>> found;
+	std::vector<uint32_t>                    which;
+	for (size_t i = p.state.find ("TBOS"); i != std::string::npos; i = p.state.find ("TBOS", i + 4)) {
+		if (i < 16) {
+			continue;
+		}
+		const size_t a = i - 16;
+		if (b.u16 (a) != 0x0101 || b.u8 (a + 2)) {
+			continue;
+		}
+		const int         kind = b.u8 (a + 3);
+		const std::string name = clean (b.text (i + 4, 64));
+		if (kind == 4 && b.u32 (a + 84) == 100 && a + 388 <= b.n) {
+			/* a hundred numbers, and then the values of each one */
+			for (int k = 0; k < 100; ++k) {
+				const int v = (int16_t) b.u16 (a + 188 + 2 * k);
+				switch (b.u8 (a + 88 + k)) {
+					case 7: volume = v; break;
+					case 90: softest = std::max (-60, std::min (0, v)); break;
+					default: break;
+				}
+			}
+		} else if (kind == 3) {
+			samples.push_back (name);
+		} else if (kind == 1 && a + 180 <= b.n) {
+			const size_t o = a + 84;
+			Zone         z;
+			z.one_shot = b.u8 (o) & 1;
+			z.root     = b.u8 (o + 1);
+			z.cents    = b.s8 (o + 2) + 100 * b.s8 (a + 164);
+			z.gain     = b.s8 (o + 4);
+			z.low      = b.u8 (o + 6);
+			z.high     = b.u8 (o + 7);
+			z.start    = b.u32 (o + 12);
+			z.end      = b.u32 (o + 16);
+			if (z.root < 128 && z.low <= z.high && z.high < 128) {
+				found.push_back ({ name, z });
+				which.push_back (b.u32 (a + 176));
+			}
+		}
+	}
+	const std::string mode = kit ? "OneShot Zone" : "Classic Zone";
+	const bool        quick = p.name == "Q-Sampler";
+	for (size_t i = 0; i < found.size (); ++i) {
+		/* the quick one has a zone for each of its modes */
+		if (which[i] < samples.size () && (!quick || found[i].first == mode)) {
+			all.push_back (found[i].second);
+			all.back ().file     = samples[which[i]];
+			all.back ().one_shot = all.back ().one_shot || kit;
+			all.back ().gain += volume;
+			all.back ().softest = softest;
+		}
+	}
+	return all;
+}
+
+void
+put_settings (Plugin& p, std::vector<float> const& v, int channels)
+{
+	if (p.state.empty ()) {
+		std::string s ("UCuA\x02\0\x0e\0\0\0\0\0\0\0\0\0\0\0\x06\0\0\0\x02\0\0\0\x02\0", 28);
+		std::string b (408, '\0');
+		auto        put = [&b] (size_t o, uint32_t x) { memcpy (&b[o], &x, 4); };
+		s += std::string ("\x98\x01\0\0\0\0\0\0", 8);
+		put (0x00, 0x128);
+		put (0x04, 0x20001);
+		put (0x08, 0x12350000);
+		b.replace (0x0e, 12, "#default.pst");
+		b[0x52] = b[0x53] = 1;
+		for (size_t o : { 0x51, 0x54, 0x76, 0x77, 0x9c }) {
+			b[o] = (char) channels;
+		}
+		b.replace (0x78, 10, "Channel EQ");
+		b.replace (0x84, 4, "GAME");
+		put (0x8c, 0xec);
+		b.replace (0x92, 1, "Q");
+		put (0x98, 0xec);
+		put (0xac, 0xec);
+		put (0xb0, 1);
+		put (0xb4, 51);
+		b.replace (0xb8, 8, "GAMETSPP");
+		put (0xc0, 0xec);
+		static const float usual[51] = { 0, 0, 20, 2, .71, 1, 75, 0, 1, 1, 100, 0, .6, 1, 250, 0, .3, 1, 750, 0, .3, 1, 2500, 0, .2, 1, 7500, 0, 1, 0, 20000, 4, .71, 0, 1, 12.2, 0, 2, 0, 2, 0, 10, 1, -1, 0, 1, 0, 1, 30, 0, 60 };
+		memcpy (&b[0xc4], usual, sizeof (usual));
+		b.replace (0x190, 5, std::string ("x8PL\x08", 5));
+		p.state = s + b;
+	}
+	uint32_t     n = 0;
+	const size_t o = place_of_settings (p.state, n);
+	if (o) {
+		memcpy (&p.state[o], v.data (), std::min<size_t> (n, v.size ()) * sizeof (float));
+	}
 }
 
 std::string
