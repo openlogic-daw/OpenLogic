@@ -4,7 +4,7 @@ Instrumentos propios, inspirados en los de Logic Pro 13. Se compilan sin OpenLog
 
 | Instrumento | Estado |
 |---|---|
-| ES M | 0.1.0: suena y tiene ventana |
+| ES M | 0.1.0: probado en OpenLogic |
 
 **Compilar:** `./compilar.sh es-m` desde Git Bash o MSYS2 (UCRT64). Queda en `build/ES M.vst3`. No necesita JUCE ni bibliotecas aparte.
 

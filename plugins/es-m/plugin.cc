@@ -387,7 +387,7 @@ paint (Canvas& c, Look const& l)
 	}
 
 	/* the two waves */
-	const Color wave = 0x80808aff;
+	const Color wave = 0x2a2a30ff;
 	for (int i = 0; i < 2; ++i) {
 		c.line ((137 + 15 * i) / 2., 160, (137 + 15 * i) / 2., 152, wave, 1);
 		c.line ((137 + 15 * i) / 2., 152, (152 + 15 * i) / 2., 160, wave, 1);

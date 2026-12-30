@@ -29,7 +29,7 @@
 #include "gtkmm2ext/gui_thread.h"
 
 #include "vst3_hwnd_plugin_ui.h"
-#include "logic_widgets.h"
+#include "logic_plugins.h"
 
 #include <ydk/gdkwin32.h>
 
@@ -120,7 +120,7 @@ VST3HWNDPluginUI::resize_callback (int width, int height)
 		    GTK_WIDGET(get_toplevel()->gobj()),
 		    0, 0, &xx, &yy))
 		{
-			get_window()->resize (width + xx, height + yy + Logic::px (27)); /* and the name below */
+			get_window()->resize (width + xx, height + yy + Logic::px (Logic::PluginFooter::height)); /* and the name below */
 		}
 	} else {
 		_req_width  = width;

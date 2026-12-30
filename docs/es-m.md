@@ -2,7 +2,7 @@
 
 Primer plug-in VST3 propio (30-12-2026), en `plugins/es-m`. Estudiado en Logic Pro 13; capturas en `referencias/logic13-mac/es-m/`.
 
-**Estado:** compila solo en unos 12 segundos. Pasa el probador y el escáner VST3 de OpenLogic lo reconoce. **Sin probar dentro de OpenLogic ni de FL Studio, y sin oírlo.**
+**Estado:** compila solo en unos 12 segundos. Instalado y probado en OpenLogic 0.6.0 el 30-12-2026: lo encuentra al abrir, suena, se mueven sus perillas, cambia de tamaño y se guarda con el proyecto. **Sin oírlo y sin probar en FL Studio.**
 
 ## Controles
 | Control | De fábrica | Recorrido |

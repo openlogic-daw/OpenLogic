@@ -75,7 +75,7 @@ public:
 	}
 
 	/** @return false if nothing can be painted now */
-	bool begin (HWND w, double scale)
+	bool begin (HWND w, double sx, double sy)
 	{
 		RECT r;
 		GetClientRect (w, &r);
@@ -90,7 +90,9 @@ public:
 			_t->Resize (s);
 		}
 		_t->BeginDraw ();
-		_scale = scale;
+		_sx = sx;
+		_sy = sy;
+		_t->SetTextAntialiasMode (D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE); /* without colours at the sides */
 		_t->SetTransform (base ());
 		_t->Clear (D2D1::ColorF (0, 0, 0));
 		return true;
@@ -169,7 +171,7 @@ public:
 	}
 
 private:
-	D2D1::Matrix3x2F base () const { return D2D1::Matrix3x2F::Scale (_scale, _scale); }
+	D2D1::Matrix3x2F base () const { return D2D1::Matrix3x2F::Scale (_sx, _sy); }
 	void             forget ()
 	{
 		for (auto& b : _bitmaps) {
@@ -184,7 +186,7 @@ private:
 	IDWriteFactory*                            _dw;
 	ID2D1HwndRenderTarget*                     _t;
 	ID2D1SolidColorBrush*                      _brush;
-	double                                     _scale = 1;
+	double                                     _sx = 1, _sy = 1;
 	std::map<Picture const*, ID2D1Bitmap*>     _bitmaps;
 	std::map<std::string, IDWriteTextFormat*>  _formats;
 };
@@ -300,7 +302,12 @@ public:
 	}
 
 private:
+	/** The host may give a bit more or less than what was asked for: it is filled.
+	 * If it is much, what is painted keeps its shape */
 	double scale () const { return std::min (_w / about ().width, _h / about ().height); }
+	bool   fills () const { return fabs (_w / about ().width - _h / about ().height) < .05 * scale (); }
+	double sx () const { return fills () ? _w / about ().width : scale (); }
+	double sy () const { return fills () ? _h / about ().height : scale (); }
 
 	static LRESULT CALLBACK proc (HWND w, UINT m, WPARAM a, LPARAM b)
 	{
@@ -312,7 +319,7 @@ private:
 	}
 	LRESULT message (HWND w, UINT m, WPARAM a, LPARAM b)
 	{
-		const double x = GET_X_LPARAM (b) / scale (), y = GET_Y_LPARAM (b) / scale ();
+		const double x = GET_X_LPARAM (b) / sx (), y = GET_Y_LPARAM (b) / sy ();
 		switch (m) {
 			case WM_PAINT: {
 				PAINTSTRUCT p;
@@ -345,7 +352,7 @@ private:
 			case WM_MOUSEWHEEL: {
 				POINT p = { GET_X_LPARAM (b), GET_Y_LPARAM (b) };
 				ScreenToClient (w, &p);
-				const int i = at (p.x / scale (), p.y / scale ());
+				const int i = at (p.x / sx (), p.y / sy ());
 				if (i >= 0 && _spots[i].kind == Spot::Knob) {
 					const int q = _spots[i].param;
 					once (q, _values->unit01 (q) + GET_WHEEL_DELTA_WPARAM (a) / 120. * (a & MK_SHIFT ? .002 : .02));
@@ -366,7 +373,7 @@ private:
 			_now[i]  = _values->get (i);
 			_seen[i] = _now[i];
 		}
-		if (_canvas->begin (w, scale ())) {
+		if (_canvas->begin (w, sx (), sy ())) {
 			Look l = { _now.data (), _hover, _grab };
 			paint (*_canvas, l);
 			_canvas->end ();
@@ -457,7 +464,7 @@ private:
 		static const int each[] = { 50, 75, 100, 125, 150, 175, 200, 250, 300 };
 		HMENU            m      = CreatePopupMenu ();
 		for (int s : each) {
-			AppendMenuW (m, MF_STRING | (fabs (scale () * 100 - s) < 1 ? MF_CHECKED : 0), s, (std::to_wstring (s) + L" %").c_str ());
+			AppendMenuW (m, MF_STRING | (fabs (sx () * 100 - s) < 1 ? MF_CHECKED : 0), s, (std::to_wstring (s) + L" %").c_str ());
 		}
 		POINT p;
 		GetCursorPos (&p);
