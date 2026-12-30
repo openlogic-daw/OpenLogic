@@ -2,7 +2,7 @@
 
 Estudio del 29-12-2026, sin programar nada. Es un proyecto ajeno hecho en Logic 11.0, de 42 pistas: 8 instrumentos, un kit de batería de 24 pistas dentro de un Summing Stack y 8 pistas de voz dentro de un Folder Stack. Se importó en OpenLogic 0.6.0, sobre una copia, y se comparó con el archivo y con la imagen de la ventana que Logic guarda dentro.
 
-**Sin mirar todavía:** las dos ventanas en vivo, una junto a otra. Lo que depende de eso lleva *(por ver)*.
+Después se compararon las dos ventanas en vivo: Logic 13 y OpenLogic 0.6.0. Sin escuchar ninguno de los dos.
 
 ## Lo que ya entra bien
 - Los dos grupos y sus subpistas, en su orden. **Agrupar pistas ya existe en OpenLogic:** *Track ▸ Create Track Stack…*, `Ctrl+Shift+D`.
@@ -23,7 +23,23 @@ Estudio del 29-12-2026, sin programar nada. Es un proyecto ajeno hecho en Logic 
 | 8 | Faltan 10 crossfades y 5 automatizaciones de plug-ins | Ya se avisaba | Sí |
 | 9 | Pistas con el mismo nombre salen como `Main 1`, `Main 2`… | El motor no admite nombres repetidos; en Logic son todas `Main` | Sí |
 | 10 | Los grupos aparecen abiertos; en Logic estaban cerrados | Se crean siempre abiertos. Falta encontrar dónde lo guarda Logic | En parte |
-| 11 | El resumen del grupo cerrado no enseña la onda de una región suelta | `StackLane` solo dibuja barras | En parte *(por ver)* |
+| 11 | Los grupos se ven distintos | Ver *Los grupos, lado a lado* | Sí |
+| 12 | Las regiones transpuestas no lo dicen | Logic pone la transposición tras el nombre: `Velvetine Synth Pad (+1…`. Al importar se suma a las notas y el dato se pierde | Sí |
+| 13 | Los iconos de las pistas no son los suyos | No se importan; OpenLogic los elige por el nombre o pone el de fábrica | Sí |
+
+## Los grupos, lado a lado
+
+| | Logic 13 | OpenLogic 0.6.0 |
+|---|---|---|
+| Número de pista con el grupo cerrado | No cambia: Drums es la 3 y la siguiente, la 28 | Se renumera: la siguiente pasa a ser la 4 |
+| Cabecera del grupo | Flecha e icono dentro de un recuadro más claro | Flecha pequeña entre el número y el icono |
+| Subpistas | Metidas hacia dentro, con un carril a la izquierda y la esquina de arriba redondeada | Casi alineadas con las demás |
+| Botones del Summing Stack con regiones | M, S, R, I | M, S |
+| Drums, abierto | Sus regiones, con notas, en la fila principal. Subpistas vacías | Fila principal vacía. Regiones repetidas en las 24 subpistas |
+| Drums, cerrado | Sus regiones normales, con nombre y notas | Un bloque `*Drums` a rayas |
+| Fondo con el grupo abierto | Tinte del color del grupo en la fila principal y en las subpistas | Tinte solo en la fila principal |
+| Nombre en la fila principal | A la izquierda y también a la derecha | Solo a la izquierda |
+| Vocals, cerrado | Azul, el color de sus subpistas; una región suelta enseña su onda | Morado, el color del grupo; solo rayas |
 
 ## Datos nuevos del formato
 Vistos en este archivo; los dos últimos hay que confirmarlos con proyectos de control.
@@ -47,7 +63,7 @@ El cierre (1) y los recortes (2). Son tres cambios de pocas líneas, contando el
 **Prueba:** las mismas notas en cada tambor que en Logic; editar una región en la principal y oírla.
 
 ### 3. Aspecto y comportamiento de los grupos
-Abierto o cerrado, onda y notas en el resumen, y nombres repetidos (9, 10 y 11). Antes, comparar las dos ventanas: numeración, flecha, sangría, altura y crear un grupo con pistas elegidas.
+Todo lo de *Los grupos, lado a lado*, más abierto o cerrado al importar, nombres repetidos, transposición e iconos (9 a 13). Lo primero, que los números no cambien al cerrar un grupo. Falta mirar cómo se crea uno con pistas elegidas.
 **Prueba:** la misma captura en los dos programas.
 
 ### 4. Varispeed y crossfades
