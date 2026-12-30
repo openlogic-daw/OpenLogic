@@ -1,0 +1,63 @@
+# Plan: un proyecto real de Logic en OpenLogic
+
+Estudio del 29-12-2026, sin programar nada. Es un proyecto ajeno hecho en Logic 11.0, de 42 pistas: 8 instrumentos, un kit de batería de 24 pistas dentro de un Summing Stack y 8 pistas de voz dentro de un Folder Stack. Se importó en OpenLogic 0.6.0, sobre una copia, y se comparó con el archivo y con la imagen de la ventana que Logic guarda dentro.
+
+**Sin mirar todavía:** las dos ventanas en vivo, una junto a otra. Lo que depende de eso lleva *(por ver)*.
+
+## Lo que ya entra bien
+- Los dos grupos y sus subpistas, en su orden. **Agrupar pistas ya existe en OpenLogic:** *Track ▸ Create Track Stack…*, `Ctrl+Shift+D`.
+- Faders, pan, envíos, salidas, buses y orden de efectos: 50 de 52 canales iguales. Los otros dos tienen el volumen automatizado y su fader está donde marca la curva.
+- Tempo, compás, marcador y posición de las regiones.
+
+## Lo que falla
+
+| # | Qué pasa | Causa | Seguro |
+|---|---|---|---|
+| 1 | **OpenLogic se cierra** al poco de importar o al reproducir | `is_loop_copy` (`logic_panels.cc:258`) recorre una lista de regiones ya liberada. Se llama hasta cuatro veces por segundo por cada región visible: puede pasar en cualquier proyecto, y más cuantas más regiones haya | Sí: dos volcados, el del usuario y uno provocado, en la misma instrucción |
+| 2 | **Las voces suenan con otro trozo de audio:** 58 de 62 regiones | El número de recorte se lee de la mitad equivocada del dato (`logic_project_file.cc:927`: `piece >> 16`; está en los 16 bits bajos). Sale siempre el recorte 0. **Al exportar está el mismo error** (`logic_project_write.cc:874`, `piece << 16`): lo leído y lo escrito coincidían entre sí, y por eso las pruebas de ida y vuelta no lo vieron | Leer, sí: con el número bueno, las regiones encajan en su sitio. Escribir, por el código; sin ver en Logic |
+| 3 | **Cada tambor recibe todas las notas del kit** | Las regiones de la pista principal se copian enteras a las 24 subpistas. En Logic, cada una solo responde a su nota. Además son 44 regiones por subpista, más de mil en total | Sí |
+| 4 | La pista principal del kit no tiene regiones propias | En Logic se ven y se editan ahí, con sus notas | Sí |
+| 5 | Va más lento que en Logic | El proyecto usa Varispeed: 108,5 → 111,8 BPM. OpenLogic tiene Varispeed, pero no se importa ni se avisa | Sí |
+| 6 | **Las 32 pistas de instrumento están mudas** | Usan Quick Sampler (23), Retro Synth (3), ES2 (3), Sampler (2) y E-Piano (1), que no existen aquí | Sí |
+| 7 | Los efectos de Logic están en gris | 53 son Channel EQ, que OpenLogic sí tiene: falta pasar sus bandas | Sí |
+| 8 | Faltan 10 crossfades y 5 automatizaciones de plug-ins | Ya se avisaba | Sí |
+| 9 | Pistas con el mismo nombre salen como `Main 1`, `Main 2`… | El motor no admite nombres repetidos; en Logic son todas `Main` | Sí |
+| 10 | Los grupos aparecen abiertos; en Logic estaban cerrados | Se crean siempre abiertos. Falta encontrar dónde lo guarda Logic | En parte |
+| 11 | El resumen del grupo cerrado no enseña la onda de una región suelta | `StackLane` solo dibuja barras | En parte *(por ver)* |
+
+## Datos nuevos del formato
+Vistos en este archivo; los dos últimos hay que confirmarlos con proyectos de control.
+
+| Dónde | Qué |
+|---|---|
+| Colocación de audio, `+0x28` u16 **bajo** | Número de recorte (`AuRg`) |
+| `Envi+0x62` / `Envi+0x63` | Nota a la que responde una subpista de kit / nota que toca (Kick 1: 36 → 45) |
+| `Song+0x1c4` float | Varispeed: 1,0304 = 111,8 / 108,5. Falta el encendido y el modo |
+
+## Orden de trabajo
+
+### 1. Arreglo urgente: 0.6.1
+El cierre (1) y los recortes (2). Son tres cambios de pocas líneas, contando el de exportar. La 0.6.0 publicada tiene los tres fallos.
+**Prueba:** importar este proyecto, reproducirlo entero y mover el zoom sin que se cierre; las 62 regiones de audio con el mismo principio y duración que en el archivo; `test.logicx`, que también tiene varios recortes, y los de control, otra vez. Exportar un proyecto con un audio cortado en varios trozos y abrirlo en Logic, no solo en nuestro lector.
+
+### 2. Batería como en Logic
+- a. Al importar, cada subpista recibe solo su nota, cambiada a la que toca. Corto, y ya deja la batería correcta.
+- b. La pista principal de un Summing Stack con regiones propias, que tocan sus subpistas (3 y 4). Es un cambio en cómo funcionan los grupos y vale también para los que se crean aquí. Al exportar, vuelven a la principal.
+
+**Prueba:** las mismas notas en cada tambor que en Logic; editar una región en la principal y oírla.
+
+### 3. Aspecto y comportamiento de los grupos
+Abierto o cerrado, onda y notas en el resumen, y nombres repetidos (9, 10 y 11). Antes, comparar las dos ventanas: numeración, flecha, sangría, altura y crear un grupo con pistas elegidas.
+**Prueba:** la misma captura en los dos programas.
+
+### 4. Varispeed y crossfades
+Leer el Varispeed con su encendido y su modo, con dos o tres proyectos de control; después los 10 crossfades (5 y 8).
+**Prueba:** la misma duración total en los dos programas.
+
+### 5. Que suene
+- a. **Channel EQ:** pasar sus bandas al nuestro.
+- b. **Quick Sampler:** los 23 sonidos del kit van dentro del `.logicx`. OpenLogic ya sabe convertir audio en un instrumento (*Convert to New Sampler Track*); se usaría lo mismo, avisando de que filtros y envolventes no son los de Logic.
+- c. **Sampler:** igual, con los dos sonidos que trae el proyecto.
+- d. ES2, Retro Synth, E-Piano y los demás efectos siguen en gris hasta que haya versiones propias.
+
+**Prueba:** se oyen 25 de las 32 pistas de instrumento.
