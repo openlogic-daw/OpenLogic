@@ -142,7 +142,7 @@ Engine::run (float* l, float* r, uint32_t n)
 	const double octave = _p[Octave] <= .5 ? 0 : _p[Octave] <= 1.5 ? -12 : -24;
 	const double down   = _p[BendDown] > .5 ? _p[BendDown] - 1 : _p[BendUp]; /* the first one is Linked */
 	const double bend   = _bend > 0 ? _bend * _p[BendUp] : _bend * down;
-	const double force  = 1 - _p[VolumeVelo] / 100 * (1 - _velocity);
+	const double soft_by = 1 - _p[VolumeVelo] / 100, force = 1 - (1 - soft_by * soft_by) * (1 - _velocity * _velocity);
 	const double volume = _p[Volume] <= -60 ? 0 : pow (10, _p[Volume] / 20);
 	const double drive  = _p[Overdrive] / 100, gain = pow (10, drive * most_drive / 20);
 	const double depth  = _p[FilterDepth] / 100 * (1 - _p[FilterVelo] / 100 * (1 - _velocity));
@@ -160,7 +160,7 @@ Engine::run (float* l, float* r, uint32_t n)
 		_env *= env;
 		_filter_env *= fenv;
 		_attack        = std::min (1., _attack + 1 / (.004 * _rate));
-		const double a = _attack * _env * _release * force * force;
+		const double a = _attack * _env * _release * force;
 
 		const double key = _note + bend + octave + _p[Tune] / 100, hz = 440 * pow (2, (key - 69) / 12);
 		const double inc = std::min (.45, hz / (2 * _rate));
