@@ -9,6 +9,7 @@ Estado al 30-12-2026. **Es el documento de estado: si otro lo contradice, manda 
 - Logo nuevo, versión propia y proyectos `.ardour` que se abren con doble clic. Detalle en `ardour-cambios.md`.
 - Corregido en ella: Flex Pitch cerraba el programa con una voz sin editar.
 - **Para la siguiente:** quitar el cartel *Welcome to OpenLogic*.
+- **Lleva dentro del `.exe` el icono de Logic Pro.** Corregido el 30-12-2026 para la siguiente; la publicada sigue así.
 
 ## 1. Cambios recientes
 

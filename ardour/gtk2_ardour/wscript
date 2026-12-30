@@ -586,6 +586,8 @@ def build(bld):
     if bld.is_defined('HAVE_USB'):
         obj.uselib += ' USB'
     obj.source += [ 'bundle_env_mingw.cc', 'windows_icon.rc', 'openlogic_version.rc' ]
+    # waf does not look inside of the .rc: a new icon would not get to the program
+    bld.add_manual_dependency (bld.path.find_node ('windows_icon.rc'), bld.path.find_node ('icons/OpenLogic.ico'))
 
     obj.includes += ['../libs']
     obj.includes += ['../libs/vst3']

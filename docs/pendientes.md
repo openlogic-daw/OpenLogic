@@ -17,7 +17,7 @@ Al 29-12-2026, con la 0.6.0 publicada. Detalle de lo que queda por arreglar, com
 Hecho y visto: cabecera que flota, estirado en vivo, región MIDI, cursores y zoom. Medidas en `logic13-en-vivo.md`.
 - [ ] **Zoom:** 114 fps; el resto va a 144. Lo que queda es dibujo.
 - [ ] Desplazamiento vertical: de 106 a 137 fps según la prueba. Ver por qué varía.
-- [ ] Varias regiones a la vez: en Logic, título para varias y un círculo rojo con cuántas son.
+- [x] Varias regiones a la vez: título para varias y un círculo rojo con cuántas son, al mover y al copiar. El título inglés, `Move Multiple Regions:`, está sin confirmar. La línea de pista solo sale si cambian de pista.
 - [ ] Arrastrar la cabecera con varias pistas elegidas: aquí solo flota la que se agarra.
 - [ ] Título inglés de la etiqueta de estirar. Puesto `Stretch:`; en Logic se vio en español, *Estirar*.
 - [ ] Fundidos con el puntero: aquí salen cuadros en las esquinas al pasar; en Logic la opción viene apagada.

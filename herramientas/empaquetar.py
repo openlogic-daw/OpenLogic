@@ -2,7 +2,7 @@
 Uso: python empaquetar.py [CARPETA DE SALIDA] [--rapido]
 Deja en paquetes/<versión>: OpenLogic-Setup.exe, su firma, el .zip y SHA256.txt.
 --rapido: solo el instalador, sin .zip (para probar). Necesita Inno Setup 6."""
-import hashlib, os, re, shutil, subprocess, sys, time, zipfile
+import hashlib, os, re, shutil, struct, subprocess, sys, time, zipfile
 from pathlib import Path
 
 raiz = Path(__file__).resolve().parent.parent
@@ -18,6 +18,11 @@ if re.search(r'NUMBERS ([\d,]+)', h)[1] != version.replace('.', ',') + ',0':
     sys.exit('logic_version.h: OPENLOGIC_VERSION y OPENLOGIC_NUMBERS no coinciden')
 if version.encode() not in (carpeta / 'bin/OpenLogic.exe').read_bytes():
     sys.exit(f'OpenLogic.exe no es la {version}: compila primero')
+# La 0.6.0 salió con el icono viejo dentro del .exe: que no se repita
+b = (raiz / 'ardour/gtk2_ardour/icons/OpenLogic.ico').read_bytes()
+n, desde = max(struct.unpack('<II', b[6 + 16 * i + 8:6 + 16 * i + 16]) for i in range(struct.unpack('<H', b[4:6])[0]))
+if b[desde:desde + n] not in (carpeta / 'bin/OpenLogic.exe').read_bytes():
+    sys.exit('OpenLogic.exe no lleva el icono de OpenLogic.ico: compila con -Publico')
 if (raiz / '.local/icono.png').exists():
     ico = (raiz / 'ardour/gtk2_ardour/resources/OpenLogic-icon_256px.png').read_bytes()
     if (carpeta / 'share/ardour9/resources/OpenLogic-icon_256px.png').read_bytes() != ico:

@@ -945,6 +945,51 @@ static ArdourCanvas::Line*      logic_guides[2] = { 0, 0 };
 static timepos_t                logic_from;
 static timecnt_t                logic_length;
 
+/** how many regions are moved, in a red circle next to the pointer */
+class LogicCount : public ArdourCanvas::Item
+{
+public:
+	LogicCount (ArdourCanvas::Item* parent) : ArdourCanvas::Item (parent) { set_ignore_events (true); }
+
+	/** @p x and @p y: the pointer, in the window */
+	void put (size_t n, double x, double y, bool copy)
+	{
+		const double z = Logic::scale ();
+		begin_change ();
+		_n = to_string (n);
+		_w = std::max (18., ceil (Logic::text_width (_n, 12, 600)) + 11);
+		/* measured in Logic. Further away when the pointer has a + */
+		set_position (_parent->window_to_item (Duple (rint (x + (copy ? 28 : 8) * z), rint (y + 19 * z))));
+		set_bbox_dirty ();
+		end_change ();
+		raise_to_top ();
+	}
+
+	void compute_bounding_box () const
+	{
+		const double z = Logic::scale ();
+		_bounding_box  = ArdourCanvas::Rect (-_w / 2 * z - 1, -9 * z - 1, _w / 2 * z + 1, 9 * z + 1);
+		set_bbox_clean ();
+	}
+
+	void render (ArdourCanvas::Rect const&, Cairo::RefPtr<Cairo::Context> context) const
+	{
+		cairo_t*    cr = context->cobj ();
+		const Duple o  = item_to_window (Duple (0, 0));
+		cairo_save (cr);
+		cairo_translate (cr, o.x, o.y);
+		cairo_scale (cr, Logic::scale (), Logic::scale ());
+		Logic::fill_rounded (cr, -_w / 2, -9, _w, 18, 9, 0xff3b36ff);
+		Logic::text (cr, _n, 0, 0, 12, 0xffffffff, Logic::Center, 600);
+		cairo_restore (cr);
+	}
+
+private:
+	std::string _n;
+	double      _w = 18;
+};
+
+static LogicCount*              logic_count = 0;
 static ArdourCanvas::Text*      logic_hint = 0;
 static Gtk::Layout*             logic_heads = 0;
 static double                   logic_heads_end = 0;
@@ -990,6 +1035,8 @@ logic_end_of_move ()
 		logic_hint = 0;
 		logic_heads->queue_draw ();
 	}
+	delete logic_count;
+	logic_count = 0;
 	for (auto const& v : logic_ghosts) {
 		delete v;
 	}
@@ -1885,8 +1932,11 @@ RegionMoveDrag::motion (GdkEvent* event, bool first_move)
 	}
 	string track = _("New Track"), away;
 	if (tv) {
-		TimeAxisView* const own = _views.empty () ? 0 : _views.front ().initial_time_axis_view;
-		int                 n = 0, now = 0, was = 0;
+		TimeAxisView* own = 0;
+		for (auto const& i : _views) {
+			own = i.view == _primary ? i.initial_time_axis_view : own;
+		}
+		int n = 0, now = 0, was = 0;
 		for (auto const& t : _editor.get_track_views ()) {
 			if (!t->hidden () && dynamic_cast<RouteTimeAxisView*> (t)) {
 				++n;
@@ -1908,16 +1958,30 @@ RegionMoveDrag::motion (GdkEvent* event, bool first_move)
 		diff = from < _last_position ? "+" + Logic::position_text (_last_position, true, from) : "\u2212" + Logic::position_text (from, true, _last_position);
 	}
 	VerboseCursor& tag (editing_context.verbose_cursor ());
-	tag.set_rows (_copy ? _("Copy Region:") : _("Move Region:"), {
+	const bool                 several = _views.size () > 1;
+	std::vector<VerboseCursor::Row> rows ({
 		{ _("Position:"), Logic::position_text (shown, false), diff, true },
 		{ _("Length:"), Logic::position_text (r->position () + r->length (), true, r->position ()), "", false },
-		{ _("Track:"), track, away, !away.empty () },
 	});
+	if (!several || !away.empty ()) {
+		rows.push_back ({ _("Track:"), track, away, !away.empty () });
+	}
+	if (several) {
+		tag.set_rows (_copy ? _("Copy Multiple Regions:") : _("Move Multiple Regions:"), rows);
+	} else {
+		tag.set_rows (_copy ? _("Copy Region:") : _("Move Region:"), rows);
+	}
 	double px, py;
 	_editor.get_canvas ()->canvas_to_window (event->motion.x, event->motion.y, px, py);
 	const double top = _primary->get_canvas_group ()->item_to_window (Duple (0, 0)).y;
 	tag.place (px, top + (tv ? tv->effective_height () : TimeAxisView::preset_height (HeightNormal)) + 8);
 	tag.show ();
+	if (several) {
+		if (!logic_count) {
+			logic_count = new LogicCount (_editor.get_noscroll_group ());
+		}
+		logic_count->put (_views.size (), px, py, _copy);
+	}
 }
 
 void

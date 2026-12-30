@@ -17,6 +17,9 @@ Lo enseñó el usuario en su pantalla. Todo compilado y visto con copias de *Pap
 | Pulsar una pista que asoma por abajo la mandaba arriba del todo | Un `<` que debía ser `<=` en `ensure_time_axis_view_is_visible` |
 | Mover rápido una cabecera dejaba la pista atrás | Solo avanzaba una fila por movimiento (`Editor::maybe_move_tracks`) |
 
+### El `.exe` llevaba el icono de Logic Pro
+**También la 0.6.0 publicada.** `OpenLogic.ico` se cambió el 29-12, pero waf no mira lo que hay dentro de un `.rc` y siguió usando el recurso compilado antes. Ahora depende del `.ico` (`gtk2_ardour/wscript`), y `empaquetar.py` no sigue si el programa no lleva el icono bueno.
+
 ### Zoom, de 65 a 114 fps
 Medido con *Paper Moons* (15 pistas); trabajo por paso, de 11,2 a 5,7 ms. Casi todo eran las notas MIDI:
 - `Item::set_bbox_dirty` avisaba a los de arriba el doble de veces por cada nivel; ahora, una.
