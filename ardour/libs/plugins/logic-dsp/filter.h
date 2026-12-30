@@ -50,14 +50,14 @@ public:
 		_last = 0;
 	}
 
-	/** @p cutoff, @p reso and @p drive 0..1 */
-	void set (FilterType type, double cutoff, double reso, double drive, double rate)
+	/** @p cutoff, @p reso and @p drive 0..1. @p more is false when @p rate is already twice that of the sound */
+	void set (FilterType type, double cutoff, double reso, double drive, double rate, bool more = true)
 	{
 		_type         = type;
 		_ladder       = is_ladder (type);
 		reso          = std::max (0., std::min (1., reso));
 		/* twice the rate, or the treble would fall sooner than in Logic. Sharp, Gritty and Edgy do fall there */
-		_twice        = type <= LP12Creamy || (type >= LP18Lush && type <= LP24LushFat) || type == BP6Creamy || type == HP12Creamy || type >= BR6Creamy;
+		_twice        = more && (type <= LP12Creamy || (type >= LP18Lush && type <= LP24LushFat) || type == BP6Creamy || type == HP12Creamy || type >= BR6Creamy);
 		const double r = _twice ? rate * 2 : rate;
 		const double f = std::min (cutoff_hz (std::max (0., std::min (1., cutoff))), rate * .47);
 		_g            = std::tan (M_PI * f / r);
@@ -72,6 +72,9 @@ public:
 			_gain = 1;
 		}
 	}
+
+	/** of the ladders: how loud the resonance can be by itself. 0 is as Quick Sampler */
+	void set_loop (double top) { _loop = top; }
 
 	float process (float x)
 	{
@@ -120,7 +123,14 @@ private:
 	{
 		const double G = _g / (1 + _g), h = 1 / (1 + _g);
 		const double S = h * (G * G * G * _s[0] + G * G * _s[1] + G * _s[2] + _s[3]);
-		const double u = 2 * soft (.5 * (x - _k * S) / (1 + _k * G * G * G * G));
+		double       u;
+		if (_loop > 0) {
+			/* what goes around is rounded, so that alone it never gets very loud */
+			const double G4 = G * G * G * G, y4 = (G4 * x + S) / (1 + _k * G4);
+			u               = x - _loop * soft (_k * y4 / _loop);
+		} else {
+			u = 2 * soft (.5 * (x - _k * S) / (1 + _k * G * G * G * G));
+		}
 		double       y[5];
 		y[0] = u;
 		for (int i = 0; i < 4; ++i) {
@@ -157,7 +167,7 @@ private:
 
 	FilterType _type   = LP12Lush;
 	bool       _ladder = true, _twice = true;
-	double     _g = .1, _k = 0, _gain = 1, _pre = 1, _last = 0;
+	double     _g = .1, _k = 0, _gain = 1, _pre = 1, _last = 0, _loop = 0;
 	double     _s[4] = { 0, 0, 0, 0 };
 };
 

@@ -12,9 +12,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <functional>
 
-#include "../comun/plugin.h"
+#include "../comun/panel.h"
 #include "engine.h"
 
 namespace OL {
@@ -97,194 +96,6 @@ spots ()
 
 /* ---- the panel ---- */
 
-typedef std::function<double (double, double)> Shape; ///< how far from its edge: less than 0 is inside
-
-static double
-capsule (double x, double y, double ax, double ay, double bx, double by, double r)
-{
-	const double dx = bx - ax, dy = by - ay, t = std::max (0., std::min (1., ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-	return hypot (x - ax - t * dx, y - ay - t * dy) - r;
-}
-static double
-disc (double x, double y, double cx, double cy, double r)
-{
-	return hypot (x - cx, y - cy) - r;
-}
-static double
-step (double a, double b, double x)
-{
-	x = std::max (0., std::min (1., (x - a) / (b - a)));
-	return x * x * (3 - 2 * x);
-}
-
-/** light in grey: more than 0 is brighter */
-class Panel
-{
-public:
-	Panel () : _g (W * H), _plate (W * H, 0.f) {}
-
-	void ground ()
-	{
-		/* leather: noise of several sizes, lit from the left and from above */
-		std::vector<double> n (W * H);
-		for (int o = 0; o < 4; ++o) {
-			const double size = 26 / pow (2, o), amp = o == 0 ? .35 : o == 1 ? .8 : o == 2 ? 1 : .5;
-			each ([&] (int x, int y, int i) { n[i] += amp * noise (x / size, y / size, o); });
-		}
-		each ([&] (int x, int y, int i) {
-			const int    a = x > 1 ? i - 2 : i, b = y > 1 ? i - 2 * W : i;
-			const double t = (x / (double) W * .75 + y / (double) H * .25), base = 170 - 96 * step (.05, .95, t);
-			_g[i] = base + ((n[i] - n[a]) + (n[i] - n[b])) * 10 * (1 - .2 * t);
-		});
-	}
-	/** smooth metal, with lines from side to side */
-	void metal (Shape const& s)
-	{
-		each ([&] (int x, int y, int i) {
-			const double in = 1 - step (-.7, .7, s (x, y));
-			if (in > 0) {
-				const double t = x / (double) W, v = 158 - 78 * step (.15, 1, t) + 7 * (noise (x / 60., y * .9, 9) + .6 * noise (x / 23., y * 1.7, 8)) - 10 * (y / (double) H - .5);
-				_g[i] += (v - _g[i]) * in;
-				_plate[i] = std::max<float> (_plate[i], in);
-			}
-		});
-	}
-	/** A line that has been cut: dark where the light goes away, bright in front of it.
-	 * @p where says how much of it is there */
-	void groove (Shape const& s, double strong = 1, std::function<double (double, double)> where = 0)
-	{
-		each ([&] (int x, int y, int i) {
-			const double d = s (x, y);
-			if (fabs (d) > 6) {
-				return;
-			}
-			const double k = where ? where (x, y) : 1;
-			if (k > 0) {
-				_g[i] += k * strong * lit (s, x, y) * (d * exp (-d * d / 2.6)) * 125 - k * strong * 26 * exp (-d * d / 1.1);
-			}
-		});
-	}
-	/** something thick: its shadow, its body and its round edge */
-	void raise (Shape const& s, double high, double body, double edge)
-	{
-		std::vector<float> dark (W * H);
-		each ([&] (int x, int y, int i) { dark[i] = 1 - step (-high * .5, high * .9, s (x - high * .75, y - high * .75)); });
-		each ([&] (int x, int y, int i) { _g[i] *= 1 - .62 * dark[i] * step (-1, 1, s (x, y)); });
-		each ([&] (int x, int y, int i) {
-			const double d = s (x, y), in = 1 - step (-.7, .7, d);
-			if (in <= 0) {
-				return;
-			}
-			const double t = x / (double) W;
-			double       v = body - 60 * step (.2, 1, t) + 5 * noise (x / 60., y * .9, 9);
-			const double u = std::min (1., -d / edge); /* 0 at the edge, 1 where it is flat */
-			v += lit (s, x, y) * cos (u * 1.5708) * 145 * (1 - .1 * t);
-			_g[i] += (std::max (6., v) - _g[i]) * in;
-			_plate[i] = std::max<float> (_plate[i], in);
-		});
-	}
-	/** a hollow around the big knob, and the turned metal in it */
-	void dish (double cx, double cy, double outer, double inner)
-	{
-		each ([&] (int x, int y, int i) {
-			const double d = hypot (x - cx, y - cy), in = 1 - step (outer - 1, outer + .5, d);
-			if (in <= 0) {
-				return;
-			}
-			const double a = atan2 (y - cy, x - cx), up = -cos (a - .7); /* 1 towards the light */
-			double       v;
-			if (d > inner) {
-				/* a wide edge, white towards the light and also at the other side */
-				const double u = (d - inner) / (outer - inner);
-				v = 196 + 42 * cos (2 * (a - .7)) + 34 * sin (u * M_PI) - 26 * u * std::max (0., -up) - 30 * (1 - u) * std::max (0., up);
-			} else {
-				/* inside it is dark above and at the sides, and bright below */
-				const double low = sin (a), w = d / inner;
-				v = 118 + 112 * pow (std::max (0., low), 1.5) * w - 52 * std::max (0., -low) * w - 26 * fabs (cos (a)) * w + 7 * noise (d * .9, 3, 5);
-			}
-			_g[i] += (std::max (20., std::min (252., v)) - _g[i]) * in;
-			_plate[i] = 1;
-		});
-	}
-	/** the side of something round, that is only seen where there is no light */
-	void side (double cx, double cy, double from, double to)
-	{
-		each ([&] (int x, int y, int i) {
-			const double d = hypot (x - cx, y - cy);
-			if (d < from - 1 || d > to + 1) {
-				return;
-			}
-			const double up = -((x - cx) * .66 + (y - cy) * .75) / d, k = step (from - 1, from + 1, d) * (1 - step (to - 3, to + 1, d));
-			_g[i] += k * (up > 0 ? 60 * up : 92 * up);
-			_g[i] = std::max (14.f, _g[i]);
-		});
-	}
-	void knob (double cx, double cy, double r)
-	{
-		each ([&] (int x, int y, int i) {
-			/* its shadow falls below, at the right */
-			const double s = hypot (x - cx - r * .16, y - cy - r * .2), k = 1 - step (r * .8, r * 1.27, s);
-			_g[i] *= 1 - .5 * k;
-		});
-		each ([&] (int x, int y, int i) {
-			const double d = hypot (x - cx, y - cy), in = 1 - step (r - .8, r + .8, d);
-			if (in <= 0) {
-				return;
-			}
-			const double up = d > 0 ? -((x - cx) * .74 + (y - cy) * .67) / d : 0, u = d / r;
-			double       v  = 147 + 24 * up * u;
-			/* the slope between its flat top and its side */
-			const double slope = step (.75, .82, u) * (1 - step (.94, 1.0, u));
-			v += slope * (up > 0 ? 96 * pow (up, 1.4) : 88 * up) - 58 * step (.93, 1, u);
-			_g[i] += (std::max (18., std::min (250., v)) - _g[i]) * in;
-		});
-	}
-	Picture take () const
-	{
-		Picture p;
-		p.w = W;
-		p.h = H;
-		p.bgra.resize (W * H);
-		for (int i = 0; i < W * H; ++i) {
-			const double v = std::max (0., std::min (255., (double) _g[i]));
-			/* a grey that is a bit blue where it is dark */
-			const int r = (int) v, b = (int) std::min (255., v + 7 * (1 - v / 255));
-			p.bgra[i]   = 0xff000000u | r << 16 | r << 8 | b;
-		}
-		return p;
-	}
-
-private:
-	template<typename F> void each (F f)
-	{
-		for (int y = 0; y < H; ++y) {
-			for (int x = 0; x < W; ++x) {
-				f (x, y, y * W + x);
-			}
-		}
-	}
-	static double corner (int x, int y, int seed)
-	{
-		uint32_t h = x * 374761393u + y * 668265263u + seed * 2246822519u;
-		h          = (h ^ (h >> 13)) * 1274126177u;
-		return ((h ^ (h >> 16)) & 0xffff) / 32767.5 - 1;
-	}
-	static double noise (double x, double y, int seed)
-	{
-		const int    i = (int) floor (x), j = (int) floor (y);
-		const double u = step (0, 1, x - i), v = step (0, 1, y - j);
-		return (corner (i, j, seed) * (1 - u) + corner (i + 1, j, seed) * u) * (1 - v) + (corner (i, j + 1, seed) * (1 - u) + corner (i + 1, j + 1, seed) * u) * v;
-	}
-	/** 1 where the edge looks at the light, -1 where it looks away */
-	static double lit (Shape const& s, double x, double y)
-	{
-		const double dx = s (x + .5, y) - s (x - .5, y), dy = s (x, y + .5) - s (x, y - .5), l = hypot (dx, dy);
-		return l > 1e-6 ? -(dx * .66 + dy * .75) / l : 0;
-	}
-
-	std::vector<float> _g, _plate;
-};
-
 static Picture const&
 panel ()
 {
@@ -292,7 +103,7 @@ panel ()
 	if (p.w) {
 		return p;
 	}
-	Panel a;
+	Panel a (W, H);
 	a.ground ();
 
 	/* smooth: around Mix, below Cutoff and Resonance, and to the point at the right */
@@ -341,7 +152,8 @@ panel ()
 	for (auto const& d : dials) {
 		a.knob (d.x, d.y, d.r);
 	}
-	p = a.take ();
+	/* a grey that is a bit blue where it is dark */
+	p = a.take ([] (double v) { return (uint32_t) v << 16 | (uint32_t) v << 8 | (uint32_t) std::min (255., v + 7 * (1 - v / 255)); });
 	return p;
 }
 

@@ -90,11 +90,12 @@ public:
 
 /** Something that is taken with the pointer */
 struct Spot {
-	enum Kind { Knob, Choice } kind;
-	double x, y, r; ///< a knob
+	enum Kind { Knob, Choice, Fader } kind;
+	double x, y, r; ///< a knob; of a fader, r is how far its handle goes
 	int    param;
-	double w = 0, h = 0; ///< a choice: a box from x, y
-	double worth = 0;    ///< what the control gets
+	double w = 0, h = 0; ///< a choice or a fader: a box from x, y
+	double worth = 0;    ///< what the control gets from a choice
+	bool   again = false; ///< when it is chosen again, it goes to its lowest value
 };
 
 struct Look {

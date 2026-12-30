@@ -333,7 +333,7 @@ private:
 			case WM_LBUTTONDOWN: press (x, y); return 0;
 			case WM_LBUTTONDBLCLK: {
 				const int i = at (x, y);
-				if (i >= 0 && _spots[i].kind == Spot::Knob) {
+				if (i >= 0 && _spots[i].kind != Spot::Choice) {
 					once (_spots[i].param, about ().params[_spots[i].param].unit01 (about ().params[_spots[i].param].def));
 				} else {
 					press (x, y);
@@ -353,7 +353,7 @@ private:
 				POINT p = { GET_X_LPARAM (b), GET_Y_LPARAM (b) };
 				ScreenToClient (w, &p);
 				const int i = at (p.x / sx (), p.y / sy ());
-				if (i >= 0 && _spots[i].kind == Spot::Knob) {
+				if (i >= 0 && _spots[i].kind != Spot::Choice) {
 					const int q = _spots[i].param;
 					once (q, _values->unit01 (q) + GET_WHEEL_DELTA_WPARAM (a) / 120. * (a & MK_SHIFT ? .002 : .02));
 				}
@@ -414,7 +414,8 @@ private:
 		}
 		const int p = _spots[i].param;
 		if (_spots[i].kind == Spot::Choice) {
-			once (p, about ().params[p].unit01 (_spots[i].worth));
+			const bool off = _spots[i].again && fabs (_values->get (p) - _spots[i].worth) < 1e-6;
+			once (p, off ? 0 : about ().params[p].unit01 (_spots[i].worth));
 		} else if (GetKeyState (VK_MENU) < 0) {
 			once (p, about ().params[p].unit01 (about ().params[p].def));
 		} else {
@@ -441,7 +442,7 @@ private:
 	{
 		if (_grab >= 0) {
 			/* step by step, so that Shift does not make it jump */
-			_u = std::max (0., std::min (1., _u + (_y - y) * scale () / 200 * (fine ? .1 : 1)));
+			_u = std::max (0., std::min (1., _u + (_y - y) * (_spots[_grab].kind == Spot::Fader ? 1 / _spots[_grab].r : scale () / 200) * (fine ? .1 : 1)));
 			_y = y;
 			_values->set (_spots[_grab].param, _u);
 			InvalidateRect (_window, 0, FALSE);

@@ -12,9 +12,10 @@ hacer() {
 		-ld2d1 -ldwrite -lole32 -luuid -lgdi32 -luser32
 	echo "$destino/$nombre.vst3"
 }
-for p in "${@:-es-m}"; do
+for p in "${@:-es-m es-p}"; do
 	case $p in
 	es-m) hacer 'ES M' es-m ;;
+	es-p) hacer 'ES P' es-p ;;
 	probador) g++ $F -static -o build/probador.exe comun/probador.cc $V/pluginterfaces/base/funknown.cpp -lole32 -luuid -lgdi32 -luser32 -lwindowscodecs; echo build/probador.exe ;;
 	*) echo "No conozco $p" >&2; exit 2 ;;
 	esac

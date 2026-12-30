@@ -304,17 +304,18 @@ main (int argc, char** argv)
 	CHECK (in);
 	CHECK (picture (in, argv[3]));
 
-	/* a knob is dragged, as with the mouse: Cutoff in ES M */
-	const double s  = size.getWidth () / 441.;
-	const int    x  = 196 * s, y = 77 * s;
+	/* a knob is dragged, as with the mouse: Cutoff */
+	const bool   esm = !strcmp (c.name, "ES M");
+	const double s   = size.getWidth () / (esm ? 441. : 506.);
+	const int    x   = (esm ? 196 : 251) * s, y = (esm ? 77 : 54) * s;
 	const int    n0 = h.edits;
-	if (!strcmp (c.name, "ES M")) {
+	if (esm || !strcmp (c.name, "ES P")) {
 		SendMessageW (in, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM (x, y));
 		SendMessageW (in, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM (x, y - 40));
 		SendMessageW (in, WM_LBUTTONUP, 0, MAKELPARAM (x, y - 40));
 		CHECK (h.edits > n0 && h.last == by["Cutoff"].id && h.begun == h.ended);
 		printf ("arrastre: Cutoff a %.3f\n", h.value);
-		SendMessageW (in, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM ((int) (20 * s), (int) (134 * s)));
+		SendMessageW (in, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM ((int) (20 * s), (int) ((esm ? 134 : 137) * s)));
 		CHECK (h.last == by["Octave"].id && fabs (e->normalizedParamToPlain (h.last, h.value) - 2) < 1e-9);
 	}
 	CHECK (v->removed () == kResultOk);
