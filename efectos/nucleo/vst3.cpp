@@ -312,6 +312,14 @@ private:
 		for (auto i = v.rbegin (); i != v.rend (); ++i) if (X >= i->x && X < i->x + i->w && Y >= i->y && Y < i->y + i->h) { z = *i; return true; }
 		return false;
 	}
+	void ratonea (int fase, int x, int y, bool mayus, bool alt)
+	{
+		_p->ef->raton (_z.param, fase, x / _esc, y / _esc, mayus, alt);
+		std::vector<std::pair<int, double>> v;
+		v.swap (_p->ef->mandar);
+		for (auto& o : v) _p->editar_uno (o.first, o.second);
+		InvalidateRect (_w, nullptr, FALSE);
+	}
 	void editar (int i, double n)
 	{
 		if (_p->mano && !_arrastra) _p->mano->beginEdit (i);
@@ -325,7 +333,7 @@ private:
 		if (!_arrastra) return;
 		_arrastra = false;
 		if (_z.tipo == Zona::Raton) {
-			_p->ef->raton (_z.param, 2, _mx / _esc, _my / _esc, false, false);
+			ratonea (2, _mx, _my, false, false);
 			if (GetCapture () == _w) ReleaseCapture ();
 			return;
 		}
@@ -339,10 +347,9 @@ private:
 		if (_z.tipo == Zona::Accion) return acciones ();
 		if (_z.tipo == Zona::Raton) {
 			_mx = x; _my = y;
-			_p->ef->raton (_z.param, 0, x / _esc, y / _esc, GetKeyState (VK_SHIFT) < 0, GetKeyState (VK_MENU) < 0);
+			ratonea (0, x, y, GetKeyState (VK_SHIFT) < 0, GetKeyState (VK_MENU) < 0);
 			_arrastra = true;
 			SetCapture (_w);
-			InvalidateRect (_w, nullptr, FALSE);
 			return;
 		}
 		const Param& p = _p->ef->params ()[_z.param];
@@ -427,8 +434,7 @@ private:
 		if (!_arrastra) return;
 		if (_z.tipo == Zona::Raton) {
 			_mx = x; _my = y;
-			_p->ef->raton (_z.param, 1, x / _esc, y / _esc, GetKeyState (VK_SHIFT) < 0, false);
-			InvalidateRect (_w, nullptr, FALSE);
+			ratonea (1, x, y, GetKeyState (VK_SHIFT) < 0, false);
 			return;
 		}
 		float d = _z.tipo == Zona::Horizontal || _z.tipo == Zona::Plano ? x - _mx : _my - y, e = _my - y;

@@ -20,6 +20,8 @@ public:
 	void limpiar () { std::fill (_b.begin (), _b.end (), 0.f); }
 	double maximo () const { return (double) _m - 3; }
 	void mete (float x) { _b[_i] = x; _i = (_i + 1) & _m; }
+	/** Suma a la última muestra metida: la realimentación llega sin retraso de más. */
+	void suma (float x) { _b[(_i - 1) & _m] += x; }
 	/** La muestra que entró hace d; con d = 0, la última. */
 	float lee (size_t d) const { return _b[(_i - 1 - d) & _m]; }
 	double lee_recta (double d) const

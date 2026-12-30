@@ -95,6 +95,8 @@ public:
 	virtual std::vector<std::pair<int, double>> seguir (int) { return {}; }
 	/** Zona Raton. fase: 0 pulsa, 1 arrastra, 2 suelta. */
 	virtual void raton (int, int fase, float x, float y, bool mayus, bool alt) { (void) fase; (void) x; (void) y; (void) mayus; (void) alt; }
+	/** Parámetros que raton () o seguir () quieren mover: la ventana los pasa al anfitrión y vacía la lista. */
+	std::vector<std::pair<int, double>> mandar;
 	/** Zona Accion: líneas de su menú. accion () dice si esa línea necesita un archivo de audio, que llega por audio (). */
 	virtual std::vector<const char*> acciones (int) { return {}; }
 	virtual bool accion (int, int) { return false; }
