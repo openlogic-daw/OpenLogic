@@ -15,6 +15,17 @@
 #include "engine.h"
 #include "taps.h"
 
+/* brand.h gives another name to a copy of one's own */
+#if __has_include("brand.h")
+#include "brand.h"
+#else
+#define NAME "Big Dipper"
+#define PANEL_MAKER "OPENLOGIC"
+#define PANEL_NAME "BIG DIPPER"
+#define PANEL_MODEL "BD-282"
+#define MODEL_X 446
+#endif
+
 namespace OL {
 
 /* ---- controls ---- */
@@ -60,7 +71,7 @@ static const double W = 2576, H = 712, Z = 1000 / W;
 About const&
 about ()
 {
-	static const About a = { "Big Dipper", "0.1.0", { 0x4F4C4246, 0x58000001, 0x2B8E61D4, 0x9A37C05F }, params, n_params, 1000, 276, 1.3, true, "Fx|Reverb|Delay" };
+	static const About a = { NAME, "0.1.0", { 0x4F4C4246, 0x58000001, 0x2B8E61D4, 0x9A37C05F }, params, n_params, 1000, 276, 1.3, true, "Fx|Reverb|Delay" };
 	return a;
 }
 
@@ -92,16 +103,16 @@ enum Paint { Black, Blue, Red, White };
 static const double tone[4][3] = { { 24, 24, 26 }, { 26, 92, 156 }, { 222, 38, 34 }, { 232, 230, 218 } };
 
 struct Dial {
-	double x, y, r, cap; ///< the skirt and its cap
+	double x, y, r;
 	int    param;
 	Paint  paint;
 	double turn; ///< degrees to each side
 };
 static Dial const dials[] = {
-	{ 303, 320, 62, 47, Q::Input, Black, 151 },   { 470, 320, 47, 35, Q::LfCut, Black, 150 },    { 610, 320, 47, 35, Q::HfCut, Black, 150 },
-	{ 822, 322, 61, 48, Q::Direct, Blue, 147 },   { 1036, 322, 61, 48, Q::Taps12, Blue, 147 },   { 1252, 322, 61, 48, Q::Taps34, Blue, 147 },
-	{ 1467, 322, 61, 48, Q::Taps56, Blue, 147 },  { 1682, 322, 61, 48, Q::Taps78, Blue, 147 },   { 2171, 320, 61, 48, Q::Feedback, Red, 151 },
-	{ 2074, 530, 61, 48, Q::EchoTime, Red, 151 },
+	{ 303, 320, 61, Q::Input, Black, 151 },   { 470, 320, 47, Q::LfCut, Black, 150 },    { 610, 320, 47, Q::HfCut, Black, 150 },
+	{ 822, 322, 61, Q::Direct, Blue, 147 },   { 1036, 322, 61, Q::Taps12, Blue, 147 },   { 1252, 322, 61, Q::Taps34, Blue, 147 },
+	{ 1467, 322, 61, Q::Taps56, Blue, 147 },  { 1682, 322, 61, Q::Taps78, Blue, 147 },   { 2171, 320, 61, Q::Feedback, Red, 151 },
+	{ 2074, 530, 61, Q::EchoTime, Red, 151 },
 };
 static const int n_dials = sizeof (dials) / sizeof (dials[0]);
 
@@ -202,34 +213,46 @@ private:
 	std::vector<float> _c;
 };
 
+/* They are seen a bit from above: the cap comes forward, and so down, and its
+ * body is seen behind it */
+static double cap_y (Dial const& d) { return d.y + d.r * .12; }
+static double cap_r (Dial const& d) { return d.r * .92; }
+static double depth (Dial const& d) { return d.r * .27; }
+
 static void
 knob (Solid& s, Dial const& d)
 {
-	const Shape round = [&] (double x, double y) { return disc (x, y, d.x, d.y, d.r); };
-	s.shadow (round, d.x, d.y, d.r, 3, 16, 20, .85);
-	s.shadow (round, d.x, d.y, d.r, 1, 5, 6, .8);
-	/* the skirt: black plastic, with bites for the fingers */
-	s.fill (d.x - d.r - 3, d.y - d.r - 3, d.x + d.r + 3, d.y + d.r + 3, [&] (double x, double y, double* c) {
-		const double dx = x - d.x, dy = y - d.y, q = hypot (dx, dy), a = atan2 (dy, dx), bite = pow (.5 + .5 * cos (a * 14), 3), edge = d.r - 3.4 * bite;
-		const double up = q > 0 ? -(dx * .35 + dy * .94) / q : 0, u = (q - d.cap) / (edge - d.cap);
-		/* its side falls away: the light stays on the shoulder, and between the bites */
-		const double shoulder = exp (-pow ((u - .42) / .22, 2)), shine = pow (std::max (0., up), 2.2);
-		const double v        = 14 + 22 * shoulder * (.6 + .4 * up) + 120 * shoulder * shine * (1 - .75 * bite) + 9 * std::max (0., -up) * step (.75, 1, u) - 7 * bite * step (.5, 1, u);
-		c[0] = c[1] = std::max (5., v);
-		c[2] = c[0] * 1.04;
-		return s.in (q - edge);
+	const double y0 = cap_y (d), R = cap_r (d), deep = depth (d);
+	const Shape  body = [=] (double x, double y) { return capsule (x, y, d.x, y0, d.x, y0 - deep, R); };
+	s.shadow (body, d.x, d.y, d.r + 8, 4, 18, 20, .8);
+	s.shadow (body, d.x, d.y, d.r + 8, 2, 6, 7, .75);
+
+	/* the body: a turned side with bites for the fingers, that shines above */
+	s.fill (d.x - R - 3, y0 - deep - R - 3, d.x + R + 3, y0 + R + 3, [&] (double x, double y, double* c) {
+		const double t = std::max (-1., std::min (1., (x - d.x) / R)), a = asin (t);
+		/* how far back it is, 0 at the cap */
+		const double back = std::max (0., std::min (1., (y0 - sqrt (std::max (0., R * R - (x - d.x) * (x - d.x))) - y) / deep));
+		const double g    = fabs (remainder (a - .03, M_PI / 7)), bite = 1 - step (.03, .075, g), lip = step (.05, .09, g) * (1 - step (.1, .17, g));
+		const double shine = exp (-pow ((a + .02) / .34, 2)) + .5 * exp (-pow ((a + .85) / .22, 2)) + .22 * exp (-pow ((a - .8) / .2, 2));
+		const double v     = (20 + 178 * shine + 40 * lip * shine) * (1 - .8 * bite) * (1 - .3 * back);
+		c[0] = v;
+		c[1] = v * .99;
+		c[2] = v * .97;
+		return s.in (body (x, y));
 	});
-	/* the cap, flat, and a thin edge that takes the light */
+	/* where the cap ends */
+	s.fill (d.x - R - 3, y0 - R - 4, d.x + R + 3, y0 + R + 3, [&] (double x, double y, double*) {
+		const double q = hypot (x - d.x, y - y0) - R;
+		return y < y0 ? .8 * (1 - step (0, 3.2, q)) * s.in (body (x, y)) : 0.;
+	});
 	double const* t = tone[d.paint];
-	s.fill (d.x - d.cap - 3, d.y - d.cap - 3, d.x + d.cap + 3, d.y + d.cap + 3, [&] (double, double, double*) { return 0.; });
-	s.fill (d.x - d.cap - 4, d.y - d.cap - 4, d.x + d.cap + 4, d.y + d.cap + 6, [&] (double x, double y, double*) { return .75 * (1 - step (-2, 4, hypot (x - d.x, y - d.y - 1.5) - d.cap)); });
-	s.fill (d.x - d.cap - 2, d.y - d.cap - 2, d.x + d.cap + 2, d.y + d.cap + 2, [&] (double x, double y, double* c) {
-		const double dx = x - d.x, dy = y - d.y, q = hypot (dx, dy), up = q > 0 ? -(dx * .35 + dy * .94) / q : 0, rim = step (d.cap - 5, d.cap - 1.5, q);
-		const double flat = 1.04 - .16 * (dy / d.cap) - .05 * (dx / d.cap), glow = d.paint == Black ? 34 : 60;
+	s.fill (d.x - R - 2, y0 - R - 2, d.x + R + 2, y0 + R + 2, [&] (double x, double y, double* c) {
+		const double dx = x - d.x, dy = y - y0, q = hypot (dx, dy), up = q > 0 ? -(dx * .3 + dy * .95) / q : 0, rim = step (R - 4.5, R - 1.5, q);
+		const double flat = 1.02 - .17 * dy / R - .07 * dx / R, lift = d.paint == Black ? 26 : 0;
 		for (int i = 0; i < 3; ++i) {
-			c[i] = t[i] * flat + rim * (up > 0 ? glow * up : t[i] * .45 * up);
+			c[i] = (t[i] + lift) * flat + rim * (up > 0 ? (d.paint == Black ? 52 : 74) * up : (t[i] + lift) * .5 * up);
 		}
-		return s.in (q - d.cap);
+		return s.in (q - R);
 	});
 }
 
@@ -237,23 +260,26 @@ static void
 key (Solid& s, Button const& b, bool pressed)
 {
 	const double x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, y0 = b.y - b.h / 2, y1 = b.y + b.h / 2;
-	/* the hole */
-	s.fill (x0 - 3, y0 - 3, x1 + 3, y1 + 3, [&] (double x, double y, double* c) {
-		c[0] = c[1] = c[2] = 4;
-		return s.in (box (x, y, x0 - 1, y0 - 1, x1 + 1, y1 + 1, 3));
+	/* the hole, and the shadow of a key that is out */
+	s.fill (x0 - 5, y0 - 4, x1 + 5, y1 + 5, [&] (double x, double y, double* c) {
+		c[0] = c[1] = c[2] = 3;
+		return s.in (box (x, y, x0 - 2, y0 - 2, x1 + 2, y1 + 2, 3));
 	});
 	double const* t = tone[b.paint];
-	const double  deep = pressed ? 1 : 0, side = pressed ? 3 : 8;
-	/* out, its front side is seen below; in, it is lower and in the shade of the panel */
+	/* out, it is seen from above: its upper side, an edge that shines and its front.
+	 * In, there is only the front, behind the panel */
+	const double edge = y0 + (pressed ? 8 : b.h * .31), l = x0 + 2, r = x1 - 2, top = y0 + (pressed ? 6 : 1), low = y1 - (pressed ? 3 : 1);
 	s.fill (x0, y0, x1, y1, [&] (double x, double y, double* c) {
-		const double d = box (x, y, x0 + 2, y0 + 2 + 3 * deep, x1 - 2, y1 - 2, 2.5), low = step (y1 - side - 3, y1 - side - 1, y), high = 1 - step (y0 + 3 + 3 * deep, y0 + 6 + 3 * deep, y);
-		const double v = (y - y0) / b.h, shade = pressed ? .62 * step (-2, 13, y - y0 - 4) + .1 : 1;
+		const double shine = exp (-pow ((y - edge) / (pressed ? 1.1 : 1.9), 2)), up = 1 - step (edge - .8, edge + .8, y), side = 1 - step (1.2, 3.4, x - l), far = 1 - step (1, 3.5, r - x), v = (y - edge) / (low - edge);
 		for (int i = 0; i < 3; ++i) {
-			const double top = t[i] * (1.1 - .22 * v) + high * (pressed ? 6 : 46);
-			c[i]             = (top * (1 - low) + t[i] * .5 * low) * shade;
+			const double above = t[i] * .9 + (pressed ? 0 : 52 + 14 * (y - top) / (edge - top)), front = t[i] * (pressed ? .74 - .1 * v : 1.02 - .24 * v);
+			c[i] = front * (1 - up) + above * up + shine * (pressed ? 34 : 118) + side * (pressed ? 8 : 40) * (1 - .4 * up) - far * t[i] * .25;
 		}
-		return s.in (d);
+		return s.in (box (x, y, l, top, r, low, 2));
 	});
+	if (pressed) {
+		s.fill (x0, y0, x1, y0 + 20, [&] (double, double y, double*) { return .55 * (1 - step (top, top + 11, y)); });
+	}
 }
 
 static Solid
@@ -333,14 +359,20 @@ panel (bool pressed)
 /* ---- what is printed ---- */
 
 typedef std::vector<std::pair<double, double>> Way;
-static const Color ink = 0xeeeeeaff;
+static const Color ink = 0xdcdedcff;
 
 class Print
 {
 public:
 	Print (Canvas& c) : _c (c) {}
-	void word (std::string const& s, double x, double y, double size, double wide = 1, Align a = Center, char const* font = "Arial", bool bold = true) { _c.text (s, x * Z, y * Z, size * Z, ink, a, font, false, bold, 0, wide); }
-	void way (Way const& l, double w = 4.6, bool arrow = false)
+	void word (std::string const& s, double x, double y, double size, double wide = 1, Align a = Center, char const* font = "Arial", bool bold = false) 
+	{
+		/* twice, almost in the same place: between the thin letter and the bold one */
+		for (double e : { -.55, .55 }) {
+			_c.text (s, (x + e) * Z, y * Z, size * Z, ink, a, font, false, bold, 0, wide);
+		}
+	}
+	void way (Way const& l, double w = 4, bool arrow = false)
 	{
 		for (size_t i = 1; i < l.size (); ++i) {
 			double       x0 = l[i - 1].first, y0 = l[i - 1].second, x1 = l[i].first, y1 = l[i].second;
@@ -396,18 +428,18 @@ static void
 print (Canvas& c)
 {
 	Print        p (c);
-	const double wide = 1.2;
+	const double wide = 1.34; /* as the extended Helvetica of the panel */
 
 	/* how it works, above */
 	p.word ("IN", 229, 125, 19);
-	p.way ({ { 250, 125 }, { 341, 125 } }, 4.6, true);
+	p.way ({ { 250, 125 }, { 341, 125 } }, 4, true);
 	p.level (307, 125);
 	p.sum (376, 125, 32);
-	p.way ({ { 500, 33 }, { 456, 33 }, { 401, 93 } }, 4.6, true);
+	p.way ({ { 500, 33 }, { 456, 33 }, { 401, 93 } }, 4, true);
 	p.word ("REVERB/ECHO", 511, 34, 20, 1, Left);
-	p.way ({ { 319, 125 }, { 319, 176 }, { 377, 176 } }, 4.6, true);
+	p.way ({ { 319, 125 }, { 319, 176 }, { 377, 176 } }, 4, true);
 	p.word ("DIRECT", 383, 177, 20, 1, Left);
-	p.way ({ { 409, 125 }, { 436, 125 } }, 4.6, true);
+	p.way ({ { 409, 125 }, { 436, 125 } }, 4, true);
 	p.frame (439, 93, 642, 157);
 	static char const* const hz[] = { "60", "300", "2k", "7kHz" };
 	static const double      hx[] = { 460, 512, 567, 612 };
@@ -419,20 +451,20 @@ print (Canvas& c)
 	p.way ({ { 449, 147 }, { 468, 147 }, { 517, 119 } }, 3.6);
 	p.way ({ { 632, 133 }, { 607, 133 }, { 578, 119 } }, 3.6);
 	p.way ({ { 632, 147 }, { 613, 147 }, { 564, 119 } }, 3.6);
-	p.way ({ { 645, 125 }, { 988, 125 } }, 4.6, true);
+	p.way ({ { 645, 125 }, { 988, 125 } }, 4, true);
 	p.frame (993, 102, 1732, 149);
-	p.word ("MULTI-TAP DIGITAL DELAY", 1186, 126, 24, .92);
-	p.word ("REVERBERATION PROCESSOR", 1525, 126, 24, .92);
+	p.word ("MULTI-TAP DIGITAL DELAY", 1185, 126, 21.5, 1.07);
+	p.word ("REVERBERATION PROCESSOR", 1527, 126, 21.5, 1.07);
 	p.sum (1481, 53, 31);
-	p.way ({ { 1188, 99 }, { 1188, 36 }, { 1405, 36 }, { 1450, 44 } }, 4.6, true);
-	p.way ({ { 1214, 99 }, { 1214, 55 }, { 1448, 55 } }, 4.6, true);
+	p.way ({ { 1188, 99 }, { 1188, 36 }, { 1405, 36 }, { 1450, 44 } }, 4, true);
+	p.way ({ { 1214, 99 }, { 1214, 55 }, { 1448, 55 } }, 4, true);
 	p.way ({ { 1238, 99 }, { 1238, 88 } });
 	p.way ({ { 1432, 99 }, { 1432, 90 } });
 	p.dot (1391, 66, 3.4);
 	p.dot (1401, 77, 3.4);
 	p.dot (1413, 86, 3.4);
-	p.way ({ { 1420, 73 }, { 1451, 65 } }, 4.6, true);
-	p.way ({ { 1445, 99 }, { 1461, 79 } }, 4.6, true);
+	p.way ({ { 1420, 73 }, { 1451, 65 } }, 4, true);
+	p.way ({ { 1445, 99 }, { 1461, 79 } }, 4, true);
 	p.way ({ { 1512, 53 }, { 1863, 53 }, { 1863, 114 }, { 1955, 114 } });
 	p.way ({ { 1677, 99 }, { 1677, 80 }, { 1819, 80 }, { 1819, 146 }, { 1955, 146 } });
 	p.dot (1956, 114, 6);
@@ -441,29 +473,29 @@ print (Canvas& c)
 	p.way ({ { 1956, 119 }, { 1995, 128 } });
 	p.word ("REVERB", 1942, 100, 18, .95, Right);
 	p.word ("ECHO", 1928, 133, 18, .95, Right);
-	p.way ({ { 1995, 128 }, { 2233, 128 }, { 2233, 31 }, { 2137, 31 } }, 4.6, true);
+	p.way ({ { 1995, 128 }, { 2233, 128 }, { 2233, 31 }, { 2137, 31 } }, 4, true);
 	p.level (2172, 128);
 	for (double x : { 1028., 1051., 1245., 1266., 1463., 1483., 1669., 1695. }) {
 		p.way ({ { x, 151 }, { x, 173 } }, 4, true);
 	}
 	p.way ({ { 1193, 185 }, { 1039, 185 }, { 1039, 198 } });
 	p.way ({ { 1525, 185 }, { 1682, 185 }, { 1682, 198 } });
-	p.word ("AUDITION DELAY MIXER", 1359, 186, 23, 1.14);
-	p.way ({ { 750, 176 }, { 775, 176 } }, 4.6, true);
+	p.word ("AUDITION DELAY MIXER", 1359, 186, 21.5, 1.2);
+	p.way ({ { 750, 176 }, { 775, 176 } }, 4, true);
 	p.way ({ { 764, 176 }, { 823, 176 }, { 823, 192 } });
 
 	/* the knobs */
-	p.word ("INPUT LEVEL", 303, 224, 24, wide);
-	p.word ("EQUALIZATION", 541, 208, 24, wide);
-	p.word ("LF CUT", 470, 236, 24);
-	p.word ("HF CUT", 610, 236, 24);
-	p.word ("DIRECT", 822, 208, 24);
+	p.word ("INPUT LEVEL", 303, 224, 22, wide);
+	p.word ("EQUALIZATION", 541, 208, 22, wide);
+	p.word ("LF CUT", 470, 236, 22.5, 1.12);
+	p.word ("HF CUT", 610, 236, 22.5, 1.12);
+	p.word ("DIRECT", 822, 208, 22, 1.2);
 	static char const* const taps[] = { "TAPS 1 & 2", "TAPS 3 & 4", "TAPS 5 & 6", "TAPS 7 & 8" };
 	for (int i = 0; i < 4; ++i) {
-		p.word (taps[i], dials[4 + i].x, 212, 24);
+		p.word (taps[i], dials[4 + i].x, 209, 22, 1.15);
 	}
-	p.word ("REVERB/ECHO", 2171, 195, 24, wide);
-	p.word ("FEEDBACK", 2171, 224, 24, wide);
+	p.word ("REVERB/ECHO", 2171, 195, 22, wide);
+	p.word ("FEEDBACK", 2171, 224, 22, wide);
 
 	struct Mark {
 		char const* s;
@@ -478,7 +510,7 @@ print (Canvas& c)
 		auto        l = [&] (Mark const* m, int n, double size) {
             for (int k = 0; k < n; ++k) {
 				const bool inf = m[k].s[0] < 0;
-				p.word (m[k].s, d.x + m[k].x, d.y + m[k].y, inf ? size * 1.5 : size, inf ? 1 : .88);
+				p.word (m[k].s, d.x + m[k].x, d.y + m[k].y, inf ? size * 1.5 : size, inf ? 1 : .98);
 			}
 		};
 		if (d.param == Q::Input || d.param == Q::Feedback) {
@@ -499,9 +531,9 @@ print (Canvas& c)
 	p.word ("REVERB", 1975, 341, 22, .9);
 	p.word ("DRY", 1890, 437, 22, .9);
 	p.word ("ECHO", 1975, 437, 22, .9);
-	p.word ("AUDITION DELAY PROGRAMS", 1190, 479, 24, wide);
-	p.word ("REVERB", 1628, 480, 24, wide);
-	p.word ("PROGRAM", 1628, 509, 24, wide);
+	p.word ("AUDITION DELAY PROGRAMS", 1190, 479, 22, wide);
+	p.word ("REVERB", 1628, 480, 22, wide);
+	p.word ("PROGRAM", 1628, 509, 22, wide);
 	static char const* const up[] = { "1", "2", "3", "4", "6", "10", "22", "38" }, * const low[] = { "FATTY", "CLOUD", "SLAP 1", "SLAP 2", "ECHO", "2", "3", "4" };
 	for (int i = 0; i < 8; ++i) {
 		p.word (up[i], 909.5 + 80.2 * i, 547, 22, .9);
@@ -511,12 +543,12 @@ print (Canvas& c)
 		const double m = (x0 + x1) / 2;
 		p.way ({ { m - half, y }, { x0, y }, { x0, y + leg } });
 		p.way ({ { m + half, y }, { x1, y }, { x1, y + leg } });
-		p.word (s, m, y + 1, 23, 1);
+		p.word (s, m, y + 1, 22, 1.02);
 	};
 	over ("ROOMS", 910, 1151, 50, 514, 18);
 	over ("COMBS", 1230, 1471, 50, 514, 18);
 	over ("DELAY CLUSTERS", 910, 1230, 106, 691, -16);
-	p.word ("SPACE REPEATS", 1391, 692, 23);
+	p.word ("SPACE REPEATS", 1391, 692, 22, 1.08);
 	p.way ({ { 756, 558 }, { 756, 534 }, { 799, 534 } });
 	p.symbol (834, 545, false);
 	p.way ({ { 756, 626 }, { 756, 669 }, { 799, 669 } });
@@ -525,19 +557,19 @@ print (Canvas& c)
 	p.word ("MEDIUM", 1628, 659, 23, .95);
 	p.word ("PUSH TO SET", 1787, 659, 23, .97);
 	p.way ({ { 1787, 676 }, { 1787, 699 }, { 2071, 699 }, { 2071, 688 } });
-	p.word ("ECHO DELAY TIME (ms)", 2074, 652, 23);
+	p.word ("ECHO DELAY TIME (ms)", 2074, 652, 21.5, 1.13);
 	p.word ("(ECHO MODE ONLY)", 2074, 675, 17);
-	p.word ("POWER", 2297, 537, 23, 1.14);
+	p.word ("POWER", 2297, 537, 22, 1.28);
 
 	/* its name, and the lights */
-	p.word ("OPENLOGIC", 110, 443, 27, .95, Left, "Georgia", false);
-	p.word ("BIG DIPPER", 205, 507, 34, 1.06, Left, "Rockwell");
-	p.word ("BD-282", 446, 509, 27, 1, Left);
+	p.word (PANEL_MAKER, 108, 443, 27, 1.08, Left, "Georgia", false);
+	p.word (PANEL_NAME, 205, 507, 34, 1.12, Left, "Rockwell", false);
+	p.word (PANEL_MODEL, MODEL_X, 509, 26, 1.08, Left);
 	static char const* const db[] = { "\u221230", "\u221215", "\u22126", "0" };
 	for (int i = 0; i < 4; ++i) {
 		p.word (db[i], 297 + 75 * i - (i < 3 ? 5 : 0), 588, 21, .92);
 	}
-	p.word ("PEAK LEVEL-dB", 410, 664, 23);
+	p.word ("PEAK LEVEL-dB", 410, 664, 22, 1.12);
 }
 
 /* ---- the window ---- */
@@ -573,7 +605,9 @@ paint (Canvas& c, Look const& l)
 
 	for (auto const& d : dials) {
 		const double u = params[d.param].unit01 (l.values[d.param]), a = (2 * u - 1) * d.turn * M_PI / 180, x = sin (a), y = -cos (a);
-		c.line ((d.x + 4 * x) * Z, (d.y + 4 * y) * Z, (d.x + (d.r - 3) * x) * Z, (d.y + (d.r - 3) * y) * Z, 0xf6f6f2ff, 4.6 * Z);
+		/* above, it goes on over the body */
+		const double far = cap_r (d) - 2 + std::max (0., -y) * depth (d);
+		c.line (d.x * Z, cap_y (d) * Z, (d.x + far * x) * Z, (cap_y (d) + far * y) * Z, 0xf6f6f2ff, 4.4 * Z);
 	}
 
 	/* while it is moved, what it is worth */

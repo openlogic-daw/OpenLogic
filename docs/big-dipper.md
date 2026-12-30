@@ -30,7 +30,7 @@ Reverb y delay de taps, VST3, en `plugins/big-dipper` (30-12-2026). Recrea una m
 | Gasto | 4 s de sonido en unos 70 ms |
 
 ## El panel
-Dibujado por código a partir de una foto enderezada. Detalles que no se ven a primera vista:
+Dibujado por código a partir de una foto enderezada, con las perillas y las teclas vistas un poco desde arriba. El nombre que se ve se puede cambiar en una copia propia con `brand.h`, que no está en el repositorio. Detalles que no se ven a primera vista:
 - El botón azul suelto cambia de fila: pulsado, Rooms y Combs; fuera, Delay Clusters y Space Repeats.
 - **Push To Set** pulsado: el eco sigue a su perilla. Fuera: conserva el tiempo aunque se mueva.
 - **Power** apagado deja pasar el sonido sin tocarlo.
