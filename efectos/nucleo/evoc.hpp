@@ -86,6 +86,13 @@ inline double ancho_banda (double l)
 		{ .951666, .717938 }, { 1.001833, .773613 }, { 1.031784, .80997 }, { 1.062124, .850105 }, { 1.088464, .888655 }, { 1.12296, .947366 }, { 1.138469, .978698 }, { 1.151293, 1.00839 }, { 1.167457, 1.05512 } };
 	constexpr int N = sizeof T / sizeof *T;
 	auto g = [] (int i) { const double q = T[i][1] * T[i][1]; return (q - .44 * q * q) / (T[i][0] * T[i][0]); }; // casi recta frente a l²
+	// a partir de aquí cambia de rama: bandas muy separadas
+	static const double U[][2] = { { 1.167457, 1.05512 }, { 1.1991, 1.18287 }, { 1.2822, 1.24698 }, { 1.3193, 1.2749 }, { 1.3537, 1.30064 }, { 1.3856, 1.32451 }, { 1.4158, 1.34673 }, { 1.4443, 1.36755 }, { 1.4712, 1.38712 }, { 1.4972, 1.40516 } };
+	if (l > U[0][0]) {
+		int j = 0;
+		while (j + 2 < 10 && l > U[j + 1][0]) j++;
+		return std::min (1.45, U[j][1] + (U[j + 1][1] - U[j][1]) * (l - U[j][0]) / (U[j + 1][0] - U[j][0]));
+	}
 	const double x = l * l;
 	if (l <= T[0][0]) return .6605 * l * (1 + .11 * x);
 	int i = 0;
@@ -123,7 +130,7 @@ struct Banda {
 	{
 		tipo = tipo_; dos = dos_;
 		const double q = tipo == Estado::BANDA ? std::clamp (ancho / reso, .01, 1.4) : 1.4, a = 1 - ancho / 2;
-		if (dos) { e[0].pon (fc * a, q, sr); e[1].pon (fc / a, q, sr); }
+		if (dos) { e[0].pon (std::max (20., fc * a), q, sr); e[1].pon (std::max (20., fc / a), q, sr); }
 		else e[0].pon (fc, q, sr);
 		g[0] = tipo == Estado::BANDA ? q * reso : 1; // el pico vale la resonancia
 		g[1] = tipo == Estado::BANDA ? q * 10 : 1;
