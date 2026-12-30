@@ -13,6 +13,7 @@
  */
 
 #include <algorithm>
+#include <cstring>
 
 #include <ytkmm/menu.h>
 #include <ytkmm/menu_elems.h>
@@ -20,6 +21,7 @@
 
 #include "pbd/memento_command.h"
 #include "pbd/stateful_diff_command.h"
+#include "pbd/unwind.h"
 
 #include "canvas/canvas.h"
 
@@ -38,6 +40,7 @@
 #include "ardour_ui.h"
 #include "editor.h"
 #include "editor_cursors.h"
+#include "editor_drag.h"
 #include "logic_browser.h"
 #include "logic_library.h"
 #include "logic_capture.h"
@@ -912,12 +915,43 @@ Editor::logic_unhush (bool roll)
 		_logic_hushed = false;
 		return;
 	}
-	_pending_locate_request = true;
+	/* a recording goes on, and nobody would answer */
+	_pending_locate_request = !_session->actively_recording ();
+	_pending_locate_since   = g_get_monotonic_time ();
 	_session->request_locate (_playhead_cursor->current_sample (), false, _logic_hushed || roll ? MustRoll : RollIfAppropriate);
 	if (_logic_hushed) {
 		/* Play stays lit until it is heard again */
 		Glib::signal_timeout ().connect_once ([this] () { _logic_hushed = _logic_hushed && _dragging_playhead; }, 250);
 	}
+}
+
+/** The view has moved below something that is being dragged: it goes on below
+ * the pointer, which has not moved. @p zoom: pixels of now for each one of before */
+void
+Editor::logic_drag_follows (double zoom)
+{
+	if (_logic_drag_following || !_drags->active () || _drags->ending () || !_track_canvas) {
+		return;
+	}
+	PBD::Unwinder<bool> once (_logic_drag_following, true);
+	if (zoom != 1) {
+		_drags->zoomed (zoom);
+	}
+	if (autoscroll_active ()) {
+		/* it sends its own */
+		return;
+	}
+	int               x, y;
+	Gdk::ModifierType mask;
+	_track_canvas->get_window ()->get_pointer (x, y, mask);
+	const ArdourCanvas::Duple d = _track_canvas->window_to_canvas (ArdourCanvas::Duple (x, y));
+	GdkEventMotion            ev;
+	memset (&ev, 0, sizeof (ev));
+	ev.type  = GDK_MOTION_NOTIFY;
+	ev.x     = d.x;
+	ev.y     = d.y;
+	ev.state = mask;
+	motion_handler (0, (GdkEvent*) &ev, false);
 }
 
 void

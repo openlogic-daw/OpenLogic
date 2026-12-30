@@ -387,6 +387,24 @@ TransportFSM::process_event (Event& ev, bool already_deferred, bool& deferred)
 		case DeclickToLocate:
 			interrupt_locate (ev);
 			break;
+		case DeclickToStop:
+			/* OpenLogic: once it has stopped. It used to be lost, and
+			 * whoever waited for Located() waited for ever. Only the
+			 * last one counts */
+			if (!already_deferred) {
+				for (auto& e : deferred_events) {
+					if (e.type == Locate) {
+						e.ltd          = ev.ltd;
+						e.target       = ev.target;
+						e.for_loop_end = ev.for_loop_end;
+						e.force        = e.force || ev.force;
+						return true;
+					}
+				}
+				defer (ev);
+			}
+			deferred = true;
+			break;
 		default:
 			bad_transition (ev); return false;
 		}

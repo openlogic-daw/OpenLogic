@@ -96,6 +96,8 @@ public:
 
 	void drag_start();
 	void drag_end();
+	/** while it is moved, and what stays behind: half, as in Logic */
+	void logic_fade (bool yn) { group->set_render_with_alpha (yn ? .5 : 1); }
 	bool dragging() const { return _dragging; }
 
 	virtual void visual_layer_on_top() {}

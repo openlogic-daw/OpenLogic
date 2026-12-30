@@ -3309,6 +3309,29 @@ EditingContext::temporal_zoom_step_scale (bool zoom_out, double scale)
 	temporal_zoom (nspp);
 }
 
+/** What does not move with a zoom that has no pointer: the playhead, or the
+ * centre of the view when it is out of sight */
+samplepos_t
+EditingContext::logic_zoom_anchor () const
+{
+	const samplecnt_t page = current_page_samples ();
+	const samplepos_t at   = _playhead_cursor ? _playhead_cursor->current_sample () : -1;
+	return at >= _leftmost_sample && at <= _leftmost_sample + page ? at : _leftmost_sample + page / 2;
+}
+
+/** As reset_zoom(), but around that place: for the zoom slider */
+void
+EditingContext::logic_zoom (samplecnt_t spp)
+{
+	EC_LOCAL_TEMPO_SCOPE;
+
+	reset_zoom (spp);
+	if (pending_visual_change.pending & VisualChange::ZoomLevel) {
+		const samplepos_t at = logic_zoom_anchor ();
+		reset_x_origin (std::max (0., at - (at - _leftmost_sample) * (double) pending_visual_change.samples_per_pixel / samples_per_pixel));
+	}
+}
+
 void
 EditingContext::temporal_zoom (samplecnt_t spp)
 {
@@ -3318,18 +3341,8 @@ EditingContext::temporal_zoom (samplecnt_t spp)
 		return;
 	}
 
-	samplepos_t current_page = current_page_samples();
-	samplepos_t current_leftmost = _leftmost_sample;
-	samplepos_t current_rightmost;
-	samplepos_t current_center;
-	samplepos_t new_page_size;
-	samplepos_t half_page_size;
-	samplepos_t leftmost_after_zoom = 0;
 	samplepos_t where;
 	bool in_track_canvas;
-	bool use_mouse_sample = true;
-	samplecnt_t nspp;
-	double l;
 
 	if (spp == samples_per_pixel) {
 		return;
@@ -3343,101 +3356,16 @@ EditingContext::temporal_zoom (samplecnt_t spp)
 	// all of which is used for the editor track displays. The whole day
 	// would be 4147200000 samples, so 2592000 samples per pixel.
 
-	nspp = std::min (spp, (samplecnt_t) 2592000);
-	nspp = std::max ((samplecnt_t) 1, nspp);
+	const samplecnt_t nspp = std::max ((samplecnt_t) 1, std::min (spp, (samplecnt_t) 2592000));
 
-	new_page_size = (samplepos_t) floor (_track_canvas_width * nspp);
-	half_page_size = new_page_size / 2;
-
-	Editing::ZoomFocus zf = effective_zoom_focus();
-
-	switch (zf) {
-	case ZoomFocusLeft:
-		leftmost_after_zoom = current_leftmost;
-		break;
-
-	case ZoomFocusRight:
-		current_rightmost = _leftmost_sample + current_page;
-		if (current_rightmost < new_page_size) {
-			leftmost_after_zoom = 0;
-		} else {
-			leftmost_after_zoom = current_rightmost - new_page_size;
-		}
-		break;
-
-	case ZoomFocusCenter:
-		current_center = current_leftmost + (current_page/2);
-		if (current_center < half_page_size) {
-			leftmost_after_zoom = 0;
-		} else {
-			leftmost_after_zoom = current_center - half_page_size;
-		}
-		break;
-
-	case ZoomFocusPlayhead:
-		/* centre playhead */
-		l = _session->transport_sample() - (new_page_size * 0.5);
-
-		if (l < 0) {
-			leftmost_after_zoom = 0;
-		} else if (l > max_samplepos) {
-			leftmost_after_zoom = max_samplepos - new_page_size;
-		} else {
-			leftmost_after_zoom = (samplepos_t) l;
-		}
-		break;
-
-	case ZoomFocusMouse:
-		/* try to keep the mouse over the same point in the display */
-
-		if (_drags->active()) {
-			where = _drags->current_pointer_sample ();
-		} else if (!mouse_sample (where, in_track_canvas)) {
-			use_mouse_sample = false;
-		}
-
-		if (use_mouse_sample) {
-
-			l = - ((new_page_size * ((where - current_leftmost)/(double)current_page)) - where);
-
-			if (l < 0) {
-				leftmost_after_zoom = 0;
-			} else if (l > max_samplepos) {
-				leftmost_after_zoom = max_samplepos - new_page_size;
-			} else {
-				leftmost_after_zoom = (samplepos_t) l;
-			}
-		} else {
-			/* use playhead instead */
-			where = _session->transport_sample();
-
-			if (where < half_page_size) {
-				leftmost_after_zoom = 0;
-			} else {
-				leftmost_after_zoom = where - half_page_size;
-			}
-		}
-		break;
-
-	case ZoomFocusEdit:
-		/* try to keep the edit point in the same place */
-		where = get_preferred_edit_position ().samples();
-		{
-			double l = - ((new_page_size * ((where - current_leftmost)/(double)current_page)) - where);
-
-			if (l < 0) {
-				leftmost_after_zoom = 0;
-			} else if (l > max_samplepos) {
-				leftmost_after_zoom = max_samplepos - new_page_size;
-			} else {
-				leftmost_after_zoom = (samplepos_t) l;
-			}
-		}
-		break;
-
+	/* OpenLogic: what is below the pointer stays below it. With the keyboard,
+	 * the playhead stays where it is */
+	if (effective_zoom_focus () == ZoomFocusMouse && _drags->active ()) {
+		where = _drags->current_pointer_sample ();
+	} else if (effective_zoom_focus () != ZoomFocusMouse || !mouse_sample (where, in_track_canvas)) {
+		where = logic_zoom_anchor ();
 	}
-
-	// leftmost_after_zoom = min (leftmost_after_zoom, _session->current_end_sample());
+	const double leftmost_after_zoom = std::max (0., where - (where - _leftmost_sample) * (double) nspp / samples_per_pixel);
 
 	reposition_and_zoom (leftmost_after_zoom, nspp);
 }

@@ -190,6 +190,8 @@ class EditingContext : public ARDOUR::SessionHandlePtr, public AxisViewProvider,
 
 	void calc_extra_zoom_edges(samplepos_t &start, samplepos_t &end);
 	void temporal_zoom (samplecnt_t samples_per_pixel);
+	void logic_zoom (samplecnt_t);
+	ARDOUR::samplepos_t logic_zoom_anchor () const;
 	void temporal_zoom_by_sample (samplepos_t start, samplepos_t end);
 	void temporal_zoom_to_sample (bool coarser, samplepos_t sample);
 

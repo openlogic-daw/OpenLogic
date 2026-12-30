@@ -3440,6 +3440,7 @@ Editor::visual_changer (const VisualChange& vc)
 	 * Changed first so the correct horizontal canvas position is calculated in
 	 * Editor::set_horizontal_position
 	 */
+	const double was = samples_per_pixel;
 	if (vc.pending & VisualChange::ZoomLevel) {
 		set_samples_per_pixel (vc.samples_per_pixel);
 	}
@@ -3482,6 +3483,8 @@ Editor::visual_changer (const VisualChange& vc)
 	_region_peak_cursor->hide ();
 	_summary->set_overlays_dirty ();
 	_vsummary->set_overlays_dirty();
+
+	logic_drag_follows (was / samples_per_pixel);
 }
 
 void
@@ -4029,6 +4032,10 @@ Editor::located ()
 
 	if (_session) {
 		_playhead_cursor->set_position (_session->audible_sample ());
+		const bool around = _session->get_play_loop () && _session->transport_rolling ();
+		if (!around && !_pending_initial_locate && UIConfiguration::instance ().get_logic_catch_move ()) {
+			set_follow_playhead (true, false);
+		}
 		if (follow_playhead() && !_pending_initial_locate) {
 			reset_x_origin_to_follow_playhead ();
 		}
@@ -4466,51 +4473,45 @@ struct TrackViewStripableSorter
   }
 };
 
+/** What is dragged goes to where the pointer is, however fast it goes: past
+ * each track of which it has crossed the middle */
 void
 Editor::maybe_move_tracks ()
 {
-	for (auto & tv : track_views) {
-
-		if (!tv->marked_for_display () || (tv == track_drag->track)) {
-			continue;
+	for (size_t n = 0; !track_drag->first_move && n < track_views.size (); ++n) {
+		int           y = 0, above = 0, below = 0;
+		TimeAxisView* up      = 0;
+		TimeAxisView* down    = 0;
+		bool          reached = false;
+		for (auto& tv : track_views) {
+			if (!tv->marked_for_display ()) {
+				continue;
+			}
+			const int h = tv->effective_height ();
+			if (tv == track_drag->track) {
+				reached = true;
+			} else if (!tv->selected ()) {
+				if (!reached) {
+					up    = tv;
+					above = y + h / 2;
+				} else {
+					down  = tv;
+					below = y + h / 2;
+					break;
+				}
+			}
+			y += h;
 		}
-
-		/* find the track the mouse pointer is within, and if
-		 * we're in the upper or lower half of it (depending on
-		 * drag direction, move the spacer.
-		 */
-
-		if (track_drag->current >= tv->y_position() && track_drag->current < (tv->y_position() + tv->effective_height())) {
-
-			if (track_drag->bump_track == tv) {
-				/* already bumped for this track */
-				break;
-			}
-
-			if (track_drag->direction < 0) {
-
-				/* dragging up */
-
-				if (track_drag->current < (tv->y_position() + (tv->effective_height() / 2))) {
-					/* in top half of this track, move spacer */
-					track_drag->bump_track = tv;
-					move_selected_tracks (true);
-					track_drag->did_reorder = true;
-				}
-
-			} else if (track_drag->direction > 0) {
-
-				/* dragging down */
-
-				if (track_drag->current > (tv->y_position() + (tv->effective_height() / 2))) {
-					track_drag->bump_track = tv;
-					move_selected_tracks (false);
-					track_drag->did_reorder = true;
-				}
-			}
-
+		const bool go_up = up && track_drag->current < above;
+		if (!go_up && !(down && track_drag->current > below)) {
 			break;
 		}
+		const uint32_t was = track_drag->track->stripable ()->presentation_info ().order ();
+		move_selected_tracks (go_up);
+		if (track_drag->track->stripable ()->presentation_info ().order () == was) {
+			break;
+		}
+		track_views.sort (TrackViewStripableSorter ());
 	}
 }
 
@@ -4759,6 +4760,13 @@ Editor::super_rapid_screen_update ()
 		current_mixer_strip->fast_update ();
 	}
 
+	/* OpenLogic: Catch turns itself on, or the playhead would run out of sight */
+	const bool rolling = _session->transport_rolling ();
+	if (rolling && !_logic_was_rolling && UIConfiguration::instance ().get_logic_catch_play ()) {
+		set_follow_playhead (true, false);
+	}
+	_logic_was_rolling = rolling;
+
 	bool latent_locate = false;
 	samplepos_t sample = _session->audible_sample (&latent_locate);
 	double err = 0;
@@ -4815,7 +4823,11 @@ Editor::super_rapid_screen_update ()
 	 */
 	if (_pending_locate_request) {
 		_last_update_time = 0;
-		return;
+		if (_session->locate_initiated () || now - _pending_locate_since < 1000000) {
+			return;
+		}
+		/* OpenLogic: nobody answered. The line must never stay behind */
+		_pending_locate_request = false;
 	}
 
 	if (_dragging_playhead) {
@@ -5101,7 +5113,6 @@ Editor::start_track_drag (TimeAxisView& tav, int y, Gtk::Widget& w, bool can_cha
 		track_drag->have_predrag_cursor = true;
 	}
 
-	track_drag->bump_track = nullptr;
 	track_drag->previous = yo;
 	track_drag->start = yo;
 }
@@ -5132,21 +5143,13 @@ Editor::mid_track_drag (GdkEventMotion* ev, Gtk::Widget& w)
 		}
 
 		track_drag->first_move = false;
+
+		/* selecting takes a while, and no other event would tell of
+		 * what the pointer has done meanwhile */
+		edit_controls_vbox.get_pointer (xo, yo);
 	}
 
 	track_drag->current = yo;
-
-	if (track_drag->current > track_drag->previous) {
-		if (track_drag->direction != 1) {
-			track_drag->bump_track = nullptr;
-			track_drag->direction = 1;
-		}
-	} else if (track_drag->current < track_drag->previous) {
-		if (track_drag->direction != -1) {
-			track_drag->bump_track = nullptr;
-			track_drag->direction = -1;
-		}
-	}
 
 	if (track_drag->current == track_drag->previous) {
 		return;

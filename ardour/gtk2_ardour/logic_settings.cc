@@ -142,6 +142,9 @@ public:
 				{ _("Cycle"), {
 					choice (N_("Cycle Seam:"), { _("No Fade"), _("Fade the End"), _("Fade Both Ends"), _("Crossfade") }, [] () { return (int) Config->get_loop_fade_choice (); }, [] (int v) { Config->set_loop_fade_choice ((LoopFadeChoice) v); }),
 					check (N_("Turning On Cycle Starts Playback"), RC (roll_will_loop)) } },
+				{ _("Catch"), {
+					check (N_("Catch When Playback Starts"), UI (logic_catch_play)),
+					check (N_("Catch When Moving the Playhead"), UI (logic_catch_move)) } },
 				{ _("Notifications"), {
 					check (N_("Ask Before Removing the Last Recording"), RC (verify_remove_last_capture)),
 					check (N_("Tell When Plug-ins Are Missing"), UI (show_manager_if_plugins_are_missing)) } },

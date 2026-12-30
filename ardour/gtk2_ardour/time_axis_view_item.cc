@@ -939,5 +939,6 @@ void
 TimeAxisViewItem::drag_end ()
 {
 	_dragging = false;
+	logic_fade (false);
 	set_frame_color ();
 }

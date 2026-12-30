@@ -236,6 +236,14 @@ DragManager::mark_double_click ()
 	}
 }
 
+void
+DragManager::zoomed (double by)
+{
+	for (auto const & drag : _drags) {
+		drag->zoomed (by);
+	}
+}
+
 bool
 DragManager::motion_handler (GdkEvent* e, bool from_autoscroll)
 {
@@ -517,15 +525,28 @@ Drag::setup_snap_delta (timepos_t const& pos)
 	_snap_delta = pos.distance (snap);
 }
 
+void
+Drag::zoomed (double by)
+{
+	if (!_bounding_item || _bounding_item->canvas_origin ().x == 0) {
+		/* the same place of the timeline */
+		_grab_x *= by;
+		_last_pointer_x *= by;
+	}
+	_zoomed = true;
+}
+
 bool
 Drag::motion_handler (GdkEvent* event, bool from_autoscroll)
 {
 	/* check to see if we have moved in any way that matters since the last motion event */
-	if (_move_threshold_passed &&
+	if (_move_threshold_passed && !_zoomed &&
 	    (!x_movement_matters () || _last_pointer_x == current_pointer_x ()) &&
 	    (!y_movement_matters () || _last_pointer_y == current_pointer_y ())) {
 		return false;
 	}
+
+	_zoomed = false;
 
 	MoveThreshold const threshold = move_threshold ();
 
@@ -1025,6 +1046,21 @@ RegionMotionDrag::start_grab (GdkEvent* event, Gdk::Cursor* cursor)
 	}
 }
 
+void
+RegionMotionDrag::zoomed (double by)
+{
+	Drag::zoomed (by);
+	_total_x_delta *= by;
+	/* those of the tracks already know it; not the copies nor what stays behind */
+	const double spp = editing_context.get_current_zoom ();
+	for (auto const& i : _views) {
+		i.view->set_samples_per_pixel (spp);
+	}
+	for (auto const& v : logic_ghosts) {
+		v->set_samples_per_pixel (spp);
+	}
+}
+
 double
 RegionMotionDrag::compute_x_delta (GdkEvent const* event, Temporal::timepos_t& pending_region_position)
 {
@@ -1362,6 +1398,7 @@ RegionMotionDrag::motion (GdkEvent* event, bool first_move)
 	double const x_delta = compute_x_delta (event, pending_region_position);
 
 	Temporal::Beats const last_pos_qn = _last_position.beats ();
+	samplepos_t const     last_pos    = _last_position.samples ();
 	Temporal::Beats const qn_delta    = pending_region_position.beats () - last_pos_qn;
 
 	_last_position = pending_region_position;
@@ -1463,6 +1500,7 @@ RegionMotionDrag::motion (GdkEvent* event, bool first_move)
 
 		if (first_move) {
 			rv->drag_start ();
+			rv->logic_fade (true);
 
 			/* reparent the regionview into a group above all
 			 * others
@@ -1607,11 +1645,15 @@ RegionMotionDrag::motion (GdkEvent* event, bool first_move)
 		/* Now move the region view */
 		if (rv->region ()->position_time_domain () == Temporal::BeatTime) {
 			Temporal::Beats const last_qn = rv->get_position ().beats ();
-			rv->set_position (timepos_t (last_qn + qn_delta), 0);
-			rv->move (0, y_delta);
-		} else {
-			rv->move (x_delta, y_delta);
+			if (rv->region ()->can_move ()) {
+				rv->set_position (timepos_t (last_qn + qn_delta), 0);
+			}
+		} else if (rv->region ()->can_move ()) {
+			/* OpenLogic: in time and not in pixels, or a zoom in the
+			 * middle would take it back to where it was */
+			rv->set_position (timepos_t (std::max<samplepos_t> (0, rv->get_position ().samples () + _last_position.samples () - last_pos)), 0);
 		}
+		rv->move (0, y_delta);
 	} /* foreach region */
 
 	_total_x_delta += x_delta;
@@ -1707,6 +1749,7 @@ RegionMoveDrag::motion (GdkEvent* event, bool first_move)
 			v->get_canvas_group ()->show ();
 			v->get_canvas_group ()->set_ignore_events (true);
 			logic_hide_waves (v->get_canvas_group ());
+			v->logic_fade (true);
 			logic_ghosts.push_back (v);
 		}
 	}
@@ -2473,7 +2516,7 @@ RegionMotionDrag::aborted (bool)
 		rv->get_canvas_group ()->reparent (rtv->view ()->region_canvas ());
 		rv->get_canvas_group ()->set_y_position (0);
 		rv->drag_end ();
-		rv->move (-_total_x_delta, 0);
+		rv->set_position (rv->region ()->position (), 0);
 		rv->set_height (rtv->view ()->child_height ());
 	}
 

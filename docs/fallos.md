@@ -2,21 +2,22 @@
 
 Historial de fallos, del 25 al 29-12-2026: qué pasaba, por qué y cómo se arregló. **Lo que sigue abierto está en `resumen-cambios.md` y `pendientes.md`.**
 
-## Para la próxima compilación: `Alt` + borde de una región (30-12-2026)
-**Escrito y sin compilar.** Está en la rama `claude/optimistic-antonelli-5d4c95`; hay que traerla a `main` antes de compilar. Cómo funciona: `flex.md`, *Estirar la región entera*. Cambia `region.h`, así que recompila casi todo.
+## Interfaz sin pulir: cabezal, arrastre y vista (30-12-2026)
+Lo enseñó el usuario en su pantalla. Todo compilado y visto con copias de *Paper Moons*.
 
-Qué probar, con un audio en una pista en Flex **Speed (FX)**:
-1. `Alt` + borde derecho hasta el doble: dura 200 % y suena 12 semitonos más grave, hasta el final y sin silencio. A la mitad, 12 más agudo.
-2. Con el borde izquierdo, el final no se mueve. Sin `Alt`, el borde sigue recortando y su parte alta sigue repitiendo.
-3. Undo y Redo devuelven duración, sitio y sonido de una vez.
-4. **Guardar, cerrar y abrir:** la región sigue estirada y no sale `Correcting region` en el registro.
-5. Apagar y encender Flex en la pista, y la casilla Flex de la región: cambia de duración y vuelve.
-6. Estirar una región ya recortada, partir una estirada, estirar dos veces y mover marcadores después.
-7. Los demás modos, y Flex Pitch: las notas caen sobre su onda, también antes de editarlas.
-8. Bounce de una región estirada. En una pista sin Flex, y con una región MIDI.
-9. Un proyecto anterior con Flex suena igual que antes.
+| Fallo | Causa y arreglo |
+|---|---|
+| **El cabezal se quedaba clavado** con la canción sonando: el LCD iba por el compás 147 y la línea por el 109 | Un clic en la regla para el audio y pide el salto. Si el salto llegaba durante el fundido de parada, `TransportFSM` lo descartaba y `_pending_locate_request` no se apagaba nunca. Ahora espera a que pare. Además, si nadie contesta en 1 s, el cabezal sigue solo; y grabando no espera respuesta. 40 paradas con salto seguidas: 0 fallos |
+| **Play con el cabezal fuera de la vista** | Catch no se encendía. Ahora se enciende al reproducir y al mover el cabezal, y se apaga al desplazar la vista a mano. Se cambia en Settings ▸ General ▸ Catch |
+| **Al mover una región, la original parecía no moverse** | Se quedaba a pleno color. Medido en Logic 13 (captura 54): la original y la que se mueve, las dos al 50 % sobre la pista (`TimeAxisViewItem::logic_fade`) |
+| Zoom con una región agarrada: la de audio volvía a su sitio y se separaba del ratón; la original y las líneas no se reescalaban | Se movía sumando píxeles. Ahora, en tiempo (`RegionMotionDrag::zoomed`) |
+| La vista se desplazaba y lo arrastrado se quedaba atrás hasta mover el ratón | `Editor::logic_drag_follows` |
+| El control de zoom saltaba de compás | Conservaba los píxeles. Ahora no se mueve el cabezal o, si no se ve, el centro (`EditingContext::logic_zoom_anchor`) |
+| Undo cambiaba el zoom y la posición de la vista | `SelectionMemento` los guardaba, herencia de Ardour. Ya no |
+| Pulsar una pista que asoma por abajo la mandaba arriba del todo | Un `<` que debía ser `<=` en `ensure_time_axis_view_is_visible` |
+| Mover rápido una cabecera dejaba la pista atrás | Solo avanzaba una fila por movimiento (`Editor::maybe_move_tracks`) |
 
-Cuando esté probado, borrar este apartado y apuntarlo en `resumen-cambios.md`.
+Fluidez después de los cambios, igual que antes: reproducir 144 fps, desplazar 143, en vertical 137, zoom 65.
 
 ## Los doce primeros (25-12-2026)
 Todos tienen corrección compilada.

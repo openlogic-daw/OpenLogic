@@ -1,6 +1,6 @@
 # Cambios recientes, correcciones y pendientes
 
-Estado al 29-12-2026. **Es el documento de estado: si otro lo contradice, manda este.** El detalle de cada pendiente está en `pendientes.md`.
+Estado al 30-12-2026. **Es el documento de estado: si otro lo contradice, manda este.** El detalle de cada pendiente está en `pendientes.md`.
 
 ## Versión publicada: 0.6.0 alpha (29-12-2026)
 - En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.6.0-alpha), con todo lo hecho hasta ese día. La publicó el usuario.
@@ -178,7 +178,9 @@ Compilado; falta confirmarlo en el programa.
 - [x] El menú de una selección de rango ya es el de Logic.
 
 ### Por comprobar
-- [ ] **`Alt` + borde de una región, para estirarla con Flex** (30-12-2026): escrito, **sin compilar ni probar**. Qué hacer y qué mirar, al principio de `fallos.md`.
+- [~] **`Alt` + borde de una región, para estirarla con Flex** (30-12-2026): compilado y probado con Speed (FX) y sin Flex. Falta con los demás modos, MIDI y Bounce; ver `flex.md`.
+- [x] **Cabezal, arrastre y vista** (30-12-2026): el cabezal no se queda clavado, Catch se enciende solo, la original se atenúa al mover una región, y el zoom y el desplazamiento valen a mitad de un arrastre. Detalle en `fallos.md`.
+- [ ] **Interfaz por pulir**, por orden: lista en `pendientes.md`, *Pulir la interfaz*.
 - [ ] **Importar proyectos de Logic (`.logicx`):** compilado y probado el 29-12-2026 con cuatro proyectos. Falta probar marcadores, fundidos, cambios de tempo, arrastrar la carpeta, el menú y escucharlo. Ver `formato-logicx.md`.
 - [ ] **Proporciones:** vistas y bien las cabeceras normales, con Flex y con automatización, el LCD centrado en modo normal, en Custom y con el Browser abierto, y la letra. Faltan Freeze, Track Stacks y pistas altas. El Piano Roll y el Mixer no se han medido todavía.
 - [ ] **Flex, de oído:** medido con dos voces reales y comparado con Logic 13; falta escucharlo.

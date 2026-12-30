@@ -1501,6 +1501,7 @@ private:
 	samplepos_t logic_snap_playhead (samplepos_t) const;
 	void logic_hush ();
 	void logic_unhush (bool roll);
+	void logic_drag_follows (double zoom = 1);
 	void logic_ruler_cursor (bool);
 	void logic_signature_dialog ();
 	int  logic_drag_mode () const;
@@ -2291,6 +2292,9 @@ private:
 
 	/** true if we've made a locate request that hasn't yet been processed */
 	bool _pending_locate_request;
+	int64_t _pending_locate_since = 0;
+	bool _logic_drag_following = false;
+	bool _logic_was_rolling = false;
 
 	/** if true, there is a pending Session locate which is the initial one when loading a session;
 	    we need to know this so that we don't (necessarily) set the viewport to show the playhead
@@ -2404,27 +2408,21 @@ private:
 		RouteTimeAxisView* track;
 		GdkCursor*         drag_cursor;
 		GdkCursor*         predrag_cursor;
-		TimeAxisView*      bump_track;
 		double             start;
 		double             current;
 		double             previous;
 		bool               have_predrag_cursor;
-		int                direction;
 		bool               first_move;
-		bool               did_reorder;
 
 		TrackDrag (RouteTimeAxisView* rtav, ARDOUR::Session& s)
 			: track (rtav)
 			, drag_cursor (nullptr)
 			, predrag_cursor (nullptr)
-			, bump_track (nullptr)
 			, start (-1.)
 			, current (0.)
 			, previous (0.)
 			, have_predrag_cursor (false)
-			, direction (0)
 			, first_move (true)
-			, did_reorder (false)
 		{}
 
 	};

@@ -85,6 +85,10 @@ using Gtkmm2ext::Keyboard;
 void
 Editor::logic_wheel (double dx, double dy)
 {
+	if (dx && follow_playhead ()) {
+		/* one looks somewhere else: the view no longer goes with the playhead */
+		set_follow_playhead (false, false);
+	}
 	if (!_wheel_timer.connected ()) {
 		_wheel_at = _wheel_to = Duple (horizontal_position (), vertical_adjustment.get_value ());
 		_wheel_clock.lap ();
@@ -115,6 +119,7 @@ Editor::logic_wheel_step ()
 		visual_changer (vc);
 	}
 	vertical_adjustment.set_value (next (now.y, _wheel_to.y));
+	logic_drag_follows ();
 	_wheel_at = where ();
 	if (_wheel_at == now || _wheel_at == _wheel_to) {
 		_wheel_timer.disconnect ();

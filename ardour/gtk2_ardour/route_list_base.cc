@@ -1095,7 +1095,7 @@ RouteListBase::selection_changed ()
 		s.clear_tracks ();
 	} else {
 		s.set (selected);
-		e.ensure_time_axis_view_is_visible (*(selected.front ()), true);
+		e.ensure_time_axis_view_is_visible (*(selected.front ()), false);
 	}
 
 	e.commit_reversible_selection_op ();

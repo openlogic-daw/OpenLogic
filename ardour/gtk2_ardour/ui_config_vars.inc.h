@@ -180,6 +180,8 @@ UI_CONFIG_VARIABLE (int, logic_track_header, "logic-track-header", 15)
 UI_CONFIG_VARIABLE (int, logic_strip_parts, "logic-strip-parts", 0x3fff)
 UI_CONFIG_VARIABLE (bool, logic_wide_strips, "logic-wide-strips", false)
 UI_CONFIG_VARIABLE (int, logic_drag_mode, "logic-drag-mode", 1)
+UI_CONFIG_VARIABLE (bool, logic_catch_play, "logic-catch-play", true)
+UI_CONFIG_VARIABLE (bool, logic_catch_move, "logic-catch-move", true)
 UI_CONFIG_VARIABLE (bool, logic_global_tracks, "logic-global-tracks", true)
 UI_CONFIG_VARIABLE (bool, logic_quick_help, "logic-quick-help", false)
 UI_CONFIG_VARIABLE (int, logic_look, "logic-look", 0) /* 0: Logic 13, 1: Logic 11 */

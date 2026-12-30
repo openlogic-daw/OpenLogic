@@ -1022,6 +1022,17 @@ Editor::ensure_time_axis_view_is_visible (TimeAxisView const & track, bool at_to
 		return;
 	}
 
+	if (!at_top && !track_drag) {
+		int               x, y;
+		Gdk::ModifierType mask;
+		_track_canvas->get_window ()->get_pointer (x, y, mask);
+		if (mask & (Gdk::BUTTON1_MASK | Gdk::BUTTON3_MASK)) {
+			/* OpenLogic: it has been clicked, so it is in sight. It must
+			 * not move away from the pointer */
+			return;
+		}
+	}
+
 	/* apply any pending [height] changes */
 	(void) process_redisplay_track_views ();
 
@@ -1037,7 +1048,7 @@ Editor::ensure_time_axis_view_is_visible (TimeAxisView const & track, bool at_to
 
 	if (!at_top &&
 	    (track_min_y >= current_view_min_y &&
-	     track_max_y < current_view_max_y)) {
+	     track_max_y <= current_view_max_y)) {
 		/* already visible, and caller did not ask to place it at the
 		 * top of the track canvas
 		 */

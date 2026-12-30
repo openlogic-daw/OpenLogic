@@ -111,6 +111,8 @@ public:
 	bool have_item (ArdourCanvas::Item *) const;
 
 	void mark_double_click ();
+	/** the timeline has been zoomed: @p by, pixels of now for each one of before */
+	void zoomed (double by);
 
 	/** @return true if an end drag or abort is in progress */
 	bool ending () const {
@@ -203,6 +205,9 @@ public:
 	 *  @param f true if this is the first movement, otherwise false.
 	 */
 	virtual void motion (GdkEvent* e, bool f) = 0;
+
+	/** The timeline has been zoomed in the middle of it */
+	virtual void zoomed (double by);
 
 	/** Called when a drag has finished.
 	 *  @param e Event describing the finish.
@@ -350,6 +355,7 @@ private:
 	double _grab_y; ///< y of the grab start position, possibly adjusted if _bounding_itme is non-null
 	double _last_pointer_x; ///< trackview x of the pointer last time a motion occurred
 	double _last_pointer_y; ///< trackview y of the pointer last time a motion occurred
+	bool _zoomed = false; ///< since the last motion
 	Temporal::timepos_t _raw_grab_time; ///< unsnapped time that the mouse was at when start_grab was called, or 0
 	Temporal::timepos_t _grab_time; ///< adjusted_time that the mouse was at when start_grab was called, or 0
 	Temporal::timepos_t _last_pointer_time; ///< adjusted_time the last time a motion occurred
@@ -484,6 +490,7 @@ public:
 	virtual void motion (GdkEvent *, bool);
 	virtual void finished (GdkEvent *, bool);
 	virtual void aborted (bool);
+	void zoomed (double);
 
 	/** @return true if the regions being `moved' came from somewhere on the canvas;
 	 *  false if they came from outside (e.g. from the region list).

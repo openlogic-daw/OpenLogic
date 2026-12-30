@@ -213,7 +213,7 @@ void
 TracksBar::horizontal_zoom (double v)
 {
 	if (_session) {
-		_editor.reset_zoom (std::max<samplecnt_t> (1, llrint (quarter_samples (_session) / (2 * pow (200, v)))));
+		_editor.logic_zoom (std::max<samplecnt_t> (1, llrint (quarter_samples (_session) / (2 * pow (200, v)))));
 	}
 }
 
@@ -278,7 +278,10 @@ TracksBar::update ()
 	static char const* const modes[] = { N_("Overlap"), N_("No Overlap"), N_("X-Fade") };
 	_drag->set_text (0, _(modes[_editor.logic_drag_mode ()]));
 
-	_catch->set_active (0, _editor.follow_playhead ());
+	if (!_editor.drag_active ()) {
+		/* it says no during a drag */
+		_catch->set_active (0, _editor.follow_playhead ());
+	}
 	const MouseMode mode = _editor.current_mouse_mode ();
 	_auto->set_active (1, flex_shown ());
 	for (auto const& t : tools) {

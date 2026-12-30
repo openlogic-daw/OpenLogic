@@ -38,9 +38,6 @@ SelectionMemento::get_state () const {
 	PublicEditor& editor = PublicEditor::instance();
 
 	node->set_property ("mouse-mode", enum2str(editor.current_mouse_mode()));
-	node->set_property ("zoom", editor.get_current_zoom());
-	node->set_property ("left-frame", editor.leftmost_sample());
-	node->set_property ("y-origin", editor.get_y_origin());
 
 	node->add_child_nocopy (editor.get_selection().get_state());
 	return *node;
@@ -60,24 +57,7 @@ SelectionMemento::set_state (const XMLNode& node, int /*version*/) {
 		editor.set_mouse_mode (m, true);
 	}
 
-	float zoom;
-	if (node.get_property ("zoom", zoom)) {
-		/* older versions of ardour used floating point samples_per_pixel */
-		editor.reset_zoom (llrintf (zoom));
-	}
-
-	samplepos_t pos;
-	if (node.get_property ("left-frame", pos)) {
-		if (pos < 0) {
-			pos = 0;
-		}
-		editor.reset_x_origin (pos);
-	}
-
-	double y_origin;
-	if (node.get_property ("y-origin", y_origin)) {
-		editor.reset_y_origin (y_origin);
-	}
+	/* OpenLogic: as in Logic, the view stays where it is */
 
 	XMLNodeList children = node.children ();
 	for (XMLNodeList::const_iterator i = children.begin(); i != children.end(); ++i) {

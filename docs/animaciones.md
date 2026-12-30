@@ -29,7 +29,7 @@ Compilado, **sin comparar con los tiempos medidos**: todo lo de la tabla marcado
 | Final de una lista (D) | Editores y Live Loops: tope seco. Listas del Browser: cede 28 px como mucho | ~150 | criterio |
 | Cabezal, LCD y metrónomo (D) | Se actualizan una vez por fotograma de la pantalla (144 en un monitor de 144 Hz); antes, 25 | – | criterio |
 | `F` y zoom | Salto directo | 0 | medido |
-| Arrastrar una región | La copia sigue a la rejilla; líneas y etiqueta, al instante | 0 | captura fija; movimiento a criterio |
+| Arrastrar una región | La copia sigue a la rejilla; líneas y etiqueta, al instante. Original y copia, al 50 % | 0 | captura fija; movimiento a criterio |
 | `M` por solo ajeno | Alterna letra turquesa y vacío, sin fundido. También si está callada por su pila | 745 + 745 | medido |
 | `R` grabando | **Rojo fijo**, no parpadea | – | medido |
 | Medidores | Suben al instante; caen 11,8 dB por segundo; la marca de pico aguanta 800 ms | – | medido |
