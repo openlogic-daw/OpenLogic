@@ -331,16 +331,8 @@ RBEffect::run (std::shared_ptr<Region> r, Progress* progress)
 		goto out;
 	}
 
+	/* OpenLogic: the region keeps its name. Only the file says how much */
 	new_name = region->name ();
-	at       = new_name.find ('@');
-
-	/* remove any existing stretch indicator */
-
-	if (at != string::npos && at > 2) {
-		new_name = new_name.substr (0, at - 1);
-	}
-
-	new_name += suffix;
 
 	if (!tsr.cancel) {
 		ret = finish (region, nsrcs, new_name);

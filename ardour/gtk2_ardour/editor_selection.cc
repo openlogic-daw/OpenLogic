@@ -1743,7 +1743,10 @@ Editor::region_selection_changed ()
 		maybe_edit_region_in_bottom_pane (*rv);
 
 		std::shared_ptr<MidiRegion> mr (std::dynamic_pointer_cast<MidiRegion> (selection->regions.back()->region()));
-		_midi_inspector->set_region (_session, mr); /* mr could be null, that's OK */
+		if (!mr || _midi_inspector->get_mapped ()) {
+			/* OpenLogic: it is never seen, and it was built again for each region */
+			_midi_inspector->set_region (_session, mr); /* mr could be null, that's OK */
+		}
 	}
 
 	EditingContext::region_selection_changed ();

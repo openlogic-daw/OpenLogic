@@ -48,6 +48,7 @@
 #include "editor_sections.h"
 #include "keyboard.h"
 #include "logic_browser.h"
+#include "logic_cursors.h"
 #include "logic_region.h"
 #include "logic_track_drop.h"
 #include "logic_widgets.h"
@@ -859,7 +860,10 @@ Editor::canvas_frame_handle_event (GdkEvent* event, ArdourCanvas::Item* item, Re
 		smart_edge (event->motion.y);
 		if (type == RightFrameHandle && !_drags->active () && !_logic_held_tool && effective_mouse_mode () == Editing::MouseObject) {
 			/* above, the loop; below, the length */
-			set_canvas_cursor (logic_over_loop_edge (rv, event->motion.y) ? Logic::loop_cursor () : which_trim_cursor (false));
+			set_canvas_cursor (Keyboard::modifier_state_equals (event->motion.state, Keyboard::SecondaryModifier) ? Logic::cursor (Logic::StretchRightCursor) :
+			                   logic_over_loop_edge (rv, event->motion.y) ? Logic::cursor (Logic::LoopCursor) : which_trim_cursor (false));
+		} else if (type == LeftFrameHandle && !_drags->active () && !_logic_held_tool && effective_mouse_mode () == Editing::MouseObject) {
+			set_canvas_cursor (Keyboard::modifier_state_equals (event->motion.state, Keyboard::SecondaryModifier) ? Logic::cursor (Logic::StretchLeftCursor) : which_trim_cursor (true));
 		}
 		break;
 	case GDK_ENTER_NOTIFY:
@@ -867,7 +871,7 @@ Editor::canvas_frame_handle_event (GdkEvent* event, ArdourCanvas::Item* item, Re
 		ret = enter_handler (item, event, type);
 		smart_edge (event->crossing.y);
 		if (type == RightFrameHandle && !_drags->active () && !_logic_held_tool && effective_mouse_mode () == Editing::MouseObject && logic_over_loop_edge (rv, event->crossing.y)) {
-			set_canvas_cursor (Logic::loop_cursor ());
+			set_canvas_cursor (Logic::cursor (Logic::LoopCursor));
 		}
 		break;
 

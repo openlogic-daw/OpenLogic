@@ -54,6 +54,7 @@
 #include "floating_text_entry.h"
 #include "gui_thread.h"
 #include "public_editor.h"
+#include "logic_cursors.h"
 #include "logic_widgets.h"
 #include "time_axis_view.h"
 #include "region_view.h"
@@ -492,6 +493,21 @@ TimeAxisView::idle_resize (int32_t h)
 	set_height (std::max(0, h), OnlySelf, true);
 }
 
+/** Only its header, and those of its lanes: for a drag. @return how many */
+int
+TimeAxisView::logic_place_header (int nth)
+{
+	if (!control_parent) {
+		return 0;
+	}
+	control_parent->reorder_child (TOP_LEVEL_WIDGET, nth);
+	int n = 1;
+	for (auto const& c : children) {
+		n += c->logic_place_header (nth + n);
+	}
+	return n;
+}
+
 bool
 TimeAxisView::controls_ebox_motion (GdkEventMotion* ev)
 {
@@ -548,7 +564,7 @@ TimeAxisView::maybe_set_cursor (int y)
 		if (!_have_preresize_cursor) {
 			_preresize_cursor = gdk_window_get_cursor (win->gobj());
 			_have_preresize_cursor = true;
-			win->set_cursor (Gdk::Cursor(Gdk::SB_V_DOUBLE_ARROW));
+			win->set_cursor (*Logic::cursor (Logic::RowCursor));
 		}
 
 		return 1;

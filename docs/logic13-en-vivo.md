@@ -340,3 +340,31 @@ Confirma la regla de `animaciones.md`: *lo que cambia la distribución de la ven
 - Submenús Time Stretching Algorithm, Convert Automation, Output ▸ con varias salidas.
 - Los cursores: no salen en las capturas.
 - El sonido: no se ha escuchado nada, todo lo de audio es lo que muestra la pantalla.
+
+## Arrastres y cursores (30-12-2026)
+Visto en Logic Pro 13, con los cursores leídos de la pantalla. Igualado en OpenLogic.
+
+**Mover una pista por su cabecera**
+- La cabecera flota pegada al ratón, opaca. Las demás se apartan y dejan un hueco oscuro.
+- Las regiones y los números de pista no cambian hasta soltar.
+- Una pista se aparta cuando el ratón pasa de su mitad. Al llegar al borde, la lista se desplaza.
+
+**Mover una región**
+- La original se queda al 50 % y sin contenido, también en MIDI. La etiqueta dice cuántas pistas se ha movido (`+2`).
+- Con varias: *Mover varios pasajes* y un círculo rojo con cuántas son.
+
+**Estirar (`⌥` + borde)**
+- La región se estira en vivo, con su onda. Una sola línea en el borde y la etiqueta *Estirar*, con posición, duración y diferencia.
+
+| Dónde | Cursor |
+|---|---|
+| Cabeceras, regiones y al moverlas; Cycle | Flecha |
+| Arrastrar una cabecera | Mano abierta |
+| Copiar una región | Flecha con `+` verde |
+| Borde de una región | Corchete entre dos triángulos |
+| Parte alta del borde derecho | Corchete y flecha circular |
+| `⌥` + borde | Corchete entre rayas de onda |
+| Entre dos cabeceras | Raya entre dos triángulos, arriba y abajo |
+| Regla y cabezal | Dos triángulos a los lados |
+
+Los de OpenLogic son dibujos propios (`logic_cursors.cc`); la flecha es la de Windows. Los de fundido no se han visto en Logic.

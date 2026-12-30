@@ -99,7 +99,5 @@ private:
 	ARDOUR::samplepos_t              _there, _end;
 };
 
-/** A bracket with a round arrow */
-Gdk::Cursor* loop_cursor ();
 
 } // namespace Logic

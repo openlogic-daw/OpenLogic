@@ -17,7 +17,16 @@ Lo enseñó el usuario en su pantalla. Todo compilado y visto con copias de *Pap
 | Pulsar una pista que asoma por abajo la mandaba arriba del todo | Un `<` que debía ser `<=` en `ensure_time_axis_view_is_visible` |
 | Mover rápido una cabecera dejaba la pista atrás | Solo avanzaba una fila por movimiento (`Editor::maybe_move_tracks`) |
 
-Fluidez después de los cambios, igual que antes: reproducir 144 fps, desplazar 143, en vertical 137, zoom 65.
+### Zoom, de 65 a 114 fps
+Medido con *Paper Moons* (15 pistas); trabajo por paso, de 11,2 a 5,7 ms. Casi todo eran las notas MIDI:
+- `Item::set_bbox_dirty` avisaba a los de arriba el doble de veces por cada nivel; ahora, una.
+- Cada nota pedía su repintado. Ahora se pide uno para todo (`freeze_queue_draw` en `visual_changer`).
+- Con otro zoom solo se mueven los bordes de las notas; su tiempo ya está calculado (`MidiView::logic_zoom_notes`).
+- Un borde del mismo color que el relleno no se dibuja (`Rectangle::render`).
+
+En vertical, entre 106 y 137 fps según la prueba; antes de los cambios, 138. Elegir una pista cuesta lo mismo que antes, unos 25 ms: solo se quitó un panel de Ardour que nadie veía (8 % menos).
+
+Para volver a mirarlo: `herramientas/perfil/muestrea.py PID SEGUNDOS SALIDA.json` y `nombra.py SALIDA.json 60`. Para medir los fps, `OPENLOGIC_MEASURE` y crear un archivo con el mismo nombre y `.go`.
 
 ## Los doce primeros (25-12-2026)
 Todos tienen corrección compilada.

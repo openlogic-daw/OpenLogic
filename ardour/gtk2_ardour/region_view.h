@@ -81,6 +81,8 @@ public:
 	mutable int64_t _logic_copy_time = 0; ///< when it was looked for
 	/** a Mute or Solo button of the tracks has changed */
 	virtual void set_samples_per_pixel (double);
+	/** as it will be when it is stretched @p by times, from the pixel @p x. 1: as it is */
+	virtual void logic_stretched (double by, double x);
 	virtual bool set_duration (Temporal::timecnt_t const &, void*);
 
 	void move (double xdelta, double ydelta);

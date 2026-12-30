@@ -1350,13 +1350,13 @@ Editor::which_canvas_cursor(ItemType type) const
 			cursor = _cursors->selector;
 			break;
 		case ControlPointItem:
-			cursor = _cursors->fader;
+			cursor = _cursors->move;
 			break;
 		case GainLineItem:
 			cursor = _cursors->cross_hair;
 			break;
 		case EditorAutomationLineItem:
-			cursor = _cursors->cross_hair;
+			cursor = _cursors->up_down;
 			break;
 		case StartSelectionTrimItem:
 			cursor = _cursors->left_side_trim;

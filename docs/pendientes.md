@@ -13,13 +13,15 @@ Al 29-12-2026, con la 0.6.0 publicada. Detalle de lo que queda por arreglar, com
 ### Urgente
 - [x] **COFFEEPUN dejaba la pista muda al abrir un proyecto.** Ahora suena al abrir, sin apagarlo y encenderlo. Se perdía la petición de reinicio del plug-in mientras cargaba su estado (`vst3_plugin.cc`). Sin mirar aparte: un Bounce recién abierto.
 
-### Pulir la interfaz (visto el 30-12-2026)
-- [ ] **Zoom a 65 fps** con 15 pistas (*Paper Moons*); los demás movimientos van a 137–144. Cada paso cuesta 11–17 ms y caben 6,9.
-- [ ] **Estirar con `Alt`:** mientras se arrastra sale un rectángulo verde de Ardour y la etiqueta en una esquina. En Logic, sin mirar.
-- [ ] Al estirar en una pista sin Flex, la región pasa a llamarse `Guitar Intro@198`.
-- [ ] **Elegir una pista tarda** cuando abre su editor abajo: el primer movimiento de un arrastre llega tarde.
-- [ ] Arrastrar una cabecera: mirar en Logic si sigue al ratón o deja un hueco, y si la lista se desplaza al llegar al borde.
-- [ ] Original de una región **MIDI** al moverla: aquí conserva las notas; en Logic solo se ha visto con audio.
+### Pulir la interfaz (30-12-2026)
+Hecho y visto: cabecera que flota, estirado en vivo, región MIDI, cursores y zoom. Medidas en `logic13-en-vivo.md`.
+- [ ] **Zoom:** 114 fps; el resto va a 144. Lo que queda es dibujo.
+- [ ] Desplazamiento vertical: de 106 a 137 fps según la prueba. Ver por qué varía.
+- [ ] Varias regiones a la vez: en Logic, título para varias y un círculo rojo con cuántas son.
+- [ ] Arrastrar la cabecera con varias pistas elegidas: aquí solo flota la que se agarra.
+- [ ] Título inglés de la etiqueta de estirar. Puesto `Stretch:`; en Logic se vio en español, *Estirar*.
+- [ ] Fundidos con el puntero: aquí salen cuadros en las esquinas al pasar; en Logic la opción viene apagada.
+- [ ] El cursor no cambia al pulsar `Alt` sin mover el ratón.
 
 ### Normal
 - [x] **Separate MIDI Events** muestra su progreso. Además separa todas las regiones elegidas (antes, solo la primera) y el menú ya no queda dibujado detrás. Sigue cargando un instrumento por altura y región: con dos regiones salen ocho pistas, sin compartirlas.

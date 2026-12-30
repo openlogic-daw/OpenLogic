@@ -99,6 +99,8 @@ class MidiView : public virtual sigc::trackable, public LineMerger
 	void set_sensitive (bool);
 
 	virtual void set_samples_per_pixel (double) {};
+	/** what stays behind while a region is moved has no notes */
+	void logic_hide_notes ();
 
 	virtual bool display_is_enabled() const { return true; }
 
@@ -533,6 +535,9 @@ class MidiView : public virtual sigc::trackable, public LineMerger
 	Note**                               _unfinished_live_notes;
 	std::vector<Note*>                   _finished_live_notes;
 	Temporal::timecnt_t                   live_note_end;
+	double                               _logic_wider = 1; ///< while it is stretched
+	bool                                 _logic_only_zoom = false;
+	bool                                 logic_zoom_notes ();
 	ArdourCanvas::Container*             _note_group;
 	ARDOUR::MidiModel::NoteDiffCommand*  _note_diff_command;
 	NoteBase*                            _ghost_note;

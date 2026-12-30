@@ -712,6 +712,18 @@ RegionView::set_samples_per_pixel (double fpp)
 	region_sync_changed ();
 }
 
+void
+RegionView::logic_stretched (double by, double x)
+{
+	const double zoom = trackview.editor ().get_current_zoom ();
+	set_samples_per_pixel (zoom / by);
+	if (by == 1) {
+		return;
+	}
+	reset_width_dependent_items (std::max (1., trackview.editor ().time_delta_to_pixel (get_position (), get_position () + get_duration ()) * by));
+	get_canvas_group ()->set_x_position (x);
+}
+
 bool
 RegionView::set_duration (timecnt_t const & dur, void *src)
 {

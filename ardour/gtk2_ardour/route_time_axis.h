@@ -147,6 +147,7 @@ public:
 
 protected:
 	friend class Logic::Header;
+	friend class Editor;
 	friend class StreamView;
 
 	struct ProcessorAutomationNode {

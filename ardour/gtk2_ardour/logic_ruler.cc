@@ -468,6 +468,7 @@ Ruler::event (GdkEvent* ev)
 
 	if (ev->type == GDK_LEAVE_NOTIFY) {
 		_hover_x = _hover_y = -1;
+		_editor.logic_ruler_cursor (false);
 		redraw ();
 		if (_grab == None) {
 			return _editor.canvas_ruler_event (ev, this, BBTRulerItem);
@@ -480,6 +481,10 @@ Ruler::event (GdkEvent* ev)
 		_hover_y      = y;
 		if (old != r || r >= Arrangement) {
 			redraw ();
+		}
+		if (r != Cycle && !_editor.drag_active ()) {
+			/* where the playhead is moved */
+			_editor.logic_ruler_cursor (r == Numbers);
 		}
 		switch (r) {
 			case Cycle: set_help (_("Cycle Area\nDrag to set the part that is repeated. Click it to turn Cycle on or off.")); break;

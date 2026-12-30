@@ -295,6 +295,10 @@ Canvas::item_visual_property_changed (Item* item)
 {
 	Rect bbox = item->bounding_box ();
 	if (bbox) {
+		if (_queue_draw_frozen) {
+			frozen_area = frozen_area.extend (compute_draw_item_area (item, bbox));
+			return;
+		}
 		if (item->item_to_window (bbox).intersection (visible_area ())) {
 			queue_draw_item_area (item, bbox);
 		}
@@ -458,6 +462,10 @@ Canvas::item_moved (Item* item, Rect pre_change_parent_bounding_box)
 void
 Canvas::queue_draw_item_area (Item* item, Rect area)
 {
+	if (_queue_draw_frozen) {
+		frozen_area = frozen_area.extend (compute_draw_item_area (item, area));
+		return;
+	}
 	request_redraw (compute_draw_item_area (item, area));
 }
 

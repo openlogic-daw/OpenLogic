@@ -65,6 +65,9 @@ class NoteBase : public sigc::trackable
 	};
 
   public:
+
+	/** OpenLogic: where it is inside of the region, in samples. It does not depend on the zoom */
+	samplepos_t logic_from = 0, logic_to = -1;
 	typedef Evoral::Note<Temporal::Beats> NoteType;
 
 	NoteBase (MidiView& region, bool, const std::shared_ptr<NoteType> note = std::shared_ptr<NoteType>());

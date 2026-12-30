@@ -112,7 +112,11 @@ Rectangle::render (Rect const & area, Cairo::RefPtr<Cairo::Context> context) con
 		context->fill ();
 	}
 
-	if (_outline && _outline_width && _outline_what) {
+	/* OpenLogic: an outline as the inside adds nothing, and there may be
+	 * thousands of notes like that */
+	const bool plain = _fill && !_transparent && _stops.empty () && !_corner_radius && _outline_color == _fill_color && (_fill_color & 0xff) == 0xff;
+
+	if (_outline && _outline_width && _outline_what && !plain) {
 
 		setup_outline_context (context);
 

@@ -446,7 +446,25 @@ Header::update ()
 }
 
 void
+Header::set_away (bool yn)
+{
+	_away = yn;
+	queue_draw ();
+}
+
+void
 Header::paint (cairo_t* cr, double w, double h)
+{
+	if (_away) {
+		fill_rect (cr, 0, 0, w, h, 0x1c1c1cff);
+		fill_rect (cr, w - 1, 0, 1, h, 0x0c0c0cff);
+		return;
+	}
+	paint_all (cr, w, h);
+}
+
+void
+Header::paint_all (cairo_t* cr, double w, double h)
 {
 	std::shared_ptr<Route> r = _view.route ();
 	if (!r) {

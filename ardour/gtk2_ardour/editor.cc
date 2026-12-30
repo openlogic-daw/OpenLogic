@@ -125,6 +125,9 @@
 #include "gui_object.h"
 #include "gui_thread.h"
 #include "keyboard.h"
+#include "logic_tracks.h"
+#include "logic_widgets.h"
+#include "logic_cursors.h"
 #include "logic_buses.h"
 #include "logic_menu.h"
 #include "luainstance.h"
@@ -3460,7 +3463,11 @@ Editor::visual_changer (const VisualChange& vc)
 	 * item to visible canvas intersection.
 	 */
 	if (vc.pending & VisualChange::ZoomLevel) {
+		/* everything changes: one redraw, not one for each thing */
+		_track_canvas->freeze_queue_draw ();
 		on_samples_per_pixel_changed ();
+		_track_canvas->thaw_queue_draw ();
+		_track_canvas->queue_draw ();
 	} else {
 		/* If the canvas is not being zoomed then the canvas items will not change
 		 * and cause Item::prepare_for_render to be called so do it here manually.
@@ -4515,6 +4522,97 @@ Editor::maybe_move_tracks ()
 	}
 }
 
+/** As in Logic: the header goes with the pointer and the others leave a place
+ * for it. The regions do not move until it is dropped */
+void
+Editor::logic_float_header ()
+{
+	RouteTimeAxisView* const v = track_drag->track;
+	Logic::Header* const     h = v->_logic_header;
+	track_drag->order.clear ();
+	for (auto const& tv : track_views) {
+		if (tv->marked_for_display ()) {
+			track_drag->order.push_back (tv);
+		}
+	}
+	track_drag->held = track_drag->start - v->y_position ();
+	if (!h) {
+		return;
+	}
+	h->set_away (true);
+	Logic::Painter* g = new Logic::Painter (h->design_width (), h->design_height (), [h] (cairo_t* cr, double w, double hh) { h->paint_away (cr, w, hh); });
+	/* with a window of its own, or it would be below those of the headers */
+	Gtk::EventBox* box = new Gtk::EventBox;
+	box->add (*Gtk::manage (g));
+	track_drag->ghost.reset (box);
+	controls_layout.put (*box, 0, v->y_position ());
+	box->show_all ();
+	if (box->get_window ()) {
+		box->get_window ()->raise ();
+	}
+	track_drag->clock.lap ();
+	track_drag->timer = Timers::smooth_connect ([this] () {
+		if (!track_drag) {
+			return;
+		}
+		/* near an end the list goes on */
+		int          x, y;
+		const double passed = track_drag->clock.lap ();
+		controls_layout.get_pointer (x, y);
+		const int way = y < Logic::px (8) ? -1 : y > controls_layout.get_height () - Logic::px (8) ? 1 : 0;
+		if (way) {
+			const double was  = vertical_adjustment.get_value ();
+			const double most = std::max (0., vertical_adjustment.get_upper () - vertical_adjustment.get_page_size ());
+			track_drag->rest += way * Logic::px (240) * passed;
+			const double whole = trunc (track_drag->rest);
+			track_drag->rest -= whole;
+			vertical_adjustment.set_value (std::max (0., std::min (most, was + whole)));
+			if (vertical_adjustment.get_value () != was) {
+				edit_controls_vbox.get_pointer (x, y);
+				track_drag->current = track_drag->previous = y;
+				logic_float_step ();
+			}
+		}
+	});
+}
+
+void
+Editor::logic_float_step ()
+{
+	std::vector<TimeAxisView*>& o  = track_drag->order;
+	auto                        me = std::find (o.begin (), o.end (), (TimeAxisView*) track_drag->track);
+	if (me == o.end ()) {
+		return;
+	}
+	size_t       at  = me - o.begin ();
+	const size_t was = at;
+	double       y   = 0; ///< of its place
+	for (size_t i = 0; i < at; ++i) {
+		y += o[i]->effective_height ();
+	}
+	/* the same as maybe_move_tracks() does when it is dropped */
+	while (at > 0 && track_drag->current < y - o[at - 1]->effective_height () / 2.) {
+		y -= o[at - 1]->effective_height ();
+		std::swap (o[at], o[at - 1]);
+		--at;
+	}
+	const double mine = track_drag->track->effective_height ();
+	while (at + 1 < o.size () && track_drag->current > y + mine + o[at + 1]->effective_height () / 2.) {
+		y += o[at + 1]->effective_height ();
+		std::swap (o[at], o[at + 1]);
+		++at;
+	}
+	if (at != was) {
+		int n = 0;
+		for (auto const& tv : o) {
+			n += tv->logic_place_header (n);
+		}
+	}
+	if (track_drag->ghost) {
+		controls_layout.move (*track_drag->ghost, 0, std::max (0, (int) rint (track_drag->current - track_drag->held)));
+	}
+}
+
 bool
 Editor::redisplay_track_views ()
 {
@@ -4531,7 +4629,11 @@ Editor::redisplay_track_views ()
 
 	track_views.sort (TrackViewStripableSorter ());
 
-	if (track_drag) { //  && track_drag->spacer) {
+	if (track_drag && !track_drag->first_move) {
+		if (!track_drag->dropped) {
+			/* the headers are out of their places: when it is dropped */
+			return false;
+		}
 		maybe_move_tracks ();
 	}
 
@@ -5106,13 +5208,7 @@ Editor::start_track_drag (TimeAxisView& tav, int y, Gtk::Widget& w, bool can_cha
 	int xo, yo;
 	w.translate_coordinates (edit_controls_vbox, 0, y, xo, yo);
 
-	if (can_change_cursor) {
-		track_drag->drag_cursor = _cursors->move->gobj();
-		track_drag->predrag_cursor = gdk_window_get_cursor (edit_controls_vbox.get_window()->gobj());
-		gdk_window_set_cursor (edit_controls_vbox.get_toplevel()->get_window()->gobj(), track_drag->drag_cursor);
-		track_drag->have_predrag_cursor = true;
-	}
-
+	(void) can_change_cursor; /* the hand comes when it moves */
 	track_drag->previous = yo;
 	track_drag->start = yo;
 }
@@ -5121,7 +5217,10 @@ void
 Editor::mid_track_drag (GdkEventMotion* ev, Gtk::Widget& w)
 {
 	int xo, yo;
-	w.translate_coordinates (edit_controls_vbox, ev->x, ev->y, xo, yo);
+	/* not that of the event: the header may have changed its place since */
+	edit_controls_vbox.get_pointer (xo, yo);
+	(void) ev;
+	(void) w;
 
 	if (track_drag->first_move) {
 
@@ -5136,7 +5235,7 @@ Editor::mid_track_drag (GdkEventMotion* ev, Gtk::Widget& w)
 		}
 
 		if (!track_drag->have_predrag_cursor) {
-			track_drag->drag_cursor = _cursors->move->gobj();
+			track_drag->drag_cursor = Logic::cursor (Logic::HandCursor)->gobj();
 			track_drag->predrag_cursor = gdk_window_get_cursor (edit_controls_vbox.get_window()->gobj());
 			gdk_window_set_cursor (edit_controls_vbox.get_toplevel()->get_window()->gobj(), track_drag->drag_cursor);
 			track_drag->have_predrag_cursor = true;
@@ -5147,6 +5246,8 @@ Editor::mid_track_drag (GdkEventMotion* ev, Gtk::Widget& w)
 		/* selecting takes a while, and no other event would tell of
 		 * what the pointer has done meanwhile */
 		edit_controls_vbox.get_pointer (xo, yo);
+		track_drag->current = yo;
+		logic_float_header ();
 	}
 
 	track_drag->current = yo;
@@ -5155,8 +5256,8 @@ Editor::mid_track_drag (GdkEventMotion* ev, Gtk::Widget& w)
 		return;
 	}
 
-	redisplay_track_views ();
 	track_drag->previous = yo;
+	logic_float_step ();
 }
 
 void
@@ -5172,6 +5273,16 @@ Editor::end_track_drag ()
 
 	DEBUG_TRACE (DEBUG::TrackDrag, string_compose ("ending track drag with %1\n", track_drag));
 	RouteTimeAxisView* const moved = track_drag->first_move ? nullptr : track_drag->track;
+	if (moved) {
+		/* only now, the tracks */
+		track_drag->timer.disconnect ();
+		track_drag->ghost.reset ();
+		if (moved->_logic_header) {
+			moved->_logic_header->set_away (false);
+		}
+		track_drag->dropped = true;
+		redisplay_track_views ();
+	}
 	const double             at    = track_drag->current;
 	delete track_drag;
 	track_drag = nullptr;

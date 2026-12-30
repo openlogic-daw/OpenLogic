@@ -1346,11 +1346,10 @@ Item::set_bbox_clean () const
 void
 Item::set_bbox_dirty () const
 {
-	_bounding_box_dirty = true;
-	Item* i = _parent;
-	while (i) {
-		i->set_bbox_dirty ();
-		i = i->parent ();
+	/* OpenLogic: once for each one above. Each of them used to do it again
+	 * for all of its own, twice as many at every level */
+	for (Item const* i = this; i; i = i->_parent) {
+		i->_bounding_box_dirty = true;
 	}
 }
 

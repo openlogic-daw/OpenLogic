@@ -1639,6 +1639,9 @@ MidiView::view_changed()
 
 	EC_LOCAL_TEMPO_SCOPE_ARG (_editing_context);
 
+	/* OpenLogic: what is above is told once, not for each note */
+	_note_group->block_change_notifications ();
+
 	for (auto & [ note, gui] : _events) {
 
 		bool visible;
@@ -1665,6 +1668,8 @@ MidiView::view_changed()
 		}
 	}
 
+	_note_group->unblock_change_notifications ();
+
 	ghosts_view_changed ();
 
 	update_sysexes();
@@ -1672,6 +1677,46 @@ MidiView::view_changed()
 
 	size_start_rect ();
 	size_end_rect ();
+}
+
+/** With another zoom the notes are the same: only their edges move.
+ * @return false if there is something else to do */
+bool
+MidiView::logic_zoom_notes ()
+{
+	if (!display_is_enabled () || _unfinished_live_notes || !_model) {
+		return false;
+	}
+	EC_LOCAL_TEMPO_SCOPE_ARG (_editing_context);
+
+	_note_group->block_change_notifications ();
+	for (auto& [note, gui] : _events) {
+		if (!gui->item ()->self_visible ()) {
+			continue; /* it is put in its place when it is shown */
+		}
+		Note* sus = dynamic_cast<Note*> (gui);
+		if (sus && sus->logic_to >= sus->logic_from) {
+			const double x0 = _editing_context.sample_to_pixel (sus->logic_from) * _logic_wider;
+			const double x1 = std::max (1., _editing_context.sample_to_pixel (sus->logic_to)) * _logic_wider;
+			sus->set (ArdourCanvas::Rect (x0, sus->y0 (), std::max (1., x1), sus->y1 ()));
+		} else {
+			update_note (gui);
+		}
+	}
+	_note_group->unblock_change_notifications ();
+
+	ghosts_view_changed ();
+	update_sysexes ();
+	update_patch_changes ();
+	size_start_rect ();
+	size_end_rect ();
+	return true;
+}
+
+void
+MidiView::logic_hide_notes ()
+{
+	_note_group->hide ();
 }
 
 bool
@@ -1902,7 +1947,9 @@ MidiView::region_resized (const PropertyChange& what_changed)
 void
 MidiView::reset_width_dependent_items (double pixel_width)
 {
-	view_changed ();
+	if (!_logic_only_zoom || !logic_zoom_notes ()) {
+		view_changed ();
+	}
 
 	bool hide_all = false;
 	PatchChanges::iterator x = _patch_changes.begin();
@@ -2265,6 +2312,8 @@ MidiView::region_update_sustained (Note *ev, double& x0, double& x1, double& y0,
 	const samplepos_t note_start_samples = _midi_region->position().distance ((note_start + session_source_start)).samples();
 
 	x0 = _editing_context.sample_to_pixel (note_start_samples);
+	ev->logic_from = note_start_samples;
+	ev->logic_to   = -1;
 	y0 = 1 + note_to_y (note->note());
 
 	if (note->length() == Temporal::Beats()) {
@@ -2286,6 +2335,7 @@ MidiView::region_update_sustained (Note *ev, double& x0, double& x1, double& y0,
 		const samplepos_t note_end_samples = _midi_region->position().distance ((session_source_start + note_end)).samples();
 
 		x1 = std::max(1., _editing_context.sample_to_pixel (note_end_samples));
+		ev->logic_to = note_end_samples;
 
 	} else {
 
@@ -2293,6 +2343,9 @@ MidiView::region_update_sustained (Note *ev, double& x0, double& x1, double& y0,
 
 		x1 = std::max(1., _editing_context.duration_to_pixels (_midi_region->length()));
 	}
+
+	x0 *= _logic_wider;
+	x1 = std::max (1., x1 * _logic_wider);
 
 	/* above the line around a region that is selected */
 	const double bottom = _midi_context.contents_height() - (_midi_context.logic_lane () ? 2 : 0);

@@ -23,6 +23,7 @@
 #include "gtkmm2ext/cursors.h"
 
 #include "utils.h"
+#include "logic_cursors.h"
 #include "mouse_cursors.h"
 #include "editor_xpms"
 
@@ -165,14 +166,14 @@ MouseCursors::set_cursor_set (const std::string& name)
 	scissors = make_cursor ("scissors", 5, 0);
 	grabber = make_cursor ("grabber", 5, 0);
 	grabber_note = make_cursor ("grabber_note", 5, 10);
-	left_side_trim = make_cursor ("trim_left_cursor", 5, 11);
-	anchored_left_side_trim = make_cursor ("anchored_trim_left_cursor", 5, 11);
-	right_side_trim = make_cursor ("trim_right_cursor", 23, 11);
-	anchored_right_side_trim = make_cursor ("anchored_trim_right_cursor", 23, 11);
-	left_side_trim_right_only = make_cursor ("trim_left_cursor_right_only", 5, 11);
-	right_side_trim_left_only = make_cursor ("trim_right_cursor_left_only", 23, 11);
-	fade_in = make_cursor ("fade_in_cursor", 0, 0);
-	fade_out = make_cursor ("fade_out_cursor", 29, 0);
+	cursors.push_back (left_side_trim = Logic::make_cursor (Logic::TrimLeftCursor));
+	cursors.push_back (anchored_left_side_trim = Logic::make_cursor (Logic::TrimLeftCursor));
+	cursors.push_back (right_side_trim = Logic::make_cursor (Logic::TrimRightCursor));
+	cursors.push_back (anchored_right_side_trim = Logic::make_cursor (Logic::TrimRightCursor));
+	cursors.push_back (left_side_trim_right_only = Logic::make_cursor (Logic::TrimLeftCursor));
+	cursors.push_back (right_side_trim_left_only = Logic::make_cursor (Logic::TrimRightCursor));
+	cursors.push_back (fade_in = Logic::make_cursor (Logic::FadeInCursor));
+	cursors.push_back (fade_out = Logic::make_cursor (Logic::FadeOutCursor));
 	resize_left = make_cursor ("resize_left_cursor", 3, 10);
 	resize_top_left = make_cursor ("resize_top_left_cursor", 3, 3);
 	resize_top = make_cursor ("resize_top_cursor", 10, 3);
@@ -182,8 +183,8 @@ MouseCursors::set_cursor_set (const std::string& name)
 	resize_bottom = make_cursor ("resize_bottom_cursor", 10, 24);
 	resize_bottom_left = make_cursor ("resize_bottom_left_cursor", 3, 18);
 	move = make_cursor ("move_cursor", 11, 11);
-	expand_left_right = make_cursor ("expand_left_right_cursor", 11, 4);
-	expand_up_down = make_cursor ("expand_up_down_cursor", 4, 11);
+	cursors.push_back (expand_left_right = Logic::make_cursor (Logic::SidewaysCursor));
+	cursors.push_back (expand_up_down = Logic::make_cursor (Logic::RowCursor));
 	selector = make_cursor ("i_beam_cursor", 4, 11);
 
 	Gdk::Color fbg ("#ffffff");
@@ -220,7 +221,7 @@ MouseCursors::set_cursor_set (const std::string& name)
 	cursors.push_back (midi_resize);
 	midi_erase = new Cursor (DRAPED_BOX);
 	cursors.push_back (midi_erase);
-	up_down = new Cursor (SB_V_DOUBLE_ARROW);
+	up_down = Logic::make_cursor (Logic::RowCursor);
 	cursors.push_back (up_down);
 }
 

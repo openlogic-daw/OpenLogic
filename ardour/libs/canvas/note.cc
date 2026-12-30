@@ -52,7 +52,11 @@ Note::Note (Item* parent)
 void
 Note::set_velocity (double fract)
 {
-	_velocity = max (0.0, min (1.0, fract));
+	fract = max (0.0, min (1.0, fract));
+	if (fract == _velocity) {
+		return;
+	}
+	_velocity = fract;
 	redraw ();
 }
 

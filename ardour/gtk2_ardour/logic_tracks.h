@@ -203,6 +203,9 @@ public:
 	Header (RouteTimeAxisView&);
 	~Header ();
 	void rename ();
+	/** it is somewhere else, below the pointer: its place is empty */
+	void set_away (bool);
+	void paint_away (cairo_t* cr, double w, double h) { paint_all (cr, w, h); }
 
 protected:
 	void paint (cairo_t*, double, double);
@@ -223,6 +226,7 @@ private:
 		double icon_size, text_size;
 	};
 
+	void   paint_all (cairo_t*, double, double);
 	Layout layout (double w, double h) const;
 	Part   part_at (double x, double y) const;
 	void   update ();
@@ -243,6 +247,7 @@ private:
 	bool               _inside;
 	bool               _has_takes, _restored;
 	bool               _silent = false;
+	bool               _away = false;
 	bool               _auto = false; ///< the automation is shown
 	bool               _flex = false; ///< Flex is shown, and it is an audio track
 	StackLane*         _lane; ///< belongs to the canvas

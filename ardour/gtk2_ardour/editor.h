@@ -1260,6 +1260,8 @@ private:
 	void mid_track_drag (GdkEventMotion*, Gtk::Widget& e);
 	void end_track_drag ();
 	void maybe_move_tracks ();
+	void logic_float_header ();
+	void logic_float_step ();
 	bool track_dragging() const;
 
 	void do_insert_time ();
@@ -2413,6 +2415,13 @@ private:
 		double             previous;
 		bool               have_predrag_cursor;
 		bool               first_move;
+		std::vector<TimeAxisView*> order; ///< as the headers are seen meanwhile
+		std::unique_ptr<Gtk::Widget> ghost; ///< the header, below the pointer
+		double             held = 0; ///< where the pointer took it
+		double             rest = 0; ///< of the scroll
+		bool               dropped = false;
+		Logic::Stopwatch   clock;
+		sigc::connection   timer;
 
 		TrackDrag (RouteTimeAxisView* rtav, ARDOUR::Session& s)
 			: track (rtav)

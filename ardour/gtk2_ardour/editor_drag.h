@@ -1427,6 +1427,8 @@ public:
 	void finished (GdkEvent *, bool);
 	void aborted (bool);
 private:
+	void show (Temporal::timepos_t const&);
+	void restore ();
 	bool _dragging_start;
 	bool _edge;
 };

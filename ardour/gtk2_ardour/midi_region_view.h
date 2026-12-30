@@ -137,6 +137,13 @@ public:
 	void trim_front_starting ();
 	void trim_front_ending ();
 
+	void set_samples_per_pixel (double fpp) {
+		_logic_only_zoom = true;
+		RegionView::set_samples_per_pixel (fpp);
+		_logic_only_zoom = false;
+	}
+	void logic_stretched (double by, double x) { _logic_wider = by; RegionView::logic_stretched (by, x); }
+
   protected:
 	void reset_width_dependent_items (double pixel_width);
 	void parameter_changed (std::string const & p);

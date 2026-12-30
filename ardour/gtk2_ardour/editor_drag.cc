@@ -76,6 +76,7 @@
 #include "keyboard.h"
 #include "logic_dialogs.h"
 #include "logic_panels.h"
+#include "logic_cursors.h"
 #include "logic_region.h"
 #include "mergeable_line.h"
 #include "pianoroll.h"
@@ -1749,6 +1750,9 @@ RegionMoveDrag::motion (GdkEvent* event, bool first_move)
 			v->get_canvas_group ()->show ();
 			v->get_canvas_group ()->set_ignore_events (true);
 			logic_hide_waves (v->get_canvas_group ());
+			if (mrv) {
+				static_cast<MidiRegionView*> (v)->logic_hide_notes ();
+			}
 			v->logic_fade (true);
 			logic_ghosts.push_back (v);
 		}
@@ -1818,7 +1822,7 @@ RegionMoveDrag::motion (GdkEvent* event, bool first_move)
 
 			_views = new_regionviews;
 
-			swap_grab (new_regionviews.front ().view->get_canvas_group (), 0, event ? event->motion.time : 0);
+			swap_grab (new_regionviews.front ().view->get_canvas_group (), Logic::cursor (Logic::CopyCursor), event ? event->motion.time : 0);
 		}
 
 	} else if (!_copy && first_move) {
@@ -1879,18 +1883,21 @@ RegionMoveDrag::motion (GdkEvent* event, bool first_move)
 			tv = _time_axis_views[i.time_axis_view];
 		}
 	}
-	string track = _("New Track");
+	string track = _("New Track"), away;
 	if (tv) {
-		int n = 0;
+		TimeAxisView* const own = _views.empty () ? 0 : _views.front ().initial_time_axis_view;
+		int                 n = 0, now = 0, was = 0;
 		for (auto const& t : _editor.get_track_views ()) {
 			if (!t->hidden () && dynamic_cast<RouteTimeAxisView*> (t)) {
 				++n;
 			}
-			if (t == tv) {
-				break;
-			}
+			now = t == tv ? n : now;
+			was = t == own ? n : was;
 		}
-		track = string_compose ("%1  %2", n, tv->name ());
+		track = string_compose ("%1  %2", now, tv->name ());
+		if (now != was && was) {
+			away = string_compose (now > was ? "+%1" : "\u2212%1", abs (now - was));
+		}
 	}
 	const timepos_t from = _copy && !_views.empty () ? logic_from : r->position ();
 	int             dir;
@@ -1904,7 +1911,7 @@ RegionMoveDrag::motion (GdkEvent* event, bool first_move)
 	tag.set_rows (_copy ? _("Copy Region:") : _("Move Region:"), {
 		{ _("Position:"), Logic::position_text (shown, false), diff, true },
 		{ _("Length:"), Logic::position_text (r->position () + r->length (), true, r->position ()), "", false },
-		{ _("Track:"), track, "", false },
+		{ _("Track:"), track, away, !away.empty () },
 	});
 	double px, py;
 	_editor.get_canvas ()->canvas_to_window (event->motion.x, event->motion.y, px, py);
@@ -1931,6 +1938,9 @@ void
 RegionMoveDrag::finished (GdkEvent* ev, bool movement_occurred)
 {
 	logic_end_of_move ();
+	if (_copy && movement_occurred) {
+		editing_context.set_canvas_cursor (editing_context.cursors ()->timebar);
+	}
 	RegionMotionDrag::finished (ev, movement_occurred);
 
 	if (!movement_occurred) {
@@ -5127,7 +5137,7 @@ ControlPointDrag::total_dt (GdkEvent* event) const
 void
 ControlPointDrag::start_grab (GdkEvent* event, Gdk::Cursor* /*cursor*/)
 {
-	Drag::start_grab (event, editing_context.cursors ()->fader);
+	Drag::start_grab (event, editing_context.cursors ()->move);
 
 	// start the grab at the center of the control point so
 	// the point doesn't 'jump' to the mouse after the first drag
@@ -5328,7 +5338,7 @@ LineDrag::start_grab (GdkEvent* event, Gdk::Cursor* /*cursor*/)
 		return;
 	}
 
-	Drag::start_grab (event, editing_context.cursors ()->fader);
+	Drag::start_grab (event, editing_context.cursors ()->up_down);
 
 	/* store grab start in item sample */
 	double const bx          = _line->nth (_before)->get_x ();
@@ -5691,7 +5701,7 @@ TimeFXDrag::TimeFXDrag (Editor& e, ArdourCanvas::Item* i, RegionView* p, std::li
 void
 TimeFXDrag::start_grab (GdkEvent* event, Gdk::Cursor* cursor)
 {
-	Drag::start_grab (event, cursor);
+	Drag::start_grab (event, _edge ? 0 : cursor);
 
 	editing_context.get_selection ().add (_primary);
 	timepos_t where (_primary->region ()->position ());
@@ -5700,6 +5710,10 @@ TimeFXDrag::start_grab (GdkEvent* event, Gdk::Cursor* cursor)
 	timepos_t clicked_pos = adjusted_current_time (event);
 	show_verbose_cursor_duration (where, clicked_pos, 0);
 	_dragging_start = clicked_pos < _primary->region ()->position () + _primary->region ()->length ().scale(ratio_t(1, 2));
+	if (_edge) {
+		editing_context.set_canvas_cursor (Logic::cursor (_dragging_start ? Logic::StretchLeftCursor : Logic::StretchRightCursor));
+		editing_context.verbose_cursor ().hide ();
+	}
 }
 
 void
@@ -5716,6 +5730,11 @@ TimeFXDrag::motion (GdkEvent* event, bool)
 	editing_context.snap_to_with_modifier (pf, event);
 	pf.shift_earlier (snap_delta (event->button.state));
 
+	if (_edge) {
+		show (pf);
+		return;
+	}
+
 	if (_dragging_start) {
 		if (pf < rv->region ()->end_position ()) {
 			rv->get_time_axis_view ().show_timestretch (pf, rv->region ()->end_position (), layers, layer);
@@ -5730,6 +5749,60 @@ TimeFXDrag::motion (GdkEvent* event, bool)
 	show_verbose_cursor_duration (_primary->region ()->position (), pf);
 }
 
+/** The regions themselves, as long as they will be */
+void
+TimeFXDrag::show (timepos_t const& pf)
+{
+	std::shared_ptr<Region> r   = _primary->region ();
+	const timepos_t         a   = r->position (), b = r->end_position ();
+	const samplecnt_t       was = r->length_samples (), now = _dragging_start ? b.samples () - pf.samples () : pf.samples () - a.samples ();
+	if (now < 64 || was < 1) {
+		return;
+	}
+	const double by = (double) now / was;
+	for (auto const& i : _views) {
+		std::shared_ptr<Region> o = i.view->region ();
+		const samplepos_t       x = _dragging_start ? o->position_sample () + o->length_samples () - llrint (o->length_samples () * by) : o->position_sample ();
+		i.view->logic_stretched (by, editing_context.sample_to_pixel (std::max<samplepos_t> (0, x)));
+	}
+
+	ArdourCanvas::Line*& line = logic_guides[0];
+	if (!line) {
+		line = new ArdourCanvas::Line (editing_context.get_cursor_scroll_group ());
+		line->set_ignore_events (true);
+		line->set_outline_color (0xffffffe0);
+		line->set_outline_width (1);
+	}
+	const double x = editing_context.time_to_pixel (pf);
+	line->set (ArdourCanvas::Duple (x, 0), ArdourCanvas::Duple (x, ArdourCanvas::COORD_MAX));
+
+	const timepos_t from = _dragging_start ? pf : a, to = _dragging_start ? b : timepos_t (pf), old = from + r->length ();
+	string          diff;
+	if (old != to) {
+		diff = old < to ? "+" + Logic::position_text (to, true, old) : "\u2212" + Logic::position_text (old, true, to);
+	}
+	VerboseCursor& tag (editing_context.verbose_cursor ());
+	tag.set_rows (_("Stretch:"), {
+		{ _("Position:"), Logic::position_text (from, false), "", _dragging_start },
+		{ _("Length:"), Logic::position_text (to, true, from), diff, true },
+	});
+	ArdourCanvas::Item* const g = _primary->get_canvas_group ();
+	const Duple               p = g->item_to_window (Duple (0, 0));
+	tag.place (_dragging_start ? p.x : g->item_to_window (Duple (editing_context.sample_to_pixel (now), 0)).x, p.y + _primary->height () + 8);
+	tag.show ();
+}
+
+void
+TimeFXDrag::restore ()
+{
+	if (_edge) {
+		for (auto const& i : _views) {
+			i.view->logic_stretched (1, 0);
+		}
+		logic_end_of_move ();
+	}
+}
+
 void
 TimeFXDrag::finished (GdkEvent* event, bool movement_occurred)
 {
@@ -5739,11 +5812,13 @@ TimeFXDrag::finished (GdkEvent* event, bool movement_occurred)
 	*/
 
 	if (editing_context.get_selection ().regions.empty ()) {
+		restore ();
 		_primary->get_time_axis_view ().hide_timestretch ();
 		return;
 	}
 
 	if (!movement_occurred) {
+		restore ();
 		_primary->get_time_axis_view ().hide_timestretch ();
 
 		if (_edge) {
@@ -5759,6 +5834,7 @@ TimeFXDrag::finished (GdkEvent* event, bool movement_occurred)
 
 	motion (event, false);
 
+	restore ();
 	_primary->get_time_axis_view ().hide_timestretch ();
 
 	timepos_t adjusted_pos = adjusted_current_time (event);
@@ -5807,6 +5883,7 @@ TimeFXDrag::finished (GdkEvent* event, bool movement_occurred)
 void
 TimeFXDrag::aborted (bool)
 {
+	restore ();
 	_primary->get_time_axis_view ().hide_timestretch ();
 }
 
@@ -7681,7 +7758,7 @@ RegionLoopDrag::setup_pointer_offset ()
 void
 RegionLoopDrag::start_grab (GdkEvent* event, Gdk::Cursor*)
 {
-	Drag::start_grab (event, Logic::loop_cursor ());
+	Drag::start_grab (event, Logic::cursor (Logic::LoopCursor));
 }
 
 void
