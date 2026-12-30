@@ -32,7 +32,7 @@ Nombres y valores de *View ▸ Controls*:
 - **Resonancia al máximo:** oscila sola, pero floja: lo que vuelve al filtro se satura (`Filter::set_loop`), en 0,96 hasta la mitad del mando y en 0,5 al final. **Conviene probar lo mismo en Quick Sampler,** que al extremo suena fuerte de más.
 - **Envolvente:** el ataque apunta al doble y se corta al llegar. Sustain es proporcional. Decay y Release recorren nueve décimas del camino en su tiempo (20 dB).
 - **Fuerza:** proporcional en el filtro, al cuadrado en el volumen. Volume Vel cuenta como `1 − (1 − v)²`: medido al 21 % aquí y al 9 % en ES M.
-- **Vibrato:** mueve la frecuencia ±70 %, y no las notas por igual.
+- **Vibrato:** mueve la frecuencia ±80 % con un triángulo, y no las notas por igual. La cantidad va al cuadrado (medido en ES E y ES1; aquí solo al 100 %).
 - **Overdrive:** después de sumar las voces, `sin(π/2 · g · x)`, con g = 9,04 al 100 % y 2,8 al 50 %.
 - **Chorus:** mitad directa y mitad retardada al 100 %, con izquierda y derecha distintas.
 

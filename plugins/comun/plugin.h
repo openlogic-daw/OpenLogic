@@ -104,6 +104,7 @@ struct Spot {
 	double worth = 0;    ///< what the control gets from a choice
 	bool   again = false; ///< when it is chosen again, it goes to its lowest value
 	double (*then) (double now, double worth) = 0; ///< a choice that depends on what there was
+	int    also = -1; ///< of a fader with two handles, the other control: the nearest one is taken
 };
 
 enum { n_lights = 8 };
@@ -112,6 +113,7 @@ struct Look {
 	double const* values;
 	int           hover, grab; ///< of the spots, or -1
 	double const* lights;
+	int           held = -1; ///< the control that is being moved, or -1
 };
 
 /** what each plug-in defines */

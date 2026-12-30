@@ -143,12 +143,12 @@ Engine::voice (Voice& v, double* two, uint32_t n)
 	const double soft_by = 1 - _p[VolumeVel] / 100, by_force = 1 - (1 - soft_by * soft_by) * (1 - v.velocity * v.velocity);
 	const double loud     = (_p[VcaMode] > .5 ? v.env : v.gate) * by_force;
 
-	const double lfo = sin (2 * pi * _lfo), side = _p[VibWah] / 100;
+	const double lfo = fabs (4 * _lfo - 2) - 1, side = _p[VibWah] / 100; /* a triangle, that starts above */
 	const double down = _p[BendDown] > .5 ? _p[BendDown] - 1 : _p[BendUp]; /* the first one is Linked */
 	const double bend = _bend * (_bend > 0 ? _p[BendUp] : down);
 	const double key  = v.key + bend + 12 - 12 * _p[Octave] + _p[Tune] / 100;
-	/* the vibrato moves the frequency, and not the notes, the same up and down */
-	const double hz   = 440 * pow (2, (key - 69) / 12) * (1 + .7 * std::max (0., -side) * lfo);
+	/* the vibrato moves the frequency, and not the notes, the same up and down; a little of it is finer */
+	const double hz   = 440 * pow (2, (key - 69) / 12) * (1 + .8 * std::max (0., -side) * std::max (0., -side) * lfo);
 	const double inc  = clamp (hz / (2 * _rate), 0, .45);
 
 	const double c = _p[Cutoff] / 100 + _p[FilterDepth] / 100 * v.env * (1 - _p[FilterVel] / 100 * (1 - v.velocity))

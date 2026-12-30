@@ -25,7 +25,7 @@ Sintetizador de cuerdas y pads, de ocho voces, VST3, en `plugins/es-e` (30-12-20
 - **Resonancia:** k = 5,96 · Resonance. Lo que vuelve es la salida menos la mitad de la entrada, saturado en 0,369 con esa misma curva.
 - **Envolvente:** Attack y Release, para el volumen y el filtro. El ataque apunta al doble y se corta al llegar; Release quita 20 dB en su tiempo.
 - **Fuerza:** como en ES P. En el volumen, `1 − (1 − (1 − v)²)(1 − f²)`; en el filtro, proporcional.
-- **LFO:** triángulo que empieza arriba, uno para todas las voces. En la sierra mueve la frecuencia ±80 %; en el pulso, el ancho ±0,49 del ciclo, y cada ancho se decide al acabar el pulso anterior.
+- **LFO:** triángulo que empieza arriba, uno para todas las voces. En la sierra mueve la frecuencia ±80 %, **con el cuadrado de Vib/PWM** (al 6 % de fábrica, ±0,3 %); en el pulso, el ancho ±0,49 del ciclo, y cada ancho se decide al acabar el pulso anterior.
 - **Paso alto** a 20 Hz.
 
 ### Modulation
@@ -50,7 +50,7 @@ Onda contra onda (−30 dB es un 3 % de la señal, −60 un 0,1 %):
 | Resonance al 50 y 100 % | −27 a −46 |
 | Envolventes y fuerza | −37 a −65 |
 | Chorus I, II y Ensemble | −15 a −38; al empezar la nota, hasta −11 |
-| De fábrica, con la nota ya subida | −16 a −35 |
+| De fábrica, con la nota ya subida | −22 a −48 |
 
 El pulso a PW 100 % queda en −24 dB (en las demás notas se mezcla la cola de la anterior y no se puede comparar así). De fábrica las notas se pisan por Release y la fase de cada oscilador es libre, así que al empezar no son comparables.
 

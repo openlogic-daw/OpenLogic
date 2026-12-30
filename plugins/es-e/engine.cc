@@ -117,7 +117,7 @@ Engine::pedal (bool yn)
 void
 Engine::voice (Voice& v, double* two, uint32_t n)
 {
-	const double dt = n / _rate, move = lfo () * _p[VibPwm] / 100;
+	const double dt = n / _rate, swing = lfo (), depth = _p[VibPwm] / 100;
 
 	/* the attack goes for twice as much and is cut half way; the release is nine tenths of the way after its time */
 	if (!v.held && !v.kept) {
@@ -135,11 +135,11 @@ Engine::voice (Voice& v, double* two, uint32_t n)
 	const double down = _p[BendDown] > .5 ? _p[BendDown] - 1 : _p[BendUp]; /* the first one is Linked */
 	const double bend = _bend * (_bend > 0 ? _p[BendUp] : down);
 	const double key  = v.key + bend + 12 - 12 * _p[Octave] + _p[Tune] / 100;
-	/* the vibrato of the saw moves the frequency, and not the notes, the same up and down */
-	const double hz  = 440 * pow (2, (key - 69) / 12) * (saw ? 1 + .8 * move : 1);
+	/* the vibrato of the saw moves the frequency, and not the notes, the same up and down; a little of it is finer */
+	const double hz  = 440 * pow (2, (key - 69) / 12) * (saw ? 1 + .8 * swing * depth * depth : 1);
 	const double inc = clamp (hz / (2 * _rate), 0, .45);
 	/* the pulse is never thinner than some samples */
-	const double thin = 2.48 / 48000 * hz, wide = thin + (.5 - thin) * (1 - (_p[Wave] - 1) / 100) - .492 * move, width = clamp (wide, std::min (thin, .5), 1 - std::min (thin, .5));
+	const double thin = 2.48 / 48000 * hz, wide = thin + (.5 - thin) * (1 - (_p[Wave] - 1) / 100) - .492 * swing * depth, width = clamp (wide, std::min (thin, .5), 1 - std::min (thin, .5));
 
 	const double c = std::min (.97, _p[Cutoff] / 100 + _p[FilterDepth] / 100 * v.env * (1 - _p[FilterVel] / 100 * (1 - v.velocity)) + .4862 * (v.key + bend - 64) / 12 / 9.966);
 	v.filter.set (LogicDSP::LP12Lush, c, 1.01 * _p[Resonance] / 100, 0, 2 * _rate, false);

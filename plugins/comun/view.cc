@@ -345,7 +345,8 @@ private:
 			case WM_LBUTTONDBLCLK: {
 				const int i = at (x, y);
 				if (i >= 0 && _spots[i].kind != Spot::Choice) {
-					once (_spots[i].param, about ().params[_spots[i].param].unit01 (about ().params[_spots[i].param].def));
+					const int q = which (i, y);
+					once (q, about ().params[q].unit01 (about ().params[q].def));
 				} else {
 					press (x, y);
 				}
@@ -365,8 +366,9 @@ private:
 				ScreenToClient (w, &p);
 				const int i = at (p.x / sx (), p.y / sy ());
 				if (i >= 0 && _spots[i].kind != Spot::Choice) {
-					const int q = _spots[i].param;
-					once (q, _values->unit01 (q) + GET_WHEEL_DELTA_WPARAM (a) / 120. * (a & MK_SHIFT ? .002 : .02));
+					const int    q    = which (i, p.y / sy ()), steps = about ().params[q].steps;
+					const double part = steps > 0 && steps < 50 ? 1. / steps : a & MK_SHIFT ? .002 : .02;
+					once (q, _values->unit01 (q) + GET_WHEEL_DELTA_WPARAM (a) / 120. * part);
 				}
 				return 0;
 			}
@@ -388,7 +390,7 @@ private:
 			_lights[i] = _values->light (i);
 		}
 		if (_canvas->begin (w, sx (), sy ())) {
-			Look l = { _now.data (), _hover, _grab, _lights };
+			Look l = { _now.data (), _hover, _grab, _lights, _held };
 			paint (*_canvas, l);
 			_canvas->end ();
 		}
@@ -420,6 +422,16 @@ private:
 		}
 		return -1;
 	}
+	/** the control of a spot, or the nearest of the two that it has */
+	int which (int i, double y) const
+	{
+		Spot const& s = _spots[i];
+		if (s.also < 0) {
+			return s.param;
+		}
+		const double u = 1 - (y - s.y) / s.h, a = _values->unit01 (s.param), b = _values->unit01 (s.also);
+		return a == b ? (u < a ? s.param : s.also) : fabs (u - a) < fabs (u - b) ? s.param : s.also;
+	}
 	void once (int p, double u)
 	{
 		_values->begin (p);
@@ -432,7 +444,7 @@ private:
 		if (i < 0) {
 			return;
 		}
-		const int p = _spots[i].param;
+		const int p = which (i, y);
 		if (_spots[i].kind == Spot::Choice) {
 			const bool off = _spots[i].again && fabs (_values->get (p) - _spots[i].worth) < 1e-6;
 			const double to = _spots[i].then ? _spots[i].then (_values->get (p), _spots[i].worth) : _spots[i].worth;
@@ -441,6 +453,7 @@ private:
 			once (p, about ().params[p].unit01 (about ().params[p].def));
 		} else {
 			_grab = i;
+			_held = p;
 			_y    = y;
 			_u    = _values->unit01 (p);
 			_values->begin (p);
@@ -451,8 +464,9 @@ private:
 	void release_knob ()
 	{
 		if (_grab >= 0) {
-			const int p = _spots[_grab].param;
+			const int p = _held;
 			_grab       = -1;
+			_held       = -1;
 			_values->end (p);
 			if (_window) {
 				InvalidateRect (_window, 0, FALSE);
@@ -465,7 +479,7 @@ private:
 			/* step by step, so that Shift does not make it jump */
 			_u = std::max (0., std::min (1., _u + (_y - y) * (_spots[_grab].kind == Spot::Fader ? 1 / _spots[_grab].r : scale () / 200) * (fine ? .1 : 1)));
 			_y = y;
-			_values->set (_spots[_grab].param, _u);
+			_values->set (_held, _u);
 			InvalidateRect (_window, 0, FALSE);
 			return;
 		}
@@ -508,7 +522,7 @@ private:
 	std::vector<Spot>          _spots;
 	std::vector<double>        _seen, _now;
 	std::unique_ptr<D2DCanvas> _canvas;
-	int                        _hover = -1, _grab = -1;
+	int                        _hover = -1, _grab = -1, _held = -1;
 	double                     _y = 0, _u = 0;
 	double                     _lights[n_lights] = {};
 };
