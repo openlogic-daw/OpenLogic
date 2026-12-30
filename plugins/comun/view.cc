@@ -416,6 +416,9 @@ private:
 	{
 		for (size_t i = 0; i < _spots.size (); ++i) {
 			Spot const& s = _spots[i];
+			if (s.when && !s.when (_now.data ())) {
+				continue;
+			}
 			if (s.kind == Spot::Knob ? hypot (x - s.x, y - s.y) < s.r : x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h) {
 				return i;
 			}
@@ -454,6 +457,7 @@ private:
 		} else {
 			_grab = i;
 			_held = p;
+			_x    = x;
 			_y    = y;
 			_u    = _values->unit01 (p);
 			_values->begin (p);
@@ -477,7 +481,8 @@ private:
 	{
 		if (_grab >= 0) {
 			/* step by step, so that Shift does not make it jump */
-			_u = std::max (0., std::min (1., _u + (_y - y) * (_spots[_grab].kind == Spot::Fader ? 1 / _spots[_grab].r : scale () / 200) * (fine ? .1 : 1)));
+			_u = std::max (0., std::min (1., _u + (_spots[_grab].across ? x - _x : _y - y) * (_spots[_grab].kind == Spot::Fader ? 1 / _spots[_grab].r : scale () / 200) * (fine ? .1 : 1)));
+			_x = x;
 			_y = y;
 			_values->set (_held, _u);
 			InvalidateRect (_window, 0, FALSE);
@@ -523,7 +528,7 @@ private:
 	std::vector<double>        _seen, _now;
 	std::unique_ptr<D2DCanvas> _canvas;
 	int                        _hover = -1, _grab = -1, _held = -1;
-	double                     _y = 0, _u = 0;
+	double                     _x = 0, _y = 0, _u = 0;
 	double                     _lights[n_lights] = {};
 };
 

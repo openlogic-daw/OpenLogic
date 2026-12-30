@@ -105,6 +105,8 @@ struct Spot {
 	bool   again = false; ///< when it is chosen again, it goes to its lowest value
 	double (*then) (double now, double worth) = 0; ///< a choice that depends on what there was
 	int    also = -1; ///< of a fader with two handles, the other control: the nearest one is taken
+	bool   across = false; ///< a fader that goes from side to side
+	bool (*when) (double const* values) = 0; ///< it is only there when this says so
 };
 
 enum { n_lights = 8 };

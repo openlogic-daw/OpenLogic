@@ -8,17 +8,18 @@ mkdir -p build
 hacer() {
 	local nombre=$1 carpeta=$2 destino="build/$1.vst3/Contents/x86_64-win"
 	mkdir -p "$destino"
-	g++ $F -shared -static -s -o "$destino/$nombre.vst3" "$carpeta"/*.cc comun/vst3.cc comun/view.cc $V/pluginterfaces/base/funknown.cpp \
+	g++ $F ${3:-} -shared -static -s -o "$destino/$nombre.vst3" "$carpeta"/*.cc comun/vst3.cc comun/view.cc $V/pluginterfaces/base/funknown.cpp \
 		-ld2d1 -ldwrite -lole32 -luuid -lgdi32 -luser32
 	echo "$destino/$nombre.vst3"
 }
-[ $# -gt 0 ] || set -- es-m es-p es-e es1 big-dipper
+[ $# -gt 0 ] || set -- es-m es-p es-e es1 retro-synth big-dipper
 for p in "$@"; do
 	case $p in
 	es-m) hacer 'ES M' es-m ;;
 	es-p) hacer 'ES P' es-p ;;
 	es-e) hacer 'ES E' es-e ;;
 	es1) hacer 'ES1' es1 ;;
+	retro-synth) hacer 'Retro Synth' retro-synth '-O3 -msse4.2 -fno-math-errno -fno-trapping-math -fassociative-math -fno-signed-zeros -freciprocal-math' ;;
 	big-dipper) hacer 'Big Dipper' big-dipper ;;
 	probador) g++ $F -static -o build/probador.exe comun/probador.cc $V/pluginterfaces/base/funknown.cpp -lole32 -luuid -lgdi32 -luser32 -lwindowscodecs; echo build/probador.exe ;;
 	*) echo "No conozco $p" >&2; exit 2 ;;

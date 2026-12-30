@@ -71,6 +71,11 @@ public:
 			_k    = damping (type, reso);
 			_gain = 1;
 		}
+		/* what the ladder needs at each sample */
+		_G  = _g / (1 + _g);
+		_h  = 1 / (1 + _g);
+		_g4 = _G * _G * _G * _G;
+		_d  = 1 / (1 + _k * _g4);
 	}
 
 	/** of the ladders: how loud the resonance can be by itself, how much of the bass it leaves (0..1),
@@ -136,16 +141,16 @@ private:
 
 	double ladder (double x)
 	{
-		const double G = _g / (1 + _g), h = 1 / (1 + _g);
+		const double G = _G, h = _h;
 		const double S = h * (G * G * G * _s[0] + G * G * _s[1] + G * _s[2] + _s[3]);
 		double       u;
 		if (_loop > 0) {
 			/* what goes around is rounded, so that alone it never gets very loud */
-			const double G4 = G * G * G * G, y4 = (G4 * x * (1 + _k * _bass) + S) / (1 + _k * G4);
+			const double y4 = (_g4 * x * (1 + _k * _bass) + S) * _d;
 			const double back = _k * (y4 - _bass * x) / _loop;
 			u                 = x - _loop * (_cubic ? round (back) : soft (back));
 		} else {
-			u = 2 * soft (.5 * (x - _k * S) / (1 + _k * G * G * G * G));
+			u = 2 * soft (.5 * (x - _k * S) * _d);
 		}
 		double       y[5];
 		y[0] = u;
@@ -183,6 +188,7 @@ private:
 
 	FilterType _type   = LP12Lush;
 	bool       _ladder = true, _twice = true, _cubic = false;
+	double     _G = 0, _h = 1, _g4 = 0, _d = 1;
 	double     _g = .1, _k = 0, _gain = 1, _pre = 1, _last = 0, _loop = 0, _bass = 0, _in = 2;
 	double     _s[4] = { 0, 0, 0, 0 };
 };
