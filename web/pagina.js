@@ -20,7 +20,7 @@ const P=[
  [900,452,732,430,'MIDI regions','Notes you can see from Tracks','Regiones MIDI','Las notas se ven desde Tracks'],
  [40,850,0,800,'Channel strip','Volume and pan of the selected track','Tira de canal','Volumen y pan de la pista elegida'],
 ];
-const N=[['ASIO and WASAPI','ASIO y WASAPI'],['32-bit VST2','VST2 de 32 bits'],['Open Movie','Open Movie'],['Freeze','Freeze'],['Track Alternatives','Track Alternatives']];
+const N=[['Installer and updates','Instalador y actualizaciones'],['Logic projects','Proyectos de Logic'],['Flex Pitch','Flex Pitch'],['ARA 2','ARA 2'],['VCA faders','Faders VCA']];
 
 function dibujar(){
  $('#carril').innerHTML=V.map(([f,n,a,b])=>`<button data-win="${f}"><img src="img/${f}-detalle.webp" alt="" width="576" height="432"><b>${n}</b><span>${t(a,b)}</span></button>`).join('');
