@@ -36,6 +36,7 @@
 using namespace Steinberg;
 
 static int faults = 0;
+static int taps   = 0; ///< how many times the key goes down in a menu
 #define CHECK(x)                                               \
 	do {                                                       \
 		if (!(x)) {                                            \
@@ -243,8 +244,14 @@ main (int argc, char** argv)
 		CHECK (a->getBusCount (Vst::kAudio, Vst::kInput) == 1 && a->getBusCount (Vst::kEvent, Vst::kInput) == 0);
 		CHECK (a->activateBus (Vst::kAudio, Vst::kInput, 0, true) == kResultOk);
 	}
-	std::vector<float> l (512), r (512), out;
+	std::vector<float> l (512), r (512), out, side (512);
 	float*             ch[] = { l.data (), r.data () };
+	float*             by_side[] = { side.data (), side.data () };
+	/* an instrument with a side chain hears a buzz that comes and goes, twice in a second */
+	const bool listens = !effect && a->getBusCount (Vst::kAudio, Vst::kInput) == 1;
+	if (listens) {
+		CHECK (a->activateBus (Vst::kAudio, Vst::kInput, 0, true) == kResultOk);
+	}
 	struct Note { int64_t at; int on, key; double velocity; };
 	std::vector<Note> notes = { { 0, 1, 36, 1 }, { 43200, 0, 36, 1 }, { 48000, 1, 48, 1 }, { 86400, 1, 51, 1 }, { 91200, 0, 48, 1 }, { 129600, 0, 51, 1 } };
 	int64_t           end   = 48000 * 4;
@@ -292,6 +299,18 @@ main (int argc, char** argv)
 		Vst::ProcessData d;
 		d.numInputs          = effect;
 		d.inputs             = effect ? &o : 0;
+		Vst::AudioBusBuffers s;
+		if (listens) {
+			for (int i = 0; i < 512; ++i) {
+				const int64_t t = now + i;
+				side[i]         = (t / 12000) % 2 ? 0 : .4 * ((t % 400) / 200. - 1);
+			}
+			s.numChannels      = 2;
+			s.silenceFlags     = 0;
+			s.channelBuffers32 = by_side;
+			d.numInputs        = 1;
+			d.inputs           = &s;
+		}
 		d.processMode        = Vst::kRealtime;
 		d.symbolicSampleSize = Vst::kSample32;
 		d.numSamples         = 512;
@@ -367,6 +386,51 @@ main (int argc, char** argv)
 		printf ("arrastre: Cutoff a %.3f\n", h.value);
 		SendMessageW (in, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM ((int) (20 * s), (int) ((esm ? 134 : 137) * s)));
 		CHECK (h.last == by["Octave"].id && fabs (e->normalizedParamToPlain (h.last, h.value) - 2) < 1e-9);
+	}
+	/* a menu drops down, and the next one of its choices is taken with the keys */
+	static const struct { char const *plugin, *control; double wide, x, y, to; } menus[] = {
+		{ "Vintage Electric Piano", "Model", 768, 130, 46, 2 }, { "Vintage Clav", "Model", 768, 130, 40, 2 }, { "ES2", "Osc 1 Wave", 720, 234, 84, 3 },
+		{ "EVOC 20 PolySynth", "Wave 1", 632, 50, 107, 2 }, { "Drum Synth", "Family", 768, 130, 40, 1 }
+	};
+	for (auto const& m : menus) {
+		if (strcmp (c.name, m.plugin)) {
+			continue;
+		}
+		const double z = size.getWidth () / m.wide;
+		struct Keys {
+			static DWORD WINAPI press (void*)
+			{
+				for (int i = 0; i < 40 && !FindWindowW (L"#32768", 0); ++i) {
+					Sleep (50);
+				}
+				Sleep (150);
+				if (HWND o = FindWindowW (L"#32768", 0)) {
+					/* from the first one that is marked, or from the first */
+					for (int i = 0; i < taps; ++i) {
+						PostMessageW (o, WM_KEYDOWN, VK_DOWN, 0);
+					}
+					PostMessageW (o, WM_KEYDOWN, VK_RETURN, 0);
+				}
+				return 0;
+			}
+		};
+		taps     = (int) m.to + 1;
+		HANDLE t = CreateThread (0, 0, &Keys::press, 0, 0, 0);
+		SendMessageW (in, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM ((int) (m.x * z), (int) (m.y * z)));
+		WaitForSingleObject (t, 4000);
+		CloseHandle (t);
+		CHECK (h.last == by[m.control].id && h.begun == h.ended);
+		printf ("menu: %s a %.0f\n", m.control, e->normalizedParamToPlain (h.last, h.value));
+		CHECK (fabs (e->normalizedParamToPlain (h.last, h.value) - m.to) < 1e-6);
+	}
+	/* a pad moves two controls */
+	if (!strcmp (c.name, "ES2")) {
+		const double z = size.getWidth () / 720.;
+		SendMessageW (in, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM ((int) (677 * z), (int) (128 * z)));
+		SendMessageW (in, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM ((int) (709 * z), (int) (96 * z)));
+		SendMessageW (in, WM_LBUTTONUP, 0, MAKELPARAM ((int) (709 * z), (int) (96 * z)));
+		CHECK (h.begun == h.ended && e->getParamNormalized (by["Square X"].id) > .97 && e->getParamNormalized (by["Square Y"].id) > .97);
+		printf ("cuadro: %.2f, %.2f\n", e->getParamNormalized (by["Square X"].id), e->getParamNormalized (by["Square Y"].id));
 	}
 	CHECK (v->removed () == kResultOk);
 	v->release ();

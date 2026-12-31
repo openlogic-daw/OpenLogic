@@ -347,6 +347,10 @@ private:
 				if (i >= 0 && _spots[i].kind != Spot::Choice && _spots[i].kind != Spot::Menu) {
 					const int q = which (i, y);
 					once (q, about ().params[q].unit01 (about ().params[q].def));
+					if (_spots[i].kind == Spot::Pad) {
+						const int o = _spots[i].also;
+						once (o, about ().params[o].unit01 (about ().params[o].def));
+					}
 				} else {
 					press (x, y);
 				}
@@ -429,7 +433,7 @@ private:
 	int which (int i, double y) const
 	{
 		Spot const& s = _spots[i];
-		if (s.also < 0) {
+		if (s.also < 0 || s.kind == Spot::Pad) {
 			return s.param;
 		}
 		const double u = 1 - (y - s.y) / s.h, a = _values->unit01 (s.param), b = _values->unit01 (s.also);
@@ -474,6 +478,10 @@ private:
 			_y    = y;
 			_u    = _values->unit01 (p);
 			_values->begin (p);
+			if (_spots[i].kind == Spot::Pad) {
+				_values->begin (_spots[i].also);
+				move (x, y, false);
+			}
 			SetCapture (_window);
 		}
 		InvalidateRect (_window, 0, FALSE);
@@ -482,6 +490,9 @@ private:
 	{
 		if (_grab >= 0) {
 			const int p = _held;
+			if (_spots[_grab].kind == Spot::Pad) {
+				_values->end (_spots[_grab].also);
+			}
 			_grab       = -1;
 			_held       = -1;
 			_values->end (p);
@@ -492,6 +503,13 @@ private:
 	}
 	void move (double x, double y, bool fine)
 	{
+		if (_grab >= 0 && _spots[_grab].kind == Spot::Pad) {
+			Spot const& s = _spots[_grab];
+			_values->set (s.param, std::max (0., std::min (1., (x - s.x) / s.w)));
+			_values->set (s.also, std::max (0., std::min (1., 1 - (y - s.y) / s.h)));
+			InvalidateRect (_window, 0, FALSE);
+			return;
+		}
 		if (_grab >= 0) {
 			/* step by step, so that Shift does not make it jump */
 			_u = std::max (0., std::min (1., _u + (_spots[_grab].across ? x - _x : _y - y) * (_spots[_grab].kind == Spot::Fader ? 1 / _spots[_grab].r : scale () / 200) * (fine ? .1 : 1)));

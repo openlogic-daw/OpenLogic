@@ -208,7 +208,6 @@ items ()
 			v.push_back ({ Item::Dial, k.x, k.y, r, 0, k.p, k.w, 2 });
 		}
 		v.push_back ({ Item::Pick, 48, 262, 62, 18, B3::PercMode, "MODE", 2 });
-		v.push_back ({ Item::Pick, 122, 262, 62, 18, B3::PercAlways, "ON PRESET", 2 });
 		v.push_back ({ Item::Pick, 392, 400, 70, 18, B3::TransUpper, "UPPER", 2 });
 		v.push_back ({ Item::Pick, 502, 400, 70, 18, B3::TransLower, "LOWER", 2 });
 		v.push_back ({ Item::Pick, 612, 400, 70, 18, B3::TransPedal, "PEDALS", 2 });

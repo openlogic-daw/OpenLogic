@@ -24,7 +24,7 @@ namespace OL {
 namespace Gear {
 
 struct Item {
-	enum Kind { Dial, Rise /* a slider up and down */, Across, Rocker /* up is on */, Lamp /* a button that is lit */, Pick /* a menu */, Number /* it is dragged */, Tab /* one of the choices of its control */ } kind;
+	enum Kind { Dial, Rise /* a slider up and down */, Across, Rocker /* up is on */, Lamp /* a button that is lit */, Pick /* a menu */, Number /* it is dragged */, Tab /* one of the choices of its control */, Pad /* two at once */ } kind;
 	double      x, y; ///< of a dial and a lamp, their middle; of the rest, their corner
 	double      w, h; ///< of a dial and a lamp, w is their radius
 	int         param;
@@ -32,6 +32,7 @@ struct Item {
 	int         page  = -1;
 	double      worth = 0; ///< of a tab
 	bool (*when) (double const*) = 0; ///< besides its page
+	int  also = -1; ///< of a pad, what goes up
 };
 
 /** The control that says what page is open, and all that can be asked about pages */
@@ -63,6 +64,7 @@ spots_of (std::vector<Item> const& items)
 			case Item::Lamp: s = { Spot::Choice, i.x - i.w, i.y - i.w, 0, i.param, 2 * i.w, 2 * i.w }; s.then = other; break;
 			case Item::Pick: s = { Spot::Menu, i.x, i.y, 0, i.param, i.w, i.h }; break;
 			case Item::Number: s = { Spot::Fader, i.x, i.y, 120, i.param, i.w, i.h }; break;
+			case Item::Pad: s = { Spot::Pad, i.x, i.y, 0, i.param, i.w, i.h }; s.also = i.also; break;
 			case Item::Tab: s = { Spot::Choice, i.x, i.y, 0, i.param, i.w, i.h, i.worth }; break;
 		}
 		s.when = i.when ? i.when : page_test (i.page); /* who asks for more, asks for its page too */
@@ -289,6 +291,12 @@ paint_items (Canvas& c, Style const& s, std::vector<Item> const& items, Look con
 				text (c, s, p.text (v[i.param]), i.x + i.w / 2, i.y + i.h / 2 - .5, std::min (s.size + 1, i.h * .72), s.value);
 				text (c, s, i.word, i.x + i.w / 2, i.y + i.h + 7, s.size, s.word);
 				break;
+			case Item::Pad: {
+				const double px = i.x + i.w * u, py = i.y + i.h * (1 - about ().params[i.also].unit01 (v[i.also]));
+				c.frame (i.x, i.y, i.w, i.h, s.accent & 0xffffff70, .8);
+				c.rect (px - 3, py - 3, 6, 6, s.value);
+				break;
+			}
 			case Item::Tab: {
 				const bool it = fabs (v[i.param] - i.worth) < .5;
 				c.rect (i.x, i.y, i.w, i.h, it ? 0x00000090 : 0xffffff24, 2);

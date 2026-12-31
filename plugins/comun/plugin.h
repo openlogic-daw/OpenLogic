@@ -48,6 +48,7 @@ struct About {
 	double       first_scale;   ///< when it opens
 	bool         effect = false; ///< it takes sound instead of notes
 	char const*  kind   = "Instrument|Synth";
+	bool         listens = false; ///< an instrument that also hears a side chain
 };
 
 class Sound
@@ -62,6 +63,8 @@ public:
 	virtual void silence ()                                 = 0;
 	/** An effect finds in them what comes in */
 	virtual void run (float* left, float* right, uint32_t n) = 0;
+	/** what comes by the side chain for the next run (), or nothing */
+	virtual void hear (float const* /*left*/, float const* /*right*/) {}
 	virtual double light (int) const { return 0; } ///< what the window may show, 0..n_lights - 1
 	virtual void wheel (double) {}   ///< 0..1
 	virtual void pedal (bool) {}
@@ -97,7 +100,7 @@ public:
 
 /** Something that is taken with the pointer */
 struct Spot {
-	enum Kind { Knob, Choice, Fader, Menu } kind; ///< a menu drops down with all that the control can be
+	enum Kind { Knob, Choice, Fader, Menu, Pad } kind; ///< a menu drops down with all that the control can be; a pad moves two at once, param from side to side and also up
 	double x, y, r; ///< a knob; of a fader, r is how far its handle goes
 	int    param;
 	double w = 0, h = 0; ///< a choice or a fader: a box from x, y

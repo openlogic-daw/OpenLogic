@@ -197,7 +197,7 @@ public:
 	tresult PLUGIN_API setIoMode (Vst::IoMode) { return kNotImplemented; }
 	int32 PLUGIN_API getBusCount (Vst::MediaType t, Vst::BusDirection d)
 	{
-		return (t == Vst::kAudio && (d == Vst::kOutput || about ().effect)) || (t == Vst::kEvent && d == Vst::kInput && !about ().effect) ? 1 : 0;
+		return (t == Vst::kAudio && (d == Vst::kOutput || about ().effect || about ().listens)) || (t == Vst::kEvent && d == Vst::kInput && !about ().effect) ? 1 : 0;
 	}
 	tresult PLUGIN_API getBusInfo (Vst::MediaType t, Vst::BusDirection d, int32 i, Vst::BusInfo& b)
 	{
@@ -207,9 +207,10 @@ public:
 		b.mediaType    = t;
 		b.direction    = d;
 		b.channelCount = t != Vst::kAudio ? 16 : d == Vst::kInput ? _ins : _outs;
-		b.busType      = Vst::kMain;
-		b.flags        = Vst::BusInfo::kDefaultActive;
-		to16 (b.name, t != Vst::kAudio ? "MIDI In" : d == Vst::kInput ? "Input" : "Output");
+		const bool side = about ().listens && t == Vst::kAudio && d == Vst::kInput;
+		b.busType      = side ? Vst::kAux : Vst::kMain;
+		b.flags        = side ? 0 : Vst::BusInfo::kDefaultActive;
+		to16 (b.name, t != Vst::kAudio ? "MIDI In" : d == Vst::kInput ? (side ? "Side Chain" : "Input") : "Output");
 		return kResultOk;
 	}
 	tresult PLUGIN_API getRoutingInfo (Vst::RoutingInfo&, Vst::RoutingInfo&) { return kNotImplemented; }
@@ -237,6 +238,10 @@ public:
 			}
 			_ins  = ins[0] == Vst::SpeakerArr::kStereo ? 2 : 1;
 			_outs = outs[0] == Vst::SpeakerArr::kStereo ? 2 : 1;
+			return kResultTrue;
+		}
+		if (about ().listens && in == 1 && out == 1 && outs[0] == Vst::SpeakerArr::kStereo) {
+			_ins = ins[0] == Vst::SpeakerArr::kStereo ? 2 : 1;
 			return kResultTrue;
 		}
 		return in == 0 && out == 1 && outs[0] == Vst::SpeakerArr::kStereo ? kResultTrue : kResultFalse;
@@ -295,6 +300,17 @@ public:
 		}
 		float *l = d.outputs[0].channelBuffers32[0], *r = d.outputs[0].channelBuffers32[1];
 		int32  at = 0;
+		float const *a = 0, *b = 0;
+		if (about ().listens && d.numInputs > 0 && d.inputs && d.inputs[0].numChannels > 0 && d.inputs[0].channelBuffers32) {
+			a = d.inputs[0].channelBuffers32[0];
+			b = d.inputs[0].channelBuffers32[d.inputs[0].numChannels > 1];
+			if (a && b) { /* it may be the same place where we write */
+				_side.assign (a, a + d.numSamples);
+				_side.insert (_side.end (), b, b + d.numSamples);
+				a = _side.data ();
+				b = a + d.numSamples;
+			}
+		}
 		for (int32 i = 0, n = d.inputEvents ? d.inputEvents->getEventCount () : 0; i < n; ++i) {
 			Vst::Event e;
 			if (d.inputEvents->getEvent (i, e) != kResultOk) {
@@ -302,6 +318,7 @@ public:
 			}
 			const int32 t = std::max (at, std::min (d.numSamples, e.sampleOffset));
 			if (t > at) {
+				_sound->hear (a ? a + at : 0, b ? b + at : 0);
 				_sound->run (l + at, r + at, t - at);
 				at = t;
 			}
@@ -314,6 +331,7 @@ public:
 			}
 		}
 		if (at < d.numSamples) {
+			_sound->hear (a ? a + at : 0, b ? b + at : 0);
 			_sound->run (l + at, r + at, d.numSamples - at);
 		}
 		d.outputs[0].silenceFlags = 0;
@@ -523,6 +541,7 @@ private:
 	std::unique_ptr<std::atomic<double>[]> _u; ///< 0..1
 	std::vector<double>                    _v; ///< what the sound reads
 	std::atomic<double>                    _lights[n_lights];
+	std::vector<float>                     _side;
 	std::vector<float>                     _own  = std::vector<float> (2 * 512); ///< of an effect
 	int                                    _ins = 2, _outs = 2;
 };

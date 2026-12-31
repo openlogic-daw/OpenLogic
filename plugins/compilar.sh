@@ -27,8 +27,8 @@ for p in "$@"; do
 	electric-piano) hacer 'Vintage Electric Piano' electric-piano ;;
 	clav) hacer 'Vintage Clav' clav ;;
 	b3) hacer 'Vintage B3' b3 '-O3 -ffast-math' ;;
-	es2) hacer 'ES2' es2 ;;
-	evoc-ps) hacer 'EVOC 20 PolySynth' evoc-ps ;;
+	es2) hacer 'ES2' es2 '-O3 -msse4.2 -ffast-math' ;;
+	evoc-ps) hacer 'EVOC 20 PolySynth' evoc-ps '-O3 -msse4.2 -ffast-math' ;;
 	drum-synth) hacer 'Drum Synth' drum-synth ;;
 	probador) g++ $F -static -o build/probador.exe comun/probador.cc $V/pluginterfaces/base/funknown.cpp -lole32 -luuid -lgdi32 -luser32 -lwindowscodecs; echo build/probador.exe ;;
 	*) echo "No conozco $p" >&2; exit 2 ;;
