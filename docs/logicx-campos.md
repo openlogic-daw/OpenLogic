@@ -74,7 +74,7 @@ Logic guarda `Marcador ##` y cambia `##` por el número: el importador tiene que
 | `+0x36` | Gate, misma lista que Dynamics |
 | `+0x3c` | Audio: retardo en ticks. Negativo, supuesto con signo: sin ver en Logic |
 
-En el `MSeq` de la región MIDI: `+0x68` cuantización, `+0x72` Swing (× 10 desde 50 %), `+0x74` Flam, `+0x76` Strength − 100, `+0x78` Range, `+0x7a` Velocity, `+0x7c` Length, `+0x82` retardo.
+Se cuentan con un nombre de 13 o 14 letras; detrás del nombre (relleno a par) son `0x20` menos: el retardo está en `+0x62`. En el `MSeq` de la región MIDI: `+0x68` cuantización, `+0x72` Swing (× 10 desde 50 %), `+0x74` Flam, `+0x76` Strength − 100, `+0x78` Range, `+0x7a` Velocity, `+0x7c` Length, `+0x82` retardo.
 
 Cuantización, con signo: 1/1 −13, 1/4 −10, 1/4 T −9, 1/8 T −7, 1/16 −6, 1/16 Swing A −15. Deducidos, sin probar: 1/2 T −11, 1/2 −12, 1/8 −8, 1/16 T −5, 1/32 −4.
 
