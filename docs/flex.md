@@ -144,10 +144,10 @@ Lo que se hace con Flex es **una propiedad más de cada región** (`flex`, un te
 - Al apagar Flex (pista o casilla de la región) vuelve a la duración de su audio; al encenderlo, a la estirada. *Reset Flex Edits* también quita el estirado.
 - Límite: del 10 al 1000 % del archivo.
 - **Probado:** Speed (FX) por los dos bordes, al doble y a la mitad; el sonido es el original ralentizado (1,99 veces más largo, 11,9 semitonos más grave, sin silencio al final); Undo, Redo, apagar y encender Flex, guardar y reabrir; pista sin Flex; y el borde sin `Alt`, que recorta. **Sin probar:** los demás modos, Flex Pitch, cortar o estirar dos veces una estirada, MIDI y Bounce.
-- **Falta:** la curva de ganancia de la región no se estira con ella; después de estirar no se puede descubrir más audio por la derecha. En `.logicx`, la duración se lee y se escribe desde el 31-12-2026 (sin compilar).
-- **Marcadores en Flex Pitch** (31-12-2026, sin compilar): sujetan el tiempo también en ese modo, como en Logic, donde las notas dejan sitio (`FlexState::map`). Un proyecto de antes con ediciones de Flex Time y ahora en Flex Pitch pasará a oírlas. *Reset* los quita en los dos modos.
+- **Falta:** la curva de ganancia de la región no se estira con ella; después de estirar no se puede descubrir más audio por la derecha. En `.logicx`, la duración se lee y se escribe desde el 31-12-2026.
+- **Marcadores en Flex Pitch** (31-12-2026): sujetan el tiempo también en ese modo, como en Logic, donde las notas dejan sitio (`FlexState::map`). Un proyecto de antes con ediciones de Flex Time y ahora en Flex Pitch pasará a oírlas. *Reset* los quita en los dos modos.
 
-### Transponer la región (31-12-2026, sin compilar)
+### Transponer la región (31-12-2026)
 `FlexState::transpose`, en cents, detrás de `extra`; solo se escribe si no es cero. Flex Pitch y Monophonic, con PSOLA; Polyphonic, con RubberBand; en los demás modos se transpone el audio antes de cortarlo. En estos no se sabe si Logic suena igual, ni qué hace con los formantes.
 
 ### Diferencias con Logic
