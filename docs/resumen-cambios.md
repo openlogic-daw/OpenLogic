@@ -12,7 +12,7 @@ Estado al 30-12-2026. **Es el documento de estado: si otro lo contradice, manda 
 - **Lleva dentro del `.exe` el icono de Logic Pro.** Corregido el 30-12-2026 para la siguiente; la publicada sigue así.
 
 ## Versión publicada: 0.7.0 alpha (31-12-2026)
-En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.7.0-alpha), con `main`. **La página web sigue en la 0.6.0.** Probado con dos proyectos reales, de 34 y 42 pistas.
+En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.7.0-alpha), con `main`. La página web, también en la 0.7.0. Probado con dos proyectos reales, de 34 y 42 pistas.
 - **Importar un proyecto de Logic abre un proyecto propio**, con su nombre, tempo, tonalidad y Varispeed. Antes se mezclaba con el que estaba abierto y conservaba el tempo de aquel: de ahí las repeticiones mal cortadas y fuera de sitio. Solo entra en el proyecto abierto si está vacío.
 - **Los plug-ins de Logic suenan con los nuestros, con sus ajustes** (`logic_stock.cc`): Compressor AU = Compressor VST3, Retro Synth AU = Retro Synth VST3, etc. Solo los de Logic, y solo por los que vienen con OpenLogic (identificador `4F4C…`): uno de otra marca con el mismo nombre no cuenta. Al exportar vuelven con sus ajustes.
 - **Afinación.** Tres causas: el Sampler no leía la afinación del instrumento (el pad sonaba +50 cents); el Varispeed de aquí mueve también los instrumentos, y en Logic no; y falta Pitch Correction. Ahora el audio entra ya acelerado con el tempo real, y la escala de Pitch Correction pasa a las notas de Flex Pitch. Medido: pad a +0,2 cents, voz principal del 29 al 93 % de notas a menos de 20 cents.

@@ -20,7 +20,7 @@ const P=[
  [900,452,732,430,'MIDI regions','Notes you can see from Tracks','Regiones MIDI','Las notas se ven desde Tracks'],
  [40,850,0,800,'Channel strip','Volume and pan of the selected track','Tira de canal','Volumen y pan de la pista elegida'],
 ];
-const N=[['Installer and updates','Instalador y actualizaciones'],['Logic projects','Proyectos de Logic'],['Flex Pitch','Flex Pitch'],['ARA 2','ARA 2'],['VCA faders','Faders VCA']];
+const N=[['58 plug-ins included','58 plug-ins incluidos'],['Edowave SST-282','Edowave SST-282'],['Logic projects in tune','Proyectos de Logic afinados'],['Bounce and Export','Bounce y Export'],['MIDI files','Archivos MIDI']];
 
 function dibujar(){
  $('#carril').innerHTML=V.map(([f,n,a,b])=>`<button data-win="${f}"><img src="img/${f}-detalle.webp" alt="" width="576" height="432"><b>${n}</b><span>${t(a,b)}</span></button>`).join('');
