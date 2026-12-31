@@ -1311,17 +1311,57 @@ is_logic_project (std::string const& path)
 
 static void bring_logic_project (Editor&, std::string const& path, ProjectFile::Project&);
 
+std::string waiting_project;
+
+std::string
+logic_project_in (std::vector<std::string> const& all)
+{
+	for (std::string p : all) {
+		while (p.size () > 3 && (p.back () == '/' || p.back () == '\\')) {
+			p.erase (p.size () - 1);
+		}
+		if (is_logic_project (p)) {
+			return p;
+		}
+	}
+	return "";
+}
+
+bool
+place_for (std::string const& path, std::string& dir, std::string& name, bool ours)
+{
+	bool              same = false;
+	const std::string own  = own_project (path, same);
+	if (!own.empty () && (same || ours)) {
+		name = own;
+		dir  = Glib::build_filename (path, own);
+		return true;
+	}
+	/* It is a .logicx too, and another one: that of Logic is never written. If it was made here and Logic
+	 * has changed it, it stays where it is, and what was here before is kept beside it */
+	const std::string all = Config->get_default_session_parent_dir (), base = legalize_for_universal_path (basename_nosuffix (path));
+	std::string       package = own.empty () ? Glib::build_filename (all, base + ".logicx") : path;
+	name = base;
+	for (int n = 2; Glib::file_test (own.empty () ? package : Glib::build_filename (package, name), Glib::FILE_TEST_EXISTS); ++n) {
+		name = string_compose ("%1 %2", base, n);
+		if (own.empty ()) {
+			package = Glib::build_filename (all, name + ".logicx");
+		}
+	}
+	dir = Glib::build_filename (package, name);
+	return false;
+}
+
 /** In Logic a project is opened by itself: it is never mixed with the one that was
  * open. Here it gets one with its name, with its own tempo, key and Varispeed */
 static void
 open_logic_project (std::string const& path)
 {
 	/* one of OpenLogic has all of it inside, if Logic has not changed it */
-	bool              same = false;
-	const std::string own  = own_project (path, same);
-	if (!own.empty () && same) {
+	std::string dir, name;
+	if (place_for (path, dir, name)) {
 		if (!ARDOUR_UI::instance ()->unload_session (false)) {
-			ARDOUR_UI::instance ()->load_session (Glib::build_filename (path, own), own);
+			ARDOUR_UI::instance ()->load_session (dir, name);
 		}
 		return;
 	}
@@ -1337,17 +1377,6 @@ open_logic_project (std::string const& path)
 		return;
 	}
 	ARDOUR_UI*        ui   = ARDOUR_UI::instance ();
-	const std::string all  = Config->get_default_session_parent_dir (), base = legalize_for_universal_path (basename_nosuffix (path));
-	/* It is a .logicx too, and another one: that of Logic is never written. If it was made here and Logic
-	 * has changed it, it stays where it is, and what was here before is kept beside it */
-	std::string name = base, package = own.empty () ? Glib::build_filename (all, name + ".logicx") : path;
-	for (int n = 2; Glib::file_test (own.empty () ? package : Glib::build_filename (package, name), Glib::FILE_TEST_EXISTS); ++n) {
-		name = string_compose ("%1 %2", base, n);
-		if (own.empty ()) {
-			package = Glib::build_filename (all, name + ".logicx");
-		}
-	}
-	const std::string dir = Glib::build_filename (package, name);
 	/* asks about what was not saved */
 	if (ui->unload_session (false)) {
 		return;
@@ -1365,6 +1394,26 @@ open_logic_project (std::string const& path)
 	if (e.session ()) {
 		ui->save_state ("", false);
 	}
+}
+
+/** the project that was made for it is open, and it has nothing yet */
+void
+fill_waiting ()
+{
+	const std::string path = waiting_project;
+	waiting_project.clear ();
+	Editor&              e = static_cast<Editor&> (PublicEditor::instance ());
+	ProjectFile::Project p;
+	if (path.empty () || !e.session ()) {
+		return;
+	}
+	const std::string wrong = ProjectFile::read (path, p);
+	if (!wrong.empty ()) {
+		notice (wrong);
+		return;
+	}
+	bring_logic_project (e, path, p);
+	ARDOUR_UI::instance ()->save_state ("", false);
 }
 
 void
@@ -1416,7 +1465,8 @@ import_logic_project (Editor& e, std::string path)
 		path = in.front ();
 	}
 
-	if (s && s->writable () && s->get_tracks ()->empty ()) {
+	bool same = false;
+	if (s && s->writable () && s->get_tracks ()->empty () && own_project (path, same).empty ()) {
 		/* there is nothing yet in this one */
 		ProjectFile::Project p;
 		const std::string    wrong = ProjectFile::read (path, p);

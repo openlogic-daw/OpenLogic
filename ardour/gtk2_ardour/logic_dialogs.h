@@ -96,6 +96,15 @@ bool write_logic_project (Editor&, std::string const& path, std::string& said);
 std::string package_of (std::string const& session_dir);
 bool        save_package (Editor&, std::string const& package, std::string const& own);
 std::string own_project (std::string const& package, bool& same);
+/** Logic has saved it after the project in @p session_dir */
+bool        logic_has_changed (std::string const& session_dir);
+/** Where a .logicx is opened. @return true if there is a project of OpenLogic with all of it. If not, it
+ * has to be made there, and it is filled if the path is in waiting_project */
+bool               place_for (std::string const& path, std::string& dir, std::string& name, bool ours = false);
+extern std::string waiting_project;
+void               fill_waiting ();
+/** the one of some files that is a .logicx, or nothing */
+std::string        logic_project_in (std::vector<std::string> const&);
 
 /** Rounded corners and no caption */
 void plain_window (Gtk::Window&);

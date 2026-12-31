@@ -56,6 +56,7 @@
 #include "plugin_scan_dialog.h"
 #include "session_dialog.h"
 #include "splash.h"
+#include "logic_dialogs.h"
 #include "startup_fsm.h"
 
 #ifdef WAF_BUILD
@@ -532,6 +533,20 @@ StartupFSM::get_session_parameters_from_path (string const & path_, string const
 	}
 
 	string path (path_);
+
+	/* OpenLogic: a .logicx that was dropped on the icon of the program */
+	if (Logic::is_logic_project (path)) {
+		session_is_new = !Logic::place_for (path, session_path, session_name);
+		if (session_is_new) {
+			Logic::waiting_project          = path;
+			session_template                = "";
+			session_domain                  = Config->get_preferred_time_domain ();
+			bus_profile.master_out_channels = 2;
+			session_name_edited             = true;
+			return true;
+		}
+		path = Glib::build_filename (session_path, session_name + ARDOUR::statefile_suffix);
+	}
 
 	if (Glib::file_test (path.c_str(), Glib::FILE_TEST_EXISTS)) {
 

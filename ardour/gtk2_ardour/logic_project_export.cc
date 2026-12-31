@@ -1194,6 +1194,20 @@ own_project (std::string const& package, bool& same)
 }
 
 bool
+logic_has_changed (std::string const& session_dir)
+{
+	const std::string package = package_of (session_dir), now = package.empty () ? std::string () : ProjectFile::active_alternative (package);
+	if (now.empty ()) {
+		return false;
+	}
+	try {
+		return checksum (Glib::file_get_contents (Glib::build_filename (now, "ProjectData"))) != Glib::file_get_contents (Glib::build_filename (session_dir, "logic-save"));
+	} catch (Glib::Error const&) {
+		return false;
+	}
+}
+
+bool
 write_logic_project (Editor& e, std::string const& path, std::string& said)
 {
 	Session* s = e.session ();

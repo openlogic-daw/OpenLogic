@@ -317,6 +317,18 @@ Editor::initialize_canvas ()
 
 	_track_canvas->drag_dest_set (target_table);
 	_track_canvas->signal_drag_data_received().connect (sigc::mem_fun(*this, &Editor::track_canvas_drag_data_received));
+
+	/* OpenLogic: a .logicx is opened wherever it is dropped */
+	Gtk::Window& all = ARDOUR_UI::instance ()->main_window ();
+	all.drag_dest_set (std::vector<TargetEntry> (1, TargetEntry ("text/uri-list")), Gtk::DEST_DEFAULT_ALL, Gdk::ACTION_COPY);
+	all.signal_drag_data_received ().connect ([this] (RefPtr<Gdk::DragContext> const& context, int, int, SelectionData const& data, guint, guint time) {
+		vector<string> paths;
+		const string   path = convert_drop_to_paths (paths, data) ? Logic::logic_project_in (paths) : string ();
+		context->drag_finish (!path.empty (), false, time);
+		if (!path.empty ()) {
+			Glib::signal_idle ().connect_once ([this, path] () { Logic::import_logic_project (*this, path); });
+		}
+	});
 	_track_canvas_viewport->signal_size_allocate().connect (sigc::mem_fun(*this, &Editor::track_canvas_viewport_allocate));
 	maybe_enable_cross_cursor ();
 

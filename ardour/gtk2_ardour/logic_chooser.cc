@@ -632,18 +632,47 @@ SessionDialog::logic_open_file ()
 	                                                     string_compose (X_("*%1;*%2;*%3"), ARDOUR::statefile_suffix, ARDOUR::session_archive_suffix, ARDOUR::advanced_authoring_format_suffix),
 	                                                     poor_mans_glob (Config->get_default_session_parent_dir ()));
 	if (!f.empty ()) {
-		_logic_file = f.front ();
-		Logic::set_project_start (Logic::StartNothing);
-		_tabs.set_current_page (2);
-		response (RESPONSE_ACCEPT);
+		logic_open (f.front ());
 	} else if (_initial_tab == Open) {
 		response (RESPONSE_CANCEL);
+	}
+}
+
+/** a project, or a .logicx */
+void
+SessionDialog::logic_open (std::string const& path)
+{
+	Logic::set_project_start (Logic::StartNothing);
+	std::string dir, name;
+	if (Logic::is_logic_project (path) && !Logic::place_for (path, dir, name)) {
+		/* it gets a project here */
+		Logic::waiting_project = path;
+		_logic_dir             = dir;
+		new_name_entry.set_text (name);
+		_tabs.set_current_page (0);
+	} else {
+		_logic_file = dir.empty () ? path : Glib::build_filename (dir, name + ARDOUR::statefile_suffix);
+		_tabs.set_current_page (2);
+	}
+	response (RESPONSE_ACCEPT);
+}
+
+void
+SessionDialog::logic_dropped (Glib::RefPtr<Gdk::DragContext> const& context, int, int, Gtk::SelectionData const& data, guint, guint time)
+{
+	std::vector<std::string> paths;
+	const std::string        path = ARDOUR_UI_UTILS::convert_drop_to_paths (paths, data) ? Logic::logic_project_in (paths) : std::string ();
+	context->drag_finish (!path.empty (), false, time);
+	if (!path.empty ()) {
+		Glib::signal_idle ().connect_once ([this, path] () { logic_open (path); });
 	}
 }
 
 void
 SessionDialog::setup_chooser ()
 {
+	drag_dest_set (std::vector<Gtk::TargetEntry> (1, Gtk::TargetEntry ("text/uri-list")), Gtk::DEST_DEFAULT_ALL, Gdk::ACTION_COPY);
+	signal_drag_data_received ().connect (sigc::mem_fun (*this, &SessionDialog::logic_dropped));
 	set_name ("LogicSheet");
 	Logic::plain_window (*this);
 	set_resizable (false);

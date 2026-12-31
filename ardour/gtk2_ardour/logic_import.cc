@@ -59,6 +59,50 @@ using namespace Temporal;
 
 namespace Logic {
 
+/** In a Mac a .logicx is one thing: when it is opened in the file window, it is chosen */
+class PackageEvents : public IFileDialogEvents
+{
+public:
+	PackageEvents (std::wstring& chosen) : _chosen (chosen) {}
+
+	STDMETHODIMP QueryInterface (REFIID id, void** p)
+	{
+		*p = id == IID_IUnknown || id == IID_IFileDialogEvents ? this : 0;
+		return *p ? S_OK : E_NOINTERFACE;
+	}
+	STDMETHODIMP_ (ULONG) AddRef () { return 2; } /* it lives as long as the window */
+	STDMETHODIMP_ (ULONG) Release () { return 1; }
+
+	STDMETHODIMP OnFolderChanging (IFileDialog* d, IShellItem* to)
+	{
+		wchar_t* p = 0;
+		if (_shown && to && SUCCEEDED (to->GetDisplayName (SIGDN_FILESYSPATH, &p))) {
+			const std::wstring f (p);
+			CoTaskMemFree (p);
+			if (f.size () > 7 && !_wcsicmp (f.c_str () + f.size () - 7, L".logicx")) {
+				_chosen = f;
+				d->Close (S_OK);
+				return S_FALSE;
+			}
+		}
+		return S_OK;
+	}
+	STDMETHODIMP OnFolderChange (IFileDialog*)
+	{
+		_shown = true; /* it can begin inside of one */
+		return S_OK;
+	}
+	STDMETHODIMP OnFileOk (IFileDialog*) { return S_OK; }
+	STDMETHODIMP OnSelectionChange (IFileDialog*) { return S_OK; }
+	STDMETHODIMP OnShareViolation (IFileDialog*, IShellItem*, FDE_SHAREVIOLATION_RESPONSE*) { return E_NOTIMPL; }
+	STDMETHODIMP OnTypeChange (IFileDialog*) { return S_OK; }
+	STDMETHODIMP OnOverwrite (IFileDialog*, IShellItem*, FDE_OVERWRITE_RESPONSE*) { return E_NOTIMPL; }
+
+private:
+	std::wstring& _chosen;
+	bool          _shown = false;
+};
+
 /** The file window of the system. It has its own
  * thread: meanwhile the playhead and the meters go on */
 std::vector<std::string>
@@ -135,7 +179,17 @@ ask_files (FileWindow what, std::string const& title, std::string const& pattern
 					CoTaskMemFree (p);
 				}
 			};
-			if (SUCCEEDED (d->Show (owner))) {
+			std::wstring  package;
+			PackageEvents events (package);
+			DWORD         cookie = 0;
+			const bool    watch  = (what == OpenFile || what == ChooseFolder) && (what == ChooseFolder || w_patterns.find (L".ardour") != std::wstring::npos) && SUCCEEDED (d->Advise (&events, &cookie));
+			const bool    shown  = SUCCEEDED (d->Show (owner));
+			if (watch) {
+				d->Unadvise (cookie);
+			}
+			if (!package.empty ()) {
+				chosen.push_back (utf8 (package.c_str ()));
+			} else if (shown) {
 				IShellItemArray* all = 0;
 				IShellItem*      one = 0;
 				if (what == OpenFiles && SUCCEEDED (static_cast<IFileOpenDialog*> (d)->GetResults (&all))) {

@@ -124,7 +124,9 @@ private:
 	friend class Chooser;
 	Chooser*    _chooser = 0;
 	Gtk::VBox   _logic_new; /* name and place of a new project */
-	std::string _logic_file, _logic_folder;
+	std::string _logic_file, _logic_folder, _logic_dir;
+	void        logic_open (std::string const&);
+	void        logic_dropped (Glib::RefPtr<Gdk::DragContext> const&, int, int, Gtk::SelectionData const&, guint, guint);
 	void        setup_chooser ();
 	void        logic_open_file ();
 	void        show_chooser (int section);

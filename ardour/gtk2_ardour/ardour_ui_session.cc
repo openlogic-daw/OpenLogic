@@ -340,6 +340,22 @@ ARDOUR_UI::load_session (const std::string& path, const std::string& snap_name, 
 	if (session_load_in_progress) {
 		return -1;
 	}
+	/* OpenLogic: the same .logicx has been changed in Logic Pro */
+	if (Logic::logic_has_changed (path)) {
+		hide_splash ();
+		const int which = Logic::ask_buttons (string_compose (_("Logic Pro has changed “%1”"), snap_name), _("Open it as Logic Pro saved it, or as it was here? The other one is kept."), { _("Logic Pro"), _("OpenLogic"), _("Cancel") }, 0);
+		if (which != 1) {
+			string dir, name;
+			if (which != 0 || (_session && unload_session ())) {
+				return -1;
+			}
+			Logic::waiting_project = Logic::package_of (path);
+			Logic::place_for (Logic::waiting_project, dir, name);
+			BusProfile bus;
+			bus.master_out_channels = 2;
+			return build_session (dir, name, "", bus, !_session, false, Config->get_preferred_time_domain ());
+		}
+	}
 	PBD::Unwinder<bool> lsu (session_load_in_progress, true);
 
 	int unload_status;
@@ -794,6 +810,11 @@ ARDOUR_UI::build_session_stage_two (std::string const& path, std::string const& 
 	set_session (new_session);
 
 	new_session->save_state(new_session->name());
+
+	if (!Logic::waiting_project.empty ()) {
+		Logic::set_project_start (Logic::StartNothing);
+		Glib::signal_idle ().connect_once (sigc::ptr_fun (&Logic::fill_waiting));
+	}
 
 	if (meta_session) {
 		meta_session_setup (session_template.substr (11));
