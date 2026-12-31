@@ -63,6 +63,11 @@ void alternative_from (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::P
 void delete_inactive (std::shared_ptr<ARDOUR::Track>);
 void rename_take (std::shared_ptr<ARDOUR::Track>, std::shared_ptr<ARDOUR::Playlist>, std::string const&);
 
+/** For a project of Logic: a take, or an alternative, with that name and nothing yet */
+std::shared_ptr<ARDOUR::Playlist> add (std::shared_ptr<ARDOUR::Track>, std::string const& name, bool alternative);
+/** it is an alternative of its track, with that name */
+void set_alternative (std::shared_ptr<ARDOUR::Playlist>, std::string const& name);
+
 /** the regions that are not @p old become takes, if they lie over others */
 void fold (Editor&, std::shared_ptr<ARDOUR::Track>, std::set<PBD::ID> const& old);
 

@@ -19,6 +19,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <set>
 #include <sstream>
@@ -387,6 +388,8 @@ struct Row {
 	uint32_t    channel;
 	std::string id;
 	int         depth;
+	int         alternative; /* from 1 */
+	uint32_t    name;        /* the text with the name of that alternative, x4 */
 };
 
 struct Placement {
@@ -517,6 +520,8 @@ private:
 	void   tracks ();
 	void   walk (Sequence const&, double base, bool muted, std::map<uint32_t, uint32_t> const* rows, double end, std::set<uint32_t> inside);
 	void   takes (Placement const&, uint32_t track, double base, bool muted, double end);
+	std::vector<Region> unheard (std::function<void ()> const&);
+	std::string         alternative_name (Row const&) const;
 	void   place (Placement const&, uint32_t track, double base, bool muted, double end);
 	double seconds (double a, double b) const;
 	void   lines (Bytes const* first, Bytes const* last, double end, std::vector<Automation>&, uint32_t slot);
@@ -530,6 +535,7 @@ private:
 	std::map<uint32_t, int>                  _files;   /* its number in the project, and in Project::files */
 	std::map<std::pair<uint32_t, uint32_t>, Record> _pieces; /* of audio: file and number */
 	std::map<uint32_t, std::string>          _channel_names;
+	std::vector<Region>*                     _into = 0; /* where the regions go, if not to their track */
 	std::map<uint32_t, Strip>                _channels;
 	std::map<uint32_t, int>                  _groups;
 	std::map<uint32_t, int>                  _colors;
@@ -600,7 +606,7 @@ Reader::sequences ()
 		} else if (r.tag == "Trak") {
 			const uint32_t row = r.raw.u32 (0x12);
 			if (ours && r.raw.n >= 0x4c && row != 0x7fffffff && row != none) {
-				_sequences[n].rows.push_back ({ row + 1, r.raw.u8 (0x24), r.raw.u32 (0x2c), std::string ((char const*) r.raw.p + 0x3c, 16), r.raw.u8 (0x32) });
+				_sequences[n].rows.push_back ({ row + 1, r.raw.u8 (0x24), r.raw.u32 (0x2c), std::string ((char const*) r.raw.p + 0x3c, 16), r.raw.u8 (0x32), r.raw.u16 (0x30), r.raw.n >= 0x5c ? r.raw.u32 (0x58) : 0 });
 			}
 		} else if (r.tag == "EvSq" && r.type () == 0x17) {
 			Sequence& s = _sequences[n];
@@ -1259,10 +1265,27 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 			}
 		}
 	}
-	_p.tracks[track - 1].regions.push_back (r);
+	(_into ? *_into : _p.tracks[track - 1].regions).push_back (r);
 }
 
-/** only what is heard: the active comp, or the active take */
+/** Some regions that are not heard. What is lost of them is not told */
+std::vector<Region>
+Reader::unheard (std::function<void ()> const& f)
+{
+	std::vector<Region>  all, *before = _into;
+	const int            crossfades = _p.crossfades, curves = _p.curves, adjustments = _p.adjustments, muted = _p.muted_notes;
+	_into = &all;
+	f ();
+	_into           = before;
+	_p.crossfades   = crossfades;
+	_p.curves       = curves;
+	_p.adjustments  = adjustments;
+	_p.muted_notes  = muted;
+	std::stable_sort (all.begin (), all.end (), [] (Region const& a, Region const& b) { return a.at < b.at; });
+	return all;
+}
+
+/** what is heard, the active comp or the active take, and the rest apart */
 void
 Reader::takes (Placement const& p, uint32_t track, double base, bool muted, double end)
 {
@@ -1282,7 +1305,6 @@ Reader::takes (Placement const& p, uint32_t track, double base, bool muted, doub
 			comp = r.kind == 6;
 		}
 	}
-	_p.takes += std::max (0, some - 1);
 	if (s.length > 0) {
 		end = std::min (end, base + p.at + s.length);
 	}
@@ -1290,6 +1312,42 @@ Reader::takes (Placement const& p, uint32_t track, double base, bool muted, doub
 		if (lane && q.track == lane && q.active () && (q.audio || role (q) == MidiRegion)) {
 			place (q, track, base + p.at, muted || p.muted (), end);
 		}
+	}
+	if (some < 2 || _into || track < 1 || track > _p.tracks.size ()) {
+		return; /* those of an alternative are not kept */
+	}
+	/* The takes of all the folders of a track share its lanes: the first ones, the first lane... */
+	Track& t     = _p.tracks[track - 1];
+	size_t takes = 0, comps = 0;
+	t.takes_open = t.takes_open || p.flags & 0x100;
+	for (auto const& r : s.rows) {
+		const bool is_comp = r.kind == 6;
+		if (is_comp && r.number == lane) {
+			continue; /* the track plays it */
+		}
+		int                       number = 0;
+		std::vector<Region> const all = unheard ([&] () {
+			for (auto const& q : s.placements) {
+				if (q.track == r.number && (q.audio || role (q) == MidiRegion)) {
+					auto a = q.audio ? _pieces.find ({ q.file, q.piece & 0xffff }) : _pieces.end ();
+					number = a == _pieces.end () ? number : a->second.body ().u8 (0x04);
+					place (q, track, base + p.at, muted || p.muted (), end);
+				}
+			}
+		});
+		if (all.empty ()) {
+			continue;
+		}
+		const std::string kind = is_comp ? "Comp " : "Take ";
+		size_t            k = 0, n = is_comp ? comps++ : takes++;
+		while (k < t.takes.size () && !(t.takes[k].name.compare (0, 5, kind) == 0 && n-- == 0)) {
+			++k;
+		}
+		if (k == t.takes.size ()) {
+			/* as Logic names them. The kind goes in front until the end: see tracks () */
+			t.takes.push_back ({ kind + (is_comp ? all.front ().name : std::to_string (number ? number : (int) takes) + ": " + all.front ().name), {} });
+		}
+		t.takes[k].regions.insert (t.takes[k].regions.end (), all.begin (), all.end ());
 	}
 }
 
@@ -1338,6 +1396,26 @@ Reader::walk (Sequence const& s, double base, bool muted, std::map<uint32_t, uin
 				break;
 		}
 	}
+}
+
+/** the one that the user gave it, or its letter */
+std::string
+Reader::alternative_name (Row const& r) const
+{
+	for (auto const& i : _records) {
+		if (i.tag == "TxSq" && i.type () == 0x20 && r.name && i.index () >> 16 == r.name / 4) {
+			const Bytes  b = i.body ();
+			const size_t o = b.u32 (0x10);
+			if (o < b.n) {
+				std::string s = clean (b.text (o, b.n - o));
+				s             = s.substr (0, s.find ('\0'));
+				if (!s.empty ()) {
+					return s;
+				}
+			}
+		}
+	}
+	return r.alternative > 26 ? std::to_string (r.alternative) : std::string (1, (char) ('A' + std::max (1, r.alternative) - 1));
 }
 
 void
@@ -1390,6 +1468,12 @@ Reader::tracks ()
 	for (auto& t : _p.tracks) {
 		std::stable_sort (t.regions.begin (), t.regions.end (), [] (Region const& a, Region const& b) { return a.at < b.at; });
 		/* a kind of channel that is not known, but with something to play */
+		for (auto& l : t.takes) {
+			if (l.name.compare (0, 5, "Comp ") == 0 && l.name.size () > 5) {
+				l.name.erase (0, 5); /* it is in the name of its regions */
+			}
+			std::stable_sort (l.regions.begin (), l.regions.end (), [] (Region const& a, Region const& b) { return a.at < b.at; });
+		}
 		if (t.kind == Track::Other && !t.regions.empty ()) {
 			t.kind = t.regions.front ().audio ? Track::Audio : Track::Instrument;
 		}
@@ -1397,7 +1481,18 @@ Reader::tracks ()
 	for (auto const& s : _sequences) {
 		if (s.second.name == "Track Alternatives") {
 			for (auto const& r : s.second.rows) {
-				_p.alternatives += ids.count (r.id);
+				if (!ids.count (r.id)) {
+					continue; /* of a track that was deleted */
+				}
+				auto own = std::find_if (song.rows.begin (), song.rows.end (), [&] (Row const& o) { return o.id == r.id && o.channel == r.channel; });
+				if (own == song.rows.end () || own->number > most) {
+					++_p.alternatives;
+					continue;
+				}
+				Track&                             t   = _p.tracks[own->number - 1];
+				const std::map<uint32_t, uint32_t> one = { { r.number, own->number } };
+				t.alternative                          = alternative_name (*own);
+				t.alternatives.push_back ({ alternative_name (r), unheard ([&] () { walk (s.second, 0, false, &one, 1e15, { 1, s.first }); }) });
 			}
 		}
 	}

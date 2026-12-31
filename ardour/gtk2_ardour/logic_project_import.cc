@@ -69,6 +69,7 @@
 #include "editor.h"
 #include "gui_object.h"
 #include "logic_flex.h"
+#include "logic_takes.h"
 #include "logic_bar.h"
 #include "logic_buses.h"
 #include "logic_dialogs.h"
@@ -336,14 +337,29 @@ key_number (std::string const& k)
 	return (t + 12) % 12 + (k.compare (k.size () - 3, 3, "min") == 0 ? 12 : 0);
 }
 
+/** what a track plays, and its takes and alternatives */
+std::vector<std::vector<ProjectFile::Region>*>
+lists (ProjectFile::Track& t)
+{
+	std::vector<std::vector<ProjectFile::Region>*> all = { &t.regions };
+	for (auto* l : { &t.takes, &t.alternatives }) {
+		for (auto& i : *l) {
+			all.push_back (&i.regions);
+		}
+	}
+	return all;
+}
+
 /** nothing can be before the beginning here: all of it goes some bars later */
 void
 move_to_start (ProjectFile::Project& p)
 {
 	double first = 0;
-	for (auto const& t : p.tracks) {
-		for (auto const& r : t.regions) {
-			first = std::min (first, r.at);
+	for (auto& t : p.tracks) {
+		for (auto const* l : lists (t)) {
+			for (auto const& r : *l) {
+				first = std::min (first, r.at);
+			}
 		}
 	}
 	for (auto const& m : p.markers) {
@@ -353,8 +369,10 @@ move_to_start (ProjectFile::Project& p)
 		const double bar = p.meters.front ().num * 4. / p.meters.front ().den;
 		const double by  = ceil (-first / bar - 1e-6) * bar;
 		for (auto& t : p.tracks) {
-			for (auto& r : t.regions) {
-				r.at += by;
+			for (auto* l : lists (t)) {
+				for (auto& r : *l) {
+					r.at += by;
+				}
 			}
 		}
 		for (auto* l : { &p.tracks, &p.auxes }) {
@@ -396,12 +414,14 @@ apply_varispeed (ProjectFile::Project& p)
 		f.rate = lrint ((f.rate ? f.rate : 44100) * by); /* see faster_file () */
 	}
 	for (auto& t : p.tracks) {
-		for (auto& r : t.regions) {
-			r.fade_in /= by;
-			r.fade_out /= by;
-			r.cross /= by;
-			for (auto& x : r.flex) {
-				x.pitch += x.pitch > 0 ? 12 * log2 (by) : 0;
+		for (auto* l : lists (t)) {
+			for (auto& r : *l) {
+				r.fade_in /= by;
+				r.fade_out /= by;
+				r.cross /= by;
+				for (auto& x : r.flex) {
+					x.pitch += x.pitch > 0 ? 12 * log2 (by) : 0;
+				}
 			}
 		}
 	}
@@ -431,7 +451,7 @@ correct_pitch (ProjectFile::Project& p)
 			for (int k = 0; k < 12; ++k) {
 				some = some || v[5 + k] > .5;
 			}
-			for (auto& r : t.regions) {
+			for (auto* l : lists (t)) for (auto& r : *l) {
 				for (auto& x : r.flex) {
 					if (!some || !x.note || x.pitch <= 0) {
 						continue;
@@ -534,17 +554,18 @@ open_crossfades (ProjectFile::Project& p)
 		}
 		return v;
 	};
-	for (auto& t : p.tracks) {
-		for (size_t i = 0; i < t.regions.size (); ++i) {
-			ProjectFile::Region& a = t.regions[i];
+	for (auto& t : p.tracks) for (auto* l : lists (t)) {
+		std::vector<ProjectFile::Region>& all = *l;
+		for (size_t i = 0; i < all.size (); ++i) {
+			ProjectFile::Region& a = all[i];
 			if (a.cross <= 0 || !a.audio) {
 				continue;
 			}
-			if (i + 1 >= t.regions.size () || !t.regions[i + 1].audio) {
+			if (i + 1 >= all.size () || !all[i + 1].audio) {
 				a.fade_out = a.cross;
 				continue;
 			}
-			ProjectFile::Region& b    = t.regions[i + 1];
+			ProjectFile::Region& b    = all[i + 1];
 			const double         ra   = p.files[a.file].rate ? p.files[a.file].rate : 44100, rb = p.files[b.file].rate ? p.files[b.file].rate : 44100;
 			/* with Flex, what they take from the file is not what they last */
 			const bool                 fa = t.flex && !a.flex.empty (), fb = t.flex && !b.flex.empty ();
@@ -581,7 +602,7 @@ open_crossfades (ProjectFile::Project& p)
 			}
 			b.fade_in = half * 2000;
 			b.cross_in = true;
-			--p.crossfades;
+			p.crossfades -= l == &t.regions; /* only those were counted */
 		}
 	}
 }
@@ -647,10 +668,10 @@ struct Loop {
 
 /** where the repeats of a region stop */
 timepos_t
-loop_end (ProjectFile::Track const& t, ProjectFile::Region const& r, std::function<timepos_t (double)> const& place)
+loop_end (std::vector<ProjectFile::Region> const& all, ProjectFile::Region const& r, std::function<timepos_t (double)> const& place)
 {
 	double end = r.loop > 0 ? r.at + r.loop : 0;
-	for (auto const& o : t.regions) {
+	for (auto const& o : all) {
 		if (o.at > r.at + 1e-4) {
 			end = end > 0 ? std::min (end, o.at) : o.at;
 			break; /* they are in order */
@@ -1417,10 +1438,12 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 	std::set<int>             used;
 	Finder                    finder (path);
 	{
-		for (auto const& t : p.tracks) {
-			for (auto const& r : t.regions) {
-				if (r.audio) {
-					used.insert (r.file);
+		for (auto& t : p.tracks) {
+			for (auto const* l : lists (t)) {
+				for (auto const& r : *l) {
+					if (r.audio) {
+						used.insert (r.file);
+					}
 				}
 			}
 		}
@@ -1660,7 +1683,8 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 		if (t.flex && !midi) {
 			set_flex_track (pe, i.second, flex_of (t));
 		}
-		for (auto const& i : t.regions) {
+		auto fill = [&] (std::vector<ProjectFile::Region> const& all, bool heard) {
+		for (auto const& i : all) {
 			std::shared_ptr<Region> g;
 			if (i.audio && !midi && have.count (i.file)) {
 				tr->playlist ()->clear_changes ();
@@ -1687,9 +1711,30 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 			if (i.muted) {
 				g->set_muted (true);
 			}
-			last = std::max (last, g->end_position ().samples ());
+			last = heard ? std::max (last, g->end_position ().samples ()) : last;
 			if (i.looped) {
-				loops.push_back ({ g, loop_end (t, i, place) });
+				loops.push_back ({ g, loop_end (all, i, place) });
+			}
+		}
+		};
+		fill (t.regions, true);
+		/* the ones that are not heard are filled while the track has them */
+		std::shared_ptr<Playlist> const heard = tr->playlist ();
+		if (!t.alternatives.empty ()) {
+			Takes::set_alternative (heard, t.alternative);
+		}
+		for (auto const* l : { &t.takes, &t.alternatives }) {
+			for (auto const& k : *l) {
+				if (std::shared_ptr<Playlist> o = Takes::add (tr, k.name, l == &t.alternatives)) {
+					tr->use_playlist (tr->data_type (), o);
+					fill (k.regions, false);
+					tr->use_playlist (tr->data_type (), heard);
+				}
+			}
+		}
+		if (t.takes_open && !t.takes.empty ()) {
+			if (RouteTimeAxisView* v = dynamic_cast<RouteTimeAxisView*> (pe.time_axis_view_from_stripable (i.second))) {
+				v->logic_show_takes (true);
 			}
 		}
 	}

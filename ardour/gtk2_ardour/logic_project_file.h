@@ -127,6 +127,12 @@ struct Send {
 	bool   off;
 };
 
+/** Regions of a track that are not heard: a take, a comp or a track alternative */
+struct Lane {
+	std::string         name;
+	std::vector<Region> regions;
+};
+
 struct Track {
 	enum FlexMode { NoFlex = 0, Slicing = 2, Rhythmic = 4, Monophonic = 5, Polyphonic = 6, Tempophone = 8, Speed = 9, FlexPitch = 10 };
 
@@ -156,6 +162,10 @@ struct Track {
 	std::vector<Plugin> plugins;
 	std::vector<Send>   sends;
 	std::vector<Region> regions;
+	std::vector<Lane>   takes;        /* all the takes, and the comps that are not in use */
+	bool                takes_open = false; /* they are seen */
+	std::string         alternative;  /* the name of the one in use, if there are others */
+	std::vector<Lane>   alternatives; /* the others */
 	std::vector<Automation> automation;
 };
 

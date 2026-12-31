@@ -261,6 +261,31 @@ new_playlist (std::shared_ptr<Track> t, char const* what)
 }
 
 void
+set_alternative (std::shared_ptr<Playlist> p, std::string const& name)
+{
+	set_prop (p, X_("kind"), X_("alternative"));
+	set_prop (p, X_("alternative"), name);
+}
+
+std::shared_ptr<Playlist>
+add (std::shared_ptr<Track> t, std::string const& name, bool alternative)
+{
+	std::shared_ptr<Playlist> p = new_playlist (t, alternative ? "Alternative" : "Take");
+	if (p && alternative) {
+		set_prop (p, X_("of"), std::string ());
+		set_alternative (p, name);
+	} else if (p) {
+		/* two of them can have the same one */
+		std::string n = t->name () + " " + name;
+		for (int i = 2; t->session ().playlists ()->by_name (n); ++i) {
+			n = string_compose ("%1 %2 (%3)", t->name (), name, i);
+		}
+		p->set_name (n);
+	}
+	return p;
+}
+
+void
 swipe (Editor& e, std::shared_ptr<Track> t, std::shared_ptr<Playlist> take, timepos_t const& a, timepos_t const& b)
 {
 	if (b <= a) {
