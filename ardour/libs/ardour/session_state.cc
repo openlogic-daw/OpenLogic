@@ -5312,6 +5312,17 @@ Session::set_snapshot_name (const std::string & n)
 	save_snapshot_name (n);
 }
 
+/* OpenLogic: a project is a folder inside of a .logicx with its name. One from
+ * before that gets it when it is renamed */
+static std::string
+package_for (std::string const& folder, std::string const& name, std::string& old)
+{
+	const std::string base = Glib::path_get_dirname (folder);
+	const bool        in   = base.size () > 7 && !g_ascii_strcasecmp (base.c_str () + base.size () - 7, ".logicx");
+	old                    = in ? base : std::string ();
+	return Glib::build_filename (in ? Glib::path_get_dirname (base) : base, name + ".logicx");
+}
+
 int
 Session::rename (const std::string& new_name)
 {
@@ -5375,9 +5386,8 @@ Session::rename (const std::string& new_name)
 			oldstr = oldstr.substr (0, oldstr.length() - 1);
 		}
 
-		string base = Glib::path_get_dirname (oldstr);
-
-		newstr = Glib::build_filename (base, legal_name);
+		string old_package;
+		newstr = i == session_dirs.begin () ? package_for (oldstr, legal_name, old_package) : Glib::build_filename (Glib::path_get_dirname (oldstr), legal_name);
 
 		if (Glib::file_test (newstr, Glib::FILE_TEST_EXISTS)) {
 			return -1;
@@ -5403,10 +5413,23 @@ Session::rename (const std::string& new_name)
 			oldstr = oldstr.substr (0, oldstr.length() - 1);
 		}
 
-		string base = Glib::path_get_dirname (oldstr);
-		newstr = Glib::build_filename (base, legal_name);
+		string const old_name = Glib::path_get_basename (oldstr);
+		if (first) {
+			string       old_package;
+			string const package = package_for (oldstr, legal_name, old_package);
+			if (old_package.empty () ? g_mkdir (package.c_str (), 0755) : ::g_rename (old_package.c_str (), package.c_str ())) {
+				error << string_compose (_("renaming %1 as %2 failed (%3)"), oldstr, package, g_strerror (errno)) << endmsg;
+				return 1;
+			}
+			if (!old_package.empty ()) {
+				oldstr = Glib::build_filename (package, old_name);
+			}
+			newstr = Glib::build_filename (package, legal_name);
+		} else {
+			newstr = Glib::build_filename (Glib::path_get_dirname (oldstr), legal_name);
+		}
 
-		if (::g_rename (oldstr.c_str(), newstr.c_str()) != 0) {
+		if (oldstr != newstr && ::g_rename (oldstr.c_str(), newstr.c_str()) != 0) {
 			error << string_compose (_("renaming %s as %2 failed (%3)"), oldstr, newstr, g_strerror (errno)) << endmsg;
 			return 1;
 		}

@@ -921,6 +921,9 @@ ARDOUR_UI::rename_session (bool for_unnamed)
 				break;
 			}
 			case 0:
+				if (!for_unnamed) {
+					save_state_canfail (""); /* the part of Logic has the name too */
+				}
 				break;
 			default: {
 				ArdourMessageDialog msg (_("Renaming this session failed.\nThings could be seriously messed up at this point"));
