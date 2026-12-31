@@ -228,6 +228,8 @@ separator (cairo_t* cr, double x)
 
 /** The LCD of Logic as it comes: bar and beat, tempo, signature and key. Its
  * measures are in docs/video-workflow-seids.md, 1.1 */
+static const Color vari_color = 0xff9f1aff; /* what Varispeed changes */
+
 void
 Lcd::paint_small (cairo_t* cr, double w, double h)
 {
@@ -253,26 +255,19 @@ Lcd::paint_small (cairo_t* cr, double w, double h)
 	text (cr, "BEAT", 91, h * .87, 9.5, dim, Center, 500);
 	fill_rect (cr, 118, 9, 1, h - 18, 0x191919ff);
 
-	snprintf (buf, sizeof (buf), "%.2f", _shown_tempo);
-	std::string tempo (buf);
-	while (tempo.back () == '0') {
-		tempo.erase (tempo.size () - 1);
-	}
-	if (tempo.back () == '.') {
-		tempo.erase (tempo.size () - 1);
-	}
+	/* without decimals, and in orange while Varispeed is on */
+	const std::string tempo = std::to_string ((int) floor (_shown_tempo + .5));
+	const Color       now   = _s.vari ? vari_color : plain;
 	if (_s.free) {
 		/* there is no tempo until it ends */
 		text (cr, "FREE", 150, h * .42, 15, plain, Center, 500);
 	} else {
-		text (cr, tempo, 150, h * .26, 15, plain, Center, 400, 0, Tabular);
+		text (cr, tempo, 150, h * .26, 15, now, Center, 400, 0, Tabular);
 	}
 	if (_s.free) {
 		/* neither KEEP nor ADAPT */
-	} else if (_s.vari) {
-		paint_varispeed (cr, 150, h * .59);
 	} else {
-		text (cr, _s.keep ? "KEEP" : "ADAPT", 150, h * .59, 10, plain, Center, 600);
+		text (cr, _s.keep ? "KEEP" : "ADAPT", 150, h * .59, 10, now, Center, 600);
 	}
 	text (cr, "TEMPO", 150, h * .87, 9.5, dim, Center, 500);
 	fill_rect (cr, 182, 9, 1, h - 18, 0x191919ff);
@@ -399,7 +394,7 @@ Lcd::zone (double x, double y) const
 		return 3; /* arrow */
 	}
 	if (_mode == BeatsProject) {
-		return x < 118 ? 2 : x < 182 ? (y > height () * .44 && !_s.free ? (_s.vari ? 7 : 8) : 1) : y < height () / 2 ? 5 : 6;
+		return x < 118 ? 2 : x < 182 ? (y > height () * .44 && !_s.free ? 8 : 1) : y < height () / 2 ? 5 : 6;
 	}
 	const bool low = _s.vari && y > height () * .5;
 	if (_mode == Custom || _mode == BeatsTime) {
@@ -539,8 +534,10 @@ Lcd::press (double x, double y, GdkEventButton* ev)
 			Gtk::Menu* m     = fresh (_menu);
 			const bool adapt = PublicEditor::instance ().logic_tempo_adapts ();
 			for (int a = 0; a < 2; ++a) {
-				check_item (*m, a ? _("ADAPT \u2013 Adapt Project Tempo") : _("KEEP \u2013 Keep Project Tempo"), adapt == (a == 1), [a] () { PublicEditor::instance ().logic_set_tempo_adapts (a); });
+				check_item (*m, a ? _("ADAPT (Adapt Project Tempo)") : _("KEEP (Keep Project Tempo)"), adapt == (a == 1), [a] () { PublicEditor::instance ().logic_set_tempo_adapts (a); });
 			}
+			separator (*m);
+			item (*m, _("Smart Tempo Project Settings…"), [] () { project_settings (dynamic_cast<Editor&> (PublicEditor::instance ()), SmartTempoPage); });
 			menu_below (*m, x);
 		}
 		return false;
@@ -631,7 +628,6 @@ Lcd::release (double x, double, GdkEventButton*)
 /* ---- Varispeed ---- */
 
 static char const* const vari_names[] = { N_("Speed Only"), N_("Varispeed (Speed and Pitch)"), N_("Varispeed and MIDI") };
-static const Color       vari_color   = 0xff9f1aff;
 
 /** in orange, the tempo that is heard */
 void
@@ -1065,6 +1061,16 @@ ControlBar::actions_ready ()
 	letters ("locators-playhead", "\u2193]", _("Set Right Locator by Playhead\nThe cycle area ends at the playhead."), [this] () { locator_here (false); });
 	letters ("move-locators", "\u2190[ ]", _("Move Locators Backwards by Cycle Length\nThe cycle area goes to where it began."), [] () { Menus::move_locators (-1); });
 	letters ("move-locators", "[ ]\u2192", _("Move Locators Forward by Cycle Length\nThe cycle area goes to where it ended."), [] () { Menus::move_locators (1); });
+	_vari = _modes->add ("", _("Varispeed\nPlays all the project faster or slower. The tempo of the project does not change."), [this] () {
+		if (_session) {
+			Lcd::set_varispeed (*_session, !Varispeed::on (), Varispeed::mode (), Varispeed::ratio ());
+		}
+	}, 0xc26a00ff);
+	put ("varispeed", _modes, _vari);
+	_modes->set_painter (_vari, [] (cairo_t* cr, double x, double y, double size, Color fg) {
+		text (cr, "\u2212", x + size * .22, y + size / 2, size * .85, fg, Center, 500);
+		text (cr, "+", x + size * .78, y + size / 2, size * .85, fg, Center, 500);
+	});
 	_tuner = _modes->add ("", _("Tuner\nShows the pitch of the input of the selected audio track."), [] () { toggle_tuner (); }, 0x025ca1ff);
 	_modes->set_painter (_tuner, [] (cairo_t* cr, double x, double y, double size, Color fg) {
 		/* a tuning fork */
@@ -1084,16 +1090,6 @@ ControlBar::actions_ready ()
 		cairo_restore (cr);
 	});
 	put ("tuner", _modes, _tuner);
-	_vari = _modes->add ("", _("Varispeed\nPlays all the project faster or slower. The tempo of the project does not change."), [this] () {
-		if (_session) {
-			Lcd::set_varispeed (*_session, !Varispeed::on (), Varispeed::mode (), Varispeed::ratio ());
-		}
-	}, 0xc26a00ff);
-	put ("varispeed", _modes, _vari);
-	_modes->set_painter (_vari, [] (cairo_t* cr, double x, double y, double size, Color fg) {
-		text (cr, "\u2212", x + size * .22, y + size / 2, size * .85, fg, Center, 500);
-		text (cr, "+", x + size * .78, y + size / 2, size * .85, fg, Center, 500);
-	});
 	_solo = _modes->add ("solo", _("Clear/Recall Solo\nTurns off all Solo buttons."), act ("Main", "cancel-solo"), 0x947108ff);
 
 	put ("solo", _modes, _solo);

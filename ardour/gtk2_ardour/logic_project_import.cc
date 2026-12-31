@@ -396,40 +396,6 @@ move_to_start (ProjectFile::Project& p)
 	}
 }
 
-/** With Speed and Pitch, Logic plays the audio as a tape and the instruments at the
- * same pitch. The one of here moves all that is heard, and they would not be in tune
- * with each other: the audio is made faster when it comes in, and the tempo is the
- * one that is heard. @return how much faster, 1 if there is nothing to do */
-double
-apply_varispeed (ProjectFile::Project& p)
-{
-	if (!p.varispeed || p.speed_mode != 1 || fabs (p.speed - 1) < 1e-6) {
-		return 1;
-	}
-	const double by = std::max (.25, std::min (4., p.speed));
-	for (auto& t : p.tempos) {
-		t.bpm *= by;
-	}
-	for (auto& f : p.files) {
-		f.rate = lrint ((f.rate ? f.rate : 44100) * by); /* see faster_file () */
-	}
-	for (auto& t : p.tracks) {
-		for (auto* l : lists (t)) {
-			for (auto& r : *l) {
-				r.fade_in /= by;
-				r.fade_out /= by;
-				r.cross /= by;
-				for (auto& x : r.flex) {
-					x.pitch += x.pitch > 0 ? 12 * log2 (by) : 0;
-				}
-			}
-		}
-	}
-	p.varispeed = false;
-	p.speed     = 1;
-	return by;
-}
-
 /** Pitch Correction is not here yet. Where the notes of a track are known, by Flex
  * Pitch, each one goes to the nearest of its scale, that is what it would do.
  * @return the names of those tracks */
@@ -473,37 +439,6 @@ correct_pitch (ProjectFile::Project& p)
 		}
 	}
 	return names;
-}
-
-/** a copy of @p from that says that it is of another rate: when it comes in, it is made shorter */
-std::string
-faster_file (std::string const& from, std::string const& dir, int rate)
-{
-	const std::string path = readable_sound (from);
-	if (path.empty ()) {
-		return "";
-	}
-	const std::string to = Glib::build_filename (dir, basename_nosuffix (from) + ".wav");
-	SF_INFO           i, o;
-	memset (&i, 0, sizeof (i));
-	SNDFILE* a = open_sound (path, SFM_READ, i);
-	if (!a) {
-		return "";
-	}
-	o            = i;
-	o.samplerate = rate;
-	o.format     = SF_FORMAT_WAV | SF_FORMAT_FLOAT;
-	SNDFILE* b   = open_sound (to, SFM_WRITE, o);
-	bool     ok  = b != 0;
-	std::vector<float> buf (65536 * i.channels);
-	for (sf_count_t n; ok && (n = sf_readf_float (a, buf.data (), 65536)) > 0;) {
-		ok = sf_writef_float (b, buf.data (), n) == n;
-	}
-	sf_close (a);
-	if (b) {
-		ok = sf_close (b) == 0 && ok;
-	}
-	return ok ? to : std::string ();
 }
 
 /** The main track of a stack that is not of instruments has no regions here: each
@@ -1524,7 +1459,6 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 	PBD::Unwinder<bool> quiet (importing_project, true);
 	Session*            s = e.session ();
 	move_to_start (p);
-	const double faster = apply_varispeed (p);
 	const std::vector<std::string> tuned = correct_pitch (p);
 	open_crossfades (p);
 	const std::vector<std::string> shared = regions_to_subtracks (p);
@@ -1553,19 +1487,10 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 			progress.at (++n, used.size ());
 			std::string f = finder.find (p.files[i]);
 			SourceList  l;
-			std::string own;
-			if (faster != 1 && !f.empty ()) {
-				own = Glib::build_filename (user_cache_directory (), "varispeed");
-				g_mkdir_with_parents (own.c_str (), 0755);
-				f = own = faster_file (f, own, p.files[i].rate);
-			}
 			if (!f.empty () && bring_in (*s, f, l)) {
 				have[i] = l;
 			} else {
 				once (lost, p.files[i].name);
-			}
-			if (!own.empty ()) {
-				g_unlink (own.c_str ());
 			}
 		}
 	}
@@ -1915,11 +1840,6 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 	if (loose) {
 		/* cells of Live Loops, or files that are only in the Project Browser */
 		say (string_compose (_("Audio files that are not in the Tracks area, as those of Live Loops, were left out (%1)"), loose));
-	}
-	if (faster != 1) {
-		char bpm[32];
-		snprintf (bpm, sizeof (bpm), "%.2f", p.tempos.front ().bpm);
-		say (string_compose (_("This project used Varispeed. Its audio and its tempo (%1) have been changed to sound the same"), bpm));
 	}
 	if (!tuned.empty ()) {
 		say (string_compose (_("Pitch Correction is not available yet. Its scale has been given to the notes of Flex Pitch in: %1"), some_of (tuned)));

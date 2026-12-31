@@ -1141,7 +1141,8 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 			x.length    = e.u32 (o + 0x10);
 			x.note      = e.u8 (o + 5) & 0x40;
 			x.gain      = (int16_t) e.u16 (o + 0x14) / 10.;
-			x.change    = real (o + 0x20);
+			/* what was moved, and what Pitch Correction and Scale Quantize brought it to its place */
+			x.change    = real (o + 0x20) + real (o + 0x1c);
 			x.pitch     = real (o + 0x28);
 			x.vibrato   = real (o + 0x30);
 			x.drift_in  = real (o + 0x40);
