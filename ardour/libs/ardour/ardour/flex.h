@@ -49,6 +49,9 @@ struct LIBARDOUR_API FlexState {
 		float       gain    = 0;    ///< dB
 		float       formant = 0;    ///< cents
 		float       correct = 0;    ///< the slider: percent
+		/** Sung in one breath with the next one: where the way to it begins, its middle and
+		 * its end, in samples of the file from here. All 0 if it is not known */
+		int32_t     glide[3] = { 0, 0, 0 };
 
 		/** cents out of the centre when it was sung */
 		float sung () const;
@@ -117,6 +120,8 @@ struct LIBARDOUR_API FlexAnalysis {
 
 	/** what Vibrato changes in a note */
 	FlexDSP::Vibrato vibrato (FlexState const&, size_t note) const;
+	/** semitones that a note asks for at a sample of the file. @p wave: vibrato () of it */
+	float semitones (FlexState const&, size_t note, FlexDSP::Vibrato const& wave, double at) const;
 };
 
 /** Pieces that are not heard as they are in the file */

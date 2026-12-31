@@ -54,7 +54,7 @@ FlexState::Note::same_sound () const
 	return key == (int) rintf (pitch) && fabsf (fine - sung ()) < .5f && fabsf (in) < .5f && fabsf (out) < .5f && fabsf (vibrato - 100) < .5f && fabsf (gain) < .05f && fabsf (formant) < .5f;
 }
 
-/* mode automatic lo hi fill decay slice track shift grain cross complex percussive loop offset keep enabled [extra [transpose]] | from to ; ... | from until at end pitch key fine in out vibrato gain formant correct ; ... */
+/* mode automatic lo hi fill decay slice track shift grain cross complex percussive loop offset keep enabled [extra [transpose]] | from to ; ... | from until at end pitch key fine in out vibrato gain formant correct [glide x 3] ; ... */
 
 std::string
 FlexState::to_string () const
@@ -79,7 +79,11 @@ FlexState::to_string () const
 	o << '|';
 	for (Note const& n : notes) {
 		o << n.from << ' ' << n.until << ' ' << n.at << ' ' << n.end << ' ' << n.pitch << ' ' << n.key << ' ' << n.fine << ' ' << n.in << ' ' << n.out << ' '
-		  << n.vibrato << ' ' << n.gain << ' ' << n.formant << ' ' << n.correct << ';';
+		  << n.vibrato << ' ' << n.gain << ' ' << n.formant << ' ' << n.correct;
+		if (n.glide[2]) {
+			o << ' ' << n.glide[0] << ' ' << n.glide[1] << ' ' << n.glide[2];
+		}
+		o << ';';
 	}
 	return o.str ();
 }
@@ -148,6 +152,9 @@ FlexState::parse (std::string const& s)
 		e.imbue (std::locale::classic ());
 		Note k;
 		if ((e >> k.from >> k.until >> k.at >> k.end >> k.pitch >> k.key >> k.fine >> k.in >> k.out >> k.vibrato >> k.gain >> k.formant >> k.correct) && k.until > k.from && k.end > k.at) {
+			if (!(e >> k.glide[0] >> k.glide[1] >> k.glide[2])) {
+				k.glide[0] = k.glide[1] = k.glide[2] = 0;
+			}
 			f.notes.push_back (k);
 		}
 	}
@@ -298,8 +305,12 @@ changed (FlexState const& s, std::vector<FlexState::Mark> const& map, samplecnt_
 		}
 	}
 	if (s.mode == FlexState::Pitch) {
-		for (FlexState::Note const& n : s.notes) {
-			if (!n.same_sound ()) {
+		for (size_t i = 0; i < s.notes.size (); ++i) {
+			FlexState::Note const& n    = s.notes[i];
+			const bool             same = n.same_sound ();
+			if (n.glide[2] && i + 1 < s.notes.size () && (!same || !s.notes[i + 1].same_sound ())) {
+				all.push_back ({ n.at, s.notes[i + 1].end }); /* what is done to one is heard on the way */
+			} else if (!same) {
 				all.push_back ({ n.at, n.end });
 			}
 		}
@@ -435,18 +446,63 @@ with_rubberband (Audio const& in, samplecnt_t n, std::vector<std::pair<samplepos
 	}
 }
 
+/** the way from a note to the next one is known */
+static bool
+glides (FlexState const& s, size_t k, double rate)
+{
+	if (k + 1 >= s.notes.size ()) {
+		return false;
+	}
+	FlexState::Note const& n = s.notes[k];
+	return n.glide[2] > n.glide[0] && n.glide[1] >= n.glide[0] && n.glide[1] <= n.glide[2] && llabs (s.notes[k + 1].from - n.until) < rate * .025 && llabs (n.from + n.glide[1] - n.until) < rate * .05;
+}
+
 FlexDSP::Vibrato
 FlexAnalysis::vibrato (FlexState const& s, size_t i) const
 {
 	if (i >= s.notes.size ()) {
 		return FlexDSP::Vibrato ();
 	}
+	const bool in = i && glides (s, i - 1, track.rate), out = glides (s, i, track.rate);
 	auto joined = [&] (size_t k) { return k + 1 < s.notes.size () && s.notes[k + 1].from - s.notes[k].until < track.rate * .025; };
 	FlexState::Note const& n = s.notes[i];
-	if (fabsf (n.vibrato - 100) < .5f) {
+	if (fabsf (n.vibrato - 100) < .5f && !in && !out) {
 		return FlexDSP::Vibrato ();
 	}
-	return FlexDSP::Vibrato (track, n.from - from, n.until - from, n.pitch, i && joined (i - 1), joined (i));
+	return FlexDSP::Vibrato (track, n.from - from, n.until - from, n.pitch, i && !in && joined (i - 1), !out && joined (i));
+}
+
+float
+FlexAnalysis::semitones (FlexState const& s, size_t k, FlexDSP::Vibrato const& wave, double at) const
+{
+	FlexState::Note const& n = s.notes[k];
+	const float            u = (float) std::max (0., std::min (1., (at - n.from) / (n.until - n.from)));
+	auto                   own = [] (FlexState::Note const& x) { return x.key + x.fine / 100 - x.pitch; };
+	float                  semis = own (n) + n.in / 100 * std::max (0.f, 1 - 2 * u) + n.out / 100 * std::max (0.f, 2 * u - 1);
+	float                  more = n.vibrato / 100 - 1, centre = 0, keep = 1;
+	/* On the way to another note, what is changed goes from the one to the other, and so does
+	 * the centre of the vibrato. In the middle it is left as it was sung. Measured in Logic:
+	 * 3 cents out of its sound, and 10 on the way */
+	auto way = [&] (FlexState::Note const& a, FlexState::Note const& other, bool next) {
+		const double t = at - a.from, half = t < a.glide[1] ? (t - a.glide[0]) / std::max (1, a.glide[1] - a.glide[0]) : 1 + (t - a.glide[1]) / std::max (1, a.glide[2] - a.glide[1]);
+		if (next ? half <= 0 : half >= 2) {
+			return;
+		}
+		const double x = std::max (0., std::min (1., half / 2));
+		float        w = (float) (.5 - .5 * cos (M_PI * x));
+		w              = next ? w : 1 - w;
+		semis += w * (own (other) - own (n));
+		centre += w * (other.pitch - n.pitch);
+		more += w * (other.vibrato - n.vibrato) / 100;
+		keep *= (float) (1 - sin (M_PI * x));
+	};
+	if (glides (s, k, track.rate)) {
+		way (n, s.notes[k + 1], true);
+	}
+	if (k && glides (s, k - 1, track.rate)) {
+		way (s.notes[k - 1], s.notes[k - 1], false);
+	}
+	return semis + more * keep * (wave.at (at - from) - centre);
 }
 
 /** the semitones, the gain and the formants that the notes ask for at a sample of the file */
@@ -501,10 +557,10 @@ private:
 		const double reach = _a.track.rate * .03;
 		size_t       other = k;
 		double       edge  = 0;
-		if (k + 1 < _s.notes.size () && n.until - at < reach && tied (n, _s.notes[k + 1])) {
+		if (k + 1 < _s.notes.size () && n.until - at < reach && !glides (_s, k, _a.track.rate) && tied (n, _s.notes[k + 1])) {
 			other = k + 1;
 			edge  = n.until;
-		} else if (k > 0 && at - n.from < reach && tied (_s.notes[k - 1], n)) {
+		} else if (k > 0 && at - n.from < reach && !glides (_s, k - 1, _a.track.rate) && tied (_s.notes[k - 1], n)) {
 			other = k - 1;
 			edge  = n.from;
 		}
@@ -526,8 +582,7 @@ private:
 	void one (size_t k, double at, float& semis, float& db, float& cents) const
 	{
 		FlexState::Note const& n = _s.notes[k];
-		const float            u = (float) std::max (0., std::min (1., (at - n.from) / (n.until - n.from)));
-		semis = n.key + n.fine / 100 - n.pitch + _waves[k].at (at - _a.from) * (n.vibrato / 100 - 1) + n.in / 100 * std::max (0.f, 1 - 2 * u) + n.out / 100 * std::max (0.f, 2 * u - 1);
+		semis = _a.semitones (_s, k, _waves[k], at);
 		db    = n.gain;
 		cents = n.formant;
 	}

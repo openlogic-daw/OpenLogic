@@ -1145,6 +1145,14 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 					real (0x40, x.drift_in);
 					real (0x48, x.formant);
 					real (0x4c, x.drift_out);
+					if (x.glide[2]) {
+						Item::put8 (v, 5, 0x60);
+						for (int k = 0; k < 3; ++k) {
+							const int block = std::max (0, std::min (65535, (x.glide[k] + 32) / 64));
+							Item::put8 (v, 0x25 + 16 * k, block >> 8);
+							Item::put8 (v, 0x26 + 16 * k, block & 255);
+						}
+					}
 				}
 				e += v;
 			}

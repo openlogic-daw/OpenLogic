@@ -1148,6 +1148,12 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 			x.drift_in  = real (o + 0x40);
 			x.formant   = real (o + 0x48);
 			x.drift_out = real (o + 0x4c);
+			if (e.u8 (o + 5) & 0x20) {
+				/* in blocks of 64 samples */
+				for (int k = 0; k < 3; ++k) {
+					x.glide[k] = (e.u8 (o + 0x25 + 16 * k) << 8 | e.u8 (o + 0x26 + 16 * k)) * 64;
+				}
+			}
 			r.flex.push_back (x);
 		}
 		double lasts = seconds_to_ticks (at, r.frames / rate);

@@ -17,8 +17,6 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#define ENABLE_SNDFILE_WINDOWS_PROTOTYPES 1
-#include <sndfile.h>
 
 #include <glib/gstdio.h>
 
@@ -96,15 +94,6 @@ std::string
 same_name (std::string const& s)
 {
 	return Glib::ustring (s).normalize (Glib::NORMALIZE_DEFAULT_COMPOSE).casefold ().raw ();
-}
-
-SNDFILE*
-open_sound (std::string const& path, int mode, SF_INFO& info)
-{
-	gunichar2* w = g_utf8_to_utf16 (path.c_str (), -1, 0, 0, 0);
-	SNDFILE*   f = w ? sf_wchar_open ((wchar_t const*) w, mode, &info) : 0;
-	g_free (w);
-	return f;
 }
 
 /** Looks for the files of a project where Logic leaves them */
@@ -817,6 +806,9 @@ add_flex (AudioRegion& a, ProjectFile::Region const& r, FlexTrack const& t, int 
 		n.vibrato       = 100 + x.vibrato * 100;
 		n.formant       = x.formant * 100;
 		n.gain          = x.gain;
+		for (int k = 0; k < 3; ++k) {
+			n.glide[k] = lrint (x.glide[k] * ratio);
+		}
 		f.notes.push_back (n);
 	}
 	a.set_flex (f);

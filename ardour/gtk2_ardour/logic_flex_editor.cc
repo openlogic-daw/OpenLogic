@@ -898,8 +898,7 @@ FlexView::paint_curve (cairo_t* cr, RegionPtr r, FlexState const& f, std::vector
 				pen = false;
 				continue;
 			}
-			const double u = (s - n.from) / std::max<double> (1, n.until - n.from);
-			const double k = n.key + n.fine / 100 + m - n.pitch + wave.at (s - a->from) * (n.vibrato / 100 - 1) + n.in / 100 * std::max (0., 1 - 2 * u) + n.out / 100 * std::max (0., 2 * u - 1);
+			const double k = m + a->semitones (shown, &n - &all[0], wave, s);
 			pen ? cairo_line_to (cr, x, y_of (k)) : cairo_move_to (cr, x, y_of (k));
 			pen = true;
 		}

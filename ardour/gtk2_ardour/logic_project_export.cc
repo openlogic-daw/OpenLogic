@@ -774,6 +774,7 @@ add_flex (AudioRegion& a, ProjectFile::Region& o, int64_t frames)
 		x.vibrato   = n.vibrato / 100 - 1;
 		x.formant   = n.formant / 100;
 		x.gain      = n.gain;
+		std::copy (n.glide, n.glide + 3, x.glide);
 		o.flex.push_back (x);
 	}
 	sort ();

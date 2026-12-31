@@ -59,6 +59,7 @@ struct FlexPoint {
 	float   drift_in = 0, drift_out = 0, formant = 0;
 	float   vibrato = 0;    /* 0 is as it was sung, and 1 twice as much */
 	float   gain    = 0;    /* dB */
+	int     glide[3] = { 0, 0, 0 }; /* the way to the next note, if it is joined: where it begins, its middle and its end. Samples of the file */
 };
 
 struct Region {
