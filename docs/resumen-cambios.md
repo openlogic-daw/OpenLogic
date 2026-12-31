@@ -234,7 +234,8 @@ Compilado; falta confirmarlo en el programa.
   - **Los números del inspector se escriben** con doble clic (31-12-2026): probado en *Transpose* y *Gain*.
   - **Cuantización, swing, Strength, Range, Flam, Dynamics y Gate de las regiones MIDI** (31-12-2026), compilado y probado: las notas entran ya donde suenan. Con ajustes puestos a mano en una copia, 71 regiones y 702 notas iguales a un cálculo aparte. Lo que no se conoce sale en el aviso final: Swing B a F, Legato y Gate Fixed.
   - **Curva de los fundidos:** se lee el número, pero no se sabe su forma ni su sentido; se avisa. Necesita el Mac.
-  - **Tomas y alternativas:** sin ningún proyecto con el que probarlas. Hay muestras en el repositorio de LogicProFormatWriter (`TAKES`, `TAKES3`), y su apartado 41 explica las tomas; falta el permiso del usuario para descargarlas.
+  - **Tomas, comps y alternativas de pista** (31-12-2026), compilado y probado: las tomas y los comps que no suenan van a los carriles de la pista, con el nombre de Logic. Las tomas, con `TAKES3`, hecho en Logic 12.2; las alternativas, solo con un archivo montado a mano según la documentación. Las muestras están en `referencias/logicx-publicos`. No entran las tomas de una alternativa inactiva, solo lo que sonaría. Al exportar no se escriben.
+  - **Cambios de BPM:** confirmados con `F2_tempomap`, hecho en Logic.
   - **Efectos en gris que no estaban en la lista:** ChromaGlow y SubBass.
   - **Falta, de tono y tempo:** con el Mac, curvas de BPM, pista *Transposition*, cambios de tonalidad y Fine Tune.
   - **Probado en el programa** con el proyecto de 42 pistas: 62 regiones y 472 notas a menos de 0,1 ms del archivo, igual tras guardar y reabrir, y tras exportar a `.logicx` y releer (6 ms en cuatro finales con crossfade). En las voces exportadas, 339 de 345 notas a menos de 20 cents, sin silencios ni chasquidos. El Bounce satura en 675 muestras.

@@ -80,6 +80,11 @@ Cuantización, con signo: 1/1 −13, 1/4 −10, 1/4 T −9, 1/8 T −7, 1/16 −
 
 Con ellos, las notas se guardan como se tocaron y Logic las mueve al sonar. **Swing:** el valor es (% − 50) × 10 y mueve uno de cada dos puntos. **−15**, Swing A, es el 50 % (manual de Apple). **Dynamics y Gate:** 6 es sin cambio; los dos a 0, sin poner. Dynamics Fixed es fuerza 64 (manual), y de ahí se deduce que los porcentajes van alrededor de 64. **Q-Range positivo:** solo se mueven las notas que se alejan más de esa distancia, según el manual actual; el de Logic 9 dice lo contrario.
 
+## Tomas y alternativas
+Según el apartado 41 y 42 de `PROJECTDATA_FORMAT.md`; las tomas, comprobadas con `TAKES3`.
+- Carpeta: su secuencia tiene un carril por toma (`Trak`, tipo 1) o comp (tipo 6). Bit `0x10` en `+0x0c` de la colocación, no suena; `0x100` en la de la carpeta, abierta. `AuRg+0x04`, el número de toma que enseña Logic.
+- Alternativas: filas de la secuencia `Track Alternatives`, con el identificador y el canal de su pista. Contando desde la cabecera, `+0x30` es su número (1 = A) y `+0x58`, su nombre: 4 × el `TxSq` de tipo `0x20`.
+
 ## Flex
 En el `Envi` de la pista, 242 bytes después del nombre (relleno a par), y repetido en +244: 2 Slicing, 4 Rhythmic, 5 Monophonic, 6 Polyphonic, 8 Tempophone, 9 Speed, 10 Flex Pitch. El byte siguiente es 0 en Monophonic y Speed, 1 en Polyphonic, 2 en Tempophone y 3 en Slicing, Rhythmic y Flex Pitch.
 
