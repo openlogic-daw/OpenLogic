@@ -166,6 +166,9 @@ Detalle en `logic13-video-usuario.md`.
 - [x] Teclado del Piano Roll: tecla gris con punto, y sumar notas a la selección al arrastrar.
 - [x] Etiqueta de las notas: pico, diferencia de posición y duración, línea vertical y fundido. Más nombres de acordes.
 
+### Ventanas de exportar (pedido el 30-12-2026)
+- [ ] **Copiar de Logic 13 las ventanas de exportar**, como la de exportar en WAV y las demás de ese tipo: Bounce y las de *File ▸ Export* (audio de pistas, regiones y selección, y MIDI). Mismas opciones, textos y disposición. Antes, abrirlas en Logic y anotarlas en `logic13-en-vivo.md`.
+
 ### Ventana de los plug-ins
 - [x] Setting siguiente y anterior con `]` y `[`, y flechas en la cabecera. Con el foco dentro de la ventana propia del VST, la tecla puede no llegar.
 - [~] Save As Default y Recall Default, escritos el 29-12-2026 y sin probar. Falta Load….
