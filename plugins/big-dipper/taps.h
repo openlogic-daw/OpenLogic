@@ -1,7 +1,7 @@
 /*
  * OpenLogic - Big Dipper: where the taps are, in ms
  *
- * With rom.h, that is not in the repository, they are those of the machine.
+ * With rom.h they are those of the machine.
  * Without it, the long reverb and Room 3 are those of the expired patent
  * US 4268717, and the others are ours.
  *
@@ -15,7 +15,7 @@
 
 #include <cstdint>
 
-#if __has_include("rom.h") && !defined(OPENLOGIC_PUBLIC)
+#if __has_include("rom.h")
 #include "rom.h"
 #else
 namespace BigDipper {

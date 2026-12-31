@@ -1,6 +1,6 @@
 # Big Dipper
 
-Reverb y delay de taps, VST3, en `plugins/big-dipper` (30-12-2026). Recrea una máquina de 1978, la Ursa Major SST-282, con nombre propio: las marcas son de sus dueños.
+Reverb y delay de taps, VST3, en `plugins/big-dipper` (30-12-2026). Recrea una máquina de 1978, la Ursa Major SST-282. Desde la 0.7.0 sale en OpenLogic como **Edowave SST-282**, con las tablas de la máquina: lo decidió el usuario el 31-12-2026.
 
 **Estado:** pasa el probador, instalado y probado en OpenLogic (insertar, exportar, guardar y reabrir). **Falta oírlo** y compararlo con una máquina real y con el Audiority UM282, del que tiene que diferenciarse.
 
@@ -8,7 +8,7 @@ Reverb y delay de taps, VST3, en `plugins/big-dipper` (30-12-2026). Recrea una m
 | Parte | Fuente |
 |---|---|
 | Filtros, ganancias, conversor, condensadores | Esquemas ANA-1 y ADA-1 del manual de servicio (archive.org) |
-| Tiempos y movimiento de los taps | `rom.h`, leído de los chips de una máquina. **No está en el repositorio:** sin él se usan los de la patente caducada US 4268717 y, para los demás programas, unos nuestros (`taps.h`) |
+| Tiempos y movimiento de los taps | `rom.h`, leído de los chips de una máquina. En el repositorio desde el 31-12-2026. Sin él se usan los de la patente caducada US 4268717 y, para los demás programas, unos nuestros (`taps.h`) |
 | Recorrido de las perillas | Las marcas en dB del panel encajan con potenciómetros lineales de 50K cargados |
 
 ## El sonido

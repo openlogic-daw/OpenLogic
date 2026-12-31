@@ -17,7 +17,3 @@ __pycache__/
 /paquetes/
 # Plug-ins VST3 compilados con plugins/compilar.sh
 /plugins/build/
-# Tablas leídas de los chips de una máquina real: solo en este PC
-/plugins/big-dipper/rom.h
-# El nombre de la copia propia: la marca es de sus dueños
-/plugins/big-dipper/brand.h

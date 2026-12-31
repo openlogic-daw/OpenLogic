@@ -18,7 +18,7 @@ Instrumentos propios, inspirados en los de Logic Pro 13. Se compilan sin OpenLog
 | ES2 | 0.1.0: probado en OpenLogic; comparado solo el sonido de fábrica; ondas digitales propias |
 | EVOC 20 PolySynth | 0.1.0: igual que ES2. Tiene entrada lateral |
 | Drum Synth | 0.1.0: probado en OpenLogic; 4 de 24 comparados con Logic |
-| Big Dipper | 0.1.0: efecto, reverb y delay de taps. Probado en OpenLogic. Ver `docs/big-dipper.md` |
+| Edowave SST-282 (`big-dipper`) | 0.1.0: efecto, reverb y delay de taps. Probado en OpenLogic. Ver `docs/big-dipper.md` |
 
 **Compilar:** `./compilar.sh es-m` desde Git Bash o MSYS2 (UCRT64). Queda en `build/ES M.vst3`. No necesita JUCE ni bibliotecas aparte.
 

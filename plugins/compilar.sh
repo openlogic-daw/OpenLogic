@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -d /ucrt64/bin ] && export PATH=/ucrt64/bin:$PATH || export PATH=/d/msys64/ucrt64/bin:$PATH
 V=../ardour/libs/vst3; F="-std=c++17 -O2 -Wall -D_USE_MATH_DEFINES -DUNICODE -D_UNICODE -I$V -isystem $V -Wno-multichar -Wno-format"
-# PUBLICO=1: para repartir con OpenLogic, sin las tablas ni el nombre de la copia propia. Quedan en build/publico
-SAL=build; [ -z "${PUBLICO:-}" ] || { SAL=build/publico; F="$F -DOPENLOGIC_PUBLIC"; }
+# PUBLICO=1: para repartir con OpenLogic. Quedan en build/publico
+SAL=build; [ -z "${PUBLICO:-}" ] || { SAL=build/publico; }
 mkdir -p $SAL
 hacer() {
 	local nombre=$1 carpeta=$2 destino="$SAL/$1.vst3/Contents/x86_64-win"
