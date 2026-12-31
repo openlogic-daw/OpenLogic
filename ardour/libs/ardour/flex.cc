@@ -54,20 +54,23 @@ FlexState::Note::same_sound () const
 	return key == (int) rintf (pitch) && fabsf (fine - sung ()) < .5f && fabsf (in) < .5f && fabsf (out) < .5f && fabsf (vibrato - 100) < .5f && fabsf (gain) < .05f && fabsf (formant) < .5f;
 }
 
-/* mode automatic lo hi fill decay slice track shift grain cross complex percussive loop offset keep enabled [extra] | from to ; ... | from until at end pitch key fine in out vibrato gain formant correct ; ... */
+/* mode automatic lo hi fill decay slice track shift grain cross complex percussive loop offset keep enabled [extra [transpose]] | from to ; ... | from until at end pitch key fine in out vibrato gain formant correct ; ... */
 
 std::string
 FlexState::to_string () const
 {
-	if (mode == Off && marks.empty () && notes.empty () && enabled && !extra) {
+	if (mode == Off && marks.empty () && notes.empty () && enabled && !extra && !transpose) {
 		return "";
 	}
 	std::ostringstream o;
 	o.imbue (std::locale::classic ());
 	o << (int) mode << ' ' << automatic << ' ' << lo << ' ' << hi << ' ' << fill << ' ' << decay << ' ' << slice << ' ' << formant_track << ' ' << formant_shift << ' ' << grain << ' ' << cross << ' ' << complex << ' '
 	  << percussive << ' ' << loop << ' ' << offset << ' ' << keep_unvoiced << ' ' << enabled;
-	if (extra) {
+	if (extra || transpose) {
 		o << ' ' << extra;
+	}
+	if (transpose) {
+		o << ' ' << transpose;
 	}
 	o << '|';
 	for (Mark const& m : marks) {
@@ -114,9 +117,15 @@ FlexState::parse (std::string const& s)
 		f.offset  = 0;
 		f.enabled = true;
 	}
-	if (!(i >> f.extra) || f.end () <= f.lo) {
+	if (!(i >> f.extra)) {
+		f.extra = 0;
+	} else if (!(i >> f.transpose)) {
+		f.transpose = 0;
+	}
+	if (f.end () <= f.lo) {
 		f.extra = 0;
 	}
+	f.transpose = std::max (-3600.f, std::min (3600.f, f.transpose));
 	f.loop   = std::max (1.f, std::min (100.f, f.loop));
 	f.offset = std::max (0.f, std::min (100.f, f.offset));
 	f.grain = std::max (.1f, std::min (500.f, f.grain));
@@ -278,7 +287,7 @@ changed (FlexState const& s, std::vector<FlexState::Mark> const& map, samplecnt_
 	if (s.mode == FlexState::Off || map.size () < 2) {
 		return all;
 	}
-	const bool whole = (s.mode == FlexState::Slicing && s.slice < 99.5f) || ((s.mode == FlexState::Pitch || s.mode == FlexState::Monophonic) && fabsf (s.formant_shift) > .5f);
+	const bool whole = fabsf (s.transpose) > .5f || (s.mode == FlexState::Slicing && s.slice < 99.5f) || ((s.mode == FlexState::Pitch || s.mode == FlexState::Monophonic) && fabsf (s.formant_shift) > .5f);
 	if (whole) {
 		all.push_back ({ s.lo, s.end () });
 		return all;
@@ -353,7 +362,7 @@ read_source (std::shared_ptr<AudioSource> s, samplepos_t start, samplecnt_t cnt)
 }
 
 static void
-with_rubberband (Audio const& in, samplecnt_t n, std::vector<std::pair<samplepos_t, samplepos_t> > const& points, samplecnt_t out_n, double rate, bool fine, Audio& out)
+with_rubberband (Audio const& in, samplecnt_t n, std::vector<std::pair<samplepos_t, samplepos_t> > const& points, samplecnt_t out_n, double rate, bool fine, Audio& out, double pitch = 1)
 {
 	using RubberBand::RubberBandStretcher;
 	out.assign (in.size (), std::vector<Sample> ());
@@ -364,7 +373,7 @@ with_rubberband (Audio const& in, samplecnt_t n, std::vector<std::pair<samplepos
 		options |= RubberBandStretcher::OptionEngineFiner;
 	}
 #endif
-	RubberBandStretcher r ((size_t) rint (rate), in.size (), options, (double) out_n / n, 1.0);
+	RubberBandStretcher r ((size_t) rint (rate), in.size (), options, (double) out_n / n, pitch);
 	std::map<size_t, size_t> keys;
 	for (auto const& p : points) {
 		if (p.first > 0 && p.first < n && p.second > 0 && p.second < out_n) {
@@ -455,6 +464,7 @@ public:
 			db += g / 5;
 			cents += f / 5;
 		}
+		semis += _s.transpose / 100;
 		FlexDSP::Shape r;
 		r.ratio   = powf (2, semis / 12);
 		r.gain    = powf (10, db / 20);
@@ -662,6 +672,7 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 				shape = [notes, from] (double at) { return notes (at + from); };
 			} else {
 				FlexDSP::Shape same;
+				same.ratio   = powf (2, s.transpose / 1200);
 				same.formant = powf (2, s.formant_shift / 1200);
 				shape        = [same] (double) { return same; };
 			}
@@ -683,8 +694,14 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 			for (FlexState::Mark const& m : map) {
 				points.push_back ({ m.from - from, m.to - A });
 			}
-			with_rubberband (in, n, points, out_n, rate, s.complex, out);
+			with_rubberband (in, n, points, out_n, rate, s.complex, out, pow (2, s.transpose / 1200));
 		} else {
+			if (fabsf (s.transpose) > .5f) {
+				/* these play the file as it is, piece by piece: it is transposed before */
+				Audio moved;
+				with_rubberband (in, n, {}, n, rate, true, moved, pow (2, s.transpose / 1200));
+				in.swap (moved);
+			}
 			out.assign (in.size (), std::vector<Sample> (out_n, 0.f));
 			if (s.mode == FlexState::Speed) {
 				for (samplepos_t o = 0; o < out_n; ++o) {

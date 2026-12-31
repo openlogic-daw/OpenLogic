@@ -930,6 +930,7 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 			};
 			ms (0x4c, r.fade_in);
 			ms (0x48, r.fade_out);
+			Item::put8 (e, 0x35, r.shift);
 			Item::put8 (e, 0x4f, r.curve_in);
 			Item::put8 (e, 0x4b, r.curve_out);
 			if (r.cross > 0) {

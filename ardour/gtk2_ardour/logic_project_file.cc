@@ -1092,6 +1092,27 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 			std::vector<Bytes> const v = events (_sequences[p.child].content);
 			lines (v.data (), v.data () + v.size (), lasts, r.automation, slot_of (track));
 		}
+		r.shift = e.s8 (0x35);
+		if (const int delay = (int16_t) e.u16 (0x3c)) {
+			/* ticks. Logic paints it where it was; here it goes where it is heard */
+			r.at = (at + delay) / ppq;
+			if (r.at < 0 && at >= 0) {
+				/* nothing is heard before the beginning */
+				const double  q     = seconds_to_ticks (at, 1) / ppq / rate, by = -r.at;
+				const Region  whole = r;
+				const int64_t less  = _p.tracks[track - 1].flex && !r.flex.empty () ? llrint (FlexMap (whole, q).source (by)) : llrint (by / q);
+				if (less >= r.frames) {
+					return;
+				}
+				r.at = 0;
+				r.start += less;
+				r.frames -= less;
+				for (auto& x : r.flex) {
+					x.at -= less;
+					x.heard -= by;
+				}
+			}
+		}
 	} else {
 		Sequence const& s = _sequences[p.child];
 		r.name            = s.name;

@@ -75,6 +75,7 @@ struct LIBARDOUR_API FlexState {
 	float             loop          = 50;   ///< Rhythmic: Loop Length, percent of the slice
 	float             offset        = 0;    ///< and Loop Offset, ms to the left
 	bool              keep_unvoiced = false; ///< Pitch: the formants of the consonants stay as they are
+	float             transpose     = 0;    ///< cents: all of the region, in any mode
 	bool              enabled       = true; ///< the "Flex" of the region: without it nothing of this is heard
 	std::vector<Mark> marks;                ///< in order, both by from and by to
 	std::vector<Note> notes;                ///< in order; empty while they are as they were found

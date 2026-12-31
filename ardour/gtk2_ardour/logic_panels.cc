@@ -275,6 +275,9 @@ transposed_id (std::shared_ptr<Region> r)
 int
 transposition (std::shared_ptr<Region> r)
 {
+	if (std::shared_ptr<AudioRegion> a = std::dynamic_pointer_cast<AudioRegion> (r)) {
+		return (int) rintf (a->flex ()->transpose / 100);
+	}
 	return std::dynamic_pointer_cast<MidiRegion> (r) ? atoi (ARDOUR_UI::instance ()->gui_object_state->get_string (transposed_id (r), X_("transpose")).c_str ()) : 0;
 }
 
@@ -317,6 +320,33 @@ private:
 void
 Sections::transpose_to (int n)
 {
+	std::vector<std::shared_ptr<AudioRegion> > audio;
+	for (auto const& v : regions ()) {
+		std::shared_ptr<AudioRegion> a = std::dynamic_pointer_cast<AudioRegion> (v->region ());
+		if (a && transposition (a) != n) {
+			audio.push_back (a);
+			RouteTimeAxisView* t = dynamic_cast<RouteTimeAxisView*> (&v->get_time_axis_view ());
+			if (t && !flex_track (t->route ()).on) {
+				/* as in Logic, that turns it on by itself */
+				FlexTrack f;
+				f.on        = true;
+				f.automatic = true;
+				f.mode      = FlexState::Polyphonic;
+				set_flex_track (_editor, t->route (), f);
+			}
+		}
+	}
+	if (!audio.empty ()) {
+		FlexEdit edit (_editor);
+		edit.begin (audio);
+		for (auto const& h : edit.held) {
+			FlexState f = h.base;
+			f.transpose = n * 100;
+			h.region->set_flex (f);
+		}
+		edit.finish (_("Transpose"));
+		return;
+	}
 	bool begun = false;
 	for (auto const& mv : _editor.filter_to_unique_midi_region_views (_editor.midiviews_from_region_selection (regions ()))) {
 		std::shared_ptr<Region> r   = mv->midi_region ();
@@ -666,14 +696,13 @@ Sections::build ()
 				Row&       x      = push (Check, 28, _("Flex"), "");
 				x.on              = flexed;
 				x.click           = [this, flexed] () { flex_of_regions (!flexed); };
-			} else {
-				const int now = r ? transposition (r) : 0;
-				Row&      g   = push (Number, 28, _("Transpose"), now > 0 ? string_compose ("+%1", now) : string_compose ("%1", now));
-				g.v           = now;
-				g.lo          = -96;
-				g.hi          = 96;
-				g.set         = [this] (double v) { transpose_to ((int) rint (v)); };
 			}
+			const int now = r ? transposition (r) : 0;
+			Row&      g   = push (Number, 28, _("Transpose"), now > 0 ? string_compose ("+%1", now) : string_compose ("%1", now));
+			g.v           = now;
+			g.lo          = midi ? -96 : -36;
+			g.hi          = midi ? 96 : 36;
+			g.set         = [this] (double v) { transpose_to ((int) rint (v)); };
 		}
 		y += 1;
 		if (header (Sub, _("Quantize"), "", _open_quantize)) {

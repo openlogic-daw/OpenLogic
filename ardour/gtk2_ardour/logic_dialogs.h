@@ -287,7 +287,7 @@ std::shared_ptr<ARDOUR::Region> loop_head (std::shared_ptr<ARDOUR::Region>);
 /** it repeats the region that ends where it starts */
 bool is_loop_copy (std::shared_ptr<ARDOUR::Region>);
 
-/** semitones that the notes of a region have been moved with Transpose, as its title says */
+/** semitones that a region has been moved with Transpose, as its title says. In audio, Flex does it */
 int  transposition (std::shared_ptr<ARDOUR::Region>);
 void set_transposition (std::shared_ptr<ARDOUR::Region>, int);
 /** the copies of a region end there. The last one can be cut */

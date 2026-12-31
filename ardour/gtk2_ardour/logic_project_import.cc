@@ -436,7 +436,7 @@ correct_pitch (ProjectFile::Project& p)
 					if (!some || !x.note || x.pitch <= 0) {
 						continue;
 					}
-					const double now  = x.pitch + x.change;
+					const double now  = x.pitch + x.change + r.shift;
 					double       best = 1e9;
 					for (int k = (int) floor (now) - 6; k <= (int) floor (now) + 7; ++k) {
 						if (k >= 0 && v[5 + k % 12] > .5 && fabs (k - now) < fabs (best - now)) {
@@ -444,7 +444,7 @@ correct_pitch (ProjectFile::Project& p)
 						}
 					}
 					if (best < 1e8) {
-						x.change = best - x.pitch;
+						x.change = best - x.pitch - r.shift;
 						once (names, t.name);
 					}
 				}
@@ -802,6 +802,7 @@ add_flex (AudioRegion& a, ProjectFile::Region const& r, FlexTrack const& t, int 
 	const samplepos_t at = a.position_sample ();
 	auto              in    = [&] (int64_t s) { return f.lo + (samplepos_t) llrint (s * ratio); };
 	auto              heard = [&] (double q) { return f.lo + sample_of (*map, r.at + q) - at; };
+	f.transpose = r.shift * 100;
 	if (r.flex.empty ()) {
 		a.set_flex (f);
 		return;

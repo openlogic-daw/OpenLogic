@@ -70,9 +70,9 @@ Logic guarda `Marcador ##` y cambia `##` por el número: el importador tiene que
 | `+0x0d` bit 1 | Loop |
 | `+0x31` | Dynamics: 0 Fixed, 1 25 %, 2 50 %, 3 75 %, 4 88 %, 5 94 %, 6 100 %… |
 | `+0x34` | MIDI: velocidad. Audio: ganancia en dB |
-| `+0x35` | Transposición |
+| `+0x35` | Transposición, también en audio: ahí la hace Flex, y Logic lo enciende solo al ponerla |
 | `+0x36` | Gate, misma lista que Dynamics |
-| `+0x3c` | Audio: retardo en ticks |
+| `+0x3c` | Audio: retardo en ticks. Negativo, supuesto con signo: sin ver en Logic |
 
 En el `MSeq` de la región MIDI: `+0x68` cuantización, `+0x72` Swing (× 10 desde 50 %), `+0x74` Flam, `+0x76` Strength − 100, `+0x78` Range, `+0x7a` Velocity, `+0x7c` Length, `+0x82` retardo.
 

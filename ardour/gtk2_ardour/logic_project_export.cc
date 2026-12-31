@@ -664,7 +664,7 @@ add_flex (AudioRegion& a, ProjectFile::Region& o, int64_t frames)
 	/* the markers that are heard. What is after the last one moves with it, if the end is not held */
 	for (size_t i = 1; i < map.size (); ++i) {
 		auto same = [&] (FlexState::Mark const& m) { return m.from == map[i].from; };
-		if ((i + 1 == map.size () && (map.size () > 2 || f->extra)) || (std::any_of (f->marks.begin (), f->marks.end (), same) && std::none_of (f->notes.begin (), f->notes.end (), [&] (FlexState::Note const& n) { return !f->time () && n.from == map[i].from; }))) {
+		if ((i + 1 == map.size () && (map.size () > 2 || f->extra || f->transpose)) || (std::any_of (f->marks.begin (), f->marks.end (), same) && std::none_of (f->notes.begin (), f->notes.end (), [&] (FlexState::Note const& n) { return !f->time () && n.from == map[i].from; }))) {
 			mark (map[i].from, map[i].to);
 		}
 	}

@@ -147,6 +147,9 @@ Lo que se hace con Flex es **una propiedad más de cada región** (`flex`, un te
 - **Falta:** la curva de ganancia de la región no se estira con ella; después de estirar no se puede descubrir más audio por la derecha. En `.logicx`, la duración se lee y se escribe desde el 31-12-2026 (sin compilar).
 - **Marcadores en Flex Pitch** (31-12-2026, sin compilar): sujetan el tiempo también en ese modo, como en Logic, donde las notas dejan sitio (`FlexState::map`). Un proyecto de antes con ediciones de Flex Time y ahora en Flex Pitch pasará a oírlas. *Reset* los quita en los dos modos.
 
+### Transponer la región (31-12-2026, sin compilar)
+`FlexState::transpose`, en cents, detrás de `extra`; solo se escribe si no es cero. Flex Pitch y Monophonic, con PSOLA; Polyphonic, con RubberBand; en los demás modos se transpone el audio antes de cortarlo. En estos no se sabe si Logic suena igual, ni qué hace con los formantes.
+
 ### Diferencias con Logic
 - **Falta:** Smart Tempo de la región (antes Flex & Follow), con File Tempo, Is a Loop y Speed; *Analyze Audio for Flex Editing*; la caja fantasma de Formant Shift; y elegir otras teclas del editor.
 - En Tracks el `⊗` sale junto al cabezal del marcador, no en el título de la región. En el editor sí sale en el título.

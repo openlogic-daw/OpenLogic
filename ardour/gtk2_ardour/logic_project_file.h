@@ -79,7 +79,7 @@ struct Region {
 	int         curve_out = 0;
 	bool        cross_in  = false; /* it fades in over the one before */
 	double      cross     = 0;  /* ms with the region after it, 0: no crossfade */
-	int         shift     = 0;  /* semitones that Logic adds to the notes, that already have them here */
+	int         shift     = 0;  /* semitones that Logic adds to the notes, that already have them here. Those of audio need Flex */
 
 	std::vector<Note>       notes;
 	std::vector<Control>    controls;
