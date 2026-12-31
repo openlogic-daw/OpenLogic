@@ -239,6 +239,7 @@ VST3Plugin::designated_bypass_port ()
 void
 VST3Plugin::set_automation_control (uint32_t port, std::shared_ptr<ARDOUR::AutomationControl> ac)
 {
+	_plug->watch_restarts ();
 	if (ac->alist () && port == designated_bypass_port ()) {
 		_plug->set_bypass_automation (ac->alist ());
 	}
@@ -1245,6 +1246,7 @@ VST3PI::VST3PI (std::shared_ptr<ARDOUR::VST3PluginModule> m, std::string unique_
 	, _is_loading_state (false)
 	, _is_restarting (false)
 	, _pending_restart_flags (0)
+	, _asked_in_process (0)
 	, _is_processing (false)
 	, _block_size (0)
 	, _process_offline (false)
@@ -1506,6 +1508,7 @@ VST3PI::VST3PI (std::shared_ptr<ARDOUR::VST3PluginModule> m, std::string unique_
 
 VST3PI::~VST3PI ()
 {
+	_restart_watch.disconnect ();
 	terminate ();
 }
 
@@ -1698,6 +1701,12 @@ VST3PI::restartComponent (int32 flags)
 		 */
 		_pending_restart_flags |= flags & (Vst::kReloadComponent | Vst::kLatencyChanged | Vst::kParamValuesChanged);
 		flags &= ~(Vst::kReloadComponent | Vst::kLatencyChanged | Vst::kParamValuesChanged | Vst::kIoChanged);
+	}
+
+	if (AudioEngine::instance ()->in_process_thread ()) {
+		/* it cannot be activated again from here. Forgetting it left COFFEE The Pun silent
+		 * when an automation took it out of its Bypass */
+		_asked_in_process |= flags & (Vst::kReloadComponent | Vst::kLatencyChanged | Vst::kIoChanged);
 	}
 
 	/* "kLatencyChanged" too: the new latency is valid once the plugin has been
@@ -1994,6 +2003,25 @@ VST3PI::update_processor ()
 
 	if (was_active) {
 		return activate ();
+	}
+	return true;
+}
+
+void
+VST3PI::watch_restarts ()
+{
+	if (!_restart_watch.connected ()) {
+		_restart_watch = Glib::signal_timeout ().connect (sigc::mem_fun (*this, &VST3PI::restart_asked), 100);
+	}
+}
+
+bool
+VST3PI::restart_asked ()
+{
+	if (!_is_loading_state && !_is_restarting) {
+		if (const int32_t flags = _asked_in_process.exchange (0)) {
+			restartComponent (flags);
+		}
 	}
 	return true;
 }

@@ -19,6 +19,8 @@
 #ifndef _ardour_vst3_plugin_h_
 #define _ardour_vst3_plugin_h_
 
+#include <sigc++/connection.h>
+
 #include <atomic>
 #include <map>
 #include <set>
@@ -193,6 +195,9 @@ public:
 	/* API for Ardour -- Setup/Processing */
 	uint32_t plugin_latency ();
 
+	/** Main thread. What the plugin asks for from the process thread is done in the main one */
+	void watch_restarts ();
+
 	/** OpenLogic: while its Bypass is automated, the plugin keeps running and it is done here.
 	 * Some load their data again when they leave their own one, and are silent meanwhile */
 	void set_bypass_automation (std::shared_ptr<ARDOUR::AutomationList> l) { _bypass_list = l; }
@@ -315,6 +320,10 @@ private:
 	bool    _is_loading_state;
 	std::atomic<bool>    _is_restarting;
 	std::atomic<int32_t> _pending_restart_flags;
+	std::atomic<int32_t> _asked_in_process; /* OpenLogic: restarts for the main thread */
+	sigc::connection     _restart_watch;
+
+	bool restart_asked ();
 	bool    _is_processing;
 	int32_t _block_size;
 	bool    _process_offline;
