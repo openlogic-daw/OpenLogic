@@ -131,6 +131,8 @@ private:
 
 	/* graph chain */
 	GraphChain const* _graph_chain;
+	/* or tasks without one, until prep () */
+	RTTaskList const* _tasklist;
 
 	/* parameter caches */
 	pframes_t   _process_nframes;

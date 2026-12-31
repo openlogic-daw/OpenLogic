@@ -54,6 +54,7 @@ Graph::Graph (Session& session)
 	, _callback_done_sem ("graph_done", 0)
 	, _graph_empty (true)
 	, _graph_chain (0)
+	, _tasklist (0)
 {
 	_terminal_refcnt.store (0);
 	_terminate.store (0);
@@ -188,6 +189,17 @@ void
 Graph::prep ()
 {
 	if (!_graph_chain) {
+		if (_tasklist) {
+			/* only now, when all the threads are idle: see process_tasklist () */
+			std::vector<RTTask> const& tasks = _tasklist->tasks ();
+			_tasklist = 0;
+			_graph_empty = false;
+			_terminal_refcnt.store (tasks.size ());
+			_trigger_queue_size.store (tasks.size ());
+			for (auto const& t : tasks) {
+				_trigger_queue.push_back (const_cast<RTTask*> (&t));
+			}
+		}
 		return;
 	}
 	_graph_empty = true;
@@ -560,21 +572,14 @@ Graph::in_process_thread () const
 void
 Graph::process_tasklist (RTTaskList const& rt)
 {
-	assert (_trigger_queue_size.load() == 0);
-
-	std::vector<RTTask> const& tasks = rt.tasks ();
-	if (tasks.empty ()) {
+	if (rt.tasks ().empty () || _terminate.load ()) {
 		return;
 	}
 
-	_trigger_queue_size.store (tasks.size ());
-	_terminal_refcnt.store (tasks.size ());
-	_graph_empty = false;
-
-	for (auto const& t : tasks) {
-		_trigger_queue.push_back (const_cast<RTTask*>(&t));
-	}
-
+	/* prep () puts them in the queue. If they were put here, a thread that has not gone to
+	 * sleep yet could run them all while the one that finished the last cycle still waits for
+	 * it to be idle. Then there are two that wait for each other, for ever */
+	_tasklist    = &rt;
 	_graph_chain = 0;
 	DEBUG_TRACE (DEBUG::ProcessThreads, "wake graph for RTTask processing\n");
 	_callback_start_sem.signal ();
