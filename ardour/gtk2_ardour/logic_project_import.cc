@@ -1032,7 +1032,7 @@ value_at (ProjectFile::Automation const& a, double at)
 	for (size_t i = 1; i < p.size (); ++i) {
 		if (at < p[i].at) {
 			const double f = (at - p[i - 1].at) / (p[i].at - p[i - 1].at), x = p[i - 1].value, y = p[i].value;
-			if (a.what == ProjectFile::Automation::Mute) {
+			if (a.what == ProjectFile::Automation::Mute || a.what == ProjectFile::Automation::Bypass) {
 				return x;
 			}
 			if (!is_level (a)) {
@@ -1160,6 +1160,25 @@ plugin_value (std::shared_ptr<Processor> p, int n, std::function<double (double)
 	return c;
 }
 
+/** The switch of a plug-in, if it has one that can move by itself. That of a VST3 is its Bypass, and
+ * those of the others say if it is on */
+std::shared_ptr<AutomationControl>
+plugin_switch (std::shared_ptr<Processor> p, std::function<double (double)>& to)
+{
+	std::shared_ptr<PluginInsert> i    = std::dynamic_pointer_cast<PluginInsert> (p);
+	const uint32_t                port = i ? i->plugin ()->designated_bypass_port () : UINT32_MAX;
+	if (port == UINT32_MAX) {
+		return std::shared_ptr<AutomationControl> ();
+	}
+	std::shared_ptr<AutomationControl> c = i->automation_control (Evoral::Parameter (PluginAutomation, 0, port), true);
+	if (!c || (c->flags () & Controllable::NotAutomatable)) {
+		return std::shared_ptr<AutomationControl> ();
+	}
+	const bool off = i->type () == ARDOUR::VST3;
+	to = [off] (double v) { return (v > .5) == off ? 1. : 0.; };
+	return c;
+}
+
 /** @p sends: by their number in Logic */
 void
 write_automation (Session& s, std::shared_ptr<Route> r, std::vector<ProjectFile::Automation> const& lines, std::map<int, std::shared_ptr<Processor>> const& sends, std::vector<std::shared_ptr<Processor>> const& placed, int& lost)
@@ -1172,6 +1191,11 @@ write_automation (Session& s, std::shared_ptr<Route> r, std::vector<ProjectFile:
 			case ProjectFile::Automation::PluginValue:
 				if (a.plugin < (int) placed.size ()) {
 					c = plugin_value (placed[a.plugin], a.index, to);
+				}
+				break;
+			case ProjectFile::Automation::Bypass:
+				if (a.plugin < (int) placed.size ()) {
+					c = plugin_switch (placed[a.plugin], to);
 				}
 				break;
 			case ProjectFile::Automation::Volume:
@@ -1201,6 +1225,9 @@ write_automation (Session& s, std::shared_ptr<Route> r, std::vector<ProjectFile:
 		XMLNode* before = &l->get_state ();
 		l->freeze ();
 		l->clear ();
+		if (a.what == ProjectFile::Automation::Bypass) {
+			l->set_interpolation (AutomationList::Discrete);
+		}
 		double last = -1;
 		for (auto const& q : to ? a.points : needed (a, c->upper ())) {
 			/* two in the same place are a step */

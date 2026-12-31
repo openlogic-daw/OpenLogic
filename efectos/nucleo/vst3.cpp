@@ -79,7 +79,11 @@ public:
 		if (d == kInput && i == 1) { _lat_activo = a; _lat_oido = false; }
 		return kResultOk;
 	}
-	tresult PLUGIN_API setActive (TBool a) SMTG_OVERRIDE { if (a) { _lat_oido = false; ef->limpiar (); } return kResultOk; }
+	tresult PLUGIN_API setActive (TBool a) SMTG_OVERRIDE
+	{
+		if (a) { _lat_oido = false; ef->limpiar (); for (auto& v : _seco) v.assign (SECO, 0.f); _mezcla = _apagado; }
+		return kResultOk;
+	}
 
 	tresult PLUGIN_API setState (IBStream* s) SMTG_OVERRIDE
 	{
@@ -95,6 +99,8 @@ public:
 			std::vector<uint8_t> d (k);
 			if (s->read (d.data (), k, &n) == kResultOk && n == k) ef->cargar (d.data (), d.size ());
 		}
+		int32 b = 0; // los guardados antes no lo traen
+		_apagado = s->read (&b, 4, &n) == kResultOk && n == 4 && b == 1;
 		if (mano) mano->restartComponent (kParamValuesChanged | (ef->latencia () != _latencia ? kLatencyChanged : 0));
 		return kResultOk;
 	}
@@ -106,7 +112,10 @@ public:
 		std::vector<uint8_t> d;
 		ef->guardar (d);
 		int32 k = (int32) d.size ();
-		if (k) { s->write (&k, 4, nullptr); s->write (d.data (), k, nullptr); }
+		s->write (&k, 4, nullptr);
+		if (k) s->write (d.data (), k, nullptr);
+		int32 b = _apagado;
+		s->write (&b, 4, nullptr);
 		return kResultOk;
 	}
 
@@ -138,6 +147,7 @@ public:
 				int32 n = q ? q->getPointCount () : 0, off;
 				ParamValue v;
 				ParamID id = q ? q->getParameterId () : 0;
+				if (n > 0 && id == APAGAR && q->getPoint (n - 1, off, v) == kResultOk) _apagado = v > .5;
 				if (n > 0 && id < ef->params ().size () && q->getPoint (n - 1, off, v) == kResultOk) ef->pon (id, ef->params ()[id].a_valor (v));
 			}
 		}
@@ -158,6 +168,7 @@ public:
 			float* out[2] = { tmp[0], tmp[1] };
 			ef->procesar (in, out, lat ? sc : nullptr, n);
 			if (ef->suena) ef->posicion = ef->posicion + n * ef->tempo / 60 / muestreo;
+			apagar (in, out, n);
 			for (int c = 0; c < co; c++) memcpy (d.outputs[0].channelBuffers32[c] + p, tmp[std::min (c, 1)], n * sizeof (float));
 		}
 		d.outputs[0].silenceFlags = 0;
@@ -166,10 +177,19 @@ public:
 
 	// Controlador
 	tresult PLUGIN_API setComponentState (IBStream* s) SMTG_OVERRIDE { return setState (s); }
-	int32 PLUGIN_API getParameterCount () SMTG_OVERRIDE { return ef->params ().size (); }
+	int32 PLUGIN_API getParameterCount () SMTG_OVERRIDE { return ef->params ().size () + 1; } // y el Bypass, siempre el último
 	tresult PLUGIN_API getParameterInfo (int32 i, ParameterInfo& f) SMTG_OVERRIDE
 	{
 		if (i < 0 || i >= getParameterCount ()) return kInvalidArgument;
+		if (i == (int32) ef->params ().size ()) {
+			f = ParameterInfo ();
+			f.id = APAGAR;
+			a_16 ("Bypass", f.title);
+			a_16 ("Bypass", f.shortTitle);
+			f.stepCount = 1;
+			f.flags = ParameterInfo::kCanAutomate | ParameterInfo::kIsBypass;
+			return kResultOk;
+		}
 		const Param& p = ef->params ()[i];
 		f.id = i;
 		a_16 (p.nombre, f.title);
@@ -183,6 +203,7 @@ public:
 	}
 	tresult PLUGIN_API getParamStringByValue (ParamID i, ParamValue v, String128 s) SMTG_OVERRIDE
 	{
+		if (i == APAGAR) { a_16 (v > .5 ? "On" : "Off", s); return kResultOk; }
 		if (i >= ef->params ().size ()) return kInvalidArgument;
 		a_16 (ef->params ()[i].texto (ef->params ()[i].a_valor (v), false), s);
 		return kResultOk;
@@ -202,9 +223,10 @@ public:
 	}
 	ParamValue PLUGIN_API normalizedParamToPlain (ParamID i, ParamValue v) SMTG_OVERRIDE { return i < ef->params ().size () ? ef->params ()[i].a_valor (v) : v; }
 	ParamValue PLUGIN_API plainParamToNormalized (ParamID i, ParamValue v) SMTG_OVERRIDE { return i < ef->params ().size () ? ef->params ()[i].a_normal (v) : v; }
-	ParamValue PLUGIN_API getParamNormalized (ParamID i) SMTG_OVERRIDE { return i < ef->params ().size () ? ef->params ()[i].a_normal (ef->val (i)) : 0; }
+	ParamValue PLUGIN_API getParamNormalized (ParamID i) SMTG_OVERRIDE { return i == APAGAR ? (_apagado ? 1 : 0) : i < ef->params ().size () ? ef->params ()[i].a_normal (ef->val (i)) : 0; }
 	tresult PLUGIN_API setParamNormalized (ParamID i, ParamValue v) SMTG_OVERRIDE
 	{
+		if (i == APAGAR) { _apagado = v > .5; return kResultOk; }
 		if (i >= ef->params ().size ()) return kInvalidArgument;
 		ef->pon (i, ef->params ()[i].a_valor (v));
 		return kResultOk;
@@ -248,8 +270,27 @@ private:
 		for (int32 i = 0; i < n && !_lat_oido; i++) _lat_oido = x[i] != 0;
 		return _lat_oido;
 	}
+	/** Apagado, pasa la entrada con el mismo retardo, para no mover la pista. Cambia en 5 ms, sin chasquido. */
+	void apagar (const float* const* in, float* const* out, int n)
+	{
+		if (_seco[0].empty ()) return;
+		const int lat = std::clamp (ef->latencia (), 0, SECO - 1);
+		const float fin = _apagado, paso = 1 / (.005f * (float) muestreo);
+		for (int i = 0; i < n; i++, _en = (_en + 1) % SECO) {
+			_mezcla = fin > _mezcla ? std::min (fin, _mezcla + paso) : std::max (fin, _mezcla - paso);
+			for (int c = 0; c < 2; c++) {
+				_seco[c][_en] = in[c][i];
+				if (_mezcla > 0) out[c][i] += (_seco[c][(_en + SECO - lat) % SECO] - out[c][i]) * _mezcla;
+			}
+		}
+	}
 	bool _lat_activo = false, _lat_oido = false;
-	enum { MARCA = 0x314c4f45, BLOQUE = 512 };
+	enum : ParamID { APAGAR = 0x42595053 };
+	enum { MARCA = 0x314c4f45, BLOQUE = 512, SECO = 32768 };
+	std::atomic<bool> _apagado { false };
+	std::vector<float> _seco[2];
+	float _mezcla = 0;
+	int _en = 0;
 	std::atomic<uint32> _refs { 1 };
 	double muestreo = 48000;
 	SpeakerArrangement arr = SpeakerArr::kStereo, arr_lat = SpeakerArr::kStereo;

@@ -765,18 +765,20 @@ Writer::mixer ()
 		++place;
 		/* without this, Logic does not know the values of the plug-ins that move */
 		for (auto const& a : m.t->automation) {
-			if (a.what != Automation::PluginValue || a.points.empty () || a.index > 255 || a.plugin > 29) {
+			const bool off = a.what == Automation::Bypass;
+			if ((!off && a.what != Automation::PluginValue) || a.points.empty () || a.index > 255 || a.plugin > (off ? 15 : 29)) {
 				continue;
 			}
 			Item v;
 			v.tag  = "AuEv";
 			v.head = std::string ("\x01\0\0\0\0\0\xff\xff\xff\xff\0\0\0\0\0\0\0\0\x02\0\0\0\x02\0", 24);
 			v.body.assign (52, '\0');
-			Item::put16 (v.head, 10, 0x51 + a.plugin);
-			Item::put16 (v.head, 14, a.index);
-			const uint32_t now = std::max (0., std::min (1., a.points.front ().value)) * 127 * 16777216;
+			Item::put16 (v.head, 10, off ? 0x50 : 0x51 + a.plugin);
+			Item::put16 (v.head, 14, off ? 56 + a.plugin : a.index);
+			const uint32_t most = off ? 1 : 127;
+			const uint32_t now  = std::max (0., std::min (1., a.points.front ().value)) * most * 16777216;
 			v.p32 (0x00, now);
-			v.p32 (0x08, 0x7f000000);
+			v.p32 (0x08, most << 24);
 			v.p32 (0x0c, now);
 			v.p32 (0x14, event_origin);
 			v.p32 (0x1c, 0x3fffffff);
@@ -827,13 +829,13 @@ Writer::lines (std::vector<Automation> const& all) const
 	};
 	std::vector<Event> v;
 	for (auto const& a : all) {
-		const int what = a.what == Automation::Volume ? 7 : a.what == Automation::Pan ? 10 : a.what == Automation::Mute ? 9 : a.what == Automation::SendLevel ? 28 + a.index : a.what == Automation::PluginValue && a.index < 256 && a.plugin < 30 ? a.index : -1;
+		const int what = a.what == Automation::Volume ? 7 : a.what == Automation::Pan ? 10 : a.what == Automation::Mute ? 9 : a.what == Automation::SendLevel ? 28 + a.index : a.what == Automation::Bypass && a.plugin < 16 ? 56 + a.plugin : a.what == Automation::PluginValue && a.index < 256 && a.plugin < 30 ? a.index : -1;
 		const int where = a.what == Automation::PluginValue ? a.plugin + 1 : 0;
 		if (what < 0) {
 			continue;
 		}
 		for (auto const& q : a.points) {
-			v.push_back ({ q.at, what, where ? (uint32_t) llrint (std::max (0., std::min (1., q.value)) * 127 * 16777216) : what == 10 ? (uint32_t) llrint (position (q.value) * 16777216) : what == 9 ? (q.value > .5 ? 1u << 24 : 0) : level (q.value), q.node, where });
+			v.push_back ({ q.at, what, where ? (uint32_t) llrint (std::max (0., std::min (1., q.value)) * 127 * 16777216) : what == 10 ? (uint32_t) llrint (position (q.value) * 16777216) : what == 9 || a.what == Automation::Bypass ? (q.value > .5 ? 1u << 24 : 0) : level (q.value), q.node, where });
 		}
 	}
 	std::stable_sort (v.begin (), v.end (), [] (Event const& a, Event const& b) { return a.at < b.at; });

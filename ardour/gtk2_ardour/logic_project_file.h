@@ -35,7 +35,7 @@ struct Control {
 /** A line of automation. Logic writes the ramps too, point by point: what is
  * in between is only useful for its shape */
 struct Automation {
-	enum What { Volume, Pan, Mute, SendLevel, PluginValue, Other };
+	enum What { Volume, Pan, Mute, SendLevel, PluginValue, Bypass, Other }; /* Bypass: 1 is off */
 
 	struct Point {
 		double at, value; /* dB for a level, 0 to 1 for the rest */

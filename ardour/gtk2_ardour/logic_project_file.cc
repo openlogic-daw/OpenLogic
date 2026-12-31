@@ -984,6 +984,10 @@ Reader::lines (Bytes const* first, Bytes const* last, double end, std::vector<Au
 		} else if (!k && n == 9) {
 			a.what = Automation::Mute;
 			y      = x > 0;
+		} else if (!k && n >= 56 && n < 72) {
+			a.what   = Automation::Bypass;
+			a.plugin = n - 56;
+			y        = x > 0;
 		} else if (k > 0) {
 			a.what   = Automation::PluginValue;
 			a.plugin = k - 1;

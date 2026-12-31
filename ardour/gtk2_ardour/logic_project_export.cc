@@ -607,22 +607,54 @@ add_values (ProjectFile::Track& t, std::shared_ptr<Processor> p, int k, Lost& lo
 		}
 		t.automation.push_back (a);
 	};
+	const std::string stock = ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", p->id ()), X_("stock"));
+	/* its switch is of the channel in Logic, and not one more of its values */
+	const uint32_t port = i->plugin ()->designated_bypass_port ();
+	if (port != UINT32_MAX && k < 16) {
+		std::shared_ptr<AutomationControl> c = i->automation_control (Evoral::Parameter (PluginAutomation, 0, port));
+		if (c && c->list () && !c->list ()->empty ()) {
+			ProjectFile::Automation a;
+			a.what         = ProjectFile::Automation::Bypass;
+			a.plugin       = k;
+			const bool off = i->type () == ARDOUR::VST3;
+			for (auto const& e : *c->list ()) {
+				a.points.push_back ({ quarters (e->when), (e->value > .5) == off ? 1. : 0., true });
+			}
+			t.automation.push_back (a);
+		}
+	}
 	if (eq) {
 		for (int n = 1; n <= 33; ++n) {
 			add (eq_control (i, n), n - 1, [n] (double v) { return eq_to_unit (n, eq_value (n, v, true)); });
+		}
+	} else if (!stock.empty ()) {
+		/* ours have another order: each one goes with the number that Logic gives it */
+		std::set<uint32_t> known;
+		for (int n = 0; n < 256; ++n) {
+			std::function<double (double)>     from;
+			std::shared_ptr<AutomationControl> c = stock_control (i, stock, n, from);
+			if (!c || !from || !known.insert (c->parameter ().id ()).second) {
+				continue;
+			}
+			const double lo = from (0), hi = from (1);
+			const bool   frequency = lo > 0 && fabs (from (.5) - (lo + hi) / 2) > 1e-6 * hi;
+			add (c, n, [lo, hi, frequency] (double v) { return frequency ? log (std::max (lo, v) / lo) / log (hi / lo) : hi > lo ? (v - lo) / (hi - lo) : 0; });
+		}
+		for (auto const& c : p->controls ()) {
+			lost.parameters += c.first.id () != port && !known.count (c.first.id ()) && c.second && c.second->list () && !c.second->list ()->empty ();
 		}
 	} else if (std::dynamic_pointer_cast<VST3Plugin> (i->plugin ())) {
 		for (uint32_t n = 0; n < i->plugin ()->parameter_count () && n < 256; ++n) {
 			bool           ok = false;
 			const uint32_t q  = i->plugin ()->nth_parameter (n, ok);
-			if (ok) {
+			if (ok && q != port) {
 				std::shared_ptr<AutomationControl> c = i->automation_control (Evoral::Parameter (PluginAutomation, 0, q));
 				add (c, n, [c] (double v) { return c->internal_to_interface (v); });
 			}
 		}
 	} else {
 		for (auto const& c : p->controls ()) {
-			lost.parameters += c.second && c.second->list () && !c.second->list ()->empty ();
+			lost.parameters += c.first.id () != port && c.second && c.second->list () && !c.second->list ()->empty ();
 		}
 	}
 }
