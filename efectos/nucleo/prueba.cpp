@@ -61,6 +61,8 @@ int main (int c, char** v)
 		int m = std::min<size_t> (256, n + lat - p);
 		const float* i[2] = { &in[0][p], &in[1][p] };
 		float* o[2] = { &out[0][p], &out[1][p] };
+		e->suena = !getenv ("PARADO"); // la canción corre desde el principio
+		e->posicion = p * e->tempo / 60 / sr;
 		e->procesar (i, o, nullptr, m);
 	}
 	double seg = std::chrono::duration<double> (std::chrono::steady_clock::now () - t0).count ();

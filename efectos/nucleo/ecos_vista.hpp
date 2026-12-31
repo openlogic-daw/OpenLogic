@@ -78,12 +78,15 @@ inline void boton_a (Efecto& e, Lienzo& l, const char* t, float x, float y, floa
 }
 
 /** Botones de dibujo: eslabones, nota del tempo e inversión de fase. */
+inline Color boton_dibujo (Lienzo& l, bool si, float x, float y, float w = 27, float h = 21)
+{
+	l.redondo (x - w / 2, y - h / 2, w, h, 2.5f, si ? Pintura (Color::hex (0x17212e)) : Pintura::lineal (0, y - h / 2, 0, y + h / 2, { { 0, Color::hex (0x46546b, .62f) }, { 1, Color::hex (0x3b485d, .62f) } }));
+	return si ? VERDE : Color::hex (0x9aa5b1);
+}
 inline Color boton_dibujo (Efecto& e, Lienzo& l, int i, float x, float y, float w = 27, float h = 21)
 {
-	const bool si = e.val (i) > .5;
-	l.redondo (x - w / 2, y - h / 2, w, h, 2.5f, si ? Pintura (Color::hex (0x17212e)) : Pintura::lineal (0, y - h / 2, 0, y + h / 2, { { 0, Color::hex (0x46546b, .62f) }, { 1, Color::hex (0x3b485d, .62f) } }));
 	e.zonas.push_back ({ Zona::Boton, i, x - w / 2, y - h / 2, w, h });
-	return si ? VERDE : Color::hex (0x9aa5b1);
+	return boton_dibujo (l, e.val (i) > .5, x, y, w, h);
 }
 inline void enlace (Efecto& e, Lienzo& l, int i, float x, float y)
 {
@@ -114,17 +117,53 @@ inline void boton_fase (Efecto& e, Lienzo& l, int i, float x, float y)
 inline void pomo_v (Lienzo& l, float x, float y) { l.redondo (x - 3.6f, y - 11, 7.2f, 22, .8f, Color::hex (0x8fa39f, .42f)); l.rect (x - .5f, y - 8.5f, 1, 17, Color::hex (0xb5cfc2, .9f)); }
 inline void pomo_h (Lienzo& l, float x, float y) { l.redondo (x - 11.3f, y - 3.6f, 22.6f, 7.2f, .8f, Color::hex (0x8fa39f, .42f)); l.rect (x - 8.5f, y - .5f, 17, 1, Color::hex (0xb5cfc2, .9f)); }
 
-/** Barra vertical de mezcla. */
-inline void barra (Efecto& e, Lienzo& l, int i, const char* titulo, float x, float y0, float y1)
+/** Barra vertical; desde es el normal en que empieza la luz. */
+inline void barra (Efecto& e, Lienzo& l, int i, const char* titulo, float x, float y0, float y1, float k = 1, float desde = 0, bool signo = false)
 {
 	const Param& p = e.params ()[i];
-	const float y = y1 - (y1 - y0) * (float) p.a_normal (e.val (i));
-	l.texto (titulo, x - 1, y0 - 27.5f, 11.4f, GRIS, Centro);
-	cifra (l, p.texto (e.val (i), false), p.unidad, x - 1, y0 - 10, 14.8f, VERDE);
-	l.rect (x - 1, y0, 2, y1 - y0, Color (0, 0, 0, .85f));
+	const float y = y1 - (y1 - y0) * (float) p.a_normal (e.val (i)), d = y1 - (y1 - y0) * desde;
+	std::string t = p.texto (e.val (i), false);
+	if (signo && e.val (i) > 0) t = "+" + t;
+	l.texto (titulo, x - 1, y0 - 27.5f, 11.4f, GRIS.alfa (k), Centro);
+	cifra (l, t, p.unidad, x - 1, y0 - 10, 14.8f, VERDE.alfa (k));
+	l.rect (x - 1, y0, 2, y1 - y0, Color (0, 0, 0, .85f * (k < 1 ? .5f : 1)));
 	pomo_h (l, x, y);
-	l.rect (x - 2, y, 4, y1 - y, VERDE);
-	e.zonas.push_back ({ Zona::Vertical, i, x - 13, y0 - 6, 26, y1 - y0 + 12, 0, y1 - y0 });
+	l.rect (x - 2, std::min (y, d), 4, std::fabs (d - y), VERDE.alfa (k));
+	if (k > .4f) e.zonas.push_back ({ Zona::Vertical, i, x - 13, y0 - 6, 26, y1 - y0 + 12, 0, y1 - y0 });
+}
+
+/** Perilla de fase: da la vuelta entera, con el cero arriba. */
+inline void perilla_fase (Efecto& e, Lienzo& l, int i, float x, float y, float r, const std::string& t, const char* titulo = "Phase")
+{
+	const float a = -PI_F / 2 + PI_F * (float) e.val (i) / 180, d = -PI_F / 2, g = r * .15f;
+	l.circulo (x, y, r, Pintura::lineal (0, y - r, 0, y + r, { { 0, Color::hex (0x3c4a5e) }, { 1, Color::hex (0x37414f) } }));
+	l.arco (x, y, r, 0, 2 * PI_F, g * .42f, Color (0, 0, 0, .95f));
+	if (a != d) l.arco (x, y, r, std::min (a, d), std::max (a, d), g, VERDE);
+	l.linea (x, y, x + (r + g * .3f) * std::cos (a), y + (r + g * .3f) * std::sin (a), r * .045f, VERDE);
+	l.texto (titulo, x, y - r * 1.2f - 23.2f, 11, GRIS, Centro);
+	cifra (l, t, "°", x, y - r * 1.2f - 6.6f, 14.5f, VERDE);
+	e.zonas.push_back ({ Zona::Perilla, i, x - r * 1.15f, y - r * 1.15f, r * 2.3f, r * 2.3f, 0, 240 });
+}
+
+/** Deslizador de reparto: a la izquierda uno, a la derecha otro. */
+inline void reparto (Efecto& e, Lienzo& l, int i, const char* titulo, float x0, float x1, float y, float xa, float xt, float xb, float yt)
+{
+	const float n = (float) e.params ()[i].a_normal (e.val (i)), m = (x0 + x1) / 2, x = x0 + (x1 - x0) * n;
+	char a[8], b[8];
+	snprintf (a, sizeof a, "%.0f", 100 - 100 * n); snprintf (b, sizeof b, "%.0f", 100 * n);
+	cifra (l, a, "%", xa, yt, 14.5f, VERDE); cifra (l, b, "%", xb, yt, 14.5f, VERDE);
+	l.texto (titulo, xt, yt + .7f, 11, GRIS, Centro);
+	l.rect (x0, y - 1, x1 - x0, 2, Color (0, 0, 0, .85f));
+	pomo_v (l, x, y);
+	l.rect (std::min (x, m), y - 1.6f, std::fabs (x - m), 3.2f, VERDE);
+	e.zonas.push_back ({ Zona::Horizontal, i, x0 - 6, y - 11, x1 - x0 + 12, 22, 0, x1 - x0 });
+}
+
+/** Símbolo de encendido. */
+inline void encendido (Lienzo& l, float x, float y, float r, const Color& c, float g = 1.1f)
+{
+	l.arco (x, y, r, -PI_F * .5f + .62f, PI_F * 1.5f - .62f, g, c);
+	l.linea (x, y - r * 1.12f, x, y - r * .1f, g, c);
 }
 
 /** Low Cut y High Cut en una sola línea. */

@@ -29,21 +29,23 @@ struct Perilla {
 	double desde = 0;                // normal en que empieza el arco
 	const char* unidad = nullptr;
 	const char* valor = nullptr;
+	float rotulo = .82f, sube = 0;   // tamaño del título frente a la cifra, y cuánto suben los dos
+	double normal = -1;              // giro, si no es el del parámetro
 };
 
 inline void perilla (Efecto& e, Lienzo& l, int i, const Perilla& p)
 {
 	const Param& q = e.params ()[i];
-	const float A0 = PI_F * 2 / 3, AR = PI_F * 5 / 3, n = (float) q.a_normal (e.val (i)), g = p.r * .15f, k = p.alfa;
+	const float A0 = PI_F * 2 / 3, AR = PI_F * 5 / 3, n = (float) (p.normal < 0 ? q.a_normal (e.val (i)) : p.normal), g = p.r * .15f, k = p.alfa;
 	const float a = A0 + AR * n, d = A0 + AR * (float) p.desde;
 	l.circulo (p.x, p.y, p.r, Pintura::lineal (0, p.y - p.r, 0, p.y + p.r, { { 0, Color::hex (0x3c4a5e, k) }, { 1, Color::hex (0x37414f, k) } }));
 	l.arco (p.x, p.y, p.r, A0, A0 + AR, g * .42f, Color (0, 0, 0, .95f * k));
 	l.arco (p.x, p.y, p.r, std::min (a, d), std::max (a, d), g, VERDE.alfa (k));
 	l.linea (p.x, p.y, p.x + (p.r + g * .3f) * std::cos (a), p.y + (p.r + g * .3f) * std::sin (a), p.r * .045f, VERDE.alfa (k));
 	if (p.titulo) {
-		l.texto (p.titulo, p.x, p.y - p.r - p.r * .2f - p.tam * 1.32f, p.tam * .82f, GRIS.alfa (k), Centro);
+		l.texto (p.titulo, p.x, p.y - p.r - p.r * .2f - p.tam * 1.32f - p.sube, p.tam * p.rotulo, GRIS.alfa (k), Centro);
 		std::string u = p.unidad ? p.unidad : q.unidad;
-		cifra (l, p.valor ? p.valor : q.texto (e.val (i), false), u, p.x, p.y - p.r - p.r * .2f - p.tam * .18f, p.tam, VERDE.alfa (k));
+		cifra (l, p.valor ? p.valor : q.texto (e.val (i), false), u, p.x, p.y - p.r - p.r * .2f - p.tam * .18f - p.sube, p.tam, VERDE.alfa (k));
 	}
 	l.texto (p.izq, p.x - p.r * .72f, p.y + p.r * .35f + p.tam * 2.14f, p.tam * .6f, GRIS.alfa (k), Centro);
 	l.texto (p.der, p.x + p.r * .72f, p.y + p.r * .35f + p.tam * 2.14f, p.tam * .6f, GRIS.alfa (k), Centro);

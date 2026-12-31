@@ -157,6 +157,7 @@ public:
 			if (lat) { sc[0] = d.inputs[1].channelBuffers32[0] + p; sc[1] = d.inputs[1].channelBuffers32[d.inputs[1].numChannels > 1] + p; }
 			float* out[2] = { tmp[0], tmp[1] };
 			ef->procesar (in, out, lat ? sc : nullptr, n);
+			if (ef->suena) ef->posicion = ef->posicion + n * ef->tempo / 60 / muestreo;
 			for (int c = 0; c < co; c++) memcpy (d.outputs[0].channelBuffers32[c] + p, tmp[std::min (c, 1)], n * sizeof (float));
 		}
 		d.outputs[0].silenceFlags = 0;
