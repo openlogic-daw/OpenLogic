@@ -120,7 +120,7 @@ Compilado el 27-12. Detalle en `logic13-video-explicado.md`.
 - [ ] Color de las regiones, cursor siempre en flecha y silencio al arrastrar el cabezal.
 - [~] Flex: vistos los menús del editor de pista, encender Flex y el aviso al pasar de Pitch a Time. La ventana *Analyzing transients…* fue tan rápida que no se vio.
 - [~] Pestaña File: se abre y dibuja la onda. Sin probar sus menús ni la edición.
-- [ ] Arrastrar un audio: *Create New Track using:* y región fantasma.
+- [x] Arrastrar un audio: región fantasma y *Create New Track using:*, que no se veía porque quedaba debajo de las cabeceras. Visto el 30-12-2026 con un loop del Browser. Quick Sampler crea la pista con Fluid Synth: falta que use el nuestro.
 - [ ] Repeticiones de un loop más apagadas y con pico. Mirar que no baje la fluidez.
 - [~] Browser: vistas la búsqueda con etiqueta y las categorías. Sin probar el borde arrastrable.
 - [x] Sound Library, con los 16 paquetes de Logic del usuario.

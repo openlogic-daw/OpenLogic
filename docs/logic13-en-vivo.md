@@ -360,7 +360,7 @@ Visto en Logic Pro 13, con los cursores leídos de la pantalla. Igualado en Open
 |---|---|
 | Cabeceras, regiones y al moverlas; Cycle | Flecha |
 | Arrastrar una cabecera | Mano abierta |
-| Copiar una región | Flecha con `+` verde |
+| Copiar una región, o llevar algo del Browser donde se puede soltar | Flecha con `+` verde |
 | Borde de una región | Corchete entre dos triángulos |
 | Parte alta del borde derecho | Corchete y flecha circular |
 | `⌥` + borde | Corchete entre rayas de onda |

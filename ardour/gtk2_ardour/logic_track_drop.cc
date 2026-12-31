@@ -20,6 +20,7 @@
 #include "audio_time_axis.h"
 #include "editor.h"
 #include "editor_cursors.h"
+#include "logic_cursors.h"
 #include "logic_dialogs.h"
 #include "logic_panels.h"
 #include "logic_track_drop.h"
@@ -112,7 +113,13 @@ class TrackDrop::List : public Area
 public:
 	static constexpr double head = 34, row = 23, pad = 8;
 
-	List () : Area (100, 100) { set_no_show_all (); }
+	List () : Area (100, 100)
+	{
+		set_no_show_all ();
+		/* or it would be below the headers, that have theirs */
+		set_visible_window (true);
+		set_app_paintable (true);
+	}
 
 	/** only the hint, or the list with the row below @p y; in design pixels */
 	void set (bool open, double y)
@@ -402,6 +409,29 @@ TrackDrop::show_frame (bool yn)
 }
 
 void
+TrackDrop::point (bool plus)
+{
+	if (!_grab || _plus == (int) plus) {
+		return;
+	}
+	_plus = plus;
+	static Gdk::Cursor arrow (Gdk::LEFT_PTR);
+	/* the grab of the button has no pointer of its own: one that has it takes its place */
+	gdk_pointer_grab (_grab, FALSE, GdkEventMask (GDK_POINTER_MOTION_MASK | GDK_BUTTON_MOTION_MASK | GDK_BUTTON_RELEASE_MASK), 0,
+	                  (plus ? cursor (CopyCursor) : &arrow)->gobj (), GDK_CURRENT_TIME);
+}
+
+void
+TrackDrop::unpoint ()
+{
+	if (_grab && _plus >= 0) {
+		gdk_pointer_ungrab (GDK_CURRENT_TIME);
+	}
+	_grab = 0;
+	_plus = -1;
+}
+
+void
 TrackDrop::carry (int x, int y, std::string const& name, std::function<void (cairo_t*, double, double)> picture)
 {
 	const double w = std::min (260., 32 + text_width (name, 13, 600) + 10);
@@ -412,6 +442,12 @@ TrackDrop::carry (int x, int y, std::string const& name, std::function<void (cai
 		picture (cr, 6, 4.5);
 		text (cr, name, 32, h / 2, 13, 0xd6e6f4ff, Left, 600, w - 38);
 	}));
+	GdkEvent* ev = gtk_get_current_event ();
+	_grab        = ev ? ev->any.window : 0;
+	_plus        = -1;
+	if (ev) {
+		gdk_event_free (ev);
+	}
 	_pill->add (*p);
 	p->show ();
 	_pill->resize (px (w), px (26));
@@ -427,8 +463,10 @@ TrackDrop::carry_to (int x, int y)
 		return;
 	}
 	_pill->move (x + px (8), y - px (13));
-	const bool in = zone_at (x, y) > 0;
+	const int  zone = zone_at (x, y);
+	const bool in   = zone > 0;
 	show_frame (in);
+	point (zone == 2);
 
 	const double end = end_of_tracks (), top = _editor.vertical_adjustment.get_value (), room = _editor.controls_layout.get_height () - (end - top);
 	if (in && room > px (44)) {
@@ -445,6 +483,7 @@ TrackDrop::carry_to (int x, int y)
 bool
 TrackDrop::let_go (int x, int y)
 {
+	unpoint ();
 	const bool there = _pill && zone_at (x, y) == 2;
 	_pill.reset ();
 	show_frame (false);
@@ -486,6 +525,7 @@ TrackDrop::carry_sound (int x, int y, std::string const& path)
 	const bool in   = place_in (cx, cy, side);
 	in ? over (cx, cy, side, std::vector<std::string> (1, path)) : leave ();
 	show_frame (in);
+	point (in);
 	/* over the tracks there is already the region, with its name */
 	_pill->set_opacity (in && !side ? .01 : .85);
 	_pill->move (x + px (8), y - px (13));
@@ -494,6 +534,7 @@ TrackDrop::carry_sound (int x, int y, std::string const& path)
 void
 TrackDrop::let_sound_go (int x, int y, std::string const& path)
 {
+	unpoint ();
 	const bool carried = _pill != 0;
 	_pill.reset ();
 	show_frame (false);

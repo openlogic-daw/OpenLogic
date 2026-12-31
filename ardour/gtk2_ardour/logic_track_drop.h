@@ -68,6 +68,9 @@ private:
 	/** from the screen to the canvas or, if @p side, to the headers. @return false out of both */
 	bool   place_in (int& x, int& y, bool& side) const;
 	void   show_frame (bool);
+	/** the pointer has a green + where it can be let go. It stays grabbed */
+	void   point (bool plus);
+	void   unpoint ();
 	double end_of_tracks () const;
 	/** of the first file, at the rate of the project; 0 if it is not known */
 	ARDOUR::samplecnt_t length_of (std::string const&);
@@ -76,6 +79,8 @@ private:
 	Ghost*                                     _ghost;
 	List*                                      _list;
 	std::unique_ptr<Gtk::Window>               _pill, _frame[4];
+	GdkWindow*                                 _grab = 0; ///< where the drag began
+	int                                        _plus = -1;
 	std::vector<std::string>                   _paths;
 	std::map<std::string, ARDOUR::samplecnt_t> _lengths;
 };
