@@ -234,19 +234,19 @@ Compilado; falta confirmarlo en el programa.
   - **Los números del inspector se escriben** con doble clic (31-12-2026): probado en *Transpose* y *Gain*.
   - **Cuantización, swing, Strength, Range, Flam, Dynamics y Gate de las regiones MIDI** (31-12-2026), compilado y probado: las notas entran ya donde suenan. Con ajustes puestos a mano en una copia, 71 regiones y 702 notas iguales a un cálculo aparte. Lo que no se conoce sale en el aviso final: Swing B a F, Legato y Gate Fixed.
   - **Curva de los fundidos:** se lee el número, pero no se sabe su forma ni su sentido; se avisa. Necesita el Mac.
-  - **Tomas, comps y alternativas de pista** (31-12-2026), compilado y probado: las tomas y los comps que no suenan van a los carriles de la pista, con el nombre de Logic. Las tomas, con `TAKES3`, hecho en Logic 12.2; las tomas MIDI y las alternativas, con `MIDITAKES` y `UNPACK`, también de Logic. Las muestras están en `referencias/logicx-publicos`. No entran las tomas de una alternativa inactiva, solo lo que sonaría. Al exportar no se escriben.
+  - **Tomas, comps y alternativas de pista** (31-12-2026), compilado y probado: las tomas y los comps que no suenan van a los carriles de la pista, con el nombre de Logic. Las tomas, con `TAKES3`, hecho en Logic 12.2; las tomas MIDI y las alternativas, con `MIDITAKES` y `UNPACK`, también de Logic. Las muestras están en `referencias/logicx-publicos`. No entran las tomas de una alternativa inactiva, solo lo que sonaría.
   - **Cambios de BPM:** confirmados con `F2_tempomap`, hecho en Logic.
   - **Efectos en gris que no estaban en la lista:** ChromaGlow y SubBass.
   - **Falta, de tono y tempo:** con el Mac, curvas de BPM, pista *Transposition*, cambios de tonalidad y Fine Tune.
   - **Probado en el programa** con el proyecto de 42 pistas: 62 regiones y 472 notas a menos de 0,1 ms del archivo, igual tras guardar y reabrir, y tras exportar a `.logicx` y releer (6 ms en cuatro finales con crossfade). En las voces exportadas, 339 de 345 notas a menos de 20 cents, sin silencios ni chasquidos. El Bounce satura en 675 muestras.
   - **Visto de paso:** Logic pinta más anchas las regiones muy cortas del resumen de un grupo.
-  - **Falta:** oírlo; abrir en Logic lo exportado (sin Mac por ahora); la ganancia de las notas en los modos de Flex Time; y saber dónde guarda Logic la casilla *Flex* de cada región.
-- [~] **`.logicx` como formato definitivo de guardado** (31-12-2026): los proyectos nuevos, *Save As* y los importados se guardan como `Nombre.logicx`, compilado y probado con Logic 13. Ver `formato-logicx.md`, *Guardar*. **Falta:**
-  - Escribir las tomas y las alternativas en la parte de Logic. En la nuestra no se pierden.
-  - Cuando Logic cambia el proyecto, recuperar lo que Logic no entiende (VST de Windows, tomas). Hoy se lee lo de Logic y lo nuestro queda al lado, sin mezclar.
-  - Abrir el `.logicx` con doble clic y desde *Open*: hoy, desde *File ▸ Import*.
+  - **Falta:** oírlo; abrir en Logic lo exportado (sin Mac por ahora); y saber dónde guarda Logic la casilla *Flex* de cada región.
+- [x] **`.logicx` como formato definitivo de guardado** (31-12-2026): los proyectos nuevos, *Save As* y los importados se guardan como `Nombre.logicx`, probado con Logic 13. Ver `formato-logicx.md`, *Guardar*.
+  - Las tomas, los comps y las alternativas se escriben, y Logic los enseña como suyos (audio y MIDI).
+  - Si Logic cambia el proyecto, se lee lo de Logic y se ponen otra vez los plug-ins que no conoce, en su sitio y con sus valores. Probado con un LV2 y un VST2. No vuelve su automatización.
+  - Se abre soltándolo en el icono del programa (probado), en la ventana del programa o en la de inicio, y desde *Open* al entrar en la carpeta: **estas tres, sin probar**, porque hay que arrastrar desde el Explorador. Si Logic lo ha cambiado, pregunta cuál abrir: sin probar. Sin doble clic: en Windows es una carpeta.
   - Los proyectos guardados antes siguen como carpeta hasta *Save As* o *Rename*.
-  - La ganancia de las notas en Flex Time: programada; sin probar.
+- [x] **Ganancia de las notas en Flex Time** (31-12-2026): −12 y +6 dB exactos en Polyphonic, Monophonic y Slicing.
 - [ ] **Terminar los instrumentos virtuales:** Sculpture, Ultrabeat y Alchemy, sin empezar, y Quick Sampler, a medias.
 - [ ] **Acercar aún más los instrumentos virtuales ya hechos a los de Logic Pro:** ES M, ES P, ES E, ES1, ES2, Retro Synth, EFM1, EVOC 20 PolySynth, Drum Synth, Klopfgeist, Test Oscillator, Vintage Electric Piano, Vintage Clav, Vintage B3 y Quick Sampler. Los que menos se han comparado son ES2, EVOC 20 y Drum Synth (solo el sonido de fábrica) y los tres teclados clásicos (a 2–3,5 dB de Logic).
 - [ ] **Terminar los demás efectos de sonido:** Pedalboard, Amp, Bass Amp, Space Designer, ChromaVerb, Phat FX, Exciter, Pitch Correction, Pitch Shifter y SilverVerb siguen en gris al importar. Falta repasar si queda alguno más de Logic.
