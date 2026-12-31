@@ -489,10 +489,11 @@ flex_quantize (FlexState& f, std::vector<int> const& which, std::shared_ptr<Audi
 	}
 	for (int i : which) {
 		Note&             n   = f.notes[i];
-		const samplecnt_t len = n.until - n.from;
-		samplepos_t       at  = n.from;
+		const samplepos_t was = f.rest_of (n.from);
+		const samplecnt_t len = std::max (least, f.rest_of (n.until) - was);
+		samplepos_t       at  = was;
 		if (grid > 0) {
-			const samplepos_t now = (samplepos_t) (n.from - r->start ().samples () + r->position_sample ());
+			const samplepos_t now = (samplepos_t) (was - r->start ().samples () + r->position_sample ());
 			const double      b   = DoubleableBeats (timepos_t (std::max<samplepos_t> (0, now)).beats ()).to_double ();
 			const samplepos_t to  = timepos_t (Beats::from_double (rint (b / grid) * grid)).samples ();
 			at += (samplepos_t) rint ((to - now) * strength);
@@ -576,6 +577,7 @@ FlexView::preview (RegionPtr r, Note const& n)
 	k.at  = k.from; /* a stretch says nothing about the pitch, and would take longer */
 	k.end = k.until;
 	f.notes.assign (1, k);
+	f.marks.clear ();
 	f.formant_shift = 0;
 	f.extra         = 0;
 	one->set_flex (f);

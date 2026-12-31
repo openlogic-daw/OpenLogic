@@ -160,19 +160,36 @@ FlexState::stretch (double ratio)
 	extra = e - hi;
 }
 
+/** the time without what was done to the notes */
+std::vector<FlexState::Mark>
+FlexState::rest () const
+{
+	FlexState f = *this;
+	f.notes.clear ();
+	f.enabled = true;
+	if (f.mode == Off) {
+		f.mode = Polyphonic;
+	}
+	return f.map ();
+}
+
 samplepos_t
 FlexState::rest_of (samplepos_t from) const
 {
-	return !extra || hi <= lo || from <= lo ? from : lo + (samplepos_t) llrint ((from - lo) * (double) (end () - lo) / (hi - lo));
+	if ((!extra && marks.empty ()) || hi <= lo || from <= lo) {
+		return from;
+	}
+	return (samplepos_t) llrint (heard_of (rest (), from));
 }
 
 std::vector<FlexState::Note>
 FlexState::rested (std::vector<Note> all) const
 {
-	if (extra) {
+	if (extra || !marks.empty ()) {
+		const std::vector<Mark> m = rest ();
 		for (Note& n : all) {
-			n.at  = rest_of (n.from);
-			n.end = rest_of (n.until);
+			n.at  = (samplepos_t) llrint (heard_of (m, n.from));
+			n.end = (samplepos_t) llrint (heard_of (m, n.until));
 		}
 	}
 	return all;
@@ -203,6 +220,21 @@ FlexState::map () const
 		}
 	}
 	m.push_back ({ hi, end () });
+	if (!time () && !marks.empty ()) {
+		std::vector<Mark> both;
+		const samplecnt_t least = 8;
+		size_t            k     = 0;
+		for (Mark const& q : m) {
+			for (; k < marks.size () && marks[k].from < q.from; ++k) {
+				Mark const& x = marks[k];
+				if (!both.empty () && x.from - both.back ().from >= least && x.to - both.back ().to >= least && q.from - x.from >= least && q.to - x.to >= least) {
+					both.push_back (x);
+				}
+			}
+			both.push_back (q);
+		}
+		return both;
+	}
 	return m;
 }
 

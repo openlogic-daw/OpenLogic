@@ -91,9 +91,12 @@ struct LIBARDOUR_API FlexState {
 	void stretch (double ratio);
 	/** the notes of an analysis, where they are heard while nobody has moved them */
 	std::vector<Note> rested (std::vector<Note>) const;
-	/** the same for one place of the file */
+	/** the same for one place of the file: only the markers and the length of the region count */
 	samplepos_t rest_of (samplepos_t from) const;
-	/** the points that fix the time in this mode, lo and hi among them */
+	/** the time of the region while nobody has touched its notes */
+	std::vector<Mark> rest () const;
+	/** the points that fix the time in this mode, lo and hi among them. In Flex Pitch, as in
+	 * Logic, the markers hold it too, where the notes leave room for them */
 	std::vector<Mark> map () const;
 	/** the audio sounds as it is in the file */
 	bool neutral () const;

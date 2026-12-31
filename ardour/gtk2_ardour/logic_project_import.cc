@@ -546,7 +546,12 @@ open_crossfades (ProjectFile::Project& p)
 			}
 			ProjectFile::Region& b    = t.regions[i + 1];
 			const double         ra   = p.files[a.file].rate ? p.files[a.file].rate : 44100, rb = p.files[b.file].rate ? p.files[b.file].rate : 44100;
-			const double         end  = seconds (a.at, b.at) - a.frames / ra; /* from the end of one to the beginning of the other */
+			/* with Flex, what they take from the file is not what they last */
+			const bool                 fa = t.flex && !a.flex.empty (), fb = t.flex && !b.flex.empty ();
+			const ProjectFile::FlexMap ma (a, bpm (b.at) / 60 / ra), mb (b, bpm (b.at) / 60 / rb);
+			const double               stop = ma.heard (a.frames);
+			/* from the end of one to the beginning of the other */
+			const double         end  = seconds (a.at, b.at) - (fa ? seconds (a.at, a.at + stop) : a.frames / ra);
 			double               half = a.cross / 2000;
 			if (fabs (end) > half) {
 				a.fade_out = a.cross;
@@ -561,9 +566,12 @@ open_crossfades (ProjectFile::Project& p)
 			if (half < .001) {
 				continue;
 			}
-			a.frames += llrint ((half + end) * ra);
-			const int64_t more = llrint (half * rb);
 			const double  back = half * bpm (b.at) / 60;
+			a.frames           = fa ? llrint (ma.source (stop + (half + end) * bpm (b.at) / 60)) : a.frames + llrint ((half + end) * ra);
+			if (p.files[a.file].frames) {
+				a.frames = std::min<int64_t> (a.frames, (int64_t) p.files[a.file].frames - a.start);
+			}
+			const int64_t more = std::min<int64_t> (b.start, fb ? llrint (-mb.source (-back)) : llrint (half * rb));
 			b.at -= back;
 			b.start -= more;
 			b.frames += more;
@@ -790,39 +798,53 @@ add_flex (AudioRegion& a, ProjectFile::Region const& r, FlexTrack const& t, int 
 	f.mode      = t.mode;
 	f.automatic = t.automatic;
 	f.lo        = a.start_sample ();
-	f.hi        = f.lo + a.length_samples ();
+	f.hi        = f.lo + a.length_samples (); /* of the file, still */
 	const samplepos_t at = a.position_sample ();
 	auto              in    = [&] (int64_t s) { return f.lo + (samplepos_t) llrint (s * ratio); };
 	auto              heard = [&] (double q) { return f.lo + sample_of (*map, r.at + q) - at; };
-	for (size_t i = 0; i < r.flex.size (); ++i) {
-		ProjectFile::FlexPoint const& x = r.flex[i];
+	if (r.flex.empty ()) {
+		a.set_flex (f);
+		return;
+	}
+	const double               rate = a.session ().nominal_sample_rate (); /* a second further on, for the tempo */
+	const ProjectFile::FlexMap time (r, (DoubleableBeats (map->quarters_at_sample (at + llrint (rate))).to_double () - r.at) / rate * ratio);
+	const samplepos_t          end = heard (time.heard ((f.hi - f.lo) / ratio));
+	if (end > f.lo + 64 && llabs (end - f.hi) >= 3) {
+		f.extra = end - f.hi;
+	}
+	/* all of them hold the time, in any mode: the notes, the markers and the edges of the region */
+	for (auto const& x : r.flex) {
 		if (r.at + x.heard < 0) {
 			continue; /* before the project begins */
 		}
-		if (!t.pitch ()) {
-			const FlexState::Mark m = { in (x.at), heard (x.heard) };
-			if (m.from > f.lo && m.from < f.hi && m.to > f.lo && m.to < f.hi && (f.marks.empty () || (m.from > f.marks.back ().from && m.to > f.marks.back ().to))) {
-				f.marks.push_back (m);
-			}
+		const FlexState::Mark m = { in (x.at), heard (x.heard) };
+		if (m.from > f.lo && m.from < f.hi && m.to > f.lo && m.to < f.end () && (f.marks.empty () || (m.from > f.marks.back ().from && m.to > f.marks.back ().to))) {
+			f.marks.push_back (m);
+		}
+	}
+	if (!f.extra && std::all_of (f.marks.begin (), f.marks.end (), [] (FlexState::Mark const& m) { return llabs (m.to - m.from) < 3; })) {
+		f.marks.clear (); /* nothing has been moved */
+	}
+	for (size_t i = 0; i < r.flex.size (); ++i) {
+		ProjectFile::FlexPoint const& x = r.flex[i];
+		if (r.at + x.heard < 0 || !x.note || x.pitch <= 0 || x.length < 1) {
 			continue;
 		}
-		if (!x.note || x.pitch <= 0 || x.length < 1) {
-			continue;
+		/* never over the next one */
+		int64_t until = x.at + x.length;
+		for (size_t k = i + 1; k < r.flex.size () && r.flex[k].at < until; ++k) {
+			if (r.flex[k].note && r.flex[k].at > x.at) {
+				until = r.flex[k].at;
+			}
 		}
 		FlexState::Note n;
 		n.from  = in (x.at);
-		n.until = in (x.at + x.length);
+		n.until = in (until);
 		n.at    = heard (x.heard);
 		if (llabs (n.at - n.from) < 3) {
 			n.at = n.from; /* less than what a tick can say */
 		}
-		/* what comes next holds its end: another note or a marker, or the end of the region */
-		samplepos_t next = f.hi, next_at = f.hi;
-		if (i + 1 < r.flex.size () && in (r.flex[i + 1].at) > n.from) {
-			next    = in (r.flex[i + 1].at);
-			next_at = heard (r.flex[i + 1].heard);
-		}
-		n.end = n.end_before (next, next_at);
+		n.end = heard (time.heard (until)); /* where what is around leaves it */
 		if (llabs (n.end - n.until) < 3) {
 			n.end = n.until;
 		}

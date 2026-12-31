@@ -226,7 +226,9 @@ Compilado; falta confirmarlo en el programa.
 - [ ] **Otros:** buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
 
 ### Pedido por el usuario el 31-12-2026
-- [ ] **Importar mejor los proyectos originales de Logic, sobre todo el Flex.** Cuidar los detalles y comparar cada proyecto con el original en Logic. Ver `formato-logicx.md` y `flex.md`.
+- [~] **Importar mejor los proyectos originales de Logic, sobre todo el Flex.** Cuidar los detalles y comparar cada proyecto con el original en Logic. Ver `formato-logicx.md` y `flex.md`.
+  - **Tiempo del Flex** (31-12-2026), **escrito y sin compilar OpenLogic**: las regiones duran lo que en Logic, los marcadores sujetan el tiempo también en Flex Pitch, y cuentan los puntos de fuera del recorte. Lo mismo al exportar y en los crossfades. Medido aparte con las 62 regiones con Flex de un proyecto real: el desvío máximo pasa de 838 ms a 0,01 ms, sin perder ninguna de sus 472 notas.
+  - **Falta:** compilar, importar ese proyecto, verlo y oírlo; abrir en Logic lo exportado (sin Mac por ahora); la ganancia de las notas en los modos de Flex Time; y saber dónde guarda Logic la casilla *Flex* de cada región.
 - [ ] **`.logicx` como formato definitivo de guardado.** Guardar el proyecto en una carpeta `Nombre.logicx`, con los mismos pasos que sigue Logic Pro al guardar. Hoy el guardado normal es el de OpenLogic y `.logicx` solo se exporta. Por resolver: que no se pierda lo que Logic no entiende, como los VST de Windows. Ver `formato-logicx.md`, *Guardar*.
 - [ ] **Terminar los instrumentos virtuales:** Sculpture, Ultrabeat y Alchemy, sin empezar, y Quick Sampler, a medias.
 - [ ] **Acercar aún más los instrumentos virtuales ya hechos a los de Logic Pro:** ES M, ES P, ES E, ES1, ES2, Retro Synth, EFM1, EVOC 20 PolySynth, Drum Synth, Klopfgeist, Test Oscillator, Vintage Electric Piano, Vintage Clav, Vintage B3 y Quick Sampler. Los que menos se han comparado son ES2, EVOC 20 y Drum Synth (solo el sonido de fábrica) y los tres teclados clásicos (a 2–3,5 dB de Logic).
@@ -234,13 +236,16 @@ Compilado; falta confirmarlo en el programa.
 - [ ] **Bibliotecas de Apple que faltan:** copiarlas y averiguar cómo se almacenan. Hoy hay 16 paquetes. Solo en el PC del usuario: no van al repositorio ni a los paquetes de OpenLogic. Ver `biblioteca-logic.md`.
 - [ ] **Más a futuro: importar proyectos de FL Studio (`.flp`).**
 
-## 4. Orden propuesto
-0. **Publicar una 0.6.1.** El cierre al dibujar regiones, los recortes de audio y el resto de `plan-proyecto-real.md` están arreglados desde el 30-12-2026, pero la 0.6.0 publicada tiene los fallos.
-1. ~~Record~~: hecho el 29-12-2026. El retraso y la fluidez, sin prioridad (dicho por el usuario).
-2. ~~Multi-Output~~: sin prioridad, MONSTER Drum funciona bien (dicho por el usuario).
-3. ~~Flex comparado con Logic en voces reales~~: hecho el 29-12-2026; falta oírlo.
-4. `.logicx`: tomas y crossfades, automatización de plug-ins y conservar lo que no se entiende.
-5. Quitar *Welcome to OpenLogic*, antes de la próxima versión.
-6. Repasar lo corregido sin volver a mirar.
-7. El resto de comprobaciones y lo que falta por programar.
-8. **Al final, comprobación completa del programa, hecha por Claude.** Ver `pendientes.md`. **No empezarla hasta que el usuario lo diga.**
+## 4. Orden
+Propuesto el 31-12-2026; el usuario pidió empezar por el 1.
+1. **Importar mejor los `.logicx`, sobre todo el Flex.** Empezado; ver el apartado 3. Después, tomas, crossfades y automatización de plug-ins.
+2. Conservar lo que OpenLogic no entiende. Antes que el 3, o al guardar se perdería.
+3. `.logicx` como formato definitivo de guardado.
+4. Bibliotecas de Apple que faltan.
+5. Terminar los instrumentos: Quick Sampler, Ultrabeat, Sculpture y Alchemy.
+6. Acercar a Logic los ya hechos, empezando por ES2, EVOC 20, Drum Synth y los teclados clásicos.
+7. Repasar lo corregido sin volver a mirar, los fallos sueltos y lo que falta por programar.
+8. Importar `.flp`.
+9. **Al final, comprobación completa del programa, hecha por Claude.** Ver `pendientes.md`. **No empezarla hasta que el usuario lo diga.**
+
+Aparte, los efectos que faltan.

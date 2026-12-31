@@ -28,6 +28,51 @@
 namespace Logic {
 namespace ProjectFile {
 
+FlexMap::FlexMap (Region const& r, double speed)
+	: _speed (speed > 0 ? speed : 1)
+{
+	auto add = [this] (double at, double heard) {
+		if (_p.empty () || (at > _p.back ().first && heard > _p.back ().second)) {
+			_p.push_back ({ at, heard });
+		}
+	};
+	for (auto const& x : r.flex) {
+		if (x.at < 0 && x.heard < 0) {
+			add (x.at, x.heard);
+		}
+	}
+	add (0, 0);
+	for (auto const& x : r.flex) {
+		if (x.at > 0 && x.heard > 0) {
+			add (x.at, x.heard);
+		}
+	}
+}
+
+double
+FlexMap::heard (double s) const
+{
+	auto i = std::upper_bound (_p.begin (), _p.end (), s, [] (double v, std::pair<double, double> const& k) { return v < k.first; });
+	if (i == _p.begin () || i == _p.end ()) {
+		auto const& k = i == _p.begin () ? _p.front () : _p.back ();
+		return k.second + (s - k.first) * _speed;
+	}
+	auto const &b = *i, &a = *(i - 1);
+	return a.second + (s - a.first) * (b.second - a.second) / (b.first - a.first);
+}
+
+double
+FlexMap::source (double q) const
+{
+	auto i = std::upper_bound (_p.begin (), _p.end (), q, [] (double v, std::pair<double, double> const& k) { return v < k.second; });
+	if (i == _p.begin () || i == _p.end ()) {
+		auto const& k = i == _p.begin () ? _p.front () : _p.back ();
+		return k.first + (q - k.second) / _speed;
+	}
+	auto const &b = *i, &a = *(i - 1);
+	return a.first + (q - a.second) * (b.first - a.first) / (b.second - a.second);
+}
+
 namespace {
 
 const double   ppq           = 960;
@@ -1001,13 +1046,6 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 			r.fade_in = 0;
 		}
 		const double rate = _p.files[r.file].rate ? _p.files[r.file].rate : 44100;
-		if (end < 1e14 && r.frames > seconds (at, end + 2) * rate) {
-			r.frames   = llrint (seconds (at, end) * rate);
-			r.fade_out = 0;
-		}
-		if (r.frames < 1) {
-			return;
-		}
 		/* the notes of Flex Pitch and the flex markers go after its place, 80 bytes each */
 		auto real = [&] (size_t o) {
 			const uint32_t v = e.u32 (o);
@@ -1033,9 +1071,26 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 			x.drift_out = real (o + 0x4c);
 			r.flex.push_back (x);
 		}
+		double lasts = seconds_to_ticks (at, r.frames / rate);
+		if (_p.tracks[track - 1].flex && !r.flex.empty ()) {
+			const FlexMap map (r, seconds_to_ticks (at, 1) / ppq / rate);
+			lasts = map.heard (r.frames) * ppq;
+			if (end < 1e14 && lasts > end + 2 - at) {
+				r.frames   = llrint (map.source ((end - at) / ppq));
+				r.fade_out = 0;
+				lasts      = end - at;
+			}
+		} else if (end < 1e14 && r.frames > seconds (at, end + 2) * rate) {
+			r.frames   = llrint (seconds (at, end) * rate);
+			r.fade_out = 0;
+			lasts      = end - at;
+		}
+		if (r.frames < 1) {
+			return;
+		}
 		if (p.child != none && _sequences.count (p.child)) {
 			std::vector<Bytes> const v = events (_sequences[p.child].content);
-			lines (v.data (), v.data () + v.size (), seconds_to_ticks (at, r.frames / rate), r.automation, slot_of (track));
+			lines (v.data (), v.data () + v.size (), lasts, r.automation, slot_of (track));
 		}
 	} else {
 		Sequence const& s = _sequences[p.child];

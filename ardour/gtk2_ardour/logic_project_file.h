@@ -87,6 +87,22 @@ struct Region {
 	std::vector<FlexPoint>  flex;
 };
 
+/** Where Flex puts the audio of a region. Between two points it goes at one speed, and those
+ * out of the region count too: its edges are often between two of them. Region::frames is what it
+ * takes from the file, so what it lasts is heard (frames) */
+class FlexMap
+{
+public:
+	/** @p speed: quarter notes for each sample of the file, before the first point and after the last one */
+	FlexMap (Region const&, double speed);
+	double heard (double sample) const;
+	double source (double quarters) const;
+
+private:
+	std::vector<std::pair<double, double>> _p;
+	double                                 _speed;
+};
+
 struct Plugin {
 	std::string name;
 	bool        apple;      /* it comes with Logic */

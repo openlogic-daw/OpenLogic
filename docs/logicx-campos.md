@@ -111,6 +111,10 @@ Notas y marcadores van detrás de la colocación de la región, 80 bytes cada un
 | `+0x4c` float | Pitch Drift del final |
 | `+0x24`, `+0x34`, `+0x44` u16 altos | Tres tiempos en ms: dónde ocurre el paso a la nota siguiente, si va pegada. Logic los calcula |
 
+**La duración de `AuRg` (`+0x16`) es la del trozo de archivo, no la que se oye.** La región acaba donde cae ese punto, casi siempre con un marcador justo ahí. Comprobado en un proyecto real: los finales caen en la rejilla o en el principio de la región siguiente, y donde los pinta la imagen de su ventana.
+
+**Los puntos de fuera del recorte también cuentan:** los bordes suelen quedar entre dos de ellos, y se interpola en línea recta. Todos sujetan el tiempo, notas y marcadores, en cualquier modo. Si el audio se adaptó al tempo, el cambio va ya en los puntos (112 → 108,5 BPM: 1,0323).
+
 En los modos de tiempo, lo que va detrás del último marcador se desplaza con él y la región se alarga; para que no pase, un marcador en el final. **Solo los principios de nota son anclas.** Al mover una nota, Logic pone un marcador en su final para que no cambie de largo, y la anterior se estira hasta ella. Leído editando un control distinto en cada nota (`referencias/logicx-control/flex/`).
 
 ## Al escribir proyectos grandes (visto en Logic 13, 30-12-2026)

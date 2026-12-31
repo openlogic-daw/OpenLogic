@@ -481,9 +481,7 @@ flex_reset (PublicEditor& e, FlexRegions const& all, bool both)
 			f.stretch ((double) (f.hi - f.lo) / (f.end () - f.lo));
 			f.extra = 0;
 		}
-		if (both || f.time ()) {
-			f.marks.clear ();
-		}
+		f.marks.clear (); /* they hold the time in Flex Pitch too */
 		if (both || !f.time ()) {
 			f.notes.clear ();
 		}

@@ -636,36 +636,45 @@ track_of (Session& s, std::shared_ptr<Route> r, Lost& lost)
 	return t;
 }
 
-/** The notes of Flex Pitch and the flex markers of a region */
+/** The notes of Flex Pitch and the flex markers of a region. @p frames: of its file */
 void
-add_flex (AudioRegion& a, ProjectFile::Region& o)
+add_flex (AudioRegion& a, ProjectFile::Region& o, int64_t frames)
 {
 	std::shared_ptr<FlexState const> const f = a.flex ();
 	if (!f || !f->enabled || f->neutral ()) {
 		return;
 	}
-	const samplepos_t start = a.start_sample (), at = a.position_sample ();
-	auto              heard = [&] (samplepos_t s) { return quarters (timepos_t (std::max<samplepos_t> (0, at + s - start))) - o.at; };
-	auto              mark  = [&] (samplepos_t from, samplepos_t to) {
+	const samplepos_t                  start = a.start_sample (), at = a.position_sample ();
+	const std::vector<FlexState::Mark> map   = f->map ();
+	/* Logic counts the file, and the region what is heard */
+	const int64_t first = llrint (FlexState::source_of (map, start)), last = llrint (FlexState::source_of (map, start + a.length_samples ()));
+	if (last <= first) {
+		return;
+	}
+	o.start    = first;
+	o.frames   = std::min<int64_t> (last, frames) - first;
+	auto heard = [&] (double s) { return quarters (timepos_t (std::max<samplepos_t> (0, llrint (at + s - start)))) - o.at; };
+	auto mark  = [&] (samplepos_t from, samplepos_t to) {
 		ProjectFile::FlexPoint x;
-		x.at    = from - start;
+		x.at    = from - first;
 		x.heard = heard (to);
 		o.flex.push_back (x);
 	};
+	auto sort = [&] () { std::stable_sort (o.flex.begin (), o.flex.end (), [] (ProjectFile::FlexPoint const& x, ProjectFile::FlexPoint const& y) { return x.at < y.at; }); };
+	/* the markers that are heard. What is after the last one moves with it, if the end is not held */
+	for (size_t i = 1; i < map.size (); ++i) {
+		auto same = [&] (FlexState::Mark const& m) { return m.from == map[i].from; };
+		if ((i + 1 == map.size () && (map.size () > 2 || f->extra)) || (std::any_of (f->marks.begin (), f->marks.end (), same) && std::none_of (f->notes.begin (), f->notes.end (), [&] (FlexState::Note const& n) { return !f->time () && n.from == map[i].from; }))) {
+			mark (map[i].from, map[i].to);
+		}
+	}
 	if (f->time ()) {
-		for (auto const& m : f->marks) {
-			mark (m.from, m.to);
-		}
-		if ((!f->marks.empty () || f->extra) && (f->marks.empty () || f->marks.back ().from < f->hi)) {
-			/* what is after the last one moves with it, if the end is not held */
-			mark (f->hi, f->end ());
-		}
 		return;
 	}
 	for (size_t i = 0; i < f->notes.size (); ++i) {
 		FlexState::Note const& n = f->notes[i];
 		ProjectFile::FlexPoint x;
-		x.at        = n.from - start;
+		x.at        = n.from - first;
 		x.heard     = heard (n.at);
 		x.length    = n.until - n.from;
 		x.note      = true;
@@ -677,12 +686,21 @@ add_flex (AudioRegion& a, ProjectFile::Region& o)
 		x.formant   = n.formant / 100;
 		x.gain      = n.gain;
 		o.flex.push_back (x);
-		const bool last = i + 1 == f->notes.size ();
-		if (!n.loose_end (last ? f->hi : f->notes[i + 1].from, last ? f->end () : f->notes[i + 1].at)) {
-			/* its end is held too */
-			mark (n.until, n.end);
+	}
+	sort ();
+	/* the ends of the notes that are held too: those that are not where the rest leaves them */
+	std::vector<FlexState::Mark> ends;
+	for (FlexState::Note const& n : f->notes) {
+		const ProjectFile::FlexMap now (o, 1);
+		if (n.until < f->hi && std::none_of (o.flex.begin (), o.flex.end (), [&] (ProjectFile::FlexPoint const& x) { return llabs (x.at + first - n.until) < 8; })
+		    && fabs (now.heard (n.until - first) - heard (n.end)) > 4 * (heard (n.end) - heard (n.end - 1000)) / 1000) {
+			ends.push_back ({ n.until, n.end });
 		}
 	}
+	for (auto const& m : ends) {
+		mark (m.from, m.to);
+	}
+	sort ();
 }
 
 /** The controls of a mode, in the scales of Logic */
@@ -751,13 +769,17 @@ close_crossfades (ProjectFile::Project const& p, ProjectFile::Track& t, std::sha
 		if (!a.audio || !b.audio || b.fade_in <= 0) {
 			continue;
 		}
-		const double ra = p.files[a.file].rate, rb = p.files[b.file].rate, from = at (b.at), over = at (a.at) + a.frames / ra - from;
+		const double ra = p.files[a.file].rate, rb = p.files[b.file].rate, from = at (b.at), tempo = quarters (timepos_t ((samplepos_t) llrint ((from + 1) * rate))) - b.at;
+		/* with Flex, what they take from the file is not what they last */
+		const bool                 fa = t.flex && !a.flex.empty (), fb = t.flex && !b.flex.empty ();
+		const ProjectFile::FlexMap ma (a, tempo / ra), mb (b, tempo / rb);
+		const double               stop = ma.heard (a.frames), over = (fa ? at (a.at + stop) : at (a.at) + a.frames / ra) - from;
 		if (over < .002 || fabs (over * 1000 - b.fade_in) > 3 || over >= b.frames / rb) {
 			continue;
 		}
-		const int64_t less = llrint (over / 2 * rb);
 		const double  on   = quarters (timepos_t ((samplepos_t) llrint ((from + over / 2) * rate))) - b.at;
-		a.frames -= llrint (over / 2 * ra);
+		const int64_t less = fb ? llrint (mb.source (on)) : llrint (over / 2 * rb);
+		a.frames           = fa ? llrint (ma.source (stop - on)) : a.frames - llrint (over / 2 * ra);
 		a.cross    = over * 1000;
 		a.fade_out = 0;
 		b.at += on;
@@ -813,7 +835,7 @@ add_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile:
 				if (a->flex ()->mode == flex_track (track).mode) {
 					flex_values (*a->flex (), t.flex_values);
 				}
-				add_flex (*a, o);
+				add_flex (*a, o, p.files[o.file].frames);
 			}
 		} else {
 			continue;
