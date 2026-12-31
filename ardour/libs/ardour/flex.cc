@@ -303,6 +303,16 @@ changed (FlexState const& s, std::vector<FlexState::Mark> const& map, samplecnt_
 				all.push_back ({ n.at, n.end });
 			}
 		}
+	} else {
+		/* of what was done to the notes, their gain is heard in any mode, as in Logic */
+		for (FlexState::Note const& n : s.notes) {
+			if (fabsf (n.gain) >= .05f) {
+				const samplepos_t a = std::max (s.lo, (samplepos_t) llrint (FlexState::heard_of (map, n.from))), b = std::min (s.end (), (samplepos_t) llrint (FlexState::heard_of (map, n.until)));
+				if (b > a) {
+					all.push_back ({ a, b });
+				}
+			}
+		}
 	}
 	std::sort (all.begin (), all.end ());
 	Spans joined;
@@ -627,11 +637,9 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 				own.marks.push_back (m);
 			}
 		}
-		if (s.mode == FlexState::Pitch) {
-			for (FlexState::Note const& n : s.notes) {
-				if (n.at < B && n.end > A) {
-					own.notes.push_back (n);
-				}
+		for (FlexState::Note const& n : s.notes) {
+			if (s.time () ? fabsf (n.gain) >= .05f : n.at < B && n.end > A) {
+				own.notes.push_back (n);
 			}
 		}
 		std::ostringstream key;
@@ -790,6 +798,23 @@ Flex::make (Sources const& src, FlexState const& s, std::string const& text, std
 								out[c][to] = g * in[c][q];
 							}
 						}
+					}
+				}
+			}
+		}
+
+		if (s.time ()) {
+			const samplecnt_t soft = std::max<samplecnt_t> (1, (samplecnt_t) (rate * .006));
+			for (FlexState::Note const& k : s.notes) {
+				if (fabsf (k.gain) < .05f) {
+					continue;
+				}
+				const samplepos_t a = llrint (FlexState::heard_of (map, k.from)) - A, b = llrint (FlexState::heard_of (map, k.until)) - A;
+				const float       more = powf (10, k.gain / 20) - 1;
+				for (samplepos_t o = std::max<samplepos_t> (0, a); o < std::min<samplepos_t> (out_n, b); ++o) {
+					const float w = std::min (1.f, (float) std::min (o - a + 1, b - o) / soft);
+					for (auto& c : out) {
+						c[o] *= 1 + more * w;
 					}
 				}
 			}

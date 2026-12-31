@@ -669,10 +669,15 @@ add_flex (AudioRegion& a, ProjectFile::Region& o, int64_t frames)
 		}
 	}
 	if (f->time ()) {
-		return;
+		/* its notes are the same points, with what was done to them in Flex Pitch */
+		o.flex.erase (std::remove_if (o.flex.begin (), o.flex.end (), [&] (ProjectFile::FlexPoint const& x) { return std::any_of (f->notes.begin (), f->notes.end (), [&] (FlexState::Note const& n) { return n.from == x.at + first; }); }), o.flex.end ());
 	}
 	for (size_t i = 0; i < f->notes.size (); ++i) {
-		FlexState::Note const& n = f->notes[i];
+		FlexState::Note        n = f->notes[i];
+		if (f->time ()) {
+			n.at  = llrint (FlexState::heard_of (map, n.from));
+			n.end = llrint (FlexState::heard_of (map, n.until));
+		}
 		ProjectFile::FlexPoint x;
 		x.at        = n.from - first;
 		x.heard     = heard (n.at);
