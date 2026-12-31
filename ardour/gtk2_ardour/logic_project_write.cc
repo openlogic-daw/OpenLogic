@@ -227,7 +227,41 @@ private:
 		uint32_t     slot  = 0;
 		int          row   = 0; /* in the arrangement, from 1 */
 		std::string  id;
+		std::vector<Region> plain;       /* what is not in a take folder */
+		std::string         row_id;
+		int                 first = 0;   /* its row in the Track Alternatives, from 1 */
 	};
+
+	/** a take, or a comp, in a folder */
+	struct Row {
+		bool                comp = false, heard = false;
+		int                 number = 0;
+		std::vector<Region> regions;
+	};
+	struct Folder {
+		Made*            m;
+		double           at, length;
+		bool             muted;
+		std::vector<Row> rows;
+		std::string      events; /* of audio */
+	};
+	/** what a piece of a file says of its folder */
+	struct Place {
+		int    number = 0, own = 0, source = 0, comp = 0;
+		bool   heard = true;
+		double from = 0, to = 0; /* of the song */
+	};
+	struct Named {
+		int      number;
+		uint32_t text;
+	};
+	std::vector<Folder>                        _folders;
+	std::map<Track const*, std::vector<Named>> _named; /* the alternatives: the one in use, and the others */
+	std::vector<std::pair<double, std::string>> _others;
+
+	double end_of (Region const& r) const;
+	void   fold (Made&);
+	void   name_alternatives (Items& texts);
 
 	std::string id ()
 	{
@@ -395,6 +429,7 @@ Writer::timeline ()
 		texts.push_back (t);
 	}
 	find ("EvSq", 0x16, 0x40000).body = e + end_of_events;
+	name_alternatives (texts);
 	if (!texts.empty ()) {
 		texts.insert (texts.begin (), _part["text"].at (0));
 		for (size_t i = r.size (); i-- > 0;) {
@@ -859,19 +894,138 @@ Writer::notes (Region const& r) const
 	return s + end_of_events;
 }
 
+/** the names of the alternatives are texts, numbered after those of the markers */
+void
+Writer::name_alternatives (Items& texts)
+{
+	for (auto const& t : _p.tracks) {
+		if (t.alternatives.empty ()) {
+			continue;
+		}
+		std::vector<std::string> names = { t.alternative };
+		for (auto const& l : t.alternatives) {
+			names.push_back (l.name);
+		}
+		std::set<int> taken;
+		auto          letter = [] (std::string const& n) { return n.size () == 1 && n[0] >= 'A' && n[0] <= 'Z' ? n[0] - 'A' + 1 : 0; };
+		for (auto const& n : names) {
+			taken.insert (letter (n));
+		}
+		std::set<int> used;
+		int           next = 1;
+		for (auto const& n : names) {
+			int k = letter (n);
+			if (!k || !used.insert (k).second) {
+				while (taken.count (next) || used.count (next)) {
+					++next;
+				}
+				used.insert (k = next);
+			}
+			const uint32_t text = (texts.size () + 1) * 4;
+			Item           i    = _part["text"].at (0);
+			i.body              = i.body.substr (0, 0x62) + (n.empty () ? std::string (1, (char) ('A' + (k - 1) % 26)) : n) + std::string (1, '\0');
+			i.body.resize (i.body.size () + (i.body.size () & 1), '\0');
+			i.p32 (0, i.body.size ());
+			i.p32 (0x14, i.body.size ());
+			i.p8 (0x1b, 1);
+			Item::put16 (i.head, 6, text);
+			texts.push_back (i);
+			_named[&t].push_back ({ k, text });
+		}
+	}
+}
+
+/** quarter notes */
+double
+Writer::end_of (Region const& r) const
+{
+	return r.at + std::max (r.length, 1 / ppq);
+}
+
+/** Logic has the takes in folders, and here they are all along the track: there is a folder
+ * where they lie over each other */
+void
+Writer::fold (Made& m)
+{
+	Track const& t = *m.t;
+	m.plain        = t.regions;
+	std::vector<std::pair<double, double>> spans;
+	for (auto const& l : t.takes) {
+		for (auto const& r : l.regions) {
+			spans.push_back ({ r.at, end_of (r) });
+		}
+	}
+	std::sort (spans.begin (), spans.end ());
+	std::vector<std::pair<double, double>> joined;
+	for (auto const& i : spans) {
+		if (!joined.empty () && i.first < joined.back ().second - 1e-3) {
+			joined.back ().second = std::max (joined.back ().second, i.second);
+		} else {
+			joined.push_back (i);
+		}
+	}
+	auto same = [] (Region const& a, Region const& b) {
+		return a.audio == b.audio && fabs (a.at - b.at) < 1e-3 && (a.audio ? a.file == b.file && llabs (a.start - b.start) < 4 && llabs (a.frames - b.frames) < 4
+		                                                                   : a.notes.size () == b.notes.size () && std::equal (a.notes.begin (), a.notes.end (), b.notes.begin (), [] (Note const& x, Note const& y) { return x.pitch == y.pitch && fabs (x.at - y.at) < 1e-3; }));
+	};
+	for (auto const& span : joined) {
+		auto   in = [&] (Region const& r) { return r.at >= span.first - 1e-3 && r.at < span.second - 1e-3; };
+		Folder f  = { &m, span.first, span.second - span.first, false, {}, "" };
+		Row    comp;
+		comp.comp = comp.heard = true;
+		for (auto const& r : m.plain) {
+			if (in (r)) {
+				comp.regions.push_back (r);
+			}
+		}
+		int n = 0;
+		for (auto const& l : t.takes) {
+			Row w;
+			w.comp = l.comp;
+			for (auto const& r : l.regions) {
+				if (in (r)) {
+					w.regions.push_back (r);
+				}
+			}
+			if (!w.regions.empty ()) {
+				const int said = l.name.compare (0, 5, "Take ") == 0 ? atoi (l.name.c_str () + 5) : 0;
+				++n;
+				w.number = w.comp ? 0 : said > 0 ? said : n;
+				f.rows.push_back (w);
+			}
+		}
+		if (f.rows.size () < 2 && comp.regions.size () == 1 && !f.rows.empty () && same (comp.regions[0], f.rows[0].regions[0])) {
+			continue; /* only the one that is heard */
+		}
+		std::stable_partition (f.rows.begin (), f.rows.end (), [] (Row const& w) { return !w.comp; });
+		bool found = false;
+		for (auto& w : f.rows) {
+			if (!found && w.regions.size () == comp.regions.size () && std::equal (w.regions.begin (), w.regions.end (), comp.regions.begin (), same)) {
+				w.regions = comp.regions; /* with its gain and its fades */
+				w.heard = found = true;
+			}
+		}
+		if (comp.regions.empty ()) {
+			f.muted           = true;
+			f.rows[0].heard   = true;
+		} else if (!found) {
+			f.rows.push_back (comp);
+		}
+		f.muted = f.muted || std::all_of (comp.regions.begin (), comp.regions.end (), [] (Region const& r) { return r.muted; });
+		m.plain.erase (std::remove_if (m.plain.begin (), m.plain.end (), in), m.plain.end ());
+		_folders.push_back (f);
+	}
+}
+
 void
 Writer::files (std::vector<std::pair<double, std::string>>& events)
 {
 	Items               bin;
 	std::map<int, int>  number, pieces; /* of the files that are used */
 	std::map<int, std::pair<size_t, size_t>> count_at; /* where each one says how many pieces it has */
-	for (auto const& m : _made) {
-		if (m.only_mixer) {
-			continue;
-		}
-		for (auto const& r : m.t->regions) {
+	auto piece_of = [&] (Made const& m, Region const& r, int row, Place const* pl) -> std::string {
 			if (!r.audio || r.file < 0 || r.file >= (int) _p.files.size ()) {
-				continue;
+				return std::string ();
 			}
 			File const& f = _p.files[r.file];
 			if (!number.count (r.file)) {
@@ -885,7 +1039,7 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 				i.index (k << 18);
 				const size_t e = i.body.find ("EVAW");
 				if (e == std::string::npos || e < 0x32) {
-					return;
+					return std::string ();
 				}
 				i.p32 (e - 0x32, f.size);
 				i.p32 (e + 0x08, f.offset);
@@ -913,7 +1067,19 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 			if (a != std::string::npos) {
 				i.body.replace (a, 16, id ());
 			}
-			set_name (i.body, 0x4a, cut (r.name));
+			const size_t tail = set_name (i.body, 0x4a, cut (r.name));
+			if (pl && tail + 0x72 <= i.body.size ()) {
+				/* it is in a take folder */
+				i.p16 (4, pl->number | 0x1000 | (pl->comp ? 0x8000 : 0) | (pl->heard ? 0 : 0x200));
+				i.p8 (tail + 0x21, 1);
+				i.p32 (tail + 0x6a, pl->source);
+				i.p32 (tail + 0x6e, pl->own);
+				if (pl->comp) {
+					i.p32 (tail + 0x30, pl->comp);
+					i.p32 (tail + 0x36, event_origin + llrint (pl->from * ppq));
+					i.p32 (tail + 0x3e, event_origin + llrint (pl->to * ppq));
+				}
+			}
 			bin.push_back (i);
 
 			std::string e = _part["audio event"].at (0).body;
@@ -940,7 +1106,7 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 			if (r.cross_in) {
 				Item::put8 (e, 0x42, (uint8_t) e[0x42] | 0x80);
 			}
-			Item::put32 (e, 0x0c, r.muted | (r.looped ? 0x200 : 0));
+			Item::put32 (e, 0x0c, r.muted | (r.looped ? 0x200 : 0) | (pl && !pl->heard ? 0x10 : 0));
 			if (r.looped && r.loop > 0) {
 				Item::put32 (e, 0x1c, llrint (r.loop * ppq));
 			}
@@ -948,7 +1114,7 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 			Item::put16 (e, 2, std::min (65535., (t - w) * 65536));
 			Item::put32 (e, 4, region_origin + (uint32_t) w);
 			Item::put32 (e, 0x10, m.slot);
-			Item::put16 (e, 0x14, m.row);
+			Item::put16 (e, 0x14, row);
 			if (!r.flex.empty ()) {
 				Item::put8 (e, 0x0e, 1);
 				Item::put8 (e, 0x0f, 0xa0);
@@ -982,7 +1148,67 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 				}
 				e += v;
 			}
-			events.push_back ({ r.at, e });
+			return e;
+	};
+	for (auto& m : _made) {
+		if (m.only_mixer) {
+			continue;
+		}
+		const size_t before = _folders.size ();
+		fold (m);
+		for (auto const& r : m.plain) {
+			const std::string e = r.audio ? piece_of (m, r, m.row, 0) : std::string ();
+			if (!e.empty ()) {
+				events.push_back ({ r.at, e });
+			}
+		}
+		for (size_t n = before; n < _folders.size (); ++n) {
+			Folder&                                     f = _folders[n];
+			std::vector<std::pair<double, std::string>> in;
+			int                                         comps = 0;
+			for (size_t k = 0; k < f.rows.size (); ++k) {
+				Row const& w = f.rows[k];
+				comps += w.comp;
+				for (auto r : w.regions) {
+					if (!r.audio) {
+						continue;
+					}
+					Place q;
+					q.heard = w.heard;
+					q.own   = w.comp ? 0 : k + 1;
+					q.comp  = w.comp ? comps : 0;
+					q.from  = r.at;
+					q.to    = end_of (r);
+					q.number = w.number;
+					/* which take a piece of a comp was cut from */
+					for (size_t z = 0; w.comp && z < f.rows.size (); ++z) {
+						for (auto const& o : f.rows[z].regions) {
+							if (!f.rows[z].comp && !q.source && o.file == r.file && o.at < q.to && end_of (o) > q.from) {
+								q.source = z + 1;
+								q.number = f.rows[z].number;
+							}
+						}
+					}
+					r.at -= f.at;
+					r.muted = false; /* the folder is */
+					const std::string e = piece_of (m, r, k + 1, &q);
+					if (!e.empty ()) {
+						in.push_back ({ r.at, e });
+					}
+				}
+			}
+			std::stable_sort (in.begin (), in.end (), [] (std::pair<double, std::string> const& a, std::pair<double, std::string> const& b) { return a.first < b.first; });
+			for (auto const& e : in) {
+				f.events += e.second;
+			}
+		}
+		for (size_t k = 0; k < m.t->alternatives.size (); ++k) {
+			for (auto const& r : m.t->alternatives[k].regions) {
+				const std::string e = r.audio ? piece_of (m, r, m.first + k, 0) : std::string ();
+				if (!e.empty ()) {
+					_others.push_back ({ r.at, e });
+				}
+			}
 		}
 	}
 	for (size_t i = 0; i < _r.size (); ++i) {
@@ -998,7 +1224,7 @@ Writer::files (std::vector<std::pair<double, std::string>>& events)
 void
 Writer::sequences ()
 {
-	Items rows, all, seqs;
+	Items rows, all, seqs, others;
 	Item  master;
 	for (auto const& i : _r) {
 		if (i.tag == "Trak" && !i.body.empty () && i.type () == 0x17) {
@@ -1050,7 +1276,24 @@ Writer::sequences ()
 			w.p8 (0x0e, m.t->depth);
 			w.p8 (0x28, 0);
 			w.p8 (0x2b, 0);
-			w.body.replace (0x18, 16, id ());
+			m.row_id = id ();
+			w.body.replace (0x18, 16, m.row_id);
+			auto named = _named.find (m.t);
+			if (named != _named.end ()) {
+				w.p16 (0x0c, named->second[0].number);
+				w.p32 (0x34, named->second[0].text);
+				m.first = others.size () + 1;
+				for (size_t k = 1; k < named->second.size (); ++k) {
+					Item o = _part["row"].at (0);
+					o.p32 (8, m.slot);
+					o.p8 (2, 0x14);
+					o.p16 (0x0c, named->second[k].number);
+					o.p32 (0x34, named->second[k].text);
+					o.p8 (0x2b, 0x18);
+					o.body.replace (0x18, 16, m.row_id);
+					others.push_back (o);
+				}
+			}
 			rows.push_back (w);
 		}
 	}
@@ -1066,14 +1309,7 @@ Writer::sequences ()
 
 	std::vector<std::pair<double, std::string>> events;
 	files (events);
-	for (auto const& m : _made) {
-		if (m.only_mixer) {
-			continue;
-		}
-		for (auto const& r : m.t->regions) {
-			if (r.audio) {
-				continue;
-			}
+	auto notes_of = [&] (Made const& m, Region const& r, int row, uint32_t off) {
 			for (auto i : _part["region"]) {
 				i.index (next << 18);
 				if (i.tag == "MSeq") {
@@ -1091,17 +1327,96 @@ Writer::sequences ()
 			const double t = r.at * ppq, w = floor (t);
 			Item::put16 (e, 2, std::min (65535., (t - w) * 65536));
 			Item::put32 (e, 4, region_origin + (uint32_t) w);
-			Item::put32 (e, 0x0c, 0x400 | r.muted | (r.looped ? 0x200 : 0));
+			Item::put32 (e, 0x0c, 0x400 | r.muted | (r.looped ? 0x200 : 0) | off);
 			if (r.looped && r.loop > 0) {
 				Item::put32 (e, 0x1c, llrint (r.loop * ppq));
 			}
 			Item::put32 (e, 0x10, m.slot);
-			Item::put16 (e, 0x14, m.row);
+			Item::put16 (e, 0x14, row);
 			Item::put32 (e, 0x20, next * 4);
 			Item::put8 (e, 0x35, r.shift);
-			events.push_back ({ r.at, e });
 			++next;
+			return e;
+	};
+	for (auto const& m : _made) {
+		if (m.only_mixer) {
+			continue;
 		}
+		for (auto const& r : m.plain) {
+			if (!r.audio) {
+				events.push_back ({ r.at, notes_of (m, r, m.row, 0) });
+			}
+		}
+		for (size_t k = 0; k < m.t->alternatives.size (); ++k) {
+			for (auto const& r : m.t->alternatives[k].regions) {
+				if (!r.audio) {
+					_others.push_back ({ r.at, notes_of (m, r, m.first + k, 0) });
+				}
+			}
+		}
+	}
+	/* the takes: a sequence whose tracks are they */
+	for (auto& f : _folders) {
+		std::vector<std::pair<double, std::string>> in;
+		for (size_t k = 0; k < f.rows.size (); ++k) {
+			for (auto r : f.rows[k].regions) {
+				if (!r.audio) {
+					r.at -= f.at;
+					r.muted = false;
+					in.push_back ({ r.at, notes_of (*f.m, r, k + 1, f.rows[k].heard ? 0 : 0x10) });
+				}
+			}
+		}
+		std::stable_sort (in.begin (), in.end (), [] (std::pair<double, std::string> const& a, std::pair<double, std::string> const& b) { return a.first < b.first; });
+		for (auto const& e : in) {
+			f.events += e.second;
+		}
+		for (auto i : _part["region"]) {
+			i.index (next << 18);
+			if (i.tag == "MSeq") {
+				const size_t a = set_name (i.body, 0x10, cut (f.m->t->name));
+				i.p32 (a + 0x3c, llrint (f.length * ppq));
+				i.p32 (a + 10, 60 * f.rows.size ());
+				if (f.m->t->color > 0) {
+					i.p8 (a + 9, f.m->t->color);
+				}
+				if (a + 0xdc <= i.body.size ()) {
+					i.p32 (a + 0xcc, f.m->slot);
+					i.p16 (a + 0xd4, (uint16_t) -f.m->row);
+					i.p32 (a + 0xd8, 4);
+				}
+			} else if (i.tag == "EvSq") {
+				i.body = f.events + end_of_events;
+			} else if (i.tag == "Trak") {
+				for (size_t k = 0; k < f.rows.size (); ++k) {
+					Row const& w = f.rows[k];
+					Item       o = _part["row"].at (0);
+					o.index (next << 18);
+					Item::put32 (o.head, 14, k);
+					o.p8 (0, w.comp ? 6 : 1);
+					o.p8 (2, 0x14);
+					o.p8 (3, w.heard ? 0 : 8);
+					o.p32 (8, f.m->slot);
+					o.body.replace (0x18, 16, id ());
+					o.p8 (0x28, w.comp ? 2 : 0);
+					o.p8 (0x2b, w.heard ? 4 : 0);
+					o.p32 (0x2c, 0);
+					o.p32 (0x30, 0);
+					seqs.push_back (o);
+				}
+			}
+			seqs.push_back (i);
+		}
+		std::string  e = _part["region event"].at (0).body;
+		const double t = f.at * ppq, w = floor (t);
+		Item::put16 (e, 2, std::min (65535., (t - w) * 65536));
+		Item::put32 (e, 4, region_origin + (uint32_t) w);
+		Item::put32 (e, 0x0c, 0x200000 | (uint32_t) f.muted | (f.m->t->takes_open ? 0x100 : 0));
+		Item::put32 (e, 0x10, f.m->slot);
+		Item::put16 (e, 0x14, f.m->row);
+		Item::put32 (e, 0x20, next * 4);
+		events.push_back ({ f.at, e });
+		++next;
 	}
 	std::stable_sort (events.begin (), events.end (), [] (std::pair<double, std::string> const& a, std::pair<double, std::string> const& b) { return a.first < b.first; });
 	std::string play;
@@ -1137,6 +1452,15 @@ Writer::sequences ()
 	height (0x80000, channels.size ());
 	fill (0x40000, rows, play);
 	fill (0x80000, channels, root);
+	if (!others.empty ()) {
+		std::stable_sort (_others.begin (), _others.end (), [] (std::pair<double, std::string> const& a, std::pair<double, std::string> const& b) { return a.first < b.first; });
+		std::string e;
+		for (auto const& i : _others) {
+			e += i.second;
+		}
+		height (0xc0000, others.size ());
+		fill (0xc0000, others, e);
+	}
 
 	size_t a = 0;
 	while (a < _r.size () && !(_r[a].type () == 0x17 && _r[a].index () == 5 << 18)) {

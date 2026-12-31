@@ -1345,7 +1345,7 @@ Reader::takes (Placement const& p, uint32_t track, double base, bool muted, doub
 		}
 		if (k == t.takes.size ()) {
 			/* as Logic names them. The kind goes in front until the end: see tracks () */
-			t.takes.push_back ({ kind + (is_comp ? all.front ().name : std::to_string (number ? number : (int) takes) + ": " + all.front ().name), {} });
+			t.takes.push_back ({ kind + (is_comp ? all.front ().name : std::to_string (number ? number : (int) takes) + ": " + all.front ().name), {}, is_comp });
 		}
 		t.takes[k].regions.insert (t.takes[k].regions.end (), all.begin (), all.end ());
 	}

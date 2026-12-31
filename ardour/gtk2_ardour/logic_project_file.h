@@ -131,6 +131,7 @@ struct Send {
 struct Lane {
 	std::string         name;
 	std::vector<Region> regions;
+	bool                comp = false; /* made of pieces of the takes */
 };
 
 struct Track {

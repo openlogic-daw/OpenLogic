@@ -61,6 +61,8 @@
 #include "logic_stacks.h"
 #include "logic_stock.h"
 #include "logic_strip.h"
+#include "logic_takes.h"
+#include "route_time_axis.h"
 
 #include "pbd/i18n.h"
 
@@ -873,7 +875,7 @@ close_crossfades (ProjectFile::Project const& p, ProjectFile::Track& t, std::sha
 }
 
 void
-add_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile::Track& t, Files& files, Lost& lost)
+add_regions (std::shared_ptr<Track> track, std::shared_ptr<Playlist> list, ProjectFile::Project& p, ProjectFile::Track& t, Files& files, Lost& lost)
 {
 	t.flex = flex_mode (track, t.flex_automatic);
 	if (t.flex) {
@@ -881,7 +883,7 @@ add_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile:
 		usual.mode = flex_track (track).mode;
 		flex_values (usual, t.flex_values);
 	}
-	RegionList all (*track->playlist ()->region_list ());
+	RegionList all (*list->region_list ());
 	all.sort ([] (std::shared_ptr<Region> const& a, std::shared_ptr<Region> const& b) { return a->position () < b->position (); });
 	const double rate = track->session ().nominal_sample_rate ();
 	for (auto const& r : all) {
@@ -921,6 +923,37 @@ add_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile:
 		t.regions.push_back (o);
 	}
 	close_crossfades (p, t, track);
+}
+
+/** what it plays, and its takes and alternatives */
+void
+add_all_regions (std::shared_ptr<Track> track, ProjectFile::Project& p, ProjectFile::Track& t, Files& files, Lost& lost)
+{
+	add_regions (track, track->playlist (), p, t, files, lost);
+	auto lane = [&] (std::shared_ptr<Playlist> l, std::string const& name, bool comp) {
+		std::vector<ProjectFile::Region> heard;
+		heard.swap (t.regions);
+		add_regions (track, l, p, t, files, lost);
+		ProjectFile::Lane o;
+		o.name    = name;
+		o.comp    = comp;
+		o.regions = t.regions;
+		t.regions.swap (heard);
+		return o;
+	};
+	for (auto const& l : Takes::of (track)) {
+		const std::string n = Takes::name (track, l);
+		t.takes.push_back (lane (l, n, n.compare (0, 5, "Take ") != 0));
+	}
+	const Takes::List others = Takes::inactive (track);
+	if (!others.empty ()) {
+		t.alternative = Takes::alternative_name (track, track->playlist ());
+		for (auto const& l : others) {
+			t.alternatives.push_back (lane (l, Takes::alternative_name (track, l), false));
+		}
+	}
+	RouteTimeAxisView* v = dynamic_cast<RouteTimeAxisView*> (PublicEditor::instance ().time_axis_view_from_stripable (track));
+	t.takes_open         = v && v->logic_takes_shown ();
 }
 
 /* ---- the package ---- */
@@ -1047,7 +1080,7 @@ gather (Editor& e, Files& files, ProjectFile::Project& p, Lost& lost)
 				}
 			}
 			if (std::shared_ptr<Track> k = std::dynamic_pointer_cast<Track> (r)) {
-				add_regions (k, p, t, files, lost);
+				add_all_regions (k, p, t, files, lost);
 			}
 			const Stacks::Routes in = depth < 7 && Stacks::kind (r) != Stacks::None ? Stacks::children (r) : Stacks::Routes ();
 			t.stack                 = !in.empty ();
