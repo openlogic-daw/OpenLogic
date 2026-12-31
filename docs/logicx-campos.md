@@ -78,6 +78,8 @@ Se cuentan con un nombre de 13 o 14 letras; detrás del nombre (relleno a par) s
 
 Cuantización, con signo: 1/1 −13, 1/4 −10, 1/4 T −9, 1/8 T −7, 1/16 −6, 1/16 Swing A −15. Deducidos, sin probar: 1/2 T −11, 1/2 −12, 1/8 −8, 1/16 T −5, 1/32 −4.
 
+Con ellos, las notas se guardan como se tocaron y Logic las mueve al sonar. **Swing:** el valor es (% − 50) × 10 y mueve uno de cada dos puntos. **−15**, Swing A, es el 50 % (manual de Apple). **Dynamics y Gate:** 6 es sin cambio; los dos a 0, sin poner. Dynamics Fixed es fuerza 64 (manual), y de ahí se deduce que los porcentajes van alrededor de 64. **Q-Range positivo:** solo se mueven las notas que se alejan más de esa distancia, según el manual actual; el de Logic 9 dice lo contrario.
+
 ## Flex
 En el `Envi` de la pista, 242 bytes después del nombre (relleno a par), y repetido en +244: 2 Slicing, 4 Rhythmic, 5 Monophonic, 6 Polyphonic, 8 Tempophone, 9 Speed, 10 Flex Pitch. El byte siguiente es 0 en Monophonic y Speed, 1 en Polyphonic, 2 en Tempophone y 3 en Slicing, Rhythmic y Flex Pitch.
 
