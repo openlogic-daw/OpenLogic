@@ -197,6 +197,8 @@ struct Project {
 
 	/* what is in the project and is not given */
 	int crossfades = 0, muted_notes = 0, automation = 0, alternatives = 0, takes = 0;
+	int curves = 0;      /* fades that are not straight */
+	int adjustments = 0; /* MIDI regions with a quantization, a Dynamics or a Gate that is not known */
 };
 
 /** The one that Logic would open. @return its folder, or nothing if @p package is not of Logic.

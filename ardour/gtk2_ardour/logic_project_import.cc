@@ -1782,7 +1782,7 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 	if (tempo_kept) {
 		say (_("This project already had tracks, so it keeps its own tempo and time signature."));
 	}
-	if (p.automation || p.crossfades || p.takes > 0 || p.alternatives || p.muted_notes) {
+	if (p.automation || p.crossfades || p.takes > 0 || p.alternatives || p.muted_notes || p.curves || p.adjustments) {
 		std::vector<std::string> l;
 		auto count = [&] (int n, char const* what) {
 			if (n > 0) {
@@ -1794,6 +1794,8 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 		count (p.takes, _("takes that do not play"));
 		count (p.alternatives, _("track alternatives"));
 		count (p.muted_notes, _("muted notes"));
+		count (p.adjustments, _("MIDI regions with a quantization or a gate that is not known"));
+		count (p.curves, _("curves of fades, that are straight here"));
 		say (string_compose (_("Not imported: %1"), some_of (l)));
 	}
 	if (left.empty ()) {

@@ -403,10 +403,72 @@ struct Sequence {
 	std::string            name;
 	double                 length = -1; /* ticks */
 	int                    delay  = 0;  /* ticks */
+	/* how its notes are played: they are written as they were recorded */
+	int                    grid = 0, swing = 0, flam = 0, strength = 0, range = 0;
 	std::vector<Row>       rows;
 	std::vector<Placement> placements;
 	Record                 content;
 };
+
+/** The quantization of a region. @p at: where it begins, quarter notes like those of the notes.
+ * @return false if it is a grid that is not known */
+bool
+quantize (std::vector<Note>& notes, double at, double length, Sequence const& s)
+{
+	/* 1/1, 1/2, 1/2 T... to 1/32. Those of -13, -10, -9, -7 and -6 have been seen in Logic */
+	static double const grids[] = { 4, 2, 4 / 3., 1, 2 / 3., .5, 1 / 3., .25, 1 / 6., .125 };
+	double              step    = 0;
+	if (!s.grid) {
+		return true;
+	}
+	if (s.grid >= -13 && s.grid <= -4) {
+		step = grids[s.grid + 13];
+	} else if (s.grid == -15) {
+		step = .25; /* 1/16 Swing A, that is 50 % */
+	} else {
+		return false;
+	}
+	const double tick = 1 / ppq, late = std::max (-49, std::min (49, s.swing / 10)) / 50. * step + (s.swing % 10) / 500. * step;
+	for (Note& n : notes) {
+		const double now = at + n.at, first = floor (now / (2 * step)) * 2 * step;
+		/* one of every two points is the one that swings */
+		double to = first;
+		for (double const p : { first + step + late, first + 2 * step }) {
+			if (fabs (p - now) < fabs (to - now)) {
+				to = p;
+			}
+		}
+		const double off = fabs (to - now) / tick;
+		if ((s.range > 0 && off <= s.range) || (s.range < 0 && off > -s.range)) {
+			continue;
+		}
+		n.at = std::max (0., std::min (length - tick, now + (to - now) * std::max (0, std::min (100, s.strength)) / 100. - at));
+	}
+	std::stable_sort (notes.begin (), notes.end (), [] (Note const& a, Note const& b) { return a.at < b.at; });
+	if (s.flam) {
+		/* the notes of a chord, one after another: from below, or from above if it is negative */
+		for (size_t i = 0; i < notes.size ();) {
+			size_t k = i + 1;
+			while (k < notes.size () && notes[k].at - notes[i].at < tick / 2) {
+				++k;
+			}
+			std::stable_sort (notes.begin () + i, notes.begin () + k, [&] (Note const& a, Note const& b) { return s.flam > 0 ? a.pitch < b.pitch : a.pitch > b.pitch; });
+			for (size_t m = i; m < k; ++m) {
+				notes[m].at = std::min (length - tick, notes[m].at + (m - i) * abs (s.flam) * tick);
+			}
+			i = k;
+		}
+	}
+	return true;
+}
+
+/** Dynamics and Gate, as they are written. @return 0 for one that is not known */
+double
+percent (int code)
+{
+	static double const all[] = { 0, .25, .5, .75, .88, .94, 1 };
+	return code > 0 && code <= 6 ? all[code] : 0;
+}
 
 bool
 is_placement (Bytes const& e)
@@ -528,7 +590,12 @@ Reader::sequences ()
 				s.length = r.raw.u32 (end + 0x3c);
 			}
 			if (end + 0x64 <= r.raw.n) {
-				s.delay = (int16_t) r.raw.u16 (end + 0x62);
+				s.delay    = (int16_t) r.raw.u16 (end + 0x62);
+				s.grid     = (int16_t) r.raw.u16 (end + 0x48);
+				s.swing    = (int16_t) r.raw.u16 (end + 0x52); /* tenths, from 50 % */
+				s.flam     = (int8_t) r.raw.u8 (end + 0x54);
+				s.strength = (int8_t) r.raw.u8 (end + 0x56) + 100;
+				s.range    = (int8_t) r.raw.u8 (end + 0x58);
 			}
 		} else if (r.tag == "Trak") {
 			const uint32_t row = r.raw.u32 (0x12);
@@ -1049,6 +1116,7 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 		if (e.u8 (0x42) & 0x80) {
 			r.fade_in = 0;
 		}
+		_p.curves += (r.fade_in > 0 && r.curve_in) + ((r.fade_out > 0 || r.cross > 0) && r.curve_out);
 		const double rate = _p.files[r.file].rate ? _p.files[r.file].rate : 44100;
 		/* the notes of Flex Pitch and the flex markers go after its place, 80 bytes each */
 		auto real = [&] (size_t o) {
@@ -1129,6 +1197,10 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 		}
 		r.shift = e.s8 (0x35);
 		const int                shift = r.shift, louder = e.s8 (0x34);
+		/* both at 0 are not set. Alone, 0 is Fixed: that of Dynamics is 64 */
+		const bool               none_set = !e.u8 (0x31) && !e.u8 (0x36);
+		const double             dynamics = percent (e.u8 (0x31)), gate = percent (e.u8 (0x36));
+		const bool               soft = !none_set && (dynamics > 0 || !e.u8 (0x31)), cut = !none_set && gate > 0;
 		std::vector<Bytes> const all   = events (s.content);
 		lines (all.data (), all.data () + all.size (), l, r.automation, slot_of (track));
 		for (auto const& v : all) {
@@ -1147,11 +1219,16 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 				}
 				const int pitch = v.u8 (0x0c) + shift;
 				if (v.u8 (0x0b) && pitch >= 0 && pitch < 128) {
-					r.notes.push_back ({ t / ppq, std::max (1., ticks (v, 0x1c, 0x1a)) / ppq, pitch, std::max (1, std::min (127, v.u8 (0x0b) + louder)), status & 15 });
+					const int force = soft ? (int) lrint (64 + (v.u8 (0x0b) - 64) * dynamics) : v.u8 (0x0b);
+					r.notes.push_back ({ t / ppq, std::max (1., ticks (v, 0x1c, 0x1a) * (cut ? gate : 1)) / ppq, pitch, std::max (1, std::min (127, force + louder)), status & 15 });
 				}
 			} else if (status >= 0xa0) {
 				r.controls.push_back ({ t / ppq, (uint8_t) status, (uint8_t) (v.u8 (0x0c) & 127), (uint8_t) (v.u8 (0x0b) & 127) });
 			}
+		}
+		const bool known = quantize (r.notes, at / ppq, r.length, s);
+		if (!r.notes.empty () && (!known || (!none_set && (!soft || !cut)))) {
+			++_p.adjustments;
 		}
 		if (s.delay) {
 			/* ticks, as in one of audio */
