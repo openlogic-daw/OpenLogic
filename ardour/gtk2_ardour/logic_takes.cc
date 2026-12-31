@@ -599,10 +599,25 @@ TakeLanes::changed ()
 	redraw ();
 }
 
+/** a copy of a MIDI region can have a source of its own: then what tells is its notes */
+static bool
+same_notes (std::shared_ptr<Region> const& a, std::shared_ptr<Region> const& b)
+{
+	std::shared_ptr<MidiRegion> x = std::dynamic_pointer_cast<MidiRegion> (a), y = std::dynamic_pointer_cast<MidiRegion> (b);
+	if (!x || !y || !x->model () || !y->model () || x->model () == y->model ()) {
+		return x && y && x->model () == y->model ();
+	}
+	MidiModel::ReadLock l (x->model ()->read_lock ()), m (y->model ()->read_lock ());
+	auto const &        p = x->model ()->notes (), &q = y->model ()->notes ();
+	return !p.empty () && p.size () == q.size () && std::equal (p.begin (), p.end (), q.begin (), [] (MidiModel::NotePtr const& i, MidiModel::NotePtr const& k) {
+		return i->time () == k->time () && i->note () == k->note () && i->length () == k->length () && i->velocity () == k->velocity ();
+	});
+}
+
 static bool
 same_material (std::shared_ptr<Region> const& a, std::shared_ptr<Region> const& b)
 {
-	if (a->source (0) != b->source (0)) {
+	if (a->source (0) != b->source (0) && !same_notes (a, b)) {
 		return false;
 	}
 	if (a->data_type () == DataType::MIDI) {

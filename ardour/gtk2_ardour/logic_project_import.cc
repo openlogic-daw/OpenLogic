@@ -1683,7 +1683,6 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 		if (t.flex && !midi) {
 			set_flex_track (pe, i.second, flex_of (t));
 		}
-		std::vector<std::pair<ProjectFile::Region const*, std::shared_ptr<Region>>> played;
 		auto fill = [&] (std::vector<ProjectFile::Region> const& all, bool heard) {
 		for (auto const& i : all) {
 			std::shared_ptr<Region> g;
@@ -1698,20 +1697,7 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 					}
 				}
 			} else if (!i.audio && view) {
-				/* the take that is heard has the same notes, and not a copy of them: its lane is marked by that */
-				auto same = heard ? played.end () : std::find_if (played.begin (), played.end (), [&] (std::pair<ProjectFile::Region const*, std::shared_ptr<Region>> const& o) {
-					return o.first->name == i.name && fabs (o.first->at - i.at) < 1e-6 && fabs (o.first->length - i.length) < 1e-6 && o.first->notes.size () == i.notes.size ()
-					       && std::equal (i.notes.begin (), i.notes.end (), o.first->notes.begin (), [] (ProjectFile::Note const& a, ProjectFile::Note const& b) { return a.at == b.at && a.pitch == b.pitch && a.length == b.length && a.velocity == b.velocity; });
-				});
-				if (same != played.end ()) {
-					g = RegionFactory::create (std::shared_ptr<Region const> (same->second), true);
-					tr->playlist ()->add_region (g, same->second->position ());
-				} else {
-					g = add_midi (*s, *view, i);
-				}
-				if (heard && g) {
-					played.push_back ({ &i, g });
-				}
+				g = add_midi (*s, *view, i);
 				if (g && !i.name.empty ()) {
 					g->set_name (i.name);
 				}
