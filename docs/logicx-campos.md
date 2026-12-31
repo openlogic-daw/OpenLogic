@@ -83,7 +83,7 @@ Con ellos, las notas se guardan como se tocaron y Logic las mueve al sonar. **Sw
 ## Tomas y alternativas
 Según el apartado 41 y 42 de `PROJECTDATA_FORMAT.md`; las tomas, comprobadas con `TAKES3`.
 - Carpeta: su secuencia tiene un carril por toma (`Trak`, tipo 1) o comp (tipo 6). Bit `0x10` en `+0x0c` de la colocación, no suena; `0x100` en la de la carpeta, abierta. `AuRg+0x04`, el número de toma que enseña Logic.
-- Alternativas: filas de la secuencia `Track Alternatives`, con el identificador y el canal de su pista. Contando desde la cabecera, `+0x30` es su número (1 = A) y `+0x58`, su nombre: 4 × el `TxSq` de tipo `0x20`.
+- Alternativas: filas de la secuencia `Track Alternatives`, con el identificador y el canal de su pista. Contando desde la cabecera, `+0x30` es su número (1 = A) y `+0x58`, su nombre: el índice (>> 16) de un `TxSq` de tipo `0x20`. La documentación dice 4 × ese índice, y no: comprobado con `UNPACK`, hecho por Logic.
 
 ## Flex
 En el `Envi` de la pista, 242 bytes después del nombre (relleno a par), y repetido en +244: 2 Slicing, 4 Rhythmic, 5 Monophonic, 6 Polyphonic, 8 Tempophone, 9 Speed, 10 Flex Pitch. El byte siguiente es 0 en Monophonic y Speed, 1 en Polyphonic, 2 en Tempophone y 3 en Slicing, Rhythmic y Flex Pitch.

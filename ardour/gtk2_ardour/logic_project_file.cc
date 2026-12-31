@@ -389,7 +389,7 @@ struct Row {
 	std::string id;
 	int         depth;
 	int         alternative; /* from 1 */
-	uint32_t    name;        /* the text with the name of that alternative, x4 */
+	uint32_t    name;        /* the text with the name of that alternative */
 };
 
 struct Placement {
@@ -1403,7 +1403,7 @@ std::string
 Reader::alternative_name (Row const& r) const
 {
 	for (auto const& i : _records) {
-		if (i.tag == "TxSq" && i.type () == 0x20 && r.name && i.index () >> 16 == r.name / 4) {
+		if (i.tag == "TxSq" && i.type () == 0x20 && r.name && i.index () >> 16 == r.name) {
 			const Bytes  b = i.body ();
 			const size_t o = b.u32 (0x10);
 			if (o < b.n) {
