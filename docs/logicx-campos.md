@@ -45,7 +45,7 @@ Eventos de 16 bytes en una secuencia por pista. Su nombre se traduce (`*Automati
 | `+0x02` u16 | Fracción de tick (1/65536) |
 | `+0x04` u32 | Posición, con origen 38400 |
 | `+0x08` u32 | Valor, 24 bits de fracción. Volumen: igual que el fader |
-| `+0x0c` | Parámetro: 7 volumen, 9 Mute, 10 Pan (escala 0–127 como el canal, sin comprobar en Logic), 28 envío 1 y siguientes, 56 bypass del insert 1, 72 Mute del envío 1; en un insert, el índice del parámetro (0 = Threshold del Compressor) |
+| `+0x0c` | Parámetro: 7 volumen, 9 Mute, 10 Pan (escala 0–127 como el canal, sin comprobar en Logic), 28 envío 1 y siguientes, 56 bypass del insert 1 y siguientes (1 = apagado; deducido de `v024`, encendido y con un 0), 72 Mute del envío 1 (1 = mudo, igual); en un insert, el índice del parámetro (0 = Threshold del Compressor) |
 | `+0x0f` bit 6 | Punto de relleno: Logic guarda la rampa interpolada (1450 eventos para dos puntos). Saltarlos |
 
 Entre dos puntos, el volumen va en línea recta en el valor guardado, no en dB. `AuEv+0x08` guarda el máximo de cada parámetro.
@@ -148,7 +148,7 @@ Con pocos canales no se notaba ninguna de las dos cosas:
 | Channel EQ: detrás de `GAMETSPP`, 51 o 52 floats | Desde el 1, cuatro por banda: encendido, frecuencia, ganancia (en los cortes, pendiente en pasos de 6 dB) y Q. El 33, Gain | 181 ecualizadores con valores coherentes |
 | Sampler y Quick Sampler | Un `.exs` dentro del registro: trozos `01 01 00 tipo`, tamaño, y `TBOS` + nombre en `+0x10`. Tipo 1 zona, 2 grupo, 3 muestra, 4 parámetros | Nota base, principio, final y volumen, sí; filtros y envolventes, sin mirar |
 | Automatización de plug-ins | Evento `51` + número de efecto, con el valor de 0 al máximo que dice su registro `AuEv` | Leída en este proyecto, y escrita y vista en Logic 13 |
-| `AuEv`, detrás del `Envi` de su canal | Cabecera `+0x0a` el efecto (`51`…), `+0x0e` el parámetro; cuerpo `+0x08`, el máximo en el byte alto. Sin él, Logic no enseña la curva | Visto en Logic 13 |
+| `AuEv`, detrás del `Envi` de su canal | Cabecera `+0x0a` el efecto (`51`…), `+0x0e` el parámetro; cuerpo `+0x08`, el máximo en el byte alto: 127 en volumen, y 1 en Mute y bypass, que van con `50`. Sin él, Logic no enseña la curva | Visto en Logic 13 |
 | Channel EQ, automatización | El parámetro *n* es el float *n* + 1. Ganancia de −24 a 24; Q de 0,1 a 100 y frecuencia de 20 a 20000, en escala logarítmica | Ganancia y Q vistos; frecuencia, deducida |
 | Quick Sampler y Sampler, parámetros (tipo 4) | Cien números y cien valores: el 7 es el volumen en dB, y el 90, lo que baja la nota más floja | Bombo a 0,2 dB del de Logic |
 

@@ -198,8 +198,8 @@ public:
 	/** Main thread. What the plugin asks for from the process thread is done in the main one */
 	void watch_restarts ();
 
-	/** OpenLogic: while its Bypass is automated, the plugin keeps running and it is done here.
-	 * Some load their data again when they leave their own one, and are silent meanwhile */
+	/** OpenLogic: while its Bypass is automated, the plugin keeps running and it is done here:
+	 * the same for all of them, with their latency and without a click */
 	void set_bypass_automation (std::shared_ptr<ARDOUR::AutomationList> l) { _bypass_list = l; }
 	uint32_t plugin_tailtime ();
 	bool     set_block_size (int32_t);

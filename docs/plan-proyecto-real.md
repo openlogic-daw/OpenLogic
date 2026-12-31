@@ -12,7 +12,7 @@ Programado y compilado. Probado con el proyecto en OpenLogic con el tema Logic P
 | 1. Cierre al dibujar regiones | Arreglado. Reproducido con zoom sin parar, sin cerrarse |
 | 2. Recortes de audio, al importar y exportar | Arreglado: las 62 regiones, en los dos programas |
 | 3 y 4. Batería | Regiones en la pista principal; cada subpista toca su nota. También con el teclado, sin probar |
-| 5. Varispeed | Se importa y se exporta. El Bounce de OpenLogic no lo aplica todavía |
+| 5. Varispeed | Se importa y se exporta. El Bounce ya lo aplica (0.7.0) |
 | 6. Quick Sampler y Sampler | Suenan 25 de 32 instrumentos, con su volumen y su respuesta a la fuerza; sin filtros ni envolventes |
 | 7. Channel EQ | Con sus ocho bandas, también al exportar. Uno creado en OpenLogic, **sin comprobar en Logic** |
 | 8. Crossfades | 9 de 10; el otro no tiene audio de sobra. Automatización de plug-ins: Channel EQ y VST3; la de los que faltan, no |

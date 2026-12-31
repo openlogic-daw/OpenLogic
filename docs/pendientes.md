@@ -1,6 +1,6 @@
 # Pendientes de OpenLogic
 
-Al 29-12-2026, con la 0.6.0 publicada. Detalle de lo que queda por arreglar, comprobar o programar. **El estado general y el orden de trabajo están en `resumen-cambios.md`, que manda si algo no coincide.** Reunido de `fallos.md`, `logic13-en-vivo.md`, `logic13-plugins.md`, `flex.md`, `logic13-video-usuario.md`, `logic13-video-explicado.md` y `ardour-cambios.md`. Al terminar algo, se marca aquí y el detalle se anota en su documento.
+Al 31-12-2026, con la 0.7.0 publicada. Detalle de lo que queda por arreglar, comprobar o programar. **El estado general y el orden de trabajo están en `resumen-cambios.md`, que manda si algo no coincide.** Reunido de `fallos.md`, `logic13-en-vivo.md`, `logic13-plugins.md`, `flex.md`, `logic13-video-usuario.md`, `logic13-video-explicado.md` y `ardour-cambios.md`. Al terminar algo, se marca aquí y el detalle se anota en su documento.
 
 - **Por arreglar:** falla, visto en el programa.
 - **Por comprobar:** ya está programado y compilado, pero nadie lo ha visto funcionar.
@@ -111,7 +111,7 @@ Capturas 81 a 86 de `referencias/logic13-mac/`. Compilado y visto en el programa
 ### Sonido y otros
 - [~] **Flex con una voz real:** medido con dos voces y comparado con Logic 13, en Flex Pitch y en los seis modos de tiempo. Falta oírlo.
 - [ ] Glissando del teclado del Piano Roll: se vio, no se oyó.
-- [~] Varispeed: el efecto en el sonido está programado (`varispeed.cc`); falta oírlo, y el Bounce no lo aplica.
+- [~] Varispeed: el efecto en el sonido está programado (`varispeed.cc`); falta oírlo. El Bounce ya lo aplica (0.7.0).
 - [ ] Multi-timbral: canales y sonidos.
 - [ ] Botón Level Overview, rebote en Browser y loops, y brillo al pulsar.
 
@@ -167,7 +167,7 @@ Detalle en `logic13-video-usuario.md`.
 - [x] Etiqueta de las notas: pico, diferencia de posición y duración, línea vertical y fundido. Más nombres de acordes.
 
 ### Ventanas de exportar (pedido el 30-12-2026)
-- [ ] **Copiar de Logic 13 las ventanas de exportar**, como la de exportar en WAV y las demás de ese tipo: Bounce y las de *File ▸ Export* (audio de pistas, regiones y selección, y MIDI). Mismas opciones, textos y disposición. Antes, abrirlas en Logic y anotarlas en `logic13-en-vivo.md`.
+- [x] **Hecho el 30-12-2026; faltan M4A y CD.** Copiar de Logic 13 las ventanas de exportar, como la de exportar en WAV y las demás de ese tipo: Bounce y las de *File ▸ Export* (audio de pistas, regiones y selección, y MIDI). Mismas opciones, textos y disposición. Antes, abrirlas en Logic y anotarlas en `logic13-en-vivo.md`.
 
 ### Ventana de los plug-ins
 - [x] Setting siguiente y anterior con `]` y `[`, y flechas en la cabecera. Con el foco dentro de la ventana propia del VST, la tecla puede no llegar.
@@ -210,8 +210,8 @@ Compilado y probado con el plug-in de prueba de Celemony. Detalle en `ara.md`.
 ### Proyectos de Logic (`.logicx`)
 Detalle en `plan-logicx.md` y `formato-logicx.md`.
 - [x] Mixer, automatización del canal, notas, audio y Flex, en los dos sentidos. COFFEE The Pun, con sus ajustes.
-- [ ] Tomas y crossfades. Hay que hacer proyectos de muestra en Logic.
-- [ ] Automatización de plug-ins.
+- [x] Tomas, comps, alternativas y crossfades, 30 y 31-12-2026.
+- [~] Automatización de plug-ins: controles (30-12-2026) y encendido y apagado (31-12-2026). Falta abrirla en Logic y el Mute de un envío.
 - [ ] Conservar lo que OpenLogic no entiende.
 - [ ] Por comprobar: abrir en Logic las fichas de plug-in de la última versión compilada (se vieron con un archivo corregido a mano), los controles del LA-2A y The God Particle en un Mac.
 
@@ -220,7 +220,7 @@ Detalle en `plan-logicx.md` y `formato-logicx.md`.
 ### Instalador y actualizaciones (hecho el 29-12-2026)
 - [x] Instalador, versión propia (0.6.0), logo nuevo y actualizaciones firmadas. Detalle en `ardour-cambios.md`. Probado: instalar, actualizar de 0.6.0 a 0.6.1, archivo alterado o cortado, casilla apagada, doble clic en un proyecto y desinstalar.
 - [x] Publicada la 0.6.0 el 29-12-2026, en GitHub y en la web, con todo lo hecho hasta ese día.
-- [ ] **Para la próxima versión:** que no salga nunca el cartel *Welcome to OpenLogic*, el asistente de Ardour que aparece la primera vez que se abre (`new_user_wizard.cc` y `startup_fsm.cc`). Pedido el 29-12-2026.
+- [x] **Hecho el 30-12-2026, en la 0.7.0:** que no salga nunca el cartel *Welcome to OpenLogic*, el asistente de Ardour que aparece la primera vez que se abre (`new_user_wizard.cc` y `startup_fsm.cc`). Pedido el 29-12-2026.
 - [ ] `PBD::equivalent_paths` (de Ardour) da por iguales todos los archivos del mismo disco en Windows. Por eso el programa cree que cualquier archivo del disco está dentro del proyecto (`path_is_within`). Falta arreglarlo y ver qué cambia.
 
 ## 4. Orden de trabajo
@@ -228,8 +228,8 @@ El de `resumen-cambios.md`:
 1. ~~Record~~: hecho el 29-12-2026.
 2. ~~Multi-Output~~: sin prioridad.
 3. ~~Flex comparado con Logic en voces reales~~: hecho el 29-12-2026; falta oírlo.
-4. `.logicx`: tomas y crossfades, automatización de plug-ins y conservar lo que no se entiende.
-5. Quitar *Welcome to OpenLogic*, antes de la próxima versión.
+4. `.logicx`: conservar lo que no se entiende. Tomas, crossfades y automatización de plug-ins, hechos.
+5. ~~Quitar *Welcome to OpenLogic*~~: hecho el 30-12-2026.
 6. Repasar lo corregido sin volver a mirar.
 7. El resto de comprobaciones, entre ellas Free Tempo con una interpretación de verdad, y lo que falta por programar.
 8. **Comprobación completa del programa** (abajo).

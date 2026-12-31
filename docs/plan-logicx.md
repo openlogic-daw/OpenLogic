@@ -1,6 +1,6 @@
 # Plan: compatibilidad con Logic Pro en los dos sentidos
 
-Aprobado por el usuario el 28-12-2026. Estado al 29-12-2026: hechas las fases 0, 2, 3 (menos los plug-ins) y 6 (como exportación); la 1, casi completa (`logicx-campos.md`); la 4, para los plug-ins de JUCE; de la 5, Flex, los colores y los Track Stacks. **Sigue:** tomas y crossfades, automatización de plug-ins y conservar lo que no se entiende.
+Aprobado por el usuario el 28-12-2026. Estado al 31-12-2026, revisado contra el código: hechas las fases 0, 2, 3 y 6; la 1, casi completa (`logicx-campos.md`); la 4, para los plug-ins de JUCE; de la 5, Flex, colores, Track Stacks, tomas, comps, alternativas, crossfades y Channel EQ. **Sigue:** conservar lo que no se entiende.
 
 ## Objetivo
 Todo lo que OpenLogic sabe hacer se lee de un proyecto de Logic y se escribe en uno que Logic abra. Lo que no se pueda usar se ve y se conserva; nunca desaparece en silencio.
@@ -22,17 +22,19 @@ Sí = OpenLogic lo hace, comprobado en archivos reales. En parte = se dice qué.
 | Qué efectos hay y en qué ranura | Sí | Sí, si se conoce su AU |
 | Efecto apagado (bypass) | Sí | Sí |
 | Ajustes de plug-ins de terceros | Los de JUCE | Los de JUCE |
-| Ajustes de los plug-ins de Logic | No se aplican; se guardan | Vuelven tal como vinieron |
+| Ajustes de los plug-ins de Logic | Sí, en los que tocan los nuestros; el resto se guarda | Sí, con lo cambiado aquí; el resto, tal como vino |
 | Posición y recorte de regiones | Sí | Sí |
 | Notas, controladores, pitch bend | Sí | Sí |
 | Automatización de volumen, pan, Mute y envíos | Sí | Sí |
-| Automatización de plug-ins | No; se avisa. Se conoce el sitio | No |
+| Automatización de plug-ins: controles | Channel EQ, VST3 y los de Logic que tocan los nuestros | Lo mismo |
+| Automatización de plug-ins: encendido y apagado | Sí, si el plug-in tiene Bypass | Sí; sin abrir en Logic |
+| Automatización del Mute de un envío | No; se avisa | No |
 | Marcadores, tempo, compás | Sí | Sí |
 | Tonalidad | Sí | Sí |
 | Flex: modo, controles, marcadores y notas | Sí | Sí |
-| Tomas, comps y alternativas de pista | Solo lo que suena; se avisa del resto | No |
+| Tomas, comps y alternativas de pista | Sí; no las tomas de una alternativa inactiva | Sí |
 | Fundidos | Sí, rectos: sin su curva | Sí, rectos |
-| Crossfades | No; se avisa | No |
+| Crossfades | Sí, si hay audio de sobra | Sí |
 | Colores | De pista; los de región, no | Sí: la región lleva el de su pista |
 | Track Stacks | Sí | Sí |
 | Freeze, Groove, Smart Tempo, Step Sequencer, Articulations | No | No |
@@ -70,18 +72,18 @@ Faders, pan, mute, solo, salidas, buses con su Aux, envíos, orden de efectos, b
 ### 3. Automatización
 Volumen, pan, mute, envíos y parámetros de plug-ins, con sus curvas, y la automatización de región.
 **Prueba:** los puntos caen en el mismo compás y valor.
-**Estado:** hecho para volumen, pan, Mute y envíos, de pista y de región (que aquí pasa a ser de pista). Falta la de los parámetros de plug-ins, que va con la fase 4, y la de Bypass y Mute de envío, que el motor no tiene. La escala del Pan no se ha comprobado en Logic.
+**Estado:** hecho para volumen, pan, Mute y envíos, de pista y de región (que aquí pasa a ser de pista). La de los plug-ins, controles y encendido, hecha el 30 y el 31-12-2026 (`formato-logicx.md`). Falta el Mute de envío, que el motor no tiene. La escala del Pan no se ha comprobado en Logic.
 
 ### 4. Plug-ins de terceros con su configuración
 Primero COFFEE The Pun y The God Particle; después las otras familias.
 **Prueba:** los mismos valores en su ventana, y un bounce de los dos programas que se anule o quede muy cerca (los que tienen modulación o azar no se anulan).
 
-**Estado (29-12-2026):** COFFEE The Pun va y viene con sus ajustes, **comprobado con el plug-in instalado en los dos**: es el AU `aumf Ch06 Acst` y el VST3 `Ch03`, con el mismo estado y otro número dentro. El UADx LA-2A se reconoce y se carga; sin comparar sus controles. The God Particle, solo en Windows con un proyecto simulado: falta en el Mac. Faltan las familias que no son JUCE (entran con valores de fábrica y se avisa) y la automatización de parámetros.
+**Estado (29-12-2026):** COFFEE The Pun va y viene con sus ajustes, **comprobado con el plug-in instalado en los dos**: es el AU `aumf Ch06 Acst` y el VST3 `Ch03`, con el mismo estado y otro número dentro. El UADx LA-2A se reconoce y se carga; sin comparar sus controles. The God Particle, solo en Windows con un proyecto simulado: falta en el Mac. Faltan las familias que no son JUCE (entran con valores de fábrica y se avisa).
 
 ### 5. El resto de lo que ya hace OpenLogic
 Crossfades, tomas y comps, alternativas, colores, Track Stacks, Freeze, Groove, Dynamics de región y Channel EQ.
 **Prueba:** una tabla con cada función en Sí, En parte o No; ninguna sin mirar.
-**Estado (29-12-2026):** hechos Flex, los colores de pista y los Track Stacks. Siguen las tomas y los crossfades.
+**Estado (29-12-2026):** hechos Flex, los colores de pista y los Track Stacks. Después, crossfades (30-12), y tomas, comps, alternativas y Dynamics (31-12). Faltan Freeze y Groove.
 
 ### 6. Guardar como `.logicx`
 - **Si el proyecto vino de Logic:** se modifica su propio `ProjectData`. Es lo más seguro y va primero.

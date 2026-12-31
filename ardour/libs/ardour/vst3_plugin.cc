@@ -1704,8 +1704,8 @@ VST3PI::restartComponent (int32 flags)
 	}
 
 	if (AudioEngine::instance ()->in_process_thread ()) {
-		/* it cannot be activated again from here. Forgetting it left COFFEE The Pun silent
-		 * when an automation took it out of its Bypass */
+		/* it cannot be activated again from here. It was
+		 * forgotten, and the main thread does it now */
 		_asked_in_process |= flags & (Vst::kReloadComponent | Vst::kLatencyChanged | Vst::kIoChanged);
 	}
 

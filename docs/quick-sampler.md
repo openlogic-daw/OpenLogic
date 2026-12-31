@@ -3,7 +3,7 @@
 Estudiado en Logic Pro 13 el 30-12-2026, en el Mac emulado. Capturas en `referencias/logic13-mac/quick-sampler/`. Lo que dice *medido* sale de audio exportado de Logic; lo que dice *supuesto* no se ha comprobado.
 
 ## Estado
-Escrito el motor (Classic y One Shot) y la ventana. **OpenLogic sin compilar y la ventana sin ver.** El motor sí se ha ejecutado aparte y se ha comparado con Logic.
+Escrito el motor (Classic y One Shot) y la ventana. Compilado con OpenLogic (LV2), **sin ver la ventana**. El motor sí se ha ejecutado aparte y se ha comparado con Logic.
 
 | Dónde | Qué |
 |---|---|

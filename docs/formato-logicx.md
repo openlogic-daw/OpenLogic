@@ -1,15 +1,16 @@
 # Proyectos de Logic Pro (`.logicx`)
 
-Estado a 29-12-2026: **importar y exportar están compilados y probados dentro de OpenLogic, y lo exportado abre en Logic 13.**
+Estado a 31-12-2026, revisado contra el código: **importar, exportar y guardar en `.logicx` están compilados y probados, y lo exportado abre en Logic 13.** Qué entra y qué no, en *Importar* y *Exportar*.
 
 Probado con `test.logicx`, una copia suya modificada (región MIDI fuera de la cuadrícula, una silenciada y una repetida), *01 Hip Hop* (34 pistas, 253 notas, 70 BPM) y *Neon Dreams*: nombres, faders y posiciones exactos, también en una sesión con pistas y tras guardar y reabrir. Un solo Undo quita las regiones y el tempo; las pistas se quedan.
 
-Sin probar en el programa: marcadores, fundidos, cambios de tempo a mitad, arrastrar la carpeta, la ruta por el menú y escucharlo. Los clips de Live Loops no se importan; el aviso final lo dice.
+Sin probar en el programa: marcadores, arrastrar la carpeta, la ruta por el menú y escucharlo. Los clips de Live Loops no se importan; el aviso final lo dice.
 
 **Mixer y automatización (29-12-2026):**
 - Faders, pan, Mute, Solo, grupos, salidas, buses con su Aux, envíos (nivel, Pre/Post, apagados), Track Stacks y Stereo Out. Si un número de bus está ocupado, se usa el primero libre.
-- Lo que no está instalado queda en su ranura, en gris oscuro y con su nombre (`UnknownProcessor` con tipo `logic`): el sonido pasa sin cambios y se conserva al guardar. Un instrumento que falta deja la pista muda. Los de terceros que sí están se ponen en su sitio: los de JUCE con sus ajustes, los demás con los de fábrica, y el aviso lo dice.
-- Automatización de volumen, pan, Mute y envíos, de pista y de región. Entre dos puntos, la curva del motor no es la de Logic: se añaden puntos solo donde se separaría más de 0,4 dB.
+- Lo que no está instalado queda en su ranura, en gris oscuro y con su nombre (`UnknownProcessor` con tipo `logic`): el sonido pasa sin cambios y se conserva al guardar. Un instrumento que falta deja la pista muda. Los de terceros que sí están se ponen en su sitio: los de JUCE, y los AU hechos con el SDK de Steinberg, con sus ajustes; los demás con los de fábrica, y el aviso lo dice. Los de Logic los tocan los nuestros (`logic_stock.cc`).
+- **Encendido y apagado de los plug-ins** (31-12-2026): ver *Automatización de los plug-ins*, abajo.
+- Automatización de volumen, pan, Mute, envíos y controles de los plug-ins, de pista y de región. Entre dos puntos, la curva del motor no es la de Logic: se añaden puntos solo donde se separaría más de 0,4 dB.
 - Se guarda una copia del `ProjectData` original en la carpeta `logic` del proyecto.
 - Un envío o una salida a un bus sin Aux no se conecta: en Logic tampoco sonaría.
 - Un `/` en el nombre de una pista pasa a `_`: el motor no lo admite.
@@ -43,8 +44,9 @@ El formato se conoce por [LogicProFormatWriter](https://github.com/jonkubis/Logi
 `logic_project_file` lee y no depende de Ardour; `logic_project_import` crea las pistas. Se llega desde File ▸ Import ▸ Logic Projects… (se elige la carpeta), soltando la carpeta en la línea de tiempo, o con `import_project` y `kind: "logic"`. Una carpeta de OpenLogic abre la ventana de antes (Import Mixer Strips).
 
 - **Entra:** pistas de audio e instrumento con nombre, volumen y pan; regiones de audio (recorte, ganancia, fundidos, mute, bucle y Flex: modo, marcadores y notas con sus seis ajustes); regiones MIDI (notas, controladores, transposición, velocidad); lo que suena de las carpetas de tomas; tempo, compás, tonalidad y marcadores.
-- **No entra, y se avisa al terminar:** ajustes de plug-ins que no son de JUCE, automatización de plug-ins, crossfades, tomas que no suenan, alternativas de pista y notas silenciadas.
-- **No entra, y no se avisa:** celdas de Live Loops, colores de región, la curva de los fundidos (salen rectos) y Dynamics de las regiones MIDI.
+- **También entra** (30 y 31-12-2026): crossfades, tomas, comps y alternativas de pista, transposición y retardo de las regiones, cuantización y Dynamics de las MIDI, cambios de tempo, Varispeed y la automatización de los plug-ins.
+- **No entra, y se avisa al terminar:** ajustes de plug-ins que no se saben leer, automatización de los que no están o no tienen ese control, Mute automatizado de un envío, notas silenciadas, algunas cuantizaciones, la curva de los fundidos (salen rectos), las tomas de una alternativa inactiva y el audio que no está en la línea de tiempo, como el de Live Loops.
+- **No entra, y no se avisa:** los colores de región.
 - Un instrumento VST con el mismo nombre que el del Mac se pone solo; con sus ajustes si es de JUCE, y si no, con su sonido de fábrica.
 - Si el proyecto abierto ya tiene pistas, conserva su tempo.
 
@@ -55,9 +57,9 @@ Comprobado solo el lector: los 13 proyectos de Apple, unos 45 de muestra públic
 ## Exportar (29-12-2026)
 `logic_project_export` recorre la sesión y `logic_project_write` escribe el `ProjectData`, sin depender de Ardour. La base es `logic_project_seed.h`: un proyecto vacío hecho por nosotros en Logic 13, con una pieza de cada clase, 14 KB comprimido y sin datos personales.
 
-- **Va:** pistas, stacks, Aux, buses, envíos, salidas, faders, pan, Mute, Solo, grupos y colores; audio (recorte, ganancia, fundidos rectos, bucles, Mute), notas y controladores; Flex; automatización de volumen, pan, Mute y envíos; tempo, compás, tonalidad y marcadores; plug-ins de Logic en gris, tal como vinieron, y los VST3 de JUCE con sus ajustes.
+- **Va:** pistas, stacks, Aux, buses, envíos, salidas, faders, pan, Mute, Solo, grupos y colores; audio (recorte, ganancia, fundidos rectos, bucles, Mute), notas y controladores; Flex; tomas, comps, alternativas y crossfades; automatización de volumen, pan, Mute, envíos y plug-ins; tempo, compás, tonalidad y marcadores; plug-ins de Logic, con lo que se haya cambiado aquí si los toca uno nuestro, y los VST3 de JUCE con sus ajustes.
 - El audio se escribe en WAV de 24 bits con los dos lados juntos. Si pasa de 0 dB se baja y la región lo devuelve.
-- **No va:** instrumentos y efectos propios de OpenLogic (ACE), VST2, VST3 que no sean de JUCE, automatización de plug-ins, tomas y crossfades. Lo que es de plug-ins se avisa al terminar.
+- **No va:** instrumentos y efectos propios de OpenLogic (ACE), VST2 y VST3 que no sean de JUCE, ni su automatización. Se avisa al terminar. Al guardar quedan en `logic-kept` y vuelven si Logic cambia el proyecto, sin su automatización.
 - Los puntos que OpenLogic añade para imitar una curva de Logic vuelven como puntos visibles.
 - A 88,2 kHz o más, Logic lo abre a 48 kHz; se avisa.
 - Si hay un grupo, Logic abre su ventana *Grupos* al cargar.
@@ -65,6 +67,16 @@ Comprobado solo el lector: los 13 proyectos de Apple, unos 45 de muestra públic
 **Comprobado:** doce proyectos leídos, reescritos y releídos; siete (cuatro de Live Loops, *01 Hip Hop*, `mix` y *Paper Moons*) con el viaje entero por OpenLogic. Las diferencias son el color de canales que no traían ninguno, los marcadores sin nombre, y el fader de lo automatizado, que toma el valor de la curva.
 
 Una región en la pista principal de un stack pasa a sus subpistas de instrumento, porque aquí esa pista no tiene regiones.
+
+## Automatización de los plug-ins (31-12-2026)
+**Controles:** los del Channel EQ, los de los VST3 y los de los plug-ins de Logic que tocan los nuestros. Al exportar, los nuestros llevan el número de Logic; antes salía el propio, y movía otro control. Un control de COFFEE y el Threshold de nuestro Compressor van y vuelven con su número y sus valores; **sin medir en el sonido**.
+
+**Encendido y apagado** (Bypass): se lee, suena y se escribe. En Logic es del canal: 56 + inserto, y 1 es apagado.
+- Se necesita que el plug-in declare un Bypass. Lo hacen COFFEE The Pun, Valhalla Supermassive y, desde hoy, nuestros 43 efectos. Con uno que no lo tenga, el aviso final lo cuenta; los instrumentos propios no lo tienen.
+- **No se usa el Bypass del plug-in, sino el del motor** (`VST3PI::bypass_begin`): el plug-in sigue funcionando y se pasa a la entrada, con su mismo retardo y un fundido de 5 ms. El apagado a mano sigue usando el del plug-in.
+- **Probado** con una copia de `las.logicx` y la automatización puesta por nosotros en el archivo: COFFEE y Compressor cambian en 4, 6 y 8 s, en directo y al exportar, sin silencios ni chasquidos. Apagados, sale la entrada (resto a −141 dB). Vuelve igual al exportar a `.logicx` y releer.
+- **COFFEE mudo:** el de la pista *Audio 1* de `las.logicx` no suena, ni automatizado ni sin automatizar. Es su estado (`jucePluginState`, cifrado): puesto en otra pista también calla, y el de *Audio 3 1* en su lugar suena. En ese proyecto estaba apagado. Causa sin saber; falta ver si en Logic suena.
+- **Sin comprobar:** abrir en Logic lo exportado, y el número del inserto en una pista de instrumento. La única muestra de Logic (`v024`) tiene un punto y un solo efecto.
 
 ## Guardar (31-12-2026)
 `Nombre.logicx` lleva dos cosas: lo que abre Logic (`Alternatives`, `Media`, `Resources`) y, en una carpeta con el nombre del proyecto, el de OpenLogic completo. `save_package` y `own_project`, en `logic_project_export.cc`; renombrar, en `Session::rename`.

@@ -1,6 +1,6 @@
 # Cambios recientes, correcciones y pendientes
 
-Estado al 30-12-2026. **Es el documento de estado: si otro lo contradice, manda este.** El detalle de cada pendiente está en `pendientes.md`.
+Estado al 31-12-2026. **Es el documento de estado: si otro lo contradice, manda este.** El detalle de cada pendiente está en `pendientes.md`.
 
 ## Versión anterior: 0.6.0 alpha (29-12-2026)
 - En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.6.0-alpha), con todo lo hecho hasta ese día. La publicó el usuario.
@@ -193,7 +193,7 @@ Compilado; falta confirmarlo en el programa.
 - [~] **`Alt` + borde de una región, para estirarla con Flex** (30-12-2026): compilado y probado con Speed (FX) y sin Flex. Falta con los demás modos, MIDI y Bounce; ver `flex.md`.
 - [x] **Cabezal, arrastre y vista** (30-12-2026): el cabezal no se queda clavado, Catch se enciende solo, la original se atenúa al mover una región, y el zoom y el desplazamiento valen a mitad de un arrastre. Detalle en `fallos.md`.
 - [x] **Interfaz como Logic** (30-12-2026): la cabecera flota al moverla, estirado en vivo, cursores propios y zoom de 65 a 114 fps. Lo que queda, en `pendientes.md`, *Pulir la interfaz*.
-- [ ] **Importar proyectos de Logic (`.logicx`):** compilado y probado el 29-12-2026 con cuatro proyectos. Falta probar marcadores, fundidos, cambios de tempo, arrastrar la carpeta, el menú y escucharlo. Ver `formato-logicx.md`.
+- [ ] **Importar proyectos de Logic (`.logicx`):** compilado y probado, también con proyectos reales. Falta probar marcadores, arrastrar la carpeta, el menú y escucharlo. Ver `formato-logicx.md`.
 - [ ] **Proporciones:** vistas y bien las cabeceras normales, con Flex y con automatización, el LCD centrado en modo normal, en Custom y con el Browser abierto, y la letra. Faltan Freeze, Track Stacks y pistas altas. El Piano Roll y el Mixer no se han medido todavía.
 - [ ] **Flex, de oído:** medido con dos voces reales y comparado con Logic 13; falta escucharlo.
 - [ ] **Ventana de plug-ins:** volver de Controls a Editor, el eslabón, ventanas estrechas y el sonido por Side Chain.
@@ -212,10 +212,10 @@ Compilado; falta confirmarlo en el programa.
 - [~] **Instrumentos en VST3** (`plugins/`, decidido por el usuario el 30-12-2026: todos en VST3 desde ahora). **ES M** hecho: instalado y probado en OpenLogic; falta oírlo. Ver `es-m.md`. **ES P** hecho, instalado y probado en OpenLogic. Los dos comparados onda contra onda con Logic y corregidos. Ver `es-p.md`. **ES E** hecho, instalado y probado en OpenLogic: el más parecido de los tres. Ver `es-e.md`. **ES1** hecho, instalado y probado en OpenLogic. Ver `es1.md`. **Retro Synth** hecho, instalado y probado en OpenLogic, con tablas propias. Ver `retro-synth.md`. **EFM1, Klopfgeist y Test Oscillator** hechos, instalados y probados en OpenLogic. Ver `efm1.md`, `klopfgeist.md` y `test-oscillator.md`. **Vintage Electric Piano, Vintage Clav y Vintage B3** hechos, instalados y probados en OpenLogic: a 2–3,5 dB de Logic de fábrica. Ver `teclados-clasicos.md`. **ES2, EVOC 20 PolySynth y Drum Synth** hechos, instalados y probados en OpenLogic; con Logic solo se comparó el sonido de fábrica. Ver `es2-evoc-drum-synth.md`. Falta oír los seis. Quedan Sculpture, Ultrabeat y Alchemy, que no se han empezado. Quick Sampler se hizo en LV2 y se convierte después.
 - [~] **Big Dipper**, primer efecto en VST3: reverb y delay según una máquina de 1978. Instalado y probado en OpenLogic; falta oírlo y el *Mono → Stereo*. Ver `big-dipper.md`.
 - [x] **Subir `main` a GitHub:** hecho el 31-12-2026, pedido por el usuario. Antes: Orden: 1) el amigo termina todos los efectos en `efectos-vst3`; 2) se traen a `main` y los verificamos nosotros; 3) se sube todo. Hasta entonces el arreglo del Side Chain (`efectos/nucleo/vst3.cpp`) está solo en este PC.
-- [~] **26 efectos de Logic en VST3** (`efectos/`, hechos por el amigo del usuario en la rama `efectos-vst3`, traídos a `main` el 30-12-2026): 8 de dinámica, 6 ecualizadores, 5 delays, 6 distorsiones y AutoFilter. Se compilan con `herramientas/efectos.sh plugins/build/efectos`. Los 26 suenan en OpenLogic y conservan sus valores al reabrir; ventanas vistas dentro: Compressor y Delay Designer. Corregido: con Side Chain en None, el Noise Gate enmudecía la pista, y Compressor, Expander y AutoFilter no seguían su sonido. Falta oírlos, compararlos con Logic aquí y probar el Side Chain con otra pista elegida.
+- [~] **43 efectos de Logic en VST3** (`efectos/`, hechos por el amigo del usuario en la rama `efectos-vst3`, traídos a `main` el 30-12-2026). Desde el 31-12-2026 todos tienen Bypass, en `efectos/nucleo/vst3.cpp`: **cambio nuestro, que no está en su rama; vigilarlo al fusionar**, como el del Side Chain. Se compilan con `herramientas/efectos.sh plugins/build/efectos`. Los 26 primeros suenan en OpenLogic y conservan sus valores al reabrir; ventanas vistas dentro: Compressor y Delay Designer. Corregido: con Side Chain en None, el Noise Gate enmudecía la pista, y Compressor, Expander y AutoFilter no seguían su sonido. Falta oírlos, compararlos con Logic aquí y probar el Side Chain con otra pista elegida.
 - [~] **Ventanas de VST3 que cambian de tamaño:** se quedaban 14 píxeles cortas de alto, por el pie nuevo. Corregido en `vst3_hwnd_plugin_ui.cc` el 30-12-2026, sin compilar. También el menú View del Channel EQ.
-- [~] **Quick Sampler,** primer instrumento propio: motor y ventana escritos el 30-12-2026, **sin compilar OpenLogic ni ver la ventana**. El motor, probado aparte contra Logic 13. Faltan Slice, Recorder, Flex y usarlo al arrastrar audio y al importar `.logicx`. Ver `quick-sampler.md`. Los efectos de audio los hace otra persona.
-- [~] **`.logicx` en los dos sentidos:** importa y exporta, y Logic 13 abre lo exportado (*File ▸ Export ▸ Logic Project…*), con Flex y con los ajustes de COFFEE The Pun. **Falta, en este orden:** tomas y crossfades, automatización de plug-ins y conservar lo que OpenLogic no entiende. Sin comprobar: abrir en Logic las fichas de plug-in de la última versión compilada, los controles del LA-2A, The God Particle en un Mac y escuchar lo exportado. Ver `plan-logicx.md`.
+- [~] **Quick Sampler,** primer instrumento propio: motor y ventana escritos el 30-12-2026. Ya va en el programa (LV2), **sin ver la ventana**. El motor, probado aparte contra Logic 13. Faltan Slice, Recorder, Flex y usarlo al arrastrar audio y al importar `.logicx`. Ver `quick-sampler.md`. Los efectos de audio los hace otra persona.
+- [~] **`.logicx` en los dos sentidos:** importa y exporta, y Logic 13 abre lo exportado (*File ▸ Export ▸ Logic Project…*), con Flex y con los ajustes de COFFEE The Pun. Tomas, crossfades y automatización de plug-ins, hechos. **Falta:** conservar lo que OpenLogic no entiende. Sin comprobar: abrir en Logic las fichas de plug-in de la última versión compilada, los controles del LA-2A, The God Particle en un Mac y escuchar lo exportado. Ver `plan-logicx.md`.
 - [x] **Grupos:** los creados desde el Mixer o al importar no se guardaban con el proyecto. Arreglado el 29-12-2026; el del menú del Mixer, sin probar.
 - [x] **Ventanas de exportar como las de Logic** (hecho el 30-12-2026; faltan M4A y CD, y compararlas en vivo): exportar en WAV, Bounce y las demás de *File ▸ Export*. Ver `pendientes.md`.
 - [ ] **Mixer:** Undo propio, atajos y Binaural Panner.
@@ -226,6 +226,11 @@ Compilado; falta confirmarlo en el programa.
 - [ ] **Otros:** buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
 
 ### Pedido por el usuario el 31-12-2026
+- [~] **Encendido y apagado de plug-ins, automatizado** (31-12-2026): entra de Logic, suena y vuelve. Probado con COFFEE The Pun y nuestro Compressor. Los 43 efectos propios tienen ahora Bypass. Detalle en `formato-logicx.md`.
+  - Corregido de paso: al exportar, los controles automatizados de nuestros plug-ins iban con otro número; y un VST3 que pedía reiniciarse desde el hilo del sonido no era atendido.
+  - **COFFEE mudo** en una pista de `las.logicx`: es el estado que trae, no la automatización. Causa sin saber.
+  - Falta el Mute automatizado de un envío, abrir en Logic lo exportado y recuperar la automatización de los plug-ins que Logic no conoce.
+- [ ] **Rama `mixer-envios-buses`** de GitHub (shardans, 26-12-2026), sin juntar: 61 efectos en LV2, efectos MIDI, Scripter, envíos y buses. Choca con `main` en al menos seis archivos. Sin compilar ni probar. Decidir qué se aprovecha.
 - [~] **Importar mejor los proyectos originales de Logic, sobre todo el Flex.** Cuidar los detalles y comparar cada proyecto con el original en Logic. Ver `formato-logicx.md` y `flex.md`.
   - **Tiempo del Flex** (31-12-2026), **compilado y probado**: las regiones duran lo que en Logic, los marcadores sujetan el tiempo también en Flex Pitch, y cuentan los puntos de fuera del recorte. Lo mismo al exportar y en los crossfades. Medido aparte con las 62 regiones con Flex de un proyecto real: el desvío máximo pasa de 838 ms a 0,01 ms, sin perder ninguna de sus 472 notas.
   - **Afinación** (31-12-2026): comprobada contra lo que exporta Logic 13. Quedan 5 notas con deslizamientos cortos a unos 20–50 cents. Falta *Tuning* de Project Settings, que necesita un proyecto de control hecho en el Mac.
@@ -259,9 +264,9 @@ Compilado; falta confirmarlo en el programa.
 
 ## 4. Orden
 Propuesto el 31-12-2026; el usuario pidió empezar por el 1.
-1. **Importar mejor los `.logicx`, sobre todo el Flex.** Empezado; ver el apartado 3. Después, tomas, crossfades y automatización de plug-ins.
+1. **Importar mejor los `.logicx`, sobre todo el Flex.** Hecho casi todo, con tomas, crossfades y automatización de plug-ins; ver el apartado 3. Sigue el nivel de los instrumentos.
 2. Conservar lo que OpenLogic no entiende. Antes que el 3, o al guardar se perdería.
-3. `.logicx` como formato definitivo de guardado.
+3. ~~`.logicx` como formato definitivo de guardado~~: hecho el 31-12-2026.
 4. Bibliotecas de Apple que faltan.
 5. Terminar los instrumentos: Quick Sampler, Ultrabeat, Sculpture y Alchemy.
 6. Acercar a Logic los ya hechos, empezando por ES2, EVOC 20, Drum Synth y los teclados clásicos.
