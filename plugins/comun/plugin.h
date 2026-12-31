@@ -97,7 +97,7 @@ public:
 
 /** Something that is taken with the pointer */
 struct Spot {
-	enum Kind { Knob, Choice, Fader } kind;
+	enum Kind { Knob, Choice, Fader, Menu } kind; ///< a menu drops down with all that the control can be
 	double x, y, r; ///< a knob; of a fader, r is how far its handle goes
 	int    param;
 	double w = 0, h = 0; ///< a choice or a fader: a box from x, y

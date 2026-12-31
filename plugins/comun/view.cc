@@ -344,7 +344,7 @@ private:
 			case WM_LBUTTONDOWN: press (x, y); return 0;
 			case WM_LBUTTONDBLCLK: {
 				const int i = at (x, y);
-				if (i >= 0 && _spots[i].kind != Spot::Choice) {
+				if (i >= 0 && _spots[i].kind != Spot::Choice && _spots[i].kind != Spot::Menu) {
 					const int q = which (i, y);
 					once (q, about ().params[q].unit01 (about ().params[q].def));
 				} else {
@@ -463,6 +463,8 @@ private:
 			const bool off = _spots[i].again && fabs (_values->get (p) - _spots[i].worth) < 1e-6;
 			const double to = _spots[i].then ? _spots[i].then (_values->get (p), _spots[i].worth) : _spots[i].worth;
 			once (p, off ? 0 : about ().params[p].unit01 (to));
+		} else if (_spots[i].kind == Spot::Menu) {
+			choose (_spots[i], p);
 		} else if (GetKeyState (VK_MENU) < 0) {
 			once (p, about ().params[p].unit01 (about ().params[p].def));
 		} else {
@@ -508,6 +510,23 @@ private:
 		if (i != _hover) {
 			_hover = i;
 			InvalidateRect (_window, 0, FALSE);
+		}
+	}
+	/** all that a control can be, with a mark in what it is */
+	void choose (Spot const& s, int p)
+	{
+		Param const& q = about ().params[p];
+		HMENU        m = CreatePopupMenu ();
+		const int    n = (int) lrint (_values->get (p) - q.lo);
+		for (int i = 0; i <= q.steps; ++i) {
+			AppendMenuW (m, MF_STRING | (i == n ? MF_CHECKED : 0) | (i && i % 32 == 0 ? MF_MENUBARBREAK : 0), i + 1, wide (q.text (q.lo + i)).c_str ());
+		}
+		POINT o = { (LONG) lrint (s.x * sx ()), (LONG) lrint ((s.y + s.h) * sy ()) };
+		ClientToScreen (_window, &o);
+		const int k = TrackPopupMenu (m, TPM_RETURNCMD | TPM_NONOTIFY, o.x, o.y, 0, _window, 0);
+		DestroyMenu (m);
+		if (k) {
+			once (p, q.unit01 (q.lo + k - 1));
 		}
 	}
 	/** the sizes of the View menu of Logic */

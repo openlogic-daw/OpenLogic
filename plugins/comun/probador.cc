@@ -1,7 +1,10 @@
 /*
  * OpenLogic - a very small host, to try our plug-ins without any other program
  *
- *   probador plugin.vst3 out.f32 picture.bmp [scale] [name=value ...]
+ *   probador plugin.vst3 out.f32 picture.bmp [scale] [name=value ...] [notes=file]
+ *
+ * In the file, a note in each line: when, how long (seconds), key and
+ * strength (1..127). Then out.f32 has two channels, and not only the left.
  *
  * It plays some notes, saves the state, gives it to another one, opens the
  * window and takes a picture of it.
@@ -200,13 +203,18 @@ main (int argc, char** argv)
 		}
 		by[s] = q;
 	}
-	double scale = 0;
+	double      scale = 0;
+	std::string score;
 	for (int i = 4; i < argc; ++i) {
 		const std::string s = argv[i];
 		const size_t      k = s.find ('=');
 		if (k == std::string::npos) {
 			scale = atof (argv[i]);
 		} else {
+			if (s.substr (0, k) == "notes") {
+				score = s.substr (k + 1);
+				continue;
+			}
 			CHECK (by.count (s.substr (0, k)));
 			const Vst::ParamID id = by[s.substr (0, k)].id;
 			e->setParamNormalized (id, e->plainParamToNormalized (id, atof (s.c_str () + k + 1)));
@@ -237,9 +245,26 @@ main (int argc, char** argv)
 	}
 	std::vector<float> l (512), r (512), out;
 	float*             ch[] = { l.data (), r.data () };
-	static struct { int64_t at; int on, key; } const notes[] = { { 0, 1, 36 }, { 43200, 0, 36 }, { 48000, 1, 48 }, { 86400, 1, 51 }, { 91200, 0, 48 }, { 129600, 0, 51 } };
+	struct Note { int64_t at; int on, key; double velocity; };
+	std::vector<Note> notes = { { 0, 1, 36, 1 }, { 43200, 0, 36, 1 }, { 48000, 1, 48, 1 }, { 86400, 1, 51, 1 }, { 91200, 0, 48, 1 }, { 129600, 0, 51, 1 } };
+	int64_t           end   = 48000 * 4;
+	if (!score.empty ()) {
+		notes.clear ();
+		end          = 0;
+		FILE*  g     = fopen (score.c_str (), "r");
+		double at, last, key, velocity;
+		CHECK (g);
+		while (g && fscanf (g, "%lf %lf %lf %lf", &at, &last, &key, &velocity) == 4) {
+			notes.push_back ({ (int64_t) (at * 48000), 1, (int) key, velocity / 127 });
+			notes.push_back ({ (int64_t) ((at + last) * 48000), 0, (int) key, 0 });
+			end = std::max (end, (int64_t) ((at + last + 1) * 48000));
+		}
+		if (g) {
+			fclose (g);
+		}
+	}
 	const DWORD t0 = GetTickCount ();
-	for (int64_t now = 0; now < 48000 * 4; now += 512) {
+	for (int64_t now = 0; now < end; now += 512) {
 		Events ev;
 		for (auto const& n : notes) {
 			if (n.at >= now && n.at < now + 512) {
@@ -249,7 +274,7 @@ main (int argc, char** argv)
 				x.type         = n.on ? Vst::Event::kNoteOnEvent : Vst::Event::kNoteOffEvent;
 				if (n.on) {
 					x.noteOn.pitch    = n.key;
-					x.noteOn.velocity = 1;
+					x.noteOn.velocity = n.velocity;
 				} else {
 					x.noteOff.pitch = n.key;
 				}
@@ -274,7 +299,14 @@ main (int argc, char** argv)
 		d.outputs            = &o;
 		d.inputEvents        = &ev;
 		CHECK (p->process (d) == kResultOk);
-		out.insert (out.end (), l.begin (), l.end ());
+		if (score.empty ()) {
+			out.insert (out.end (), l.begin (), l.end ());
+		} else {
+			for (int i = 0; i < 512; ++i) {
+				out.push_back (l[i]);
+				out.push_back (r[i]);
+			}
+		}
 		if (effect) {
 			std::fill (l.begin (), l.end (), 0.f);
 			std::fill (r.begin (), r.end (), 0.f);
@@ -285,11 +317,11 @@ main (int argc, char** argv)
 	for (size_t i = 0; i < out.size (); ++i) {
 		ok  = ok && std::isfinite (out[i]);
 		top = std::max (top, fabsf (out[i]));
-		if (i > 48000 * 3.5) {
+		if (score.empty () ? i > 48000 * 3.5 : i + 9600 > out.size ()) {
 			tail = std::max (tail, fabsf (out[i]));
 		}
 	}
-	printf ("pico %.3f, al final %.6f, 4 s en %lu ms\n", top, tail, GetTickCount () - t0);
+	printf ("pico %.3f, al final %.6f, %.0f s en %lu ms\n", top, tail, end / 48000., GetTickCount () - t0);
 	CHECK (ok && top > .05 && tail < (effect ? 5e-3 : 1e-3));
 	FILE* w = fopen (argv[2], "wb");
 	fwrite (out.data (), 4, out.size (), w);
