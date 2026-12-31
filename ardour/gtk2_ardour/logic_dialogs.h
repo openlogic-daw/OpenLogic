@@ -94,6 +94,7 @@ void export_logic_project (Editor&);
 bool write_logic_project (Editor&, std::string const& path, std::string& said);
 /** the .logicx that the folder of a project is in, or nothing */
 std::string package_of (std::string const& session_dir);
+bool        put_back_plugin (std::shared_ptr<ARDOUR::Route>, XMLNode const& state, int at, bool instrument);
 bool        save_package (Editor&, std::string const& package, std::string const& own);
 std::string own_project (std::string const& package, bool& same);
 /** Logic has saved it after the project in @p session_dir */

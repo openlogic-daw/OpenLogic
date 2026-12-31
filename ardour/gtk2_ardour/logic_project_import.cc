@@ -1311,6 +1311,38 @@ is_logic_project (std::string const& path)
 
 static void bring_logic_project (Editor&, std::string const& path, ProjectFile::Project&);
 
+/** Logic has changed the project, and it does not know some of its plug-ins: they are put again in their
+ * tracks. @p own: the folder of the project of before */
+static void
+bring_back (Session& s, std::string const& own)
+{
+	XMLTree t;
+	if (own.empty () || !t.read (Glib::build_filename (own, "logic-kept")) || !t.root ()) {
+		return;
+	}
+	for (auto const* k : t.root ()->children ()) {
+		std::string name;
+		int         at         = 0;
+		bool        instrument = false;
+		k->get_property (X_("route"), name);
+		k->get_property (X_("at"), at);
+		k->get_property (X_("instrument"), instrument);
+		std::shared_ptr<Route> r = s.route_by_name (name);
+		if (!r || k->children ().empty () || !put_back_plugin (r, *k->children ().front (), at, instrument)) {
+			PBD::warning << string_compose (_("A plug-in of %1 could not be put again"), name) << endmsg;
+		}
+	}
+}
+
+/** the project of OpenLogic that was in a .logicx */
+static std::string
+before_logic (std::string const& path)
+{
+	bool              same = false;
+	const std::string own  = own_project (path, same);
+	return own.empty () ? own : Glib::build_filename (path, own);
+}
+
 std::string waiting_project;
 
 std::string
@@ -1376,6 +1408,7 @@ open_logic_project (std::string const& path)
 		notice (_("Choose an audio device in Settings before opening this project"));
 		return;
 	}
+	const std::string before = before_logic (path);
 	ARDOUR_UI*        ui   = ARDOUR_UI::instance ();
 	/* asks about what was not saved */
 	if (ui->unload_session (false)) {
@@ -1392,6 +1425,7 @@ open_logic_project (std::string const& path)
 	}
 	bring_logic_project (e, path, *p);
 	if (e.session ()) {
+		bring_back (*e.session (), before);
 		ui->save_state ("", false);
 	}
 }
@@ -1412,7 +1446,9 @@ fill_waiting ()
 		notice (wrong);
 		return;
 	}
+	const std::string before = before_logic (path);
 	bring_logic_project (e, path, p);
+	bring_back (*e.session (), before);
 	ARDOUR_UI::instance ()->save_state ("", false);
 }
 

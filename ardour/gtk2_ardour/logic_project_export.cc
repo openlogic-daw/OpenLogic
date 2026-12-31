@@ -582,6 +582,7 @@ plugin_of (std::shared_ptr<Processor> p, bool instrument, ProjectFile::Plugin& o
 struct Lost {
 	Names plugins, inside, outputs, sounds;
 	int   off = 0, parameters = 0;
+	XMLNode kept = XMLNode ("Kept"); /* the plug-ins with their state */
 };
 
 /** the automation of a plug-in that Logic knows, from 0 to 1. @p k: its place */
@@ -680,6 +681,7 @@ track_of (Session& s, std::shared_ptr<Route> r, Lost& lost)
 	}
 	std::shared_ptr<Processor> const          instrument = r->the_instrument ();
 	std::vector<std::shared_ptr<Processor>> order, order_fx;
+	int                                     nth = 0;
 	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
 		std::shared_ptr<Processor> p = w.lock ();
 		if (!p || !p->display_to_user () || (!std::dynamic_pointer_cast<PluginInsert> (p) && !std::dynamic_pointer_cast<UnknownProcessor> (p))) {
@@ -695,7 +697,14 @@ track_of (Session& s, std::shared_ptr<Route> r, Lost& lost)
 			}
 		} else {
 			once (lost.plugins, p->name ());
+			/* for when Logic has changed the project: see bring_back () */
+			XMLNode* k = lost.kept.add_child (X_("Plugin"));
+			k->set_property (X_("route"), r->name ());
+			k->set_property (X_("at"), nth);
+			k->set_property (X_("instrument"), p == instrument);
+			k->add_child_nocopy (p->get_state ());
 		}
+		++nth;
 	});
 	/* Logic has those of the notes apart */
 	std::stable_sort (t.plugins.begin (), t.plugins.end (), [] (ProjectFile::Plugin const& a, ProjectFile::Plugin const& b) { return a.notes < b.notes; });
@@ -1199,6 +1208,9 @@ save_package (Editor& e, std::string const& package, std::string const& own)
 		keep_before (dir);
 	}
 	const std::string sum = checksum (data);
+	XMLTree           kept;
+	kept.set_root (new XMLNode (lost.kept));
+	kept.write (Glib::build_filename (own, "logic-kept"));
 	return files.remember () && g_file_set_contents (Glib::build_filename (own, "logic-save").c_str (), sum.data (), sum.size (), 0);
 }
 
@@ -1207,16 +1219,22 @@ std::string
 own_project (std::string const& package, bool& same)
 {
 	std::string best;
+	gint64      newest = 0;
 	same = false;
 	try {
 		Glib::Dir d (package);
 		for (std::string const& n : d) {
 			const std::string dir = Glib::build_filename (package, n);
 			if (Glib::file_test (Glib::build_filename (dir, n + statefile_suffix), Glib::FILE_TEST_EXISTS) && Glib::file_test (Glib::build_filename (dir, "logic-save"), Glib::FILE_TEST_EXISTS)) {
-				best = n;
+				GStatBuf st;
+				if (!g_stat (Glib::build_filename (dir, "logic-save").c_str (), &st) && (best.empty () || (gint64) st.st_mtime > newest)) {
+					best   = n; /* the last one that was saved here */
+					newest = st.st_mtime;
+				}
 				const std::string now = ProjectFile::active_alternative (package);
 				same = !now.empty () && checksum (Glib::file_get_contents (Glib::build_filename (now, "ProjectData"))) == Glib::file_get_contents (Glib::build_filename (dir, "logic-save"));
 				if (same) {
+					best = n;
 					break;
 				}
 			}

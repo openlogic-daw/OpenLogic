@@ -1077,4 +1077,27 @@ Library::revert ()
 	}
 }
 
+/** One that was kept for a project that Logic has changed. @p at: how many there were before it */
+bool
+put_back_plugin (std::shared_ptr<Route> r, XMLNode const& state, int at, bool instrument)
+{
+	XMLNode                    n (state);
+	std::shared_ptr<Processor> p = from_state (r->session (), r, n);
+	if (!p) {
+		return false;
+	}
+	if (instrument) {
+		return put_in (r, p);
+	}
+	std::shared_ptr<Processor> before;
+	int                        k = 0;
+	r->foreach_processor ([&] (std::weak_ptr<Processor> w) {
+		std::shared_ptr<Processor> o = w.lock ();
+		if (o && o->display_to_user () && (std::dynamic_pointer_cast<PluginInsert> (o) || std::dynamic_pointer_cast<UnknownProcessor> (o)) && k++ == at) {
+			before = o;
+		}
+	});
+	return (before ? r->add_processor (p, before) : r->add_processor (p, PreFader)) == 0;
+}
+
 } // namespace Logic
