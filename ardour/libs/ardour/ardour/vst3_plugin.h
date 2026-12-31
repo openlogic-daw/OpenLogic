@@ -195,7 +195,7 @@ public:
 
 	/** OpenLogic: while its Bypass is automated, the plugin keeps running and it is done here.
 	 * Some load their data again when they leave their own one, and are silent meanwhile */
-	void set_bypass_automation (std::shared_ptr<AutomationList> l) { _bypass_list = l; }
+	void set_bypass_automation (std::shared_ptr<ARDOUR::AutomationList> l) { _bypass_list = l; }
 	uint32_t plugin_tailtime ();
 	bool     set_block_size (int32_t);
 	bool     activate ();
@@ -343,7 +343,7 @@ private:
 	void bypass_end (float** outs, uint32_t n_samples);
 
 	enum { DryLength = 65536 };
-	std::weak_ptr<AutomationList>    _bypass_list;
+	std::weak_ptr<ARDOUR::AutomationList> _bypass_list;
 	bool                             _bypass_here = false; /* only the process thread uses these */
 	int32_t                          _bypass_at   = -1;    /* where it changes in this cycle */
 	float                            _bypass_mix  = 0;     /* 1 is without the plugin */
