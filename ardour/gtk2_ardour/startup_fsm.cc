@@ -37,6 +37,10 @@
 #include "ardour/rc_configuration.h"
 #include "ardour/search_paths.h"
 #include "ardour/session.h"
+#include <fcntl.h>
+#include <glib/gstdio.h>
+
+#include "pbd/scoped_file_descriptor.h"
 #include "ardour/session_utils.h"
 #include "ardour/template_utils.h"
 
@@ -48,7 +52,6 @@
 #include "ardour_ui.h"
 #include "debug.h"
 #include "engine_dialog.h"
-#include "new_user_wizard.h"
 #include "opts.h"
 #include "plugin_scan_dialog.h"
 #include "session_dialog.h"
@@ -76,11 +79,10 @@ StartupFSM::StartupFSM (EngineControl& amd)
 	, session_is_new (false)
 	, session_name_edited (false)
 	, session_loaded (false)
-	, new_user (NewUserWizard::required())
+	, new_user (!Glib::file_test (ARDOUR::been_here_before_path (), Glib::FILE_TEST_EXISTS))
 	, new_session_required (ARDOUR_COMMAND_LINE::new_session || new_user)
-	, _state (new_user ? WaitingForNewUser : WaitingForSessionPath)
+	, _state (WaitingForSessionPath)
 	, audiomidi_dialog (amd)
-	, new_user_dialog (0)
 	, session_dialog (0)
 	, pre_release_dialog (0)
 	, plugin_scan_dialog (0)
@@ -88,9 +90,13 @@ StartupFSM::StartupFSM (EngineControl& amd)
 	/* note that our initial state can be any of:
 	 *
 	 * WaitingForPreRelease:  if this is a pre-release build of Ardour and the user has not testified to their fidelity to our creed
-	 * WaitingForNewUser:     if this is the first time any version appears to have been run on this machine by this user
 	 * WaitingForSessionPath: if the previous two conditions are not true
 	 */
+
+	if (new_user) {
+		/* OpenLogic asks nothing the first time */
+		PBD::ScopedFileDescriptor fout (g_open (ARDOUR::been_here_before_path ().c_str (), O_CREAT|O_TRUNC|O_RDWR, 0666));
+	}
 
 	if (string (VERSIONSTRING).find (".pre0") != string::npos) {
 		string fn = Glib::build_filename (user_config_directory(), ".i_swear_that_i_will_heed_the_guidelines_stated_in_the_pre_release_dialog");
@@ -110,7 +116,6 @@ StartupFSM::~StartupFSM ()
 	delete session_dialog;
 	delete pre_release_dialog;
 	delete plugin_scan_dialog;
-	delete new_user_dialog;
 }
 
 void
@@ -151,9 +156,6 @@ StartupFSM::start ()
 
 	case WaitingForPreRelease:
 		show_pre_release_dialog ();
-		break;
-	case WaitingForNewUser:
-		show_new_user_dialog ();
 		break;
 	case WaitingForSessionPath:
 		handle_waiting_for_session_path ();
@@ -231,31 +233,7 @@ StartupFSM::dialog_response_handler (int response, StartupFSM::DialogID dialog_i
 			*/
 			end_dialog (&pre_release_dialog);
 
-			if (NewUserWizard::required()) {
-				show_new_user_dialog ();
-			} else {
-				handle_waiting_for_session_path ();
-			}
-			break;
-		}
-		break;
-
-	case WaitingForNewUser:
-		switch (dialog_id) {
-		case ApplicationPseudoDialog:
-			/* this shouldn't happen; ignore it */
-			break;
-		case NewUserDialog:
-			switch (response) {
-			case RESPONSE_OK:
-				end_dialog (&new_user_dialog);
-				show_session_dialog (new_session_required);
-				break;
-			default:
-				_signal_response (QuitProgram);
-			}
-		default:
-			/* ERROR */
+			handle_waiting_for_session_path ();
 			break;
 		}
 		break;
@@ -434,16 +412,6 @@ StartupFSM::show_plugin_scan_dialog ()
 	DEBUG_TRACE (DEBUG::GuiStartup, string_compose ("starting plugin dialog, cache only ? %1\n", cache_only));
 	plugin_scan_dialog->start();
 	DEBUG_TRACE (DEBUG::GuiStartup, "plugin dialog done\n");
-}
-
-void
-StartupFSM::show_new_user_dialog ()
-{
-	set_state (WaitingForNewUser);
-	new_user_dialog = new NewUserWizard;
-	current_dialog_connection = new_user_dialog->signal_response().connect (sigc::bind (sigc::mem_fun (*this, &StartupFSM::dialog_response_handler), NewUserDialog));
-	new_user_dialog->set_position (WIN_POS_CENTER);
-	new_user_dialog->present ();
 }
 
 void

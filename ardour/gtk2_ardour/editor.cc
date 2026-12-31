@@ -3923,6 +3923,10 @@ Editor::rtav_from_route (std::shared_ptr<Route> route) const
 void
 Editor::first_idle ()
 {
+	if (!_session) {
+		return; /* it was closed before this could run */
+	}
+
 	ArdourMessageDialog* dialog = 0;
 
 	if (track_views.size() > 1) {
@@ -4313,7 +4317,7 @@ Editor::add_instrument_routes (RouteList& rl)
 		}
 	}
 
-	if (!midi_tracks.empty()) {
+	if (!midi_tracks.empty() && !Logic::importing_project) {
 		maybe_show_instrument_plugin (midi_tracks.front());
 	}
 }

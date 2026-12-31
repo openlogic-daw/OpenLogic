@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -50,6 +51,7 @@
 #include "editor.h"
 #include "logic_capture.h"
 #include "logic_dialogs.h"
+#include "logic_samples.h"
 #include "logic_track_drop.h"
 #include "midi_time_axis.h"
 #include "mouse_cursors.h"
@@ -87,8 +89,9 @@ public:
 		add (key, key, key, 0, true, channels);
 	}
 	/** @p softest dB of the softest note, less than 0; 0 is the usual of a SoundFont */
-	void add (int root, int low, int high, int cents, bool one_shot, std::vector<std::vector<Sample> > const& channels, double softest = 0)
+	void add (int root, int low, int high, int cents, bool one_shot, std::vector<std::vector<Sample> > const& channels, double softest = 0, int soft = 0, int hard = 127, uint32_t loop_from = 0, uint32_t loop_to = 0)
 	{
+		const bool loops = loop_to > loop_from + 8 && loop_to <= channels[0].size ();
 		const bool stereo = channels.size () > 1;
 		for (size_t c = 0; c < channels.size (); ++c) {
 			const uint32_t start = _data.size () / 2, own = _samples;
@@ -99,7 +102,7 @@ public:
 			_data.append (46 * 2, '\0'); /* the format asks for these zeros */
 
 			text (_shdr, "Piece " + std::to_string (own + 1));
-			for (uint32_t v : { start, end, start, end, _rate }) {
+			for (uint32_t v : { start, end, loops ? start + loop_from : start, loops ? start + loop_to : end, _rate }) {
 				u32 (_shdr, v);
 			}
 			_shdr += (char) root;
@@ -116,12 +119,23 @@ public:
 				u16 (_imod, 0);
 				u16 (_imod, 0);
 			}
-			gen (_igen, 43, low | high << 8); /* the keys go first */
+			gen (_igen, 43, low | high << 8); /* the keys go first, and then the velocities */
+			if (soft > 0 || hard < 127) {
+				gen (_igen, 44, soft | hard << 8);
+			}
 			gen (_igen, 17, stereo ? (c ? 500 : -500) : 0);
 			/* one shot: a short note does not cut it. If not, a fifth of a second */
 			gen (_igen, 38, one_shot ? 6000 : -2786);
-			if (cents) {
-				gen (_igen, 52, cents);
+			/* there is room for less than a semitone in the cents: the rest has its own place */
+			const int semitones = (int) lrint (cents / 100.);
+			if (semitones) {
+				gen (_igen, 51, std::max (-120, std::min (120, semitones)));
+			}
+			if (cents - 100 * semitones) {
+				gen (_igen, 52, cents - 100 * semitones);
+			}
+			if (loops) {
+				gen (_igen, 54, 1);
 			}
 			gen (_igen, 58, root);
 			gen (_igen, 53, own); /* the sample goes last */
@@ -334,7 +348,7 @@ const samplecnt_t longest = 120; /* seconds: more does not belong in a sampler *
 
 /** one or two channels at the rate of the project. Empty if it can not be read */
 Channels
-read_file (Session& s, std::string const& path)
+read_file (Session& s, std::string const& path, samplecnt_t seconds = longest)
 {
 	Channels      all;
 	SoundFileInfo info;
@@ -351,7 +365,7 @@ read_file (Session& s, std::string const& path)
 			if (f->sample_rate () != s.nominal_sample_rate ()) {
 				a.reset (new SrcFileSource (s, f, SrcBest));
 			}
-			const samplecnt_t   n = std::min<samplecnt_t> (a->length ().samples (), longest * s.nominal_sample_rate ());
+			const samplecnt_t   n = std::min<samplecnt_t> (a->length ().samples (), seconds * s.nominal_sample_rate ());
 			std::vector<Sample> v (n);
 			samplecnt_t         got = 0;
 			while (got < n) {
@@ -450,26 +464,59 @@ Logic::sampler_with (std::shared_ptr<Route> r, std::string const& name, std::vec
 		return std::shared_ptr<Processor> ();
 	}
 	SoundFont font (name, rate);
+	/* many zones may be parts of the same file */
+	std::map<std::string, std::pair<Channels, int>> files;
+	std::vector<std::pair<SamplerZone const*, std::pair<Channels, std::pair<int64_t, int64_t>>>> cut;
+	double top = 0;
 	for (auto const& z : zones) {
-		SoundFileInfo info;
-		std::string   err;
-		Channels      all = read_file (s, z.path);
-		if (all.empty () || !AudioFileSource::get_soundfile_info (z.path, info, err) || info.samplerate <= 0) {
+		auto known = files.find (z.path);
+		if (known == files.end ()) {
+			SoundFileInfo     info;
+			std::string       err;
+			const std::string f = readable_sound (z.path);
+			known               = files.insert ({ z.path, { Channels (), 0 } }).first;
+			if (!f.empty () && AudioFileSource::get_soundfile_info (f, info, err) && info.samplerate > 0) {
+				known->second = { read_file (s, f, 900), (int) info.samplerate };
+			}
+		}
+		Channels const& whole = known->second.first;
+		if (whole.empty ()) {
 			continue;
 		}
-		const double  ratio = rate / (double) info.samplerate;
-		const int64_t n     = all[0].size (), a = std::max<int64_t> (0, llrint (z.start * ratio)), b = z.end > z.start ? std::min<int64_t> (n, llrint (z.end * ratio)) : n;
+		const double  ratio = rate / (double) known->second.second;
+		const int64_t n     = whole[0].size (), a = std::max<int64_t> (0, llrint (z.start * ratio)), b = z.end > z.start ? std::min<int64_t> (n, llrint (z.end * ratio)) : n;
 		if (b - a < 2) {
 			continue;
 		}
 		const float gain = dB_to_coefficient (z.gain);
-		for (auto& c : all) {
-			c = std::vector<Sample> (c.begin () + a, c.begin () + b);
-			for (Sample& x : c) {
+		Channels    part;
+		for (auto const& c : whole) {
+			part.push_back (std::vector<ARDOUR::Sample> (c.begin () + a, c.begin () + b));
+			for (ARDOUR::Sample& x : part.back ()) {
 				x *= gain;
+				top = std::max (top, (double) fabsf (x));
 			}
 		}
-		font.add (z.root, z.low, z.high, z.cents, z.one_shot, all, z.softest);
+		std::pair<int64_t, int64_t> loop (0, 0);
+		if (z.loop) {
+			loop = { std::max<int64_t> (0, llrint (z.loop_start * ratio) - a), std::min<int64_t> (b - a, llrint (z.loop_end * ratio) - a) };
+		}
+		cut.push_back ({ &z, { std::move (part), loop } });
+	}
+	/* what is over 0 dB would be cut in the SoundFont: all of it goes lower, and the
+	 * output of the synth gives it back */
+	const double over = std::min (20., top > 1 ? 20 * log10 (top) : 0.);
+	for (auto& i : cut) {
+		if (over > 0) {
+			const float less = dB_to_coefficient (-over);
+			for (auto& c : i.second.first) {
+				for (ARDOUR::Sample& x : c) {
+					x *= less;
+				}
+			}
+		}
+		SamplerZone const& z = *i.first;
+		font.add (z.root, z.low, z.high, z.cents, z.one_shot, i.second.first, z.softest, z.soft, z.hard, i.second.second.first, i.second.second.second);
 	}
 	if (font.empty ()) {
 		return std::shared_ptr<Processor> ();
@@ -496,6 +543,11 @@ Logic::sampler_with (std::shared_ptr<Route> r, std::string const& name, std::vec
 		}
 	}
 	::load (pi, path);
+	if (std::shared_ptr<LV2Plugin> p = std::dynamic_pointer_cast<LV2Plugin> (pi->plugin ())) {
+		if (std::shared_ptr<AutomationControl> c = pi->automation_control (Evoral::Parameter (PluginAutomation, 0, p->port_index ("level")))) {
+			c->set_value (over, Controllable::NoGroup);
+		}
+	}
 	return pi;
 }
 

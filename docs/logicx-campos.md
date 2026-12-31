@@ -158,5 +158,12 @@ Las tiras de *Preview* y *Click* son de Logic: no se reutilizan.
 
 **Paleta:** 96 colores, leídos de una captura en `logic_project_file.cc`.
 
+## Ajustes de los plug-ins de Logic (30-12-2026)
+Los números que siguen a `GAMETSPP`, en el orden de `logic_stock.cc`. Salen de comparar los valores de fábrica con los 2800 presets de la biblioteca. Lo dudoso no está puesto.
+- **Notas:** cuántas caben en un compás: 4 negra, 5,333 corchea con puntillo, 8 corchea.
+- **Compressor, circuito:** 0, 1, 2, 4, 5, 6 y 8, en el orden del menú. El 3 y el 7 no existen (deducido).
+- **Pitch Correction:** del 5 al 16, las doce notas desde Do.
+- **Sampler, tipo 4:** el 14 es Tune en semitonos y el 15, en cents. Las piezas de un proyecto guardado con sus sonidos llevan el bit `0x40` en el tipo. Zona: `+0x54` bit 3, usa el rango de fuerza (`+0x5d` y `+0x5e`); `+0x68`/`+0x6c` bucle, y `+0x75` bit 0, encendido.
+
 ## Sin mirar todavía
 Freeze, Groove Track, Track Alternatives, Step Sequencer, articulaciones, Smart Tempo, salidas 3–4 en adelante, más de un envío por canal, fundidos nuevos, tomas y comps al escribir, y panorama independiente del envío.

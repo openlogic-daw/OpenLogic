@@ -84,7 +84,8 @@ void import_aaf (Editor&);
 /** the sources of a file, already in the project */
 bool bring_in (ARDOUR::Session&, std::string const& path, ARDOUR::SourceList& to);
 
-/** A project of Logic Pro goes into the one that is open. Without @p path, it is asked for */
+/** A project of Logic Pro is opened as one of its own. If there is another with
+ * something in it, that one is closed before. Without @p path, it is asked for */
 void import_logic_project (Editor&, std::string path = "");
 bool is_logic_project (std::string const& path);
 /** The open project, as one of Logic Pro. It never writes over another */
@@ -222,7 +223,7 @@ private:
 enum TrackKind { InstrumentTracks, PatternTracks, AudioTracks, Busses, MidiTracks };
 
 /** @p n new tracks below the selected one. Without @p instrument it is the default one. */
-std::vector<std::shared_ptr<ARDOUR::Route>> create_tracks (Editor&, TrackKind, uint32_t n, ARDOUR::PluginInfoPtr const* instrument = 0, char const* name = 0, Color color = 0, int inputs = 1);
+std::vector<std::shared_ptr<ARDOUR::Route>> create_tracks (Editor&, TrackKind, uint32_t n, ARDOUR::PluginInfoPtr const* instrument = 0, char const* name = 0, Color color = 0, int inputs = 1, std::shared_ptr<ARDOUR::Route> after = std::shared_ptr<ARDOUR::Route> ());
 
 /** Eight bars of a session player at the bar of the playhead */
 void add_player_region (Editor&, std::shared_ptr<ARDOUR::Route>, int player, int style, bool usual);
@@ -234,6 +235,8 @@ void new_track_dialog (Editor&);
 enum ProjectStart { StartNothing, StartQuick, StartEmpty, StartLoops };
 void set_project_start (ProjectStart);
 void project_created ();
+/** a project of Logic is about to fill it: nothing is asked, and no tracks are made */
+extern bool importing_project;
 
 /** What Details says in Choose a Project */
 struct ProjectSetup {
@@ -268,7 +271,9 @@ void write_my_info ();
 /** Bounce the project or the cycle area */
 void bounce_dialog (Editor&);
 /** Export, All Tracks as Audio Files */
-void export_tracks (Editor&);
+void export_tracks (Editor&, bool selected = false);
+/** all the MIDI tracks in one file, or only the selected regions */
+void export_midi (Editor&, bool selected);
 /** Export, Region as Audio File: a MIDI one is a MIDI file */
 void export_region (Editor&);
 /** Bounce Regions in Place */
@@ -297,6 +302,9 @@ struct SamplerZone {
 	int64_t     start, end;
 	bool        one_shot;
 	double      softest; ///< dB of the softest note, less than 0
+	int         soft = 0, hard = 127; ///< the velocities that play it
+	bool        loop = false;         ///< while the key is held
+	int64_t     loop_start = 0, loop_end = 0;
 };
 /** Quick Sampler plays this file: a copy goes to the project. @p optimized, without the
  * silence of its ends, as loud as it can be, and in tune */

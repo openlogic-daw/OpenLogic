@@ -56,6 +56,7 @@
 #include "logic_project_file.h"
 #include "logic_project_seed.h"
 #include "logic_stacks.h"
+#include "logic_stock.h"
 #include "logic_strip.h"
 
 #include "pbd/i18n.h"
@@ -418,6 +419,21 @@ plugin_of (std::shared_ptr<Processor> p, bool instrument, ProjectFile::Plugin& o
 		return n > 0;
 	}
 	std::shared_ptr<PluginInsert> pi = std::dynamic_pointer_cast<PluginInsert> (p);
+	const std::string stock = ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", p->id ()), X_("stock"));
+	if (pi && !stock.empty ()) {
+		/* one of Logic, that is played by ours: with its settings, and what was changed here */
+		const std::string record = ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", p->id ()), X_("record"));
+		if (!record.empty ()) {
+			gsize   n = 0;
+			guchar* d = g_base64_decode (record.c_str (), &n);
+			o.state.assign ((char const*) d, n);
+			g_free (d);
+			o.name  = stock;
+			o.apple = true;
+			save_stock (pi, o);
+			return n > 0;
+		}
+	}
 	if (instrument && pi && !is_channel_eq (p)) {
 		/* a sampler of Logic, that is played by the one of OpenLogic */
 		const std::string record = ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", p->id ()), X_("record"));

@@ -9,8 +9,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <set>
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#define ENABLE_SNDFILE_WINDOWS_PROTOTYPES 1
+#include <sndfile.h>
+
+#include <glib/gstdio.h>
 
 #include <glibmm/fileutils.h>
 #include <glibmm/miscutils.h>
@@ -20,6 +30,7 @@
 #include "pbd/file_utils.h"
 #include "pbd/controllable.h"
 #include "pbd/memento_command.h"
+#include "pbd/unwind.h"
 #include "pbd/stateful_diff_command.h"
 
 #include "evoral/Event.h"
@@ -27,8 +38,10 @@
 #include "ardour/audioregion.h"
 #include "ardour/automation_control.h"
 #include "ardour/automation_list.h"
+#include "ardour/audioengine.h"
 #include "ardour/dB.h"
 #include "ardour/filename_extensions.h"
+#include "ardour/filesystem_paths.h"
 #include "ardour/gain_control.h"
 #include "ardour/io.h"
 #include "ardour/location.h"
@@ -46,6 +59,7 @@
 #include "ardour/solo_control.h"
 #include "ardour/source.h"
 #include "ardour/unknown_processor.h"
+#include "ardour/utils.h"
 #include "ardour/vst3_plugin.h"
 
 #include "temporal/tempo.h"
@@ -60,7 +74,9 @@
 #include "logic_dialogs.h"
 #include "logic_menus.h"
 #include "logic_project_file.h"
+#include "logic_samples.h"
 #include "logic_stacks.h"
+#include "logic_stock.h"
 #include "logic_strip.h"
 #include "midi_time_axis.h"
 
@@ -79,6 +95,15 @@ std::string
 same_name (std::string const& s)
 {
 	return Glib::ustring (s).normalize (Glib::NORMALIZE_DEFAULT_COMPOSE).casefold ().raw ();
+}
+
+SNDFILE*
+open_sound (std::string const& path, int mode, SF_INFO& info)
+{
+	gunichar2* w = g_utf8_to_utf16 (path.c_str (), -1, 0, 0, 0);
+	SNDFILE*   f = w ? sf_wchar_open ((wchar_t const*) w, mode, &info) : 0;
+	g_free (w);
+	return f;
 }
 
 /** Looks for the files of a project where Logic leaves them */
@@ -227,6 +252,9 @@ same_plugin (ProjectFile::Plugin const& p, bool instrument)
 	int               how = 0;
 	for (PluginInfoList const* l : { &m.vst3_plugin_info (), &m.windows_vst_plugin_info () }) {
 		for (auto const& i : *l) {
+			if (is_stock (i)) {
+				continue; /* ours take only the place of those of Logic: another maker may use the same name */
+			}
 			if (i->is_instrument () != instrument || m.get_status (i) == PluginManager::Hidden || m.get_status (i) == PluginManager::Concealed) {
 				continue;
 			}
@@ -252,6 +280,13 @@ same_plugin (ProjectFile::Plugin const& p, bool instrument)
 		}
 	}
 	return best;
+}
+
+/** the one of this computer, also if it came with Logic */
+PluginInfoPtr
+plugin_here (ProjectFile::Plugin const& p, bool instrument)
+{
+	return p.apple ? stock_plugin (p, instrument) : same_plugin (p, instrument);
 }
 
 /** @return false if they are in a way that is not known: it keeps those of the factory */
@@ -341,6 +376,114 @@ move_to_start (ProjectFile::Project& p)
 			p.meters[i].at += by;
 		}
 	}
+}
+
+/** With Speed and Pitch, Logic plays the audio as a tape and the instruments at the
+ * same pitch. The one of here moves all that is heard, and they would not be in tune
+ * with each other: the audio is made faster when it comes in, and the tempo is the
+ * one that is heard. @return how much faster, 1 if there is nothing to do */
+double
+apply_varispeed (ProjectFile::Project& p)
+{
+	if (!p.varispeed || p.speed_mode != 1 || fabs (p.speed - 1) < 1e-6) {
+		return 1;
+	}
+	const double by = std::max (.25, std::min (4., p.speed));
+	for (auto& t : p.tempos) {
+		t.bpm *= by;
+	}
+	for (auto& f : p.files) {
+		f.rate = lrint ((f.rate ? f.rate : 44100) * by); /* see faster_file () */
+	}
+	for (auto& t : p.tracks) {
+		for (auto& r : t.regions) {
+			r.fade_in /= by;
+			r.fade_out /= by;
+			r.cross /= by;
+			for (auto& x : r.flex) {
+				x.pitch += x.pitch > 0 ? 12 * log2 (by) : 0;
+			}
+		}
+	}
+	p.varispeed = false;
+	p.speed     = 1;
+	return by;
+}
+
+/** Pitch Correction is not here yet. Where the notes of a track are known, by Flex
+ * Pitch, each one goes to the nearest of its scale, that is what it would do.
+ * @return the names of those tracks */
+std::vector<std::string>
+correct_pitch (ProjectFile::Project& p)
+{
+	std::vector<std::string> names;
+	for (auto& t : p.tracks) {
+		if (t.flex != ProjectFile::Track::FlexPitch) {
+			continue;
+		}
+		for (auto const& i : t.plugins) {
+			const std::vector<float> v = i.apple && !i.off && i.name == "PitchCor" ? ProjectFile::settings_of (i) : std::vector<float> ();
+			if (v.size () < 17) {
+				continue;
+			}
+			/* from the sixth one on, the twelve notes that it may be, from C */
+			bool some = false;
+			for (int k = 0; k < 12; ++k) {
+				some = some || v[5 + k] > .5;
+			}
+			for (auto& r : t.regions) {
+				for (auto& x : r.flex) {
+					if (!some || !x.note || x.pitch <= 0) {
+						continue;
+					}
+					const double now  = x.pitch + x.change;
+					double       best = 1e9;
+					for (int k = (int) floor (now) - 6; k <= (int) floor (now) + 7; ++k) {
+						if (k >= 0 && v[5 + k % 12] > .5 && fabs (k - now) < fabs (best - now)) {
+							best = k;
+						}
+					}
+					if (best < 1e8) {
+						x.change = best - x.pitch;
+						once (names, t.name);
+					}
+				}
+			}
+			break;
+		}
+	}
+	return names;
+}
+
+/** a copy of @p from that says that it is of another rate: when it comes in, it is made shorter */
+std::string
+faster_file (std::string const& from, std::string const& dir, int rate)
+{
+	const std::string path = readable_sound (from);
+	if (path.empty ()) {
+		return "";
+	}
+	const std::string to = Glib::build_filename (dir, basename_nosuffix (from) + ".wav");
+	SF_INFO           i, o;
+	memset (&i, 0, sizeof (i));
+	SNDFILE* a = open_sound (path, SFM_READ, i);
+	if (!a) {
+		return "";
+	}
+	o            = i;
+	o.samplerate = rate;
+	o.format     = SF_FORMAT_WAV | SF_FORMAT_FLOAT;
+	SNDFILE* b   = open_sound (to, SFM_WRITE, o);
+	bool     ok  = b != 0;
+	std::vector<float> buf (65536 * i.channels);
+	for (sf_count_t n; ok && (n = sf_readf_float (a, buf.data (), 65536)) > 0;) {
+		ok = sf_writef_float (b, buf.data (), n) == n;
+	}
+	sf_close (a);
+	if (b) {
+		ok = sf_close (b) == 0 && ok;
+	}
+	return ok ? to : std::string ();
 }
 
 /** The main track of a stack that is not of instruments has no regions here: each
@@ -749,7 +892,7 @@ play_samples (std::shared_ptr<Route> r, ProjectFile::Track const& t, ProjectFile
 	for (auto const& z : ProjectFile::zones_of (p, t.note_in >= 0)) {
 		const std::string f = finder.sample (z.file);
 		if (!f.empty ()) {
-			all.push_back ({ f, z.root, z.low, z.high, z.cents, z.gain, z.start, z.end, z.one_shot, z.softest });
+			all.push_back ({ f, z.root, z.low, z.high, z.cents, z.gain, z.start, z.end, z.one_shot, z.softest, z.soft, z.hard, z.loop, z.loop_start, z.loop_end });
 		}
 	}
 	return all.empty () ? std::shared_ptr<Processor> () : sampler_with (r, t.name, all);
@@ -757,19 +900,30 @@ play_samples (std::shared_ptr<Route> r, ProjectFile::Track const& t, ProjectFile
 
 /** Puts the plug-ins of a channel in their order. @p here: those that this computer has too */
 void
-add_plugins (Session& s, std::shared_ptr<Route> r, ProjectFile::Track const& t, std::vector<std::string>& here, std::vector<std::string>& gone, std::vector<std::string>& alike, Finder& finder, std::vector<std::shared_ptr<Processor>>& placed)
+add_plugins (Session& s, std::shared_ptr<Route> r, ProjectFile::Track const& t, std::vector<std::string>& here, std::vector<std::string>& gone, std::vector<std::string>& alike, std::vector<std::string>& part, Finder& finder, std::vector<std::shared_ptr<Processor>>& placed)
 {
 	bool instrument = false;
+	/* one of Logic that is played by ours */
+	auto give = [&] (std::shared_ptr<Processor> q, ProjectFile::Plugin const& p) {
+		const StockSettings k = load_stock (std::dynamic_pointer_cast<PluginInsert> (q), p);
+		if (k != AllSettings) {
+			once (k == SomeSettings ? part : here, p.name);
+		}
+		keep_record (q, p);
+		ARDOUR_UI::instance ()->gui_object_state->set_property (string_compose ("logic %1", q->id ()), X_("stock"), p.name);
+	};
 	for (auto const& p : t.plugins) {
 		placed.push_back (std::shared_ptr<Processor> ());
 		std::shared_ptr<Processor> const now = r->the_instrument ();
 		if (p.instrument && !instrument) {
 			instrument = true;
 			/* the track has been made with it, or with one that takes its place */
-			if (!p.apple && same_plugin (p, true)) {
+			if (now && plugin_here (p, true)) {
 				placed.back () = now;
 				remember (now, p);
-				if (!load_settings (now, p)) {
+				if (p.apple) {
+					give (now, p);
+				} else if (!load_settings (now, p)) {
 					once (here, p.name);
 				}
 				if (now && p.off) {
@@ -788,8 +942,8 @@ add_plugins (Session& s, std::shared_ptr<Route> r, ProjectFile::Track const& t, 
 			continue;
 		}
 		std::shared_ptr<Processor> q;
-		if (!p.apple && !p.notes) {
-			if (PluginInfoPtr i = same_plugin (p, false)) {
+		if (!p.notes) {
+			if (PluginInfoPtr i = plugin_here (p, false)) {
 				if (PluginPtr l = i->load (s)) {
 					q.reset (new PluginInsert (s, *r, l));
 				}
@@ -817,7 +971,9 @@ add_plugins (Session& s, std::shared_ptr<Route> r, ProjectFile::Track const& t, 
 			remember (q, p);
 			q->enable (!p.off);
 		}
-		if (eq) {
+		if (ours && p.apple && !eq) {
+			give (q, p);
+		} else if (eq) {
 			set_eq_values (std::dynamic_pointer_cast<PluginInsert> (q), ProjectFile::settings_of (p));
 			keep_record (q, p);
 		} else if (!ours || !load_settings (q, p)) {
@@ -1013,6 +1169,10 @@ plugin_value (std::shared_ptr<Processor> p, int n, std::function<double (double)
 	if (!i) {
 		return std::shared_ptr<AutomationControl> ();
 	}
+	const std::string stock = ARDOUR_UI::instance ()->gui_object_state->get_string (string_compose ("logic %1", p->id ()), X_("stock"));
+	if (!stock.empty ()) {
+		return stock_control (i, stock, n, to);
+	}
 	if (is_channel_eq (p)) {
 		++n; /* the automation counts from the one after the first */
 		std::shared_ptr<AutomationControl> c = eq_control (i, n);
@@ -1105,11 +1265,55 @@ is_logic_project (std::string const& path)
 	return Glib::file_test (path, Glib::FILE_TEST_IS_DIR) && !ProjectFile::active_alternative (path).empty ();
 }
 
+static void bring_logic_project (Editor&, std::string const& path, ProjectFile::Project&);
+
+/** In Logic a project is opened by itself: it is never mixed with the one that was
+ * open. Here it gets one with its name, with its own tempo, key and Varispeed */
+static void
+open_logic_project (std::string const& path)
+{
+	/* it is read before the other one is closed */
+	std::shared_ptr<ProjectFile::Project> p (new ProjectFile::Project);
+	const std::string                     wrong = ProjectFile::read (path, *p);
+	if (!wrong.empty ()) {
+		notice (wrong);
+		return;
+	}
+	if (!AudioEngine::instance ()->running ()) {
+		notice (_("Choose an audio device in Settings before opening this project"));
+		return;
+	}
+	ARDOUR_UI*        ui   = ARDOUR_UI::instance ();
+	const std::string all  = Config->get_default_session_parent_dir (), base = legalize_for_universal_path (basename_nosuffix (path));
+	std::string       name = base, dir = Glib::build_filename (all, name);
+	for (int n = 2; Glib::file_test (dir, Glib::FILE_TEST_EXISTS); ++n) {
+		name = string_compose ("%1 %2", base, n);
+		dir  = Glib::build_filename (all, name);
+	}
+	/* asks about what was not saved */
+	if (ui->unload_session (false)) {
+		return;
+	}
+	BusProfile bus;
+	bus.master_out_channels = 2;
+	importing_project       = true;
+	const int failed        = ui->build_session_stage_two (dir, name, "", bus, false, Config->get_preferred_time_domain ());
+	importing_project       = false;
+	Editor& e = static_cast<Editor&> (PublicEditor::instance ());
+	if (failed || !e.session ()) {
+		return;
+	}
+	bring_logic_project (e, path, *p);
+	if (Session* s = e.session ()) {
+		s->save_state ("");
+	}
+}
+
 void
 import_logic_project (Editor& e, std::string path)
 {
 	Session* s = e.session ();
-	if (!s || !s->writable () || s->actively_recording ()) {
+	if (s && s->actively_recording ()) {
 		return;
 	}
 	if (path.empty ()) {
@@ -1154,17 +1358,34 @@ import_logic_project (Editor& e, std::string path)
 		path = in.front ();
 	}
 
-	ProjectFile::Project p;
-	const std::string    wrong = ProjectFile::read (path, p);
-	if (!wrong.empty ()) {
-		notice (wrong);
+	if (s && s->writable () && s->get_tracks ()->empty ()) {
+		/* there is nothing yet in this one */
+		ProjectFile::Project p;
+		const std::string    wrong = ProjectFile::read (path, p);
+		if (!wrong.empty ()) {
+			notice (wrong);
+			return;
+		}
+		bring_logic_project (e, path, p);
 		return;
 	}
+	/* not from inside of a menu, or of something else of the project that is closed */
+	Glib::signal_idle ().connect_once ([path] () { open_logic_project (path); });
+}
+
+static void
+bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p)
+{
+	/* no windows of the instruments, and nothing is asked */
+	PBD::Unwinder<bool> quiet (importing_project, true);
+	Session*            s = e.session ();
 	move_to_start (p);
+	const double faster = apply_varispeed (p);
+	const std::vector<std::string> tuned = correct_pitch (p);
 	open_crossfades (p);
 	const std::vector<std::string> shared = regions_to_subtracks (p);
 
-	std::vector<std::string> lost, here, gone, alike, unheard, outside;
+	std::vector<std::string> lost, here, gone, alike, part, unheard, outside;
 	bool                     tempo_kept = false;
 	PublicEditor&            pe (e);
 
@@ -1184,12 +1405,21 @@ import_logic_project (Editor& e, std::string path)
 		size_t   n = 0;
 		for (int i : used) {
 			progress.at (++n, used.size ());
-			const std::string f = finder.find (p.files[i]);
-			SourceList        l;
+			std::string f = finder.find (p.files[i]);
+			SourceList  l;
+			std::string own;
+			if (faster != 1 && !f.empty ()) {
+				own = Glib::build_filename (user_cache_directory (), "varispeed");
+				g_mkdir_with_parents (own.c_str (), 0755);
+				f = own = faster_file (f, own, p.files[i].rate);
+			}
 			if (!f.empty () && bring_in (*s, f, l)) {
 				have[i] = l;
 			} else {
 				once (lost, p.files[i].name);
+			}
+			if (!own.empty ()) {
+				g_unlink (own.c_str ());
 			}
 		}
 	}
@@ -1205,7 +1435,7 @@ import_logic_project (Editor& e, std::string path)
 	{
 		Progress progress (_("Importing project…"));
 		uint32_t n = 0;
-		/* each new track goes below the selected one, which is the one before */
+		/* each new track goes below the one before, whatever is selected */
 		for (auto const& t : p.tracks) {
 			progress.at (++n, p.tracks.size ());
 			if (t.kind != ProjectFile::Track::Audio && t.kind != ProjectFile::Track::Instrument) {
@@ -1217,12 +1447,12 @@ import_logic_project (Editor& e, std::string path)
 			const bool    midi = t.kind == ProjectFile::Track::Instrument;
 			PluginInfoPtr instrument;
 			for (auto const& i : t.plugins) {
-				if (midi && i.instrument && !i.apple && !instrument) {
-					instrument = same_plugin (i, true);
+				if (midi && i.instrument && !instrument) {
+					instrument = plugin_here (i, true);
 				}
 			}
 			std::string const name = t.name.empty () ? std::string (midi ? _("Inst") : _("Audio")) : t.name;
-			for (auto const& r : create_tracks (e, midi ? InstrumentTracks : AudioTracks, 1, instrument ? &instrument : 0, name.c_str (), 0, t.stereo ? 2 : 1)) {
+			for (auto const& r : create_tracks (e, midi ? InstrumentTracks : AudioTracks, 1, instrument ? &instrument : 0, name.c_str (), 0, t.stereo ? 2 : 1, made.empty () ? std::shared_ptr<Route> () : made.back ().second)) {
 				if (!t.name.empty ()) {
 					set_route_name (r, t.name);
 				}
@@ -1312,7 +1542,7 @@ import_logic_project (Editor& e, std::string path)
 	for (auto const& i : made) {
 		ProjectFile::Track const& t = *i.first;
 		std::shared_ptr<Route>    r = i.second;
-		add_plugins (*s, r, t, here, gone, alike, finder, placed[r.get ()]);
+		add_plugins (*s, r, t, here, gone, alike, part, finder, placed[r.get ()]);
 		if (t.color && !r->is_master ()) {
 			r->presentation_info ().set_color (ProjectFile::color_of (t.color) << 8 | 0xff);
 		}
@@ -1501,6 +1731,9 @@ import_logic_project (Editor& e, std::string path)
 	if (!here.empty ()) {
 		say (string_compose (_("The settings of these plug-ins could not be read. They have the default ones: %1"), some_of (here)));
 	}
+	if (!part.empty ()) {
+		say (string_compose (_("Only some of the settings of these plug-ins could be read: %1"), some_of (part)));
+	}
 	if (!unheard.empty ()) {
 		say (string_compose (_("These channels could not be connected as they were: %1"), some_of (unheard)));
 	}
@@ -1514,6 +1747,14 @@ import_logic_project (Editor& e, std::string path)
 	if (loose) {
 		/* cells of Live Loops, or files that are only in the Project Browser */
 		say (string_compose (_("Audio files that are not in the Tracks area, as those of Live Loops, were left out (%1)"), loose));
+	}
+	if (faster != 1) {
+		char bpm[32];
+		snprintf (bpm, sizeof (bpm), "%.2f", p.tempos.front ().bpm);
+		say (string_compose (_("This project used Varispeed. Its audio and its tempo (%1) have been changed to sound the same"), bpm));
+	}
+	if (!tuned.empty ()) {
+		say (string_compose (_("Pitch Correction is not available yet. Its scale has been given to the notes of Flex Pitch in: %1"), some_of (tuned)));
 	}
 	if (tempo_kept) {
 		say (_("This project already had tracks, so it keeps its own tempo and time signature."));

@@ -54,6 +54,7 @@
 #include "audiographer/sndfile/tmp_file_sync.h"
 #include "audiographer/sndfile/sndfile_writer.h"
 
+#include "ardour/varispeed.h"
 #include "ardour/audioengine.h"
 #include "ardour/export_channel_configuration.h"
 #include "ardour/export_failed.h"
@@ -920,7 +921,13 @@ ExportGraphBuilder::SRC::SRC (ExportGraphBuilder & parent, FileSpec const & new_
 	config = new_config;
 	converter.reset (new SampleRateConverter (new_config.channel_config->get_n_chans()));
 	ExportFormatSpecification & format = *new_config.format;
-	converter->init (parent.session.nominal_sample_rate(), format.sample_rate(), format.src_quality());
+	/* OpenLogic: the engine does not follow Varispeed while it exports. What it makes is
+	 * taken as of a higher rate, so that it comes out as fast as it is heard */
+	double rate = parent.session.nominal_sample_rate();
+	if (Varispeed::on () && new_config.channel_config->region_processing_type () == RegionExportChannelFactory::None) {
+		rate *= Varispeed::ratio ();
+	}
+	converter->init (llrint (rate), format.sample_rate(), format.src_quality());
 	max_samples_out = converter->allocate_buffers (max_samples);
 
 	add_child (new_config);

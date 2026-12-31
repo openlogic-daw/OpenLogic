@@ -1415,7 +1415,7 @@ zones_of (Plugin const& p, bool kit)
 	b.p = (uint8_t const*) p.state.data ();
 	b.n = p.state.size ();
 	std::vector<std::string>                 samples;
-	int                                      volume = 0, softest = 0;
+	int                                      volume = 0, softest = 0, tune = 0;
 	std::vector<std::pair<std::string, Zone>> found;
 	std::vector<uint32_t>                    which;
 	for (size_t i = p.state.find ("TBOS"); i != std::string::npos; i = p.state.find ("TBOS", i + 4)) {
@@ -1426,7 +1426,7 @@ zones_of (Plugin const& p, bool kit)
 		if (b.u16 (a) != 0x0101 || b.u8 (a + 2)) {
 			continue;
 		}
-		const int         kind = b.u8 (a + 3);
+		const int         kind = b.u8 (a + 3) & 15; /* 0x40 is of the projects that were saved with their sounds in one file */
 		const std::string name = clean (b.text (i + 4, 64));
 		if (kind == 4 && b.u32 (a + 84) == 100 && a + 388 <= b.n) {
 			/* a hundred numbers, and then the values of each one */
@@ -1434,6 +1434,8 @@ zones_of (Plugin const& p, bool kit)
 				const int v = (int16_t) b.u16 (a + 188 + 2 * k);
 				switch (b.u8 (a + 88 + k)) {
 					case 7: volume = v; break;
+					case 14: tune += 100 * v; break; /* of all the instrument: semitones and cents */
+					case 15: tune += v; break;
 					case 90: softest = std::max (-60, std::min (0, v)); break;
 					default: break;
 				}
@@ -1451,6 +1453,13 @@ zones_of (Plugin const& p, bool kit)
 			z.high     = b.u8 (o + 7);
 			z.start    = b.u32 (o + 12);
 			z.end      = b.u32 (o + 16);
+			if (b.u8 (o) & 8 && b.u8 (o + 9) <= b.u8 (o + 10) && b.u8 (o + 10) < 128) {
+				z.soft = b.u8 (o + 9);
+				z.hard = b.u8 (o + 10);
+			}
+			z.loop       = b.u8 (o + 33) & 1;
+			z.loop_start = b.u32 (o + 20);
+			z.loop_end   = b.u32 (o + 24);
 			if (z.root < 128 && z.low <= z.high && z.high < 128) {
 				found.push_back ({ name, z });
 				which.push_back (b.u32 (a + 176));
@@ -1466,6 +1475,7 @@ zones_of (Plugin const& p, bool kit)
 			all.back ().file     = samples[which[i]];
 			all.back ().one_shot = all.back ().one_shot || kit;
 			all.back ().gain += volume;
+			all.back ().cents += tune;
 			all.back ().softest = softest;
 		}
 	}

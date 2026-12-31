@@ -11,6 +11,17 @@ Estado al 30-12-2026. **Es el documento de estado: si otro lo contradice, manda 
 - **Para la siguiente:** quitar el cartel *Welcome to OpenLogic*.
 - **Lleva dentro del `.exe` el icono de Logic Pro.** Corregido el 30-12-2026 para la siguiente; la publicada sigue así.
 
+## Versión 0.7.0 alpha (30-12-2026): instalador hecho, **sin publicar**
+En `paquetes/0.7.0`. Probado con dos proyectos reales, de 34 y 42 pistas.
+- **Importar un proyecto de Logic abre un proyecto propio**, con su nombre, tempo, tonalidad y Varispeed. Antes se mezclaba con el que estaba abierto y conservaba el tempo de aquel: de ahí las repeticiones mal cortadas y fuera de sitio. Solo entra en el proyecto abierto si está vacío.
+- **Los plug-ins de Logic suenan con los nuestros, con sus ajustes** (`logic_stock.cc`): Compressor AU = Compressor VST3, Retro Synth AU = Retro Synth VST3, etc. Solo los de Logic, y solo por los que vienen con OpenLogic (identificador `4F4C…`): uno de otra marca con el mismo nombre no cuenta. Al exportar vuelven con sus ajustes.
+- **Afinación.** Tres causas: el Sampler no leía la afinación del instrumento (el pad sonaba +50 cents); el Varispeed de aquí mueve también los instrumentos, y en Logic no; y falta Pitch Correction. Ahora el audio entra ya acelerado con el tempo real, y la escala de Pitch Correction pasa a las notas de Flex Pitch. Medido: pad a +0,2 cents, voz principal del 29 al 93 % de notas a menos de 20 cents.
+- **Sampler:** proyectos guardados con sus sonidos en un solo archivo (antes, mudos), capas por fuerza, bucles y sin recortar lo que pasa de 0 dB.
+- **43 efectos y 15 instrumentos propios vienen con el programa** (`lib/ardour9/vst3`). Big Dipper va en su versión pública, sin las tablas del aparato.
+- **Bounce y Export como en Logic:** varios destinos a la vez, Include Audio Tail, Add to Project, espacio y duración; Range, Pattern y Track as Audio File; regiones a la vez; MIDI de la selección o de todas las pistas. El Varispeed ya se oye en lo exportado.
+- Fuera el cartel *Welcome to OpenLogic*. El `.exe` lleva el logo nuevo.
+- **Falta:** Pedalboard, Amp, Bass Amp, Space Designer, ChromaVerb, Phat FX, Exciter, Pitch Correction, Pitch Shifter y SilverVerb siguen en gris. De ES2 y E-Piano solo se leen parte de los ajustes (de ES2, no las ondas ni casi toda la matriz). Import Project Settings, Print y Share, sin hacer. Bounce sin M4A ni CD. Importar el proyecto de 42 pistas tarda más de un minuto. Falta que el usuario lo oiga.
+
 ## 1. Cambios recientes
 
 ### Audio
@@ -206,12 +217,12 @@ Compilado; falta confirmarlo en el programa.
 - [~] **Quick Sampler,** primer instrumento propio: motor y ventana escritos el 30-12-2026, **sin compilar OpenLogic ni ver la ventana**. El motor, probado aparte contra Logic 13. Faltan Slice, Recorder, Flex y usarlo al arrastrar audio y al importar `.logicx`. Ver `quick-sampler.md`. Los efectos de audio los hace otra persona.
 - [~] **`.logicx` en los dos sentidos:** importa y exporta, y Logic 13 abre lo exportado (*File ▸ Export ▸ Logic Project…*), con Flex y con los ajustes de COFFEE The Pun. **Falta, en este orden:** tomas y crossfades, automatización de plug-ins y conservar lo que OpenLogic no entiende. Sin comprobar: abrir en Logic las fichas de plug-in de la última versión compilada, los controles del LA-2A, The God Particle en un Mac y escuchar lo exportado. Ver `plan-logicx.md`.
 - [x] **Grupos:** los creados desde el Mixer o al importar no se guardaban con el proyecto. Arreglado el 29-12-2026; el del menú del Mixer, sin probar.
-- [ ] **Ventanas de exportar como las de Logic** (pedido el 30-12-2026): exportar en WAV, Bounce y las demás de *File ▸ Export*. Ver `pendientes.md`.
+- [x] **Ventanas de exportar como las de Logic** (hecho el 30-12-2026; faltan M4A y CD, y compararlas en vivo): exportar en WAV, Bounce y las demás de *File ▸ Export*. Ver `pendientes.md`.
 - [ ] **Mixer:** Undo propio, atajos y Binaural Panner.
 - [ ] **Edición:** Similar Regions, Auto Set Locators, Alignment Guides y Drag en Shuffle R y L.
 - [ ] **Tempo:** Smart Tempo de la región y Tempo: Variable.
 - [ ] **Plug-ins:** Load… y tamaño de 50 a 200 %.
-- [ ] **Primer arranque:** que no salga nunca *Welcome to OpenLogic*, para la próxima versión.
+- [x] **Primer arranque:** *Welcome to OpenLogic* ya no existe (30-12-2026).
 - [ ] **Otros:** buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
 
 ## 4. Orden propuesto

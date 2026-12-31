@@ -365,15 +365,21 @@ int main (int argc, char *argv[])
 	}
 
 	/* OpenLogic: only one at a time. The one that is open comes to the front;
-	 * if it is closing it is waited for */
+	 * if it is closing it is waited for. With settings of its own (XDG_CONFIG_HOME)
+	 * it is another one, to try things without touching the first */
+	const char* const own_settings = getenv ("XDG_CONFIG_HOME");
+	const std::string only_one     = string_compose ("%1%2", PROGRAM_NAME, PROGRAM_VERSION) + (own_settings ? string_compose ("-%1", g_str_hash (own_settings)) : std::string ());
 	for (int tries = 0;; ++tries) {
-		HANDLE mine = CreateMutexA (0, 1, string_compose ("%1%2", PROGRAM_NAME, PROGRAM_VERSION).c_str ());
+		HANDLE mine = CreateMutexA (0, 1, only_one.c_str ());
 		if (GetLastError () != ERROR_ALREADY_EXISTS) {
 			break;
 		}
 		CloseHandle (mine);
 		HWND other = 0;
 		EnumWindows (&another_openlogic, (LPARAM) &other);
+		if (other && own_settings) {
+			exit (EXIT_FAILURE);
+		}
 		if (other) {
 			SetForegroundWindow (other);
 			if (!session_name.empty ()) {

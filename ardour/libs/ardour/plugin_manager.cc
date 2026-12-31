@@ -1457,6 +1457,13 @@ static void vst3_whitelist (string module_path)
 	Glib::file_set_contents (fn, bl);
 }
 
+/** OpenLogic: where its own ones are */
+static std::string
+stock_vst3_path ()
+{
+	return Glib::build_filename (windows_package_directory_path (), "lib", "ardour9", "vst3");
+}
+
 static bool vst3_filter (const string& str, void*)
 {
 	return str[0] != '.' && (str.length() > 4 && str.find (".vst3") == (str.length() - 5));
@@ -1472,7 +1479,7 @@ PluginManager::vst3_refresh (bool cache_only)
 	}
 
 	std::string prog = PBD::get_win_special_folder_path (CSIDL_PROGRAM_FILES);
-	vst3_discover_from_path (Glib::build_filename (prog, "Common Files", "VST3"), cache_only);
+	vst3_discover_from_path (stock_vst3_path () + G_SEARCHPATH_SEPARATOR_S + Glib::build_filename (prog, "Common Files", "VST3"), cache_only);
 }
 
 int
@@ -1534,6 +1541,23 @@ PluginManager::vst3_plugin (string const& module_path, string const& bundle_path
 
 	info->n_outputs.set_audio (i.n_outputs + i.n_aux_outputs);
 	info->n_outputs.set_midi (i.n_midi_outputs);
+
+	if (i.uid.compare (0, 4, "4F4C") == 0) {
+		/* OpenLogic: one of its own may also be in the folder of all the programs. It is
+		 * the same one, and the one that came with this version is used */
+		const std::string own = PBD::canonical_path (stock_vst3_path ());
+		for (auto it = _vst3_plugin_info->begin (); it != _vst3_plugin_info->end (); ++it) {
+			if ((*it)->unique_id == info->unique_id) {
+				/* with another name it is a copy that somebody made, and it stays */
+				const bool ours = module_path.compare (0, own.size (), own) == 0;
+				if (ours == ((*it)->name != info->name)) {
+					return;
+				}
+				_vst3_plugin_info->erase (it);
+				break;
+			}
+		}
+	}
 
 	_vst3_plugin_info->push_back (info);
 

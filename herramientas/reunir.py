@@ -83,6 +83,17 @@ for d in glob.glob(os.path.join(raiz, 'lib', 'lv2', '*.lv2')):
     for f in glob.glob(os.path.join(d, '*.ttl')):
         copia(f, os.path.join(libs, 'LV2', os.path.basename(d), os.path.basename(f)))
 
+# Los VST3 propios: 43 efectos (herramientas/efectos.sh) y los instrumentos (PUBLICO=1 plugins/compilar.sh)
+vst3 = os.path.join(libs, 'vst3')
+hay = 0
+for d in ('efectos', 'publico'):
+    for f in glob.glob(os.path.join(fuente, '..', 'plugins', 'build', d, '*.vst3')):
+        arbol(f, os.path.join(vst3, os.path.basename(f)))
+        hay += 1
+quieren = len(glob.glob(os.path.join(fuente, '..', 'efectos', '*.cpp'))) + 15
+if hay != quieren:
+    print(f'AVISO: hay {hay} VST3 propios de {quieren}; compílalos con herramientas/efectos.sh y plugins/compilar.sh')
+
 # Bibliotecas de MSYS2 que hacen falta, siguiendo las dependencias
 objdump = os.path.join(raiz, 'bin', 'objdump.exe')
 def importa(f):

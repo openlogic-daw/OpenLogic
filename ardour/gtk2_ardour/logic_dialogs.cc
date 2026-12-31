@@ -824,7 +824,7 @@ CardDialog::body_motion (double x, double y)
 /* ---- new tracks ---- */
 
 std::vector<std::shared_ptr<Route>>
-create_tracks (Editor& e, TrackKind kind, uint32_t n, PluginInfoPtr const* instrument, char const* name, Color color, int inputs)
+create_tracks (Editor& e, TrackKind kind, uint32_t n, PluginInfoPtr const* instrument, char const* name, Color color, int inputs, std::shared_ptr<Route> after)
 {
 	std::vector<std::shared_ptr<Route>> all;
 	Session* s = e.session ();
@@ -837,7 +837,9 @@ create_tracks (Editor& e, TrackKind kind, uint32_t n, PluginInfoPtr const* instr
 
 	/* below the selected track */
 	PresentationInfo::order_t order = PresentationInfo::max_order;
-	if (RouteTimeAxisView* t = selected_track (e)) {
+	if (after) {
+		order = after->presentation_info ().order () + 1;
+	} else if (RouteTimeAxisView* t = selected_track (e)) {
 		if (!t->route ()->is_singleton ()) {
 			order = t->route ()->presentation_info ().order () + 1;
 		}

@@ -11,6 +11,13 @@
 #include <cmath>
 #include <cstring>
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#define ENABLE_SNDFILE_WINDOWS_PROTOTYPES 1
+#include <sndfile.h>
+
 #include <glib/gstdio.h>
 #include <glibmm/main.h>
 #include <glibmm/miscutils.h>
@@ -26,7 +33,10 @@
 #include "ardour/export_handler.h"
 #include "ardour/export_timespan.h"
 #include "ardour/filename_extensions.h"
+#include "ardour/midi_model.h"
 #include "ardour/midi_region.h"
+#include "ardour/midi_track.h"
+#include "ardour/playlist.h"
 #include "ardour/utils.h"
 #include "ardour/export_format_specification.h"
 #include "ardour/export_formats.h"
@@ -37,12 +47,14 @@
 #include "ardour/session.h"
 #include "ardour/session_directory.h"
 #include "ardour/simple_export.h"
+#include "ardour/varispeed.h"
 
 #include "editor.h"
 #include "gui_thread.h"
 #include "logic_dialogs.h"
 #include "logic_forms.h"
 #include "logic_editors.h"
+#include "logic_widgets.h"
 #include "logic_menus.h"
 #include "logic_panels.h"
 #include "logic_remote.h"
@@ -63,14 +75,17 @@ namespace {
 
 struct BounceSettings {
 	int  destination, mode, normalize, type, depth, rate, dither;
-	bool tail;
-	BounceSettings () : destination (0), mode (0), normalize (0), type (0), depth (0), rate (0), dither (0), tail (true) {}
+	bool tail, add;
+	bool wanted[3]; ///< Uncompressed, MP3 and FLAC: several at once, as in Logic
+	BounceSettings () : destination (0), mode (0), normalize (0), type (0), depth (0), rate (0), dither (0), tail (true), add (false), wanted { true, false, false } {}
 };
 BounceSettings bounce_now;
 
 class Bouncer : public ARDOUR::SimpleExport
 {
 public:
+	bool trim = false; ///< without the silence of the end
+
 	bool configure (BounceSettings const& b)
 	{
 		if (!_manager || _manager->get_formats ().empty ()) {
@@ -115,6 +130,7 @@ public:
 		f->set_command ("");
 		f->set_tag (true);
 		f->set_only_reduce (b.normalize == 0);
+		f->set_trim_end (trim);
 		for (auto const& fn : _manager->get_filenames ()) {
 			/* the name that was typed, and nothing else */
 			fn->filename->include_label      = false;
@@ -180,7 +196,7 @@ class BounceSheet : public Sheet
 {
 public:
 	BounceSheet (Session& s, std::string const& name, timepos_t const& a, timepos_t const& b)
-		: Sheet (string_compose (_("Bounce \u201c%1\u201d"), name), sheet_w, title_h + 18 + 5 * 31 + 22 + 26 + 18)
+		: Sheet (string_compose (_("Bounce \u201c%1\u201d"), name), sheet_w, title_h + 18 + 7 * 31 + 22 + 26 + 18)
 		, start (a)
 		, end (b)
 		, _s (s)
@@ -190,15 +206,19 @@ public:
 		_buttons.push_back ({ _("Cancel"), w - 22 - pw - 9 - cw, h - 44, cw, false, [this] () { response (Gtk::RESPONSE_CANCEL); } });
 		_buttons.push_back ({ _("OK"), w - 22 - pw, h - 44, pw, true, [this] () { response (Gtk::RESPONSE_OK); } });
 		_rows = {
-			{ 0, 0, _("Destination"), { _("Uncompressed"), "MP3", "FLAC" }, &bounce_now.destination },
-			{ 0, 1, _("Start"), {}, 0 },
-			{ 0, 2, _("End"), {}, 0 },
-			{ 0, 3, _("Mode"), { _("Offline"), _("Realtime") }, &bounce_now.mode },
-			{ 0, 4, _("Normalize"), { _("Overload Protection Only"), _("On"), _("Off") }, &bounce_now.normalize },
-			{ 1, 0, _("File Type"), { "WAVE", "AIFF" }, &bounce_now.type },
-			{ 1, 1, _("Bit Depth"), { "24-bit", "16-bit", "32-bit float" }, &bounce_now.depth },
+			{ 0, 0, _("Destination"), {}, 0, &bounce_now.wanted[0], _("PCM") },
+			{ 0, 1, "", {}, 0, &bounce_now.wanted[1], "MP3" },
+			{ 0, 2, "", {}, 0, &bounce_now.wanted[2], "FLAC" },
+			{ 0, 3, _("Start"), {}, 0 },
+			{ 0, 4, _("End"), {}, 0 },
+			{ 0, 5, _("Mode"), { _("Offline"), _("Realtime") }, &bounce_now.mode },
+			{ 0, 6, _("Normalize"), { _("Overload Protection Only"), _("On"), _("Off") }, &bounce_now.normalize },
+			{ 1, 0, _("File Format"), { "WAVE", "AIFF" }, &bounce_now.type },
+			{ 1, 1, _("Resolution"), { "24-bit", "16-bit", "32-bit float" }, &bounce_now.depth },
 			{ 1, 2, _("Sample Rate"), { "44.1 kHz", "48 kHz", "88.2 kHz", "96 kHz", "192 kHz" }, &bounce_now.rate },
 			{ 1, 3, _("Dithering"), { _("None"), _("Triangular"), _("Noise Shaping") }, &bounce_now.dither },
+			{ 1, 4, "", {}, 0, &bounce_now.tail, _("Include Audio Tail") },
+			{ 1, 5, "", {}, 0, &bounce_now.add, _("Add to Project") },
 		};
 	}
 
@@ -210,12 +230,18 @@ private:
 		std::string              label;
 		std::vector<std::string> names;
 		int*                     value;
+		bool*                    on = 0; ///< a check box, with its name at the right
+		std::string              name = "";
 	};
 
 	double box_x (Row const& r) const { return 22 + r.col * 330.7 + 118 + 10; }
 	double box_w (Row const& r) const { return r.value == &bounce_now.normalize ? std::max (148., text_width (r.names[*r.value], 13) + 32) : 148; }
 	double box_y (Row const& r) const { return title_h + 18 + r.row * 31 + 3.5; }
-	bool   dead (Row const& r) const { return (r.value == &bounce_now.type && bounce_now.destination) || (r.value == &bounce_now.depth && bounce_now.destination == 1) || (r.value == &bounce_now.dither && (bounce_now.destination == 1 || bounce_now.depth == 2)); }
+	bool   dead (Row const& r) const
+	{
+		const bool pcm = bounce_now.wanted[0], flac = bounce_now.wanted[2];
+		return (r.value == &bounce_now.type && !pcm) || (r.value == &bounce_now.depth && !pcm && !flac) || (r.value == &bounce_now.dither && ((!pcm && !flac) || bounce_now.depth == 2));
+	}
 	int    row_at (double x, double y) const
 	{
 		for (size_t i = 0; i < _rows.size (); ++i) {
@@ -234,18 +260,27 @@ private:
 			const double x = box_x (r), y = box_y (r);
 			const Color  a = dead (r) ? 0x66 : 0xff;
 			text (cr, r.label, x - 10, y + 12, 13, 0xbbbbbb00 | a, Right);
-			if (r.value) {
+			if (r.on) {
+				check_box (cr, x, y + 4, *r.on);
+				text (cr, r.name, x + 23, y + 12, 13, 0xffffffff);
+			} else if (r.value) {
 				fill_rounded (cr, x, y, box_w (r), 24, 5, (_hover == (int) i ? 0x40404000 : 0x33333300) | a);
 				text (cr, r.names[*r.value], x + 8, y + 12, 13, 0xffffff00 | a, Left, 300, box_w (r) - 30);
 				icon (cr, "sube_baja", x + box_w (r) - 20, y + 6, 12, 0xbbbbbb00 | a);
 			} else {
 				fill_rounded (cr, x, y, 148, 24, 4, 0x0f0f0fff);
-				text (cr, position_text (r.row == 1 ? start : end, false), x + 9, y + 12, 13, 0xffffffff, Left, 300, 0, Tabular);
+				text (cr, position_text (r.row == 3 ? start : end, false), x + 9, y + 12, 13, 0xffffffff, Left, 300, 0, Tabular);
 			}
 		}
-		char buf[32];
-		snprintf (buf, sizeof (buf), "%.1f", start.distance (end).samples () / (double) _s.nominal_sample_rate ());
-		text (cr, string_compose (_("Time %1 s"), buf), 22, h - 31, 11.5, 0x999999ff);
+		/* as fast as it is heard */
+		static int const rates[] = { 44100, 48000, 88200, 96000, 192000 }, bytes[] = { 3, 2, 4 };
+		const double     s       = start.distance (end).samples () / (double) _s.nominal_sample_rate () / (Varispeed::on () ? Varispeed::ratio () : 1);
+		const double     pcm     = s * 2 * rates[bounce_now.rate] * bytes[bounce_now.depth];
+		const double     mb      = ((bounce_now.wanted[0] ? pcm : 0) + (bounce_now.wanted[1] ? s * 40000 : 0) + (bounce_now.wanted[2] ? pcm * .6 : 0)) / 1e6;
+		char             buf[32], room[32];
+		snprintf (buf, sizeof (buf), "%d:%02d", (int) (s / 60), (int) s % 60);
+		snprintf (room, sizeof (room), "%.1f", mb);
+		text (cr, string_compose (_("Requires %1 MB of disk space (Duration %2)"), room, buf), 22, h - 31, 11.5, 0x999999ff);
 	}
 
 	void body_press (double x, double y)
@@ -255,12 +290,20 @@ private:
 			return;
 		}
 		Row const& r = _rows[i];
+		if (r.on) {
+			*r.on = !*r.on;
+			if (!bounce_now.wanted[0] && !bounce_now.wanted[1] && !bounce_now.wanted[2]) {
+				*r.on = true; /* there has to be one */
+			}
+			redraw ();
+			return;
+		}
 		if (r.value) {
 			int* v = r.value;
 			popup (r.names, *v, box_x (r), box_y (r) + 24, [v] (int n) { *v = n; });
 			return;
 		}
-		const bool first = r.row == 1;
+		const bool first = r.row == 3;
 		ask (area (), first ? _("Start") : _("End"), position_text (first ? start : end, false), [this, first] (std::string const& s) {
 			int b = 1, t = 1, d = 1;
 			if (sscanf (s.c_str (), "%d%*[^0-9]%d%*[^0-9]%d", &b, &t, &d) < 1 || b < 1) {
@@ -365,8 +408,13 @@ public:
 		choice (_("Bit Depth"), { "24-bit", "16-bit", "32-bit float" }, &bounce_now.depth).enabled = [this] () { return kind != 2; };
 		choice (_("Normalize"), { _("Overload Protection Only"), _("On"), _("Off") }, &bounce_now.normalize);
 		if (tracks) {
-			folder (_("Where"), &where);
+			choice (_("Range"), { _("Trim Silence at File End"), _("Export Cycle Range Only"), _("Extend File Length to Project End") }, &range);
 			check (_("Bypass Effect Plug-ins"), &bypass);
+			check (_("Include Audio Tail"), &tail).enabled = [this] () { return range != 1; };
+			check (_("Add to Project"), &add);
+			entry (_("Pattern"), &pattern);
+			folder (_("Where"), &where);
+			note (_("In the pattern: %t is the name of the track, %n its number and %p the name of the project"));
 		}
 	}
 	BounceSettings const& settings () const
@@ -383,7 +431,18 @@ public:
 	int         kind;
 	std::string where;
 	bool        bypass = false;
+	static int         range;
+	static bool        tail, add;
+	static std::string pattern;
 };
+int         ExportForm::range   = 0;
+bool        ExportForm::tail    = false;
+bool        ExportForm::add     = false;
+std::string ExportForm::pattern = "%t";
+
+/** With sound after the end of the last region: it is asked for later than that, and
+ * the silence is taken out */
+const int tail_seconds = 10;
 
 } // namespace
 
@@ -422,7 +481,7 @@ heard_tracks (Session& s)
 }
 
 static Bouncer::Parts
-track_parts (Bouncer& x, RouteList const& tracks, bool bypass)
+track_parts (Bouncer& x, RouteList const& tracks, bool bypass, std::string const& pattern = "%t", std::string const& project = "")
 {
 	std::set<std::string> used;
 	Bouncer::Parts        parts;
@@ -444,7 +503,16 @@ track_parts (Bouncer& x, RouteList const& tracks, bool bypass)
 		if (!c->get_n_chans ()) {
 			continue;
 		}
-		const std::string base = legalize_for_path (r->name ());
+		std::string base = pattern.empty () ? std::string ("%t") : pattern;
+		auto        put  = [&base] (char const* what, std::string const& with) {
+                        for (size_t i = 0; (i = base.find (what, i)) != std::string::npos; i += with.size ()) {
+                                base.replace (i, 2, with);
+                        }
+		};
+		put ("%n", std::to_string (parts.size () + 1));
+		put ("%p", project);
+		put ("%t", r->name ());
+		base = legalize_for_path (base);
 		std::string       name = base;
 		for (int n = 2; !used.insert (name).second; ++n) {
 			name = string_compose ("%1 %2", base, n);
@@ -455,8 +523,39 @@ track_parts (Bouncer& x, RouteList const& tracks, bool bypass)
 	return parts;
 }
 
+/** what has been written goes to the list of files of the project */
+static void
+add_to_project (Session& s, std::vector<std::string> const& files)
+{
+	for (auto const& f : files) {
+		SourceList l;
+		if (Glib::file_test (f, Glib::FILE_TEST_EXISTS)) {
+			bring_in (s, f, l);
+		}
+	}
+}
+
+/** the tracks that are selected, those of a stack too */
+static RouteList
+selected_tracks (Editor& e, Session& s)
+{
+	RouteList      some;
+	std::set<Route*> in;
+	for (auto const& t : e.get_selection ().tracks) {
+		if (RouteTimeAxisView* v = dynamic_cast<RouteTimeAxisView*> (t)) {
+			in.insert (v->route ().get ());
+		}
+	}
+	for (auto const& r : heard_tracks (s)) {
+		if (in.count (r.get ())) {
+			some.push_back (r);
+		}
+	}
+	return some;
+}
+
 void
-export_tracks (Editor& e)
+export_tracks (Editor& e, bool selected)
 {
 	Session* s = e.session ();
 	if (!s || s->actively_recording ()) {
@@ -468,18 +567,36 @@ export_tracks (Editor& e)
 		return;
 	}
 	usual_rate (*s);
-	ExportForm f (_("Export All Tracks as Audio Files"), true);
+	const RouteList tracks = selected ? selected_tracks (e, *s) : heard_tracks (*s);
+	if (tracks.empty ()) {
+		notice (selected ? _("Select a track with something to be heard") : _("There is nothing to export"));
+		return;
+	}
+	ExportForm f (selected ? _("Export Track as Audio File") : _("Export All Tracks as Audio Files"), true);
 	f.where = s->session_directory ().export_path ();
 	if (f.run () != Gtk::RESPONSE_ACCEPT) {
 		return;
 	}
+	samplepos_t from = 0, to = last;
+	Location*   loop = s->locations ()->auto_loop_location ();
+	if (f.range == 1) {
+		if (!loop) {
+			notice (_("There is no cycle area"));
+			return;
+		}
+		from = loop->start_sample ();
+		to   = loop->end_sample ();
+	} else if (f.tail) {
+		to += tail_seconds * s->nominal_sample_rate ();
+	}
 	Bouncer x;
+	x.trim = f.range == 0 || (f.range == 2 && f.tail);
 	x.set_session (s);
 	if (!x.configure (f.settings ())) {
 		notice (_("It could not be exported"));
 		return;
 	}
-	const Bouncer::Parts parts = track_parts (x, heard_tracks (*s), f.bypass);
+	const Bouncer::Parts parts = track_parts (x, tracks, f.bypass, f.pattern, s->snap_name ());
 	if (parts.empty ()) {
 		notice (_("There is nothing to export"));
 		return;
@@ -492,7 +609,14 @@ export_tracks (Editor& e)
 		return;
 	}
 	g_mkdir_with_parents (f.where.c_str (), 0755);
-	run_export (x, parts, f.where, 0, last, string_compose (_("%1 tracks exported"), parts.size ()));
+	run_export (x, parts, f.where, from, to, string_compose (_("%1 tracks exported"), parts.size ()));
+	if (f.add) {
+		std::vector<std::string> made;
+		for (auto const& c : parts) {
+			made.push_back (Glib::build_filename (f.where, c->name () + f.extension ()));
+		}
+		add_to_project (*s, made);
+	}
 }
 
 /** @p from has to last until it is exported */
@@ -508,12 +632,208 @@ region_part (Bouncer& x, RegionExportChannelFactory& from, AudioRegion const& a,
 	return c;
 }
 
+/** a file for each region that is selected, audio or MIDI, in a folder */
+static void
+export_regions (Editor& e)
+{
+	Session* s = e.session ();
+	usual_rate (*s);
+	bool audio = false;
+	for (auto const& v : e.get_selection ().regions) {
+		audio = audio || v->region ()->data_type () == DataType::AUDIO;
+	}
+	ExportForm f (_("Export Regions as Audio Files"), false);
+	if (audio && f.run () != Gtk::RESPONSE_ACCEPT) {
+		return;
+	}
+	const std::vector<std::string> to = ask_files (ChooseFolder, _("Export Regions"), "", s->session_directory ().export_path ());
+	if (to.empty ()) {
+		return;
+	}
+	std::set<std::string> used;
+	int                   done = 0, wrong = 0;
+	for (auto const& v : e.get_selection ().regions) {
+		std::shared_ptr<Region>     r = v->region ();
+		std::shared_ptr<MidiRegion> m = std::dynamic_pointer_cast<MidiRegion> (r);
+		const std::string           tail = m ? ".mid" : f.extension (), base = legalize_for_path (r->name ());
+		std::string                 name = base;
+		for (int n = 2; !used.insert (name + tail).second || Glib::file_test (Glib::build_filename (to.front (), name + tail), Glib::FILE_TEST_EXISTS); ++n) {
+			name = string_compose ("%1 %2", base, n);
+		}
+		if (m) {
+			++(m->do_export (Glib::build_filename (to.front (), name + tail)) ? done : wrong);
+			continue;
+		}
+		std::shared_ptr<AudioRegion> a = std::dynamic_pointer_cast<AudioRegion> (r);
+		RouteTimeAxisView*           t = dynamic_cast<RouteTimeAxisView*> (&v->get_time_axis_view ());
+		AudioTrack*                  k = t ? dynamic_cast<AudioTrack*> (t->route ().get ()) : 0;
+		Bouncer                      x;
+		x.set_session (s);
+		if (!a || !k || !x.configure (f.settings ())) {
+			++wrong;
+			continue;
+		}
+		RegionExportChannelFactory from (s, *a, *k, RegionExportChannelFactory::Fades);
+		if (!run_parts (x, { region_part (x, from, *a, name) }, to.front (), r->position_sample (), r->position_sample () + r->length_samples ())) {
+			if (x.status ()->aborted ()) {
+				notice (_("Export canceled"));
+				return;
+			}
+			++wrong;
+			continue;
+		}
+		++done;
+	}
+	notice (wrong ? string_compose (_("%1 regions exported, and %2 could not be"), done, wrong) : string_compose (_("%1 regions exported"), done));
+}
+
+/** A Standard MIDI File with a track for each one of the project, or only with the
+ * regions that are selected */
+void
+export_midi (Editor& e, bool selected)
+{
+	Session* s = e.session ();
+	if (!s) {
+		return;
+	}
+	typedef std::pair<int64_t, std::string> Event; /* ticks, and the message */
+	auto big = [] (std::string& o, uint32_t v, int n) {
+		while (n--) {
+			o += (char) (v >> 8 * n & 0xff);
+		}
+	};
+	auto length = [] (std::string& o, uint32_t v) {
+		for (int k = 21; k > 0; k -= 7) {
+			if (v >> k) {
+				o += (char) ((v >> k & 0x7f) | 0x80);
+			}
+		}
+		o += (char) (v & 0x7f);
+	};
+	auto chunk = [&] (std::string const& name, std::vector<Event>& l) {
+		std::string b;
+		if (!name.empty ()) {
+			b += std::string ("\0\xff\x03", 3);
+			length (b, name.size ());
+			b += name;
+		}
+		/* where a note ends and another begins, the end goes first */
+		std::stable_sort (l.begin (), l.end (), [] (Event const& a, Event const& b) {
+			const bool x = (a.second[0] & 0xf0) == 0x80, y = (b.second[0] & 0xf0) == 0x80;
+			return a.first != b.first ? a.first < b.first : x && !y;
+		});
+		int64_t at = 0;
+		for (auto const& i : l) {
+			length (b, i.first - at);
+			b += i.second;
+			at = i.first;
+		}
+		b += std::string ("\0\xff\x2f\0", 4);
+		std::string o = "MTrk";
+		big (o, b.size (), 4);
+		return o + b;
+	};
+	const TempoMap::SharedPtr map (TempoMap::use ());
+	std::vector<std::string>  tracks;
+	{
+		std::vector<Event> l;
+		for (auto const& t : map->tempos ()) {
+			std::string m ("\xff\x51\x03", 3);
+			big (m, llrint (60e6 / t.quarter_notes_per_minute ()), 3);
+			l.push_back ({ std::max<int64_t> (0, t.beats ().to_ticks ()), m });
+		}
+		for (auto const& t : map->meters ()) {
+			std::string m ("\xff\x58\x04", 3);
+			m += (char) t.divisions_per_bar ();
+			m += (char) llrint (log2 (t.note_value ()));
+			m += std::string ("\x18\x08", 2);
+			l.push_back ({ std::max<int64_t> (0, t.beats ().to_ticks ()), m });
+		}
+		tracks.push_back (chunk (s->snap_name (), l));
+	}
+	std::set<Region*> chosen;
+	for (auto const& v : e.get_selection ().regions) {
+		chosen.insert (v->region ().get ());
+	}
+	RouteList all;
+	for (auto const& r : held (s->get_tracks ())) {
+		all.push_back (r);
+	}
+	all.sort (Stripable::Sorter ());
+	for (auto const& r : all) {
+		std::shared_ptr<MidiTrack> t = std::dynamic_pointer_cast<MidiTrack> (r);
+		if (!t || !t->playlist ()) {
+			continue;
+		}
+		std::vector<Event> l;
+		const std::shared_ptr<RegionList> regions = t->playlist ()->region_list (); /* it has to last as long as the loop */
+		for (auto const& g : *regions) {
+			std::shared_ptr<MidiRegion> m = std::dynamic_pointer_cast<MidiRegion> (g);
+			if (!m || m->muted () || !m->model () || (selected && !chosen.count (m.get ()))) {
+				continue;
+			}
+			/* the notes are from the beginning of the source: only what is heard of it */
+			const int64_t from = m->start ().beats ().to_ticks (), at = m->position ().beats ().to_ticks () - from, to = from + m->length ().beats ().to_ticks ();
+			for (auto const& n : m->model ()->notes ()) {
+				const int64_t a = n->time ().to_ticks ();
+				if (a < from || a >= to) {
+					continue;
+				}
+				const char c = n->channel () & 15;
+				l.push_back ({ at + a, std::string ({ (char) (0x90 | c), (char) n->note (), (char) n->velocity () }) });
+				l.push_back ({ at + std::min (to, a + std::max<int64_t> (1, n->length ().to_ticks ())), std::string ({ (char) (0x80 | c), (char) n->note (), (char) 64 }) });
+			}
+			for (auto const& c : m->model ()->controls ()) {
+				const Evoral::Parameter p = c.first;
+				if (!c.second->list () || (p.type () != MidiCCAutomation && p.type () != MidiPitchBenderAutomation)) {
+					continue;
+				}
+				for (auto const& q : *c.second->list ()) {
+					const int64_t a = q->when.beats ().to_ticks ();
+					const int     v = llrint (q->value);
+					if (a >= from && a < to) {
+						const bool bend = p.type () == MidiPitchBenderAutomation;
+						l.push_back ({ at + a, bend ? std::string ({ (char) (0xe0 | p.channel ()), (char) (v & 127), (char) (v >> 7 & 127) }) : std::string ({ (char) (0xb0 | p.channel ()), (char) p.id (), (char) (v & 127) }) });
+					}
+				}
+			}
+		}
+		if (!l.empty ()) {
+			tracks.push_back (chunk (r->name (), l));
+		}
+	}
+	if (tracks.size () < 2) {
+		notice (selected ? _("Select a MIDI region first") : _("There are no MIDI regions to export"));
+		return;
+	}
+	const std::vector<std::string> to = ask_files (SaveFile, selected ? _("Export Selection as MIDI File") : _("Export All MIDI Tracks as MIDI File"), "*.mid", s->session_directory ().export_path (), s->snap_name () + ".mid");
+	if (to.empty ()) {
+		return;
+	}
+	std::string file ("MThd\0\0\0\6\0\1", 10);
+	big (file, tracks.size (), 2);
+	big (file, ticks_per_beat, 2);
+	for (auto const& t : tracks) {
+		file += t;
+	}
+	std::string path = to.front ();
+	if (path.size () < 4 || g_ascii_strcasecmp (path.c_str () + path.size () - 4, ".mid")) {
+		path += ".mid";
+	}
+	const bool ok = g_file_set_contents (path.c_str (), file.data (), file.size (), 0);
+	notice (ok ? string_compose (_("Exported \u201c%1\u201d"), Glib::path_get_basename (path)) : std::string (_("It could not be exported")));
+}
+
 void
 export_region (Editor& e)
 {
 	Session* s = e.session ();
 	if (!s || e.get_selection ().regions.empty ()) {
 		notice (_("Select a region first"));
+		return;
+	}
+	if (e.get_selection ().regions.size () > 1) {
+		export_regions (e);
 		return;
 	}
 	RegionView*             v = e.get_selection ().regions.front ();
@@ -569,6 +889,28 @@ without_extension (std::string name)
 	return name;
 }
 
+/** The silence is taken out also before the end that was asked for: it is put back.
+ * Only in the files without compression */
+static void
+fill_up (std::string const& path, sf_count_t frames)
+{
+	SF_INFO    i;
+	gunichar2* w = g_utf8_to_utf16 (path.c_str (), -1, 0, 0, 0);
+	memset (&i, 0, sizeof (i));
+	SNDFILE* f = w ? sf_wchar_open ((wchar_t const*) w, SFM_RDWR, &i) : 0;
+	g_free (w);
+	if (!f) {
+		return;
+	}
+	if (i.frames < frames && sf_seek (f, 0, SF_SEEK_END) >= 0) {
+		const std::vector<float> none (4096 * i.channels);
+		for (sf_count_t left = frames - i.frames; left > 0; left -= 4096) {
+			sf_writef_float (f, none.data (), std::min<sf_count_t> (4096, left));
+		}
+	}
+	sf_close (f);
+}
+
 static bool
 bounce (Session& s, BounceSettings const& b, std::string const& name, std::string const& folder, samplepos_t start, samplepos_t end, bool& aborted)
 {
@@ -578,6 +920,7 @@ bounce (Session& s, BounceSettings const& b, std::string const& name, std::strin
 	x.set_folder (folder);
 	x.set_range (start, end);
 	x.set_realtime (b.mode == 1);
+	x.trim = b.tail;
 	if (!x.configure (b)) {
 		return false;
 	}
@@ -628,8 +971,26 @@ bounce_dialog (Editor& e)
 		return;
 	}
 	const std::string name = without_extension (Glib::path_get_basename (to.front ()));
-	bool              aborted = false;
-	const bool        ok      = bounce (*s, bounce_now, name, Glib::path_get_dirname (to.front ()), d.start.samples (), d.end.samples (), aborted);
+	const std::string folder = Glib::path_get_dirname (to.front ());
+	bool              aborted = false, ok = true;
+	/* where it ended was not touched: the sound that is left after it is included too */
+	const samplepos_t end = d.end.samples () + (bounce_now.tail ? tail_seconds * s->nominal_sample_rate () : 0);
+	std::vector<std::string> made;
+	for (int i = 0; i < 3 && ok; ++i) {
+		if (bounce_now.wanted[i]) {
+			BounceSettings one = bounce_now;
+			one.destination    = i;
+			ok                 = bounce (*s, one, name, folder, d.start.samples (), end, aborted);
+			if (ok && !i && bounce_now.tail) {
+				static int const rates[] = { 44100, 48000, 88200, 96000, 192000 };
+				fill_up (Glib::build_filename (folder, name + (one.type ? ".aiff" : ".wav")), llrint ((d.end.samples () - d.start.samples ()) / (double) s->nominal_sample_rate () * rates[one.rate] / (Varispeed::on () ? Varispeed::ratio () : 1)));
+			}
+			made.push_back (Glib::build_filename (folder, name + (i == 1 ? ".mp3" : i == 2 ? ".flac" : one.type ? ".aiff" : ".wav")));
+		}
+	}
+	if (ok && bounce_now.add) {
+		add_to_project (*s, made);
+	}
 	notice (ok ? string_compose (_("Bounced \u201c%1\u201d"), name) : aborted ? std::string (_("Bounce canceled")) : std::string (_("The project could not be bounced")));
 }
 
@@ -649,6 +1010,7 @@ settings_of (Session& s, ExportOrder const& o)
 	b.dither      = o.dither;
 	b.mode        = o.realtime;
 	b.rate        = 1;
+	b.tail        = false;
 	for (int i = 0; i < 5; ++i) {
 		if (o.rate < 0 ? s.nominal_sample_rate () == rates[i] : i == o.rate) {
 			b.rate = i;

@@ -16,7 +16,7 @@
 #include "taps.h"
 
 /* brand.h gives another name to a copy of one's own */
-#if __has_include("brand.h")
+#if __has_include("brand.h") && !defined(OPENLOGIC_PUBLIC)
 #include "brand.h"
 #else
 #define NAME "Big Dipper"

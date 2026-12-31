@@ -209,6 +209,9 @@ struct Zone {
 	int64_t     start = 0, end = 0; /* samples of the file */
 	bool        one_shot = false;
 	double      softest = 0; /* dB of the softest note */
+	int         soft = 0, hard = 127; /* the velocities that play it */
+	bool        loop = false;
+	int64_t     loop_start = 0, loop_end = 0;
 };
 
 /** @p kit: it is one of the sounds of a drum kit, that are played whole */

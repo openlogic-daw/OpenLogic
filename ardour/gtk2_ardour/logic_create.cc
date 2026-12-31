@@ -765,9 +765,14 @@ begin_project (int tries)
 	}
 }
 
+bool importing_project = false;
+
 void
 project_created ()
 {
+	if (importing_project) {
+		return;
+	}
 	if (start != StartNothing || setup.use || !UIConfiguration::instance ().get_logic_info_artist ().empty () || !UIConfiguration::instance ().get_logic_info_composer ().empty () || !UIConfiguration::instance ().get_logic_info_album ().empty ()) {
 		Glib::signal_timeout ().connect_once ([] () { begin_project (100); }, 150);
 	}

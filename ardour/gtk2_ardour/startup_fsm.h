@@ -31,7 +31,6 @@ class Window;
 } // namespace Gtk
 
 class ArdourDialog;
-class NewUserWizard;
 class EngineControl;
 class SessionDialog;
 class PluginScanDialog;
@@ -41,7 +40,6 @@ class StartupFSM : public sigc::trackable
   public:
 	enum DialogID {
 		PreReleaseDialog,
-		NewUserDialog,
 		NewSessionDialog,
 		AudioMIDISetup,
 		PluginDialog,
@@ -58,7 +56,6 @@ class StartupFSM : public sigc::trackable
 	enum MainState {
 		NotWaiting,
 		WaitingForPreRelease,
-		WaitingForNewUser,
 		WaitingForSessionPath,
 		WaitingForEngineParams,
 		WaitingForPlugins
@@ -105,7 +102,6 @@ class StartupFSM : public sigc::trackable
 	template<typename T> void end_dialog (T**);
 	template<typename T> void end_dialog (T&);
 
-	void show_new_user_dialog ();
 	void show_session_dialog (bool new_session_required);
 	void show_audiomidi_dialog ();
 	void show_pre_release_dialog ();
@@ -126,7 +122,6 @@ class StartupFSM : public sigc::trackable
 	 */
 
 	EngineControl& audiomidi_dialog;
-	NewUserWizard* new_user_dialog;
 	SessionDialog* session_dialog;
 	ArdourDialog* pre_release_dialog;
 	PluginScanDialog* plugin_scan_dialog;

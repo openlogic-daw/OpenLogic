@@ -98,7 +98,7 @@ Varispeed::drop ()
 void
 Varispeed::run (Session& s, BufferSet& bufs, pframes_t n)
 {
-	if (!_on || _mode != SpeedOnly || s.exporting ()) {
+	if (!_on || _mode != SpeedOnly) {
 		return;
 	}
 	PBD::Mutex::Lock lm (lock, PBD::Mutex::TryLock);
@@ -109,7 +109,8 @@ Varispeed::run (Session& s, BufferSet& bufs, pframes_t n)
 	if (!have) {
 		return;
 	}
-	const double speed = fabs (s.actual_speed ());
+	/* an export goes at its normal speed, and it is made faster at the end: see ExportGraphBuilder */
+	const double speed = s.exporting () ? _ratio : fabs (s.actual_speed ());
 	if (speed > 0) {
 		shifter->live.setPitchScale (std::max (.25, std::min (4., 1 / speed)));
 	}

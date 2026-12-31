@@ -225,7 +225,7 @@ Menus::file (Gtk::Menu& m)
 	movie_items (f);
 	separator (m);
 	Gtk::Menu& i = submenu (m, _("Import"));
-	item (i, _("Logic Projects…"), [] () { import_logic_project (ed ()); }, s != 0);
+	item (i, _("Logic Projects…"), [] () { import_logic_project (ed ()); });
 	action_item (i, "Common", "addExistingAudioFiles", _("Audio File…"));
 	item (i, _("MIDI File…"), [] () { activate ("Common", "addExistingAudioFiles"); }, s != 0);
 	item (i, _("MusicXML…"), [] () { import_musicxml (ed ()); }, s != 0);
@@ -236,9 +236,20 @@ Menus::file (Gtk::Menu& m)
 	item (x, _("Logic Project…"), [] () { export_logic_project (ed ()); }, s != 0);
 	separator (x);
 	const RegionSelection& chosen_regions = ed ().get_selection ().regions;
-	const bool             notes          = !chosen_regions.empty () && chosen_regions.front ()->region ()->data_type () == DataType::MIDI;
-	action_item (x, "Region", "export-region", notes ? _("Selection as MIDI File…") : _("Region as Audio File…"));
+	bool                   notes = false, sound = false, tracks = false;
+	for (auto const& i : chosen_regions) {
+		(i->region ()->data_type () == DataType::MIDI ? notes : sound) = true;
+	}
+	for (auto const& i : chosen (ed ())) {
+		tracks = tracks || i->is_track ();
+	}
+	action_item (x, "Region", "export-region", chosen_regions.size () > 1 ? _("Regions as Audio Files…") : _("Region as Audio File…"));
+	x.items ().back ().set_sensitive (sound);
+	item (x, _("Selection as MIDI File…"), [] () { export_midi (ed (), true); }, notes);
+	separator (x);
+	item (x, _("Track as Audio File…"), [] () { export_tracks (ed (), true); }, tracks);
 	action_item (x, "Main", "StemExport", _("All Tracks as Audio Files…"));
+	item (x, _("All MIDI Tracks as MIDI File…"), [] () { export_midi (ed (), false); }, s != 0);
 	Gtk::Menu& b = submenu (m, _("Bounce"));
 	action_item (b, "Region", "bounce-regions-processed", _("Regions in Place…"));
 	action_item (b, "Main", "ExportAudio", _("Project or Section…"));

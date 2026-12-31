@@ -999,7 +999,13 @@ import_project (Tree const& a)
 		return Json ().yes ("opening", true).str ();
 	}
 	if (kind == 3) {
+		const bool opens = before > 0;
 		import_logic_project (ed ());
+		if (opens) {
+			/* it is opened by itself, and this one is closed */
+			given.clear ();
+			return Json ().yes ("opening", true).str ();
+		}
 	} else {
 		kind ? import_final_cut (ed ()) : import_musicxml (ed ());
 	}

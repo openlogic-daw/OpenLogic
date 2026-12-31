@@ -15,7 +15,7 @@
 
 #include <cstdint>
 
-#if __has_include("rom.h")
+#if __has_include("rom.h") && !defined(OPENLOGIC_PUBLIC)
 #include "rom.h"
 #else
 namespace BigDipper {
