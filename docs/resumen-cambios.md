@@ -2,7 +2,7 @@
 
 Estado al 30-12-2026. **Es el documento de estado: si otro lo contradice, manda este.** El detalle de cada pendiente está en `pendientes.md`.
 
-## Versión publicada: 0.6.0 alpha (29-12-2026)
+## Versión anterior: 0.6.0 alpha (29-12-2026)
 - En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.6.0-alpha), con todo lo hecho hasta ese día. La publicó el usuario.
 - **Instalador propio:** `OpenLogic-Setup.exe`, con su firma (`.sig`), y un `.zip` que no necesita instalarse.
 - **Se actualiza sola** desde la 0.6.0, y solo acepta versiones firmadas. Quien tenga la 0.5 o una anterior la instala a mano.
@@ -11,8 +11,8 @@ Estado al 30-12-2026. **Es el documento de estado: si otro lo contradice, manda 
 - **Para la siguiente:** quitar el cartel *Welcome to OpenLogic*.
 - **Lleva dentro del `.exe` el icono de Logic Pro.** Corregido el 30-12-2026 para la siguiente; la publicada sigue así.
 
-## Versión 0.7.0 alpha (30-12-2026): instalador hecho, **sin publicar**
-En `paquetes/0.7.0`. Probado con dos proyectos reales, de 34 y 42 pistas.
+## Versión publicada: 0.7.0 alpha (31-12-2026)
+En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.7.0-alpha), con `main`. **La página web sigue en la 0.6.0.** Probado con dos proyectos reales, de 34 y 42 pistas.
 - **Importar un proyecto de Logic abre un proyecto propio**, con su nombre, tempo, tonalidad y Varispeed. Antes se mezclaba con el que estaba abierto y conservaba el tempo de aquel: de ahí las repeticiones mal cortadas y fuera de sitio. Solo entra en el proyecto abierto si está vacío.
 - **Los plug-ins de Logic suenan con los nuestros, con sus ajustes** (`logic_stock.cc`): Compressor AU = Compressor VST3, Retro Synth AU = Retro Synth VST3, etc. Solo los de Logic, y solo por los que vienen con OpenLogic (identificador `4F4C…`): uno de otra marca con el mismo nombre no cuenta. Al exportar vuelven con sus ajustes.
 - **Afinación.** Tres causas: el Sampler no leía la afinación del instrumento (el pad sonaba +50 cents); el Varispeed de aquí mueve también los instrumentos, y en Logic no; y falta Pitch Correction. Ahora el audio entra ya acelerado con el tempo real, y la escala de Pitch Correction pasa a las notas de Flex Pitch. Medido: pad a +0,2 cents, voz principal del 29 al 93 % de notas a menos de 20 cents.
@@ -211,7 +211,7 @@ Compilado; falta confirmarlo en el programa.
 ### Por programar
 - [~] **Instrumentos en VST3** (`plugins/`, decidido por el usuario el 30-12-2026: todos en VST3 desde ahora). **ES M** hecho: instalado y probado en OpenLogic; falta oírlo. Ver `es-m.md`. **ES P** hecho, instalado y probado en OpenLogic. Los dos comparados onda contra onda con Logic y corregidos. Ver `es-p.md`. **ES E** hecho, instalado y probado en OpenLogic: el más parecido de los tres. Ver `es-e.md`. **ES1** hecho, instalado y probado en OpenLogic. Ver `es1.md`. **Retro Synth** hecho, instalado y probado en OpenLogic, con tablas propias. Ver `retro-synth.md`. **EFM1, Klopfgeist y Test Oscillator** hechos, instalados y probados en OpenLogic. Ver `efm1.md`, `klopfgeist.md` y `test-oscillator.md`. **Vintage Electric Piano, Vintage Clav y Vintage B3** hechos, instalados y probados en OpenLogic: a 2–3,5 dB de Logic de fábrica. Ver `teclados-clasicos.md`. **ES2, EVOC 20 PolySynth y Drum Synth** hechos, instalados y probados en OpenLogic; con Logic solo se comparó el sonido de fábrica. Ver `es2-evoc-drum-synth.md`. Falta oír los seis. Quedan Sculpture, Ultrabeat y Alchemy, que no se han empezado. Quick Sampler se hizo en LV2 y se convierte después.
 - [~] **Big Dipper**, primer efecto en VST3: reverb y delay según una máquina de 1978. Instalado y probado en OpenLogic; falta oírlo y el *Mono → Stereo*. Ver `big-dipper.md`.
-- [ ] **Subir `main` a GitHub: todavía no** (decidido por el usuario el 30-12-2026). Orden: 1) el amigo termina todos los efectos en `efectos-vst3`; 2) se traen a `main` y los verificamos nosotros; 3) se sube todo. Hasta entonces el arreglo del Side Chain (`efectos/nucleo/vst3.cpp`) está solo en este PC.
+- [x] **Subir `main` a GitHub:** hecho el 31-12-2026, pedido por el usuario. Antes: Orden: 1) el amigo termina todos los efectos en `efectos-vst3`; 2) se traen a `main` y los verificamos nosotros; 3) se sube todo. Hasta entonces el arreglo del Side Chain (`efectos/nucleo/vst3.cpp`) está solo en este PC.
 - [~] **26 efectos de Logic en VST3** (`efectos/`, hechos por el amigo del usuario en la rama `efectos-vst3`, traídos a `main` el 30-12-2026): 8 de dinámica, 6 ecualizadores, 5 delays, 6 distorsiones y AutoFilter. Se compilan con `herramientas/efectos.sh plugins/build/efectos`. Los 26 suenan en OpenLogic y conservan sus valores al reabrir; ventanas vistas dentro: Compressor y Delay Designer. Corregido: con Side Chain en None, el Noise Gate enmudecía la pista, y Compressor, Expander y AutoFilter no seguían su sonido. Falta oírlos, compararlos con Logic aquí y probar el Side Chain con otra pista elegida.
 - [~] **Ventanas de VST3 que cambian de tamaño:** se quedaban 14 píxeles cortas de alto, por el pie nuevo. Corregido en `vst3_hwnd_plugin_ui.cc` el 30-12-2026, sin compilar. También el menú View del Channel EQ.
 - [~] **Quick Sampler,** primer instrumento propio: motor y ventana escritos el 30-12-2026, **sin compilar OpenLogic ni ver la ventana**. El motor, probado aparte contra Logic 13. Faltan Slice, Recorder, Flex y usarlo al arrastrar audio y al importar `.logicx`. Ver `quick-sampler.md`. Los efectos de audio los hace otra persona.
