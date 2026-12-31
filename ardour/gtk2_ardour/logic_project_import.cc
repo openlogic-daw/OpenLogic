@@ -1316,6 +1316,15 @@ static void bring_logic_project (Editor&, std::string const& path, ProjectFile::
 static void
 open_logic_project (std::string const& path)
 {
+	/* one of OpenLogic has all of it inside, if Logic has not changed it */
+	bool              same = false;
+	const std::string own  = own_project (path, same);
+	if (!own.empty () && same) {
+		if (!ARDOUR_UI::instance ()->unload_session (false)) {
+			ARDOUR_UI::instance ()->load_session (Glib::build_filename (path, own), own);
+		}
+		return;
+	}
 	/* it is read before the other one is closed */
 	std::shared_ptr<ProjectFile::Project> p (new ProjectFile::Project);
 	const std::string                     wrong = ProjectFile::read (path, *p);
@@ -1329,11 +1338,16 @@ open_logic_project (std::string const& path)
 	}
 	ARDOUR_UI*        ui   = ARDOUR_UI::instance ();
 	const std::string all  = Config->get_default_session_parent_dir (), base = legalize_for_universal_path (basename_nosuffix (path));
-	std::string       name = base, dir = Glib::build_filename (all, name);
-	for (int n = 2; Glib::file_test (dir, Glib::FILE_TEST_EXISTS); ++n) {
+	/* It is a .logicx too, and another one: that of Logic is never written. If it was made here and Logic
+	 * has changed it, it stays where it is, and what was here before is kept beside it */
+	std::string name = base, package = own.empty () ? Glib::build_filename (all, name + ".logicx") : path;
+	for (int n = 2; Glib::file_test (own.empty () ? package : Glib::build_filename (package, name), Glib::FILE_TEST_EXISTS); ++n) {
 		name = string_compose ("%1 %2", base, n);
-		dir  = Glib::build_filename (all, name);
+		if (own.empty ()) {
+			package = Glib::build_filename (all, name + ".logicx");
+		}
 	}
+	const std::string dir = Glib::build_filename (package, name);
 	/* asks about what was not saved */
 	if (ui->unload_session (false)) {
 		return;
@@ -1348,8 +1362,8 @@ open_logic_project (std::string const& path)
 		return;
 	}
 	bring_logic_project (e, path, *p);
-	if (Session* s = e.session ()) {
-		s->save_state ("");
+	if (e.session ()) {
+		ui->save_state ("", false);
 	}
 }
 

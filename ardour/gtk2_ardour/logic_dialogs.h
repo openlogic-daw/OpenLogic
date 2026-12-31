@@ -92,6 +92,10 @@ bool is_logic_project (std::string const& path);
 void export_logic_project (Editor&);
 /** @p said: what is not in it, or why there is none */
 bool write_logic_project (Editor&, std::string const& path, std::string& said);
+/** the .logicx that the folder of a project is in, or nothing */
+std::string package_of (std::string const& session_dir);
+bool        save_package (Editor&, std::string const& package, std::string const& own);
+std::string own_project (std::string const& package, bool& same);
 
 /** Rounded corners and no caption */
 void plain_window (Gtk::Window&);

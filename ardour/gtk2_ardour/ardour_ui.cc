@@ -2108,6 +2108,12 @@ ARDOUR_UI::save_state_canfail (string name, bool switch_to_it)
 
 		std::string rus_path = Glib::build_filename (_session->session_directory().root_path(), "rus.xml");
 		region_ui_settings_manager.save (rus_path);
+
+		/* OpenLogic: what Logic reads of it. All of it is already saved in its own part */
+		const std::string package = Logic::package_of (_session->path ());
+		if (name.empty () && !package.empty () && !Logic::importing_project && !Logic::save_package (static_cast<Editor&> (PublicEditor::instance ()), package, _session->path ())) {
+			Logic::notice (_("The project has been saved, but not the part of it that Logic Pro opens"));
+		}
 	}
 
 	save_ardour_state (); /* XXX cannot fail? yeah, right ... */

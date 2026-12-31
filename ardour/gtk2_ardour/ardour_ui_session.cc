@@ -68,6 +68,7 @@
 #include "opts.h"
 #include "plugin_scan_dialog.h"
 #include "public_editor.h"
+#include "editor.h"
 #include "logic_dialogs.h"
 #include "session_dialog.h"
 #include "splash.h"
@@ -973,8 +974,15 @@ ARDOUR_UI::save_project_as (bool copy)
 
 	Session::SaveAs sa;
 
-	sa.new_parent_folder = form.new_parent_folder ();
+	/* OpenLogic: a .logicx, with all of the project in a folder inside */
 	sa.new_name = form.new_name ();
+	const std::string package = Glib::build_filename (form.new_parent_folder (), sa.new_name + ".logicx");
+	if (Glib::file_test (package, Glib::FILE_TEST_EXISTS)) {
+		Logic::notice (string_compose (_("“%1” already exists. Choose another name"), sa.new_name));
+		return;
+	}
+	g_mkdir_with_parents (package.c_str (), 0755);
+	sa.new_parent_folder = package;
 	sa.switch_to = !copy;
 	sa.copy_media = form.copy_media ();
 	sa.copy_external = form.copy_external ();
@@ -1009,6 +1017,9 @@ ARDOUR_UI::save_project_as (bool copy)
 		/* ERROR MESSAGE */
 		ArdourMessageDialog msg (string_compose (_("Save As failed: %1"), sa.failure_message));
 		msg.run ();
+	}
+	if (!failed && part >= 0 && !Logic::save_package (static_cast<Editor&> (PublicEditor::instance ()), package, Glib::build_filename (package, sa.new_name))) {
+		Logic::notice (_("The project has been saved, but not the part of it that Logic Pro opens"));
 	}
 
 	/* the logic here may seem odd: why isn't the condition sa.switch_to ?

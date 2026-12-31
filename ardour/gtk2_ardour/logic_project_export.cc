@@ -12,9 +12,11 @@
 #include <cstring>
 #include <map>
 #include <set>
+#include <sstream>
 
 #include <gio/gio.h>
 #include <glib/gstdio.h>
+#include <glibmm/checksum.h>
 #include <glibmm/fileutils.h>
 #include <glibmm/miscutils.h>
 
@@ -28,6 +30,7 @@
 #include "ardour/automation_list.h"
 #include "ardour/dB.h"
 #include "ardour/event_type_map.h"
+#include "ardour/filename_extensions.h"
 #include "ardour/gain_control.h"
 #include "ardour/io.h"
 #include "ardour/location.h"
@@ -118,7 +121,40 @@ seed ()
 class Files
 {
 public:
-	Files (Session& s, std::string const& folder) : _s (s), _folder (folder) {}
+	/** @p known: a file that says what is already written there. That is not written again */
+	Files (Session& s, std::string const& folder, std::string const& known = "")
+		: _s (s)
+		, _folder (folder)
+		, _known (known)
+	{
+		std::string all;
+		try {
+			all = known.empty () ? std::string () : Glib::file_get_contents (known);
+		} catch (Glib::Error const&) {
+			/* the first time */
+		}
+		std::istringstream in (all);
+		for (std::string l; std::getline (in, l);) {
+			std::istringstream one (l);
+			one.imbue (std::locale::classic ());
+			Known              k;
+			std::string        key;
+			if (std::getline (one, key, '\t') && std::getline (one, k.name, '\t') && one >> k.louder >> k.frames) {
+				_before[key] = k;
+			}
+		}
+	}
+
+	/** what is there now, for the next time */
+	bool remember () const
+	{
+		std::ostringstream o;
+		o.imbue (std::locale::classic ());
+		for (auto const& i : _now) {
+			o << i.first << '\t' << i.second.name << '\t' << i.second.louder << ' ' << i.second.frames << '\n';
+		}
+		return _known.empty () || g_file_set_contents (_known.c_str (), o.str ().data (), o.str ().size (), 0);
+	}
 
 	/** @return its number in the project, -1 if it could not be written. @p louder: what it was lowered, in dB */
 	int of (AudioRegion const& r, ProjectFile::Project& p, double& louder)
@@ -136,7 +172,13 @@ public:
 		auto i = _done.find (key);
 		if (i == _done.end ()) {
 			Done d;
-			d.number = src.empty () ? -1 : write (src, p, d.louder);
+			d.number = src.empty () ? -1 : again (key, src, p, d.louder);
+			if (d.number < 0 && !src.empty ()) {
+				d.number = write (src, p, d.louder);
+				if (d.number >= 0) {
+					_now[key] = { p.files[d.number].name, d.louder, (int64_t) p.files[d.number].frames };
+				}
+			}
 			i        = _done.insert ({ key, d }).first;
 		}
 		louder = i->second.louder;
@@ -148,6 +190,44 @@ private:
 		int    number = -1;
 		double louder = 0;
 	};
+	struct Known {
+		std::string name;
+		double      louder = 0;
+		int64_t     frames = 0;
+	};
+
+	ProjectFile::File file (std::string const& name, samplecnt_t all, size_t n) const
+	{
+		ProjectFile::File f;
+		f.name     = name;
+		f.folder   = "Audio Files";
+		f.rate     = _s.nominal_sample_rate ();
+		f.channels = n;
+		f.offset   = 44;
+		f.frames   = all;
+		f.bits     = 24;
+		f.size     = 44 + all * n * 3 + (all * n * 3 & 1);
+		return f;
+	}
+
+	/** the one of the last time, if nothing has changed */
+	int again (std::string const& key, std::vector<std::shared_ptr<AudioSource>> const& src, ProjectFile::Project& p, double& louder)
+	{
+		auto              i   = _before.find (key);
+		const samplecnt_t all = src[0]->length ().samples ();
+		if (i == _before.end () || i->second.frames != all) {
+			return -1;
+		}
+		const ProjectFile::File f = file (i->second.name, all, src.size ());
+		GStatBuf                st;
+		if (g_stat (Glib::build_filename (_folder, f.name).c_str (), &st) || (uint64_t) st.st_size != f.size || !_names.insert (Glib::ustring (f.name.substr (0, f.name.size () - 4)).casefold ().raw ()).second) {
+			return -1;
+		}
+		louder    = i->second.louder;
+		_now[key] = i->second;
+		p.files.push_back (f);
+		return p.files.size () - 1;
+	}
 
 	int write (std::vector<std::shared_ptr<AudioSource>> const& src, ProjectFile::Project& p, double& louder)
 	{
@@ -181,18 +261,10 @@ private:
 		name.resize (std::min<size_t> (name.size (), 100));
 		name = Glib::ustring (name).validate () && !name.empty () ? name : std::string ("Audio");
 		std::string one = name;
-		for (int i = 2; !_names.insert (Glib::ustring (one).casefold ().raw ()).second; ++i) {
+		for (int i = 2; Glib::file_test (Glib::build_filename (_folder, one + ".wav"), Glib::FILE_TEST_EXISTS) || !_names.insert (Glib::ustring (one).casefold ().raw ()).second; ++i) {
 			one = string_compose ("%1 %2", name, i);
 		}
-		ProjectFile::File f;
-		f.name     = one + ".wav";
-		f.folder   = "Audio Files";
-		f.rate     = _s.nominal_sample_rate ();
-		f.channels = n;
-		f.offset   = 44;
-		f.frames   = all;
-		f.bits     = 24;
-		f.size     = 44 + all * n * 3 + (all * n * 3 & 1);
+		const ProjectFile::File f = file (one + ".wav", all, n);
 
 		g_mkdir_with_parents (_folder.c_str (), 0755);
 		FILE* o = g_fopen (Glib::build_filename (_folder, f.name).c_str (), "wb");
@@ -243,8 +315,9 @@ private:
 	}
 
 	Session&                    _s;
-	std::string                 _folder;
+	std::string                 _folder, _known;
 	std::map<std::string, Done> _done;
+	std::map<std::string, Known> _before, _now;
 	std::set<std::string>       _names;
 };
 
@@ -877,7 +950,7 @@ number (int n)
 }
 
 bool
-write_package (std::string const& dir, std::string const& name, std::string const& data, ProjectFile::Project const& p)
+write_package (std::string const& dir, std::string const& name, std::string const& data, ProjectFile::Project const& p, std::string const& where = "000", bool with_info = true)
 {
 	std::string files = "<array>\n";
 	for (auto const& f : p.files) {
@@ -896,12 +969,12 @@ write_package (std::string const& dir, std::string const& name, std::string cons
 	                                + entry ("SampleRate", number (p.rate)) + entry ("SamplerInstrumentsFiles", none) + entry ("SignatureKey", number (ProjectFile::key_number (p.key))) + entry ("SongGenderKey", text (p.key.size () > 3 && p.key.compare (p.key.size () - 3, 3, "min") == 0 ? "minor" : "major"))
 	                                + entry ("SongKey", text (key)) + entry ("SongSignatureDenominator", number (p.meters.front ().den)) + entry ("SongSignatureNumerator", number (p.meters.front ().num)) + entry ("SurroundFormatIndex", number (5))
 	                                + entry ("SurroundModeIndex", number (0)) + entry ("UltrabeatFiles", none) + entry ("UnusedAudioFiles", none) + entry ("Version", number (3)) + entry ("isTimeCodeBased", "<false/>"));
-	const std::string alternative = Glib::build_filename (dir, "Alternatives", "000"), resources = Glib::build_filename (dir, "Resources");
+	const std::string alternative = Glib::build_filename (dir, "Alternatives", where), resources = Glib::build_filename (dir, "Resources");
 	if (g_mkdir_with_parents (alternative.c_str (), 0755) || g_mkdir_with_parents (resources.c_str (), 0755)) {
 		return false;
 	}
 	return g_file_set_contents (Glib::build_filename (alternative, "ProjectData").c_str (), data.data (), data.size (), 0) && g_file_set_contents (Glib::build_filename (alternative, "MetaData.plist").c_str (), meta.data (), meta.size (), 0)
-	       && g_file_set_contents (Glib::build_filename (resources, "ProjectInformation.plist").c_str (), info.data (), info.size (), 0);
+	       && (!with_info || g_file_set_contents (Glib::build_filename (resources, "ProjectInformation.plist").c_str (), info.data (), info.size (), 0));
 }
 
 std::string
@@ -914,28 +987,11 @@ some_of (Names const& l)
 	return l.size () > 8 ? string_compose (_("%1 and %2 more"), s, l.size () - 8) : s;
 }
 
-} // namespace
-
-bool
-write_logic_project (Editor& e, std::string const& path, std::string& said)
+/** all that there is in the project, as Logic has it. @return its ProjectData */
+std::string
+gather (Editor& e, Files& files, ProjectFile::Project& p, Lost& lost)
 {
-	Session* s = e.session ();
-	if (!s || s->actively_recording ()) {
-		return false;
-	}
-	if (Glib::file_test (path, Glib::FILE_TEST_EXISTS)) {
-		/* it can be somebody's work, and not all of it is known here */
-		said = _("There is already something with that name. Choose another one");
-		return false;
-	}
-	const std::string part = path + ".part";
-	if (Glib::file_test (part, Glib::FILE_TEST_EXISTS)) {
-		PBD::remove_directory (part);
-	}
-
-	ProjectFile::Project      p;
-	Lost                      lost;
-	Files                     files (*s, Glib::build_filename (part, "Media", "Audio Files"));
+	Session* const            s = e.session ();
 	const TempoMap::SharedPtr map (TempoMap::use ());
 
 	p.rate = s->nominal_sample_rate ();
@@ -1018,7 +1074,146 @@ write_logic_project (Editor& e, std::string const& path, std::string& said)
 	p.speed      = Varispeed::ratio ();
 	p.speed_mode = Varispeed::mode ();
 
-	const std::string data = ProjectFile::compose (seed (), p);
+	return ProjectFile::compose (seed (), p);
+}
+
+std::string
+checksum (std::string const& data)
+{
+	return Glib::Checksum::compute_checksum (Glib::Checksum::CHECKSUM_SHA1, data);
+}
+
+/** what Logic does with the version of before: it goes to Project File Backups, that has ten */
+void
+keep_before (std::string const& alternative)
+{
+	const std::string all = Glib::build_filename (alternative, "Project File Backups");
+	std::string       to;
+	gint64            oldest = G_MAXINT64;
+	for (int i = 0; i < 10; ++i) {
+		const std::string one = Glib::build_filename (all, string_compose ("0%1", i)), file = Glib::build_filename (one, "ProjectData");
+		GStatBuf          st;
+		if (g_stat (file.c_str (), &st)) {
+			to = one;
+			break;
+		}
+		if ((gint64) st.st_mtime < oldest) {
+			oldest = st.st_mtime;
+			to     = one;
+		}
+	}
+	g_mkdir_with_parents (to.c_str (), 0755);
+	for (char const* n : { "ProjectData", "MetaData" }) {
+		const std::string from = Glib::build_filename (alternative, std::string (n) + ".bak"), name = Glib::build_filename (to, strcmp (n, "MetaData") ? n : "MetaData.plist");
+		if (Glib::file_test (from, Glib::FILE_TEST_EXISTS)) {
+			g_remove (name.c_str ());
+			g_rename (from.c_str (), name.c_str ());
+		}
+	}
+}
+
+} // namespace
+
+std::string
+package_of (std::string const& session_dir)
+{
+	std::string d = session_dir;
+	while (d.size () > 3 && (d.back () == '/' || d.back () == '\\')) {
+		d.erase (d.size () - 1);
+	}
+	d = Glib::path_get_dirname (d);
+	return Glib::str_has_suffix (Glib::ustring (d).lowercase ().raw (), ".logicx") ? d : std::string ();
+}
+
+/** The part of the package that Logic reads. The project of OpenLogic is in a folder of its own inside,
+ * that Logic keeps when it saves, and nothing is lost there */
+bool
+save_package (Editor& e, std::string const& package, std::string const& own)
+{
+	Session* s = e.session ();
+	if (!s || s->actively_recording ()) {
+		return false;
+	}
+	ProjectFile::Project p, again;
+	Lost                 lost;
+	Files                files (*s, Glib::build_filename (package, "Media", "Audio Files"), Glib::build_filename (own, "logic-audio"));
+	const std::string    data = gather (e, files, p, lost);
+	if (data.empty () || !ProjectFile::parse (data, again).empty () || again.tracks.size () != p.tracks.size ()) {
+		return false;
+	}
+	/* the one that Logic would open */
+	const std::string old = ProjectFile::active_alternative (package), where = old.empty () ? std::string ("000") : Glib::path_get_basename (old), dir = Glib::build_filename (package, "Alternatives", where);
+	const std::string a = Glib::build_filename (dir, "ProjectData"), b = Glib::build_filename (dir, "MetaData.plist"), a2 = Glib::build_filename (dir, "ProjectData.bak"), b2 = Glib::build_filename (dir, "MetaData.bak");
+	const bool        had = Glib::file_test (a, Glib::FILE_TEST_EXISTS);
+	if (had) {
+		g_remove (a2.c_str ());
+		g_remove (b2.c_str ());
+		if (g_rename (a.c_str (), a2.c_str ())) {
+			return false;
+		}
+		g_rename (b.c_str (), b2.c_str ());
+	}
+	if (!write_package (package, basename_nosuffix (package), data, p, where, old.empty ())) {
+		if (had) {
+			g_remove (a.c_str ());
+			g_remove (b.c_str ());
+			g_rename (a2.c_str (), a.c_str ());
+			g_rename (b2.c_str (), b.c_str ());
+		}
+		return false;
+	}
+	if (had) {
+		keep_before (dir);
+	}
+	const std::string sum = checksum (data);
+	return files.remember () && g_file_set_contents (Glib::build_filename (own, "logic-save").c_str (), sum.data (), sum.size (), 0);
+}
+
+/** @return the project of OpenLogic that is inside, without its folder, or nothing. @p same: Logic has not saved it since */
+std::string
+own_project (std::string const& package, bool& same)
+{
+	std::string best;
+	same = false;
+	try {
+		Glib::Dir d (package);
+		for (std::string const& n : d) {
+			const std::string dir = Glib::build_filename (package, n);
+			if (Glib::file_test (Glib::build_filename (dir, n + statefile_suffix), Glib::FILE_TEST_EXISTS) && Glib::file_test (Glib::build_filename (dir, "logic-save"), Glib::FILE_TEST_EXISTS)) {
+				best = n;
+				const std::string now = ProjectFile::active_alternative (package);
+				same = !now.empty () && checksum (Glib::file_get_contents (Glib::build_filename (now, "ProjectData"))) == Glib::file_get_contents (Glib::build_filename (dir, "logic-save"));
+				if (same) {
+					break;
+				}
+			}
+		}
+	} catch (Glib::Error const&) {
+	}
+	return best;
+}
+
+bool
+write_logic_project (Editor& e, std::string const& path, std::string& said)
+{
+	Session* s = e.session ();
+	if (!s || s->actively_recording ()) {
+		return false;
+	}
+	if (Glib::file_test (path, Glib::FILE_TEST_EXISTS)) {
+		/* it can be somebody's work, and not all of it is known here */
+		said = _("There is already something with that name. Choose another one");
+		return false;
+	}
+	const std::string part = path + ".part";
+	if (Glib::file_test (part, Glib::FILE_TEST_EXISTS)) {
+		PBD::remove_directory (part);
+	}
+
+	ProjectFile::Project      p;
+	Lost                      lost;
+	Files                     files (*s, Glib::build_filename (part, "Media", "Audio Files"));
+	const std::string data = gather (e, files, p, lost);
 	bool              good = !data.empty () && write_package (part, basename_nosuffix (path), data, p);
 	if (good) {
 		/* it must be possible to read what has been written */
