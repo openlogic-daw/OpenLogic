@@ -40,6 +40,7 @@
 #include "ardour/ara_host.h"
 #include "ardour/audio_buffer.h"
 #include "ardour/audioengine.h"
+#include "ardour/automation_list.h"
 #include "ardour/debug.h"
 #include "ardour/rc_configuration.h"
 #include "ardour/selection.h"
@@ -238,6 +239,9 @@ VST3Plugin::designated_bypass_port ()
 void
 VST3Plugin::set_automation_control (uint32_t port, std::shared_ptr<ARDOUR::AutomationControl> ac)
 {
+	if (ac->alist () && port == designated_bypass_port ()) {
+		_plug->set_bypass_automation (ac->alist ());
+	}
 	if (!ac->alist () || !_plug->subscribe_to_automation_changes ()) {
 		return;
 	}
@@ -1994,6 +1998,64 @@ VST3PI::update_processor ()
 	return true;
 }
 
+bool
+VST3PI::host_bypass (uint32_t port) const
+{
+	if (port == UINT32_MAX || port != _port_id_bypass) {
+		return false;
+	}
+	std::shared_ptr<AutomationList> l = _bypass_list.lock ();
+	return l && l->automation_playback () && !l->empty ();
+}
+
+/** The sound without the plugin has to be kept before it writes over it */
+void
+VST3PI::bypass_begin (float** ins, uint32_t n_samples)
+{
+	const bool here = host_bypass (_port_id_bypass);
+	if (here != _bypass_here) {
+		_bypass_here = here;
+		_bypass_mix  = _shadow_data[_port_id_bypass] > .5f;
+		_bypass_at   = -1;
+		_dry.assign (here && _n_bus_in > 0 ? _bus_info_in[0].n_used_chn : 0, std::vector<float> (DryLength, 0.f));
+		/* the one of the plugin stays off meanwhile */
+		const Vst::ParamID id = index_to_id (_port_id_bypass);
+		set_parameter_internal (id, here ? 0 : _shadow_data[_port_id_bypass], 0);
+		_update_ctrl[_port_id_bypass] = true;
+	}
+	for (uint32_t c = 0; c < _dry.size (); ++c) {
+		for (uint32_t i = 0; i < n_samples; ++i) {
+			_dry[c][(_dry_pos + i) % DryLength] = ins[c][i];
+		}
+	}
+}
+
+void
+VST3PI::bypass_end (float** outs, uint32_t n_samples)
+{
+	if (!_bypass_here) {
+		return;
+	}
+	const float    to   = _shadow_data[_port_id_bypass] > .5f;
+	const float    step = 1.f / std::max (1., .005 * _context.sampleRate);
+	const uint32_t main = _n_bus_out > 0 ? _bus_info_out[0].n_chn : 0, all = n_audio_outputs ();
+	const uint32_t late = std::min<uint32_t> (plugin_latency (), DryLength - 8192);
+	const uint32_t at   = _bypass_at > 0 ? _bypass_at : 0;
+	if (to > 0 || _bypass_mix > 0 || at > 0) {
+		for (uint32_t i = 0; i < n_samples; ++i) {
+			const float want = i < at ? 1.f - to : to;
+			_bypass_mix = want > _bypass_mix ? std::min (want, _bypass_mix + step) : std::max (want, _bypass_mix - step);
+			for (uint32_t c = 0; c < all; ++c) {
+				/* an instrument has nothing without it */
+				const float dry = c < main && !_dry.empty () ? _dry[std::min<size_t> (c, _dry.size () - 1)][(_dry_pos + i + DryLength - late) % DryLength] : 0;
+				outs[c][i] += (dry - outs[c][i]) * _bypass_mix;
+			}
+		}
+	}
+	_dry_pos   = (_dry_pos + n_samples) % DryLength;
+	_bypass_at = -1;
+}
+
 uint32_t
 VST3PI::plugin_latency ()
 {
@@ -2211,6 +2273,13 @@ VST3PI::set_parameter (uint32_t p, float value, int32 sample_off, bool to_list, 
 {
 	Vst::ParamID id = index_to_id (p);
 	value = _controller->plainParamToNormalized (id, value);
+	if (host_bypass (p)) {
+		if (_shadow_data[p] != value) {
+			_bypass_at      = sample_off;
+			_shadow_data[p] = value;
+		}
+		return;
+	}
 	if (_shadow_data[p] == value && sample_off == 0 && to_list && !force) {
 		return;
 	}
@@ -2274,6 +2343,9 @@ VST3PI::update_shadow_data ()
 	std::map<uint32_t, Vst::ParamID>::const_iterator i;
 	for (i = _ctrl_index_id.begin (); i != _ctrl_index_id.end (); ++i) {
 		Vst::ParamValue v = _controller->getParamNormalized (i->second);
+		if (host_bypass (i->first)) {
+			continue;
+		}
 		if (_shadow_data[i->first] != v) {
 			int32 index;
 			_input_param_changes.addParameterData (i->second, index)->addPoint (0, v, index);
@@ -2299,7 +2371,7 @@ VST3PI::update_contoller_param ()
 		if (host_editing && !parameter_is_automatable (i->first) && !parameter_is_readonly (i->first)) {
 			host_editing->beginEditFromHost (i->second);
 		}
-		_controller->setParamNormalized (i->second, _shadow_data[i->first]);
+		_controller->setParamNormalized (i->second, host_bypass (i->first) ? 0 : _shadow_data[i->first]);
 		if (host_editing && !parameter_is_automatable (i->first) && !parameter_is_readonly (i->first)) {
 			host_editing->endEditFromHost (i->second);
 		}
@@ -2337,7 +2409,7 @@ VST3PI::get_parameter (uint32_t p) const
 		if (host_editing && !parameter_is_automatable (p) && !parameter_is_readonly (p)) {
 			host_editing->beginEditFromHost (id);
 		}
-		_controller->setParamNormalized (id, _shadow_data[p]); // GUI thread only
+		_controller->setParamNormalized (id, host_bypass (p) ? 0 : _shadow_data[p]); // GUI thread only
 		if (host_editing && !parameter_is_automatable (p) && !parameter_is_readonly (p)) {
 			host_editing->endEditFromHost (id);
 		}
@@ -2648,10 +2720,14 @@ VST3PI::process (float** ins, float** outs, uint32_t n_samples)
 	assert (used_ins == n_audio_inputs ());
 	assert (used_outs == n_audio_outputs ());
 
+	bypass_begin (ins, n_samples);
+
 	/* and go */
 	if (_processor->process (data) != kResultOk) {
 		DEBUG_TRACE (DEBUG::VST3Process, "VST3 process error\n");
 	}
+
+	bypass_end (outs, n_samples);
 
 	/* handle output parameter changes */
 	int n_changes = _output_param_changes.getParameterCount ();
@@ -2673,7 +2749,7 @@ VST3PI::process (float** ins, float** outs, uint32_t n_samples)
 			int32           offset = 0;
 			Vst::ParamValue value  = 0;
 			/* only get most recent point */
-			if (data->getPoint (n_points - 1, offset, value) == kResultOk) {
+			if (data->getPoint (n_points - 1, offset, value) == kResultOk && !host_bypass (idx->second)) {
 				if (_shadow_data[idx->second] != value) {
 					_update_ctrl[idx->second] = true;
 					_shadow_data[idx->second] = (float)value;

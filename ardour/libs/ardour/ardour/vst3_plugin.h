@@ -192,6 +192,10 @@ public:
 
 	/* API for Ardour -- Setup/Processing */
 	uint32_t plugin_latency ();
+
+	/** OpenLogic: while its Bypass is automated, the plugin keeps running and it is done here.
+	 * Some load their data again when they leave their own one, and are silent meanwhile */
+	void set_bypass_automation (std::shared_ptr<AutomationList> l) { _bypass_list = l; }
 	uint32_t plugin_tailtime ();
 	bool     set_block_size (int32_t);
 	bool     activate ();
@@ -333,6 +337,18 @@ private:
 	std::map<Vst::ParamID, uint32_t> _ctrl_id_index;
 	std::map<uint32_t, Vst::ParamID> _ctrl_index_id;
 	std::vector<float>               _shadow_data;
+
+	bool host_bypass (uint32_t port) const;
+	void bypass_begin (float** ins, uint32_t n_samples);
+	void bypass_end (float** outs, uint32_t n_samples);
+
+	enum { DryLength = 65536 };
+	std::weak_ptr<AutomationList>    _bypass_list;
+	bool                             _bypass_here = false; /* only the process thread uses these */
+	int32_t                          _bypass_at   = -1;    /* where it changes in this cycle */
+	float                            _bypass_mix  = 0;     /* 1 is without the plugin */
+	uint32_t                         _dry_pos     = 0;
+	std::vector<std::vector<float>>  _dry;
 	mutable std::vector<bool>        _update_ctrl;
 
 	std::vector<ARDOUR::Plugin::IOPortDescription> _io_name[Vst::kNumMediaTypes][2];
