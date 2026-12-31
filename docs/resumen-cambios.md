@@ -241,7 +241,12 @@ Compilado; falta confirmarlo en el programa.
   - **Probado en el programa** con el proyecto de 42 pistas: 62 regiones y 472 notas a menos de 0,1 ms del archivo, igual tras guardar y reabrir, y tras exportar a `.logicx` y releer (6 ms en cuatro finales con crossfade). En las voces exportadas, 339 de 345 notas a menos de 20 cents, sin silencios ni chasquidos. El Bounce satura en 675 muestras.
   - **Visto de paso:** Logic pinta más anchas las regiones muy cortas del resumen de un grupo.
   - **Falta:** oírlo; abrir en Logic lo exportado (sin Mac por ahora); la ganancia de las notas en los modos de Flex Time; y saber dónde guarda Logic la casilla *Flex* de cada región.
-- [ ] **`.logicx` como formato definitivo de guardado.** Guardar el proyecto en una carpeta `Nombre.logicx`, con los mismos pasos que sigue Logic Pro al guardar. Hoy el guardado normal es el de OpenLogic y `.logicx` solo se exporta. Por resolver: que no se pierda lo que Logic no entiende, como los VST de Windows. Ver `formato-logicx.md`, *Guardar*.
+- [~] **`.logicx` como formato definitivo de guardado** (31-12-2026): los proyectos nuevos, *Save As* y los importados se guardan como `Nombre.logicx`, compilado y probado con Logic 13. Ver `formato-logicx.md`, *Guardar*. **Falta:**
+  - Escribir las tomas y las alternativas en la parte de Logic. En la nuestra no se pierden.
+  - Cuando Logic cambia el proyecto, recuperar lo que Logic no entiende (VST de Windows, tomas). Hoy se lee lo de Logic y lo nuestro queda al lado, sin mezclar.
+  - Abrir el `.logicx` con doble clic y desde *Open*: hoy, desde *File ▸ Import*.
+  - Los proyectos guardados antes siguen como carpeta hasta *Save As* o *Rename*.
+  - La ganancia de las notas en Flex Time: programada; sin probar.
 - [ ] **Terminar los instrumentos virtuales:** Sculpture, Ultrabeat y Alchemy, sin empezar, y Quick Sampler, a medias.
 - [ ] **Acercar aún más los instrumentos virtuales ya hechos a los de Logic Pro:** ES M, ES P, ES E, ES1, ES2, Retro Synth, EFM1, EVOC 20 PolySynth, Drum Synth, Klopfgeist, Test Oscillator, Vintage Electric Piano, Vintage Clav, Vintage B3 y Quick Sampler. Los que menos se han comparado son ES2, EVOC 20 y Drum Synth (solo el sonido de fábrica) y los tres teclados clásicos (a 2–3,5 dB de Logic).
 - [ ] **Terminar los demás efectos de sonido:** Pedalboard, Amp, Bass Amp, Space Designer, ChromaVerb, Phat FX, Exciter, Pitch Correction, Pitch Shifter y SilverVerb siguen en gris al importar. Falta repasar si queda alguno más de Logic.

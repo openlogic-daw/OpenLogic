@@ -66,11 +66,14 @@ Comprobado solo el lector: los 13 proyectos de Apple, unos 45 de muestra públic
 
 Una región en la pista principal de un stack pasa a sus subpistas de instrumento, porque aquí esa pista no tiene regiones.
 
-## Guardar: propuesta de antes
-*Sin hacer: hoy se exporta aparte y el guardado normal sigue siendo el de OpenLogic. Los datos de partida ya están resueltos con el proyecto vacío propio.*
+## Guardar (31-12-2026)
+`Nombre.logicx` lleva dos cosas: lo que abre Logic (`Alternatives`, `Media`, `Resources`) y, en una carpeta con el nombre del proyecto, el de OpenLogic completo. `save_package` y `own_project`, en `logic_project_export.cc`; renombrar, en `Session::rename`.
 
-Guardar *solo* en el formato de Logic perdería datos: Logic no entiende los VST de Windows, y del formato se conoce en torno al 65 %. La propuesta es un `.logicx` con las dos cosas:
-1. `ProjectData` y el audio, para que Logic lo abra.
-2. El proyecto completo de OpenLogic en una carpeta aparte, para no perder nada al volver a abrirlo aquí. Si Logic lo ha modificado después, se lee lo de Logic.
+**Comprobado en Logic 13:**
+- Conserva al guardar cualquier carpeta o archivo ajeno del paquete, también dentro de `Alternatives/000`.
+- Cómo guarda: `ProjectData` y `MetaData.plist` pasan a `.bak`, escribe los nuevos, y los `.bak` van a `Project File Backups/NN`. Lo hacemos igual, con diez copias (el tope de Logic, sin comprobar).
+- Lo exportado con 62 regiones de Flex Pitch vuelve de Logic sin ninguna diferencia.
 
-Falta saber si Logic conserva esa carpeta al guardar (se prueba en el macOS emulado).
+**Al abrir:** `logic-save` guarda la huella del `ProjectData`. Si coincide, se abre lo nuestro; si no, Logic lo ha cambiado: se lee lo de Logic en una carpeta nueva dentro del mismo paquete, y la de antes se queda. Un proyecto hecho en Logic nunca se escribe: el importado es otro `.logicx`.
+
+El audio solo se escribe una vez (`logic-audio` dice qué hay). Está dos veces en el disco: Logic necesita los dos lados juntos en un WAV de 24 bits, y el motor los usa separados.
