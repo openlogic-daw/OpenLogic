@@ -111,19 +111,23 @@ Notas y marcadores van detrás de la colocación de la región, 80 bytes cada un
 | `+0x0a` u16 + `+0x0c` i32 | Tick al que cae, con fracción. Si no coincide con la muestra, está movido |
 | `+0x10` u32 | Duración en muestras |
 | `+0x14` i16 | Gain, en décimas de dB |
-| `+0x20` float | Corrección en semitonos: la tecla y Fine Pitch juntos |
+| `+0x1c` float | Lo que la llevó a su sitio (Pitch Correction, Scale Quantize), en semitonos. **La nota suena a `+0x28` + `+0x1c` + `+0x20`** |
+| `+0x20` float | Lo que se movió a mano, en semitonos: la tecla y Fine Pitch juntos |
 | `+0x28` float | Altura detectada, en nota MIDI |
 | `+0x30` float | Vibrato: 0 es el 100 %, 0,4 el 140 % |
 | `+0x40` float | Pitch Drift del principio, en semitonos |
 | `+0x48` float | Formant Shift, partido por 100 |
 | `+0x4c` float | Pitch Drift del final |
-| `+0x24`, `+0x34`, `+0x44` u16 altos | Tres tiempos en ms: dónde ocurre el paso a la nota siguiente, si va pegada. Logic los calcula |
+| `+0x05` bit `20` | Va pegada a la siguiente |
+| `+0x25`, `+0x35`, `+0x45` u16 **big-endian** | Dónde empieza el paso a la siguiente, su mitad (la frontera) y dónde acaba. En bloques de 64 muestras desde el principio de la nota |
 
 **La duración de `AuRg` (`+0x16`) es la del trozo de archivo, no la que se oye.** La región acaba donde cae ese punto, casi siempre con un marcador justo ahí. Comprobado en un proyecto real: los finales caen en la rejilla o en el principio de la región siguiente, y donde los pinta la imagen de su ventana.
 
 **Los puntos de fuera del recorte también cuentan:** los bordes suelen quedar entre dos de ellos, y se interpola en línea recta. Todos sujetan el tiempo, notas y marcadores, en cualquier modo. Si el audio se adaptó al tempo, el cambio va ya en los puntos (112 → 108,5 BPM: 1,0323).
 
-**La altura detectada es la del archivo, con La = 440 Hz y sin contar el Varispeed.** Medido en el audio de un proyecto real con el Varispeed encendido (+52 cents): 118 de 127 notas a menos de 15 cents de lo que anota Logic. Por eso el importador suma lo que sube el Varispeed (`apply_varispeed`) antes de aplicar la escala de Pitch Correction, que en Logic va después.
+**La altura detectada es la del archivo, con La = 440 Hz y sin contar el Varispeed.** El Varispeed de Logic actúa al final, después de los efectos, y sube **todo**: con +52 cents, una voz y un bajo salen +52 en su Bounce. Exportar pistas no lo aplica. Medido en Logic 13 el 31-12-2026; lo anotado antes (que no movía los instrumentos) era falso.
+
+**El paso entre notas pegadas**, medido contra 200 notas exportadas por Logic (3,6 cents de mediana fuera del paso y 9 dentro): lo que se cambia va de una nota a la otra en coseno, con la mitad en el segundo tiempo; el centro del vibrato, igual; y el vibrato se multiplica por 1 − sen(π·x), o sea que en la mitad queda como se cantó.
 
 En los modos de tiempo, lo que va detrás del último marcador se desplaza con él y la región se alarga; para que no pase, un marcador en el final. **Solo los principios de nota son anclas.** Al mover una nota, Logic pone un marcador en su final para que no cambie de largo, y la anterior se estira hasta ella. Leído editando un control distinto en cada nota (`referencias/logicx-control/flex/`).
 
