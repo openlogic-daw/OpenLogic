@@ -225,6 +225,14 @@ Compilado; falta confirmarlo en el programa.
 - [x] **Primer arranque:** *Welcome to OpenLogic* ya no existe (30-12-2026).
 - [ ] **Otros:** buscador en los menús, modos nuevos del LCD y filtros de la lista Event.
 
+### Pedido por el usuario el 31-12-2026
+- [ ] **Importar mejor los proyectos originales de Logic, sobre todo el Flex.** Cuidar los detalles y comparar cada proyecto con el original en Logic. Ver `formato-logicx.md` y `flex.md`.
+- [ ] **`.logicx` como formato definitivo de guardado.** Guardar el proyecto en una carpeta `Nombre.logicx`, con los mismos pasos que sigue Logic Pro al guardar. Hoy el guardado normal es el de OpenLogic y `.logicx` solo se exporta. Por resolver: que no se pierda lo que Logic no entiende, como los VST de Windows. Ver `formato-logicx.md`, *Guardar*.
+- [ ] **Terminar los instrumentos virtuales:** Sculpture, Ultrabeat y Alchemy, sin empezar, y Quick Sampler, a medias.
+- [ ] **Terminar los demás efectos de sonido:** Pedalboard, Amp, Bass Amp, Space Designer, ChromaVerb, Phat FX, Exciter, Pitch Correction, Pitch Shifter y SilverVerb siguen en gris al importar. Falta repasar si queda alguno más de Logic.
+- [ ] **Bibliotecas de Apple que faltan:** copiarlas y averiguar cómo se almacenan. Hoy hay 16 paquetes. Solo en el PC del usuario: no van al repositorio ni a los paquetes de OpenLogic. Ver `biblioteca-logic.md`.
+- [ ] **Más a futuro: importar proyectos de FL Studio (`.flp`).**
+
 ## 4. Orden propuesto
 0. **Publicar una 0.6.1.** El cierre al dibujar regiones, los recortes de audio y el resto de `plan-proyecto-real.md` están arreglados desde el 30-12-2026, pero la 0.6.0 publicada tiene los fallos.
 1. ~~Record~~: hecho el 29-12-2026. El retraso y la fluidez, sin prioridad (dicho por el usuario).

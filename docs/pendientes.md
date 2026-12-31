@@ -215,6 +215,8 @@ Detalle en `plan-logicx.md` y `formato-logicx.md`.
 - [ ] Conservar lo que OpenLogic no entiende.
 - [ ] Por comprobar: abrir en Logic las fichas de plug-in de la última versión compilada (se vieron con un archivo corregido a mano), los controles del LA-2A y The God Particle en un Mac.
 
+- [ ] Pedido el 31-12-2026: importar mejor los originales, sobre todo el Flex, y guardar siempre en `.logicx` como lo hace Logic. Con el resto de lo pedido ese día, en `resumen-cambios.md`, apartado 3.
+
 ### Instalador y actualizaciones (hecho el 29-12-2026)
 - [x] Instalador, versión propia (0.6.0), logo nuevo y actualizaciones firmadas. Detalle en `ardour-cambios.md`. Probado: instalar, actualizar de 0.6.0 a 0.6.1, archivo alterado o cortado, casilla apagada, doble clic en un proyecto y desinstalar.
 - [x] Publicada la 0.6.0 el 29-12-2026, en GitHub y en la web, con todo lo hecho hasta ese día.
