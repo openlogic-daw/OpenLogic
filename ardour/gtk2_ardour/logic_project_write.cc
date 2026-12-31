@@ -1309,12 +1309,18 @@ Writer::sequences ()
 
 	std::vector<std::pair<double, std::string>> events;
 	files (events);
-	auto notes_of = [&] (Made const& m, Region const& r, int row, uint32_t off) {
+	/* @p parent: the sequence it is in */
+	auto notes_of = [&] (Made const& m, Region const& r, int row, uint32_t off, uint32_t parent) {
 			for (auto i : _part["region"]) {
 				i.index (next << 18);
 				if (i.tag == "MSeq") {
 					const size_t a = set_name (i.body, 0x10, cut (r.name));
 					i.p32 (a + 0x3c, llrint (r.length * ppq));
+					if (a + 0xdc <= i.body.size ()) {
+						i.p32 (a + 0xcc, m.slot);
+						i.p16 (a + 0xd4, (uint16_t) -row);
+						i.p32 (a + 0xd8, parent * 4);
+					}
 					if (m.t->color > 0) {
 						i.p8 (a + 9, m.t->color);
 					}
@@ -1344,13 +1350,13 @@ Writer::sequences ()
 		}
 		for (auto const& r : m.plain) {
 			if (!r.audio) {
-				events.push_back ({ r.at, notes_of (m, r, m.row, 0) });
+				events.push_back ({ r.at, notes_of (m, r, m.row, 0, 1) });
 			}
 		}
 		for (size_t k = 0; k < m.t->alternatives.size (); ++k) {
 			for (auto const& r : m.t->alternatives[k].regions) {
 				if (!r.audio) {
-					_others.push_back ({ r.at, notes_of (m, r, m.first + k, 0) });
+					_others.push_back ({ r.at, notes_of (m, r, m.first + k, 0, 3) });
 				}
 			}
 		}
@@ -1358,12 +1364,17 @@ Writer::sequences ()
 	/* the takes: a sequence whose tracks are they */
 	for (auto& f : _folders) {
 		std::vector<std::pair<double, std::string>> in;
+		uint32_t                                    own = next;
+		for (auto const& w : f.rows) {
+			own += std::count_if (w.regions.begin (), w.regions.end (), [] (Region const& r) { return !r.audio; });
+		}
+		const bool midi = own > next;
 		for (size_t k = 0; k < f.rows.size (); ++k) {
 			for (auto r : f.rows[k].regions) {
 				if (!r.audio) {
 					r.at -= f.at;
 					r.muted = false;
-					in.push_back ({ r.at, notes_of (*f.m, r, k + 1, f.rows[k].heard ? 0 : 0x10) });
+					in.push_back ({ r.at, notes_of (*f.m, r, k + 1, f.rows[k].heard ? 0 : 0x10, own) });
 				}
 			}
 		}
@@ -1380,10 +1391,18 @@ Writer::sequences ()
 				if (f.m->t->color > 0) {
 					i.p8 (a + 9, f.m->t->color);
 				}
-				if (a + 0xdc <= i.body.size ()) {
+				if (a + 0xfc <= i.body.size ()) {
 					i.p32 (a + 0xcc, f.m->slot);
 					i.p16 (a + 0xd4, (uint16_t) -f.m->row);
 					i.p32 (a + 0xd8, 4);
+					/* what makes it one of takes, and not a common folder: as Logic writes it */
+					i.p8 (a + 0x08, midi ? 0 : 0x20);
+					i.p8 (a + 0x44, midi ? 0x22 : 0x42);
+					i.p8 (a + 0x7b, 0x54);
+					i.p16 (a + 0x7e, midi ? 0x400 : 0x10);
+					i.p8 (a + 0xc0, !midi);
+					i.p8 (a + 0xd2, 1);
+					i.p8 (a + 0xfa, 1);
 				}
 			} else if (i.tag == "EvSq") {
 				i.body = f.events + end_of_events;
@@ -1398,10 +1417,12 @@ Writer::sequences ()
 					o.p8 (3, w.heard ? 0 : 8);
 					o.p32 (8, f.m->slot);
 					o.body.replace (0x18, 16, id ());
-					o.p8 (0x28, w.comp ? 2 : 0);
+					o.p8 (0x28, w.comp || midi ? 2 : 0);
 					o.p8 (0x2b, w.heard ? 4 : 0);
 					o.p32 (0x2c, 0);
 					o.p32 (0x30, 0);
+					o.p32 (0x34, 0);
+					o.p8 (0x38, 0xff);
 					seqs.push_back (o);
 				}
 			}
