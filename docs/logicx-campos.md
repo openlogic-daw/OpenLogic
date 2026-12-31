@@ -115,6 +115,8 @@ Notas y marcadores van detrás de la colocación de la región, 80 bytes cada un
 
 **Los puntos de fuera del recorte también cuentan:** los bordes suelen quedar entre dos de ellos, y se interpola en línea recta. Todos sujetan el tiempo, notas y marcadores, en cualquier modo. Si el audio se adaptó al tempo, el cambio va ya en los puntos (112 → 108,5 BPM: 1,0323).
 
+**La altura detectada es la del archivo, con La = 440 Hz y sin contar el Varispeed.** Medido en el audio de un proyecto real con el Varispeed encendido (+52 cents): 118 de 127 notas a menos de 15 cents de lo que anota Logic. Por eso el importador suma lo que sube el Varispeed (`apply_varispeed`) antes de aplicar la escala de Pitch Correction, que en Logic va después.
+
 En los modos de tiempo, lo que va detrás del último marcador se desplaza con él y la región se alarga; para que no pase, un marcador en el final. **Solo los principios de nota son anclas.** Al mover una nota, Logic pone un marcador en su final para que no cambie de largo, y la anterior se estira hasta ella. Leído editando un control distinto en cada nota (`referencias/logicx-control/flex/`).
 
 ## Al escribir proyectos grandes (visto en Logic 13, 30-12-2026)
@@ -169,5 +171,7 @@ Los números que siguen a `GAMETSPP`, en el orden de `logic_stock.cc`. Salen de 
 - **Pitch Correction:** del 5 al 16, las doce notas desde Do.
 - **Sampler, tipo 4:** el 14 es Tune en semitonos y el 15, en cents. Las piezas de un proyecto guardado con sus sonidos llevan el bit `0x40` en el tipo. Zona: `+0x54` bit 3, usa el rango de fuerza (`+0x5d` y `+0x5e`); `+0x68`/`+0x6c` bucle, y `+0x75` bit 0, encendido.
 
+**Pitch Shifter** (`PShft`): el 1 es Mix, el 2 Semi Tones, el 3 Cents, el 6 Delay y el 7 Crossfade. Deducido de cuatro y de los valores de fábrica.
+
 ## Sin mirar todavía
-Freeze, Groove Track, Track Alternatives, Step Sequencer, articulaciones, Smart Tempo, salidas 3–4 en adelante, más de un envío por canal, fundidos nuevos, tomas y comps al escribir, y panorama independiente del envío.
+*Project Settings ▸ Tuning* (La distinto de 440 Hz y escalas no temperadas): no se importa ni se avisa. Hace falta un proyecto de control. Además: Freeze, Groove Track, Track Alternatives, Step Sequencer, articulaciones, Smart Tempo, salidas 3–4 en adelante, más de un envío por canal, fundidos nuevos, tomas y comps al escribir, y panorama independiente del envío.
