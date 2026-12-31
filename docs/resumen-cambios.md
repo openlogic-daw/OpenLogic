@@ -222,3 +222,4 @@ Compilado; falta confirmarlo en el programa.
 5. Quitar *Welcome to OpenLogic*, antes de la próxima versión.
 6. Repasar lo corregido sin volver a mirar.
 7. El resto de comprobaciones y lo que falta por programar.
+8. **Al final, comprobación completa del programa, hecha por Claude.** Ver `pendientes.md`. **No empezarla hasta que el usuario lo diga.**

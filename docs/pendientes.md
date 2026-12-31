@@ -227,5 +227,9 @@ El de `resumen-cambios.md`:
 5. Quitar *Welcome to OpenLogic*, antes de la próxima versión.
 6. Repasar lo corregido sin volver a mirar.
 7. El resto de comprobaciones, entre ellas Free Tempo con una interpretación de verdad, y lo que falta por programar.
+8. **Comprobación completa del programa** (abajo).
+
+### Comprobación completa, al final
+- [ ] Pedida por el usuario el 30-12-2026. La hace Claude, **solo cuando el usuario diga que es el momento**; hasta entonces, recordársela como pendiente. Abarca todo el programa: todas las opciones y todos los ajustes, entre ellos menús, ventanas, Settings y Project Settings.
 
 ~~El instalador~~: hecho y publicado el 29-12-2026.
