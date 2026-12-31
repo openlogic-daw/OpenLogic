@@ -390,7 +390,7 @@ ask (Gtk::Widget& w, std::string const& title, std::string const& value, std::fu
 	/* in a large one, beside what was clicked */
 	int px_, py_;
 	gdk_display_get_pointer (gdk_display_get_default (), 0, &px_, &py_, 0);
-	if (a.get_width () > px (240) && px_ >= x && px_ < x + a.get_width () && py_ >= y && py_ < y + a.get_height ()) {
+	if ((a.get_width () > px (240) || a.get_height () > px (80)) && px_ >= x && px_ < x + a.get_width () && py_ >= y && py_ < y + a.get_height ()) {
 		const Gtk::Requisition r = asker->size_request ();
 		x = std::max (x, std::min (px_ - r.width / 2, x + a.get_width () - r.width));
 		y = std::min (py_ + px (14), y + a.get_height ());

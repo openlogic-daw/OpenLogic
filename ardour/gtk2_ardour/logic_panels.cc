@@ -909,7 +909,33 @@ Sections::on_button_press_event (GdkEventButton* ev)
 {
 	const double y = ev->y / scale ();
 	Row const*   r = row_at (y);
-	if (!r || ev->button != 1 || ev->type != GDK_BUTTON_PRESS) {
+	if (!r || ev->button != 1) {
+		return true;
+	}
+	const bool can_set = r->set && (!regions ().empty () || r->track || r->title == _("Q-Swing"));
+	if (ev->type == GDK_2BUTTON_PRESS && can_set) {
+		/* it is typed */
+		_grab             = -1;
+		Row const   n     = *r; /* rows may be built again meanwhile */
+		std::string shown = n.value;
+		queue_draw ();
+		ask (*this, n.unit.empty () ? n.title : n.title + " (" + n.unit + ")", shown, [this, n] (std::string s) {
+			std::replace (s.begin (), s.end (), ',', '.');
+			gchar*       end = 0;
+			const double v   = g_ascii_strtod (s.c_str (), &end);
+			if (end == s.c_str () || !std::isfinite (v)) {
+				return; /* this is not a number */
+			}
+			const double to = std::min (n.hi, std::max (n.lo, v));
+			if (to != n.v) {
+				n.set (to);
+			}
+			poll ();
+			queue_draw ();
+		});
+		return true;
+	}
+	if (ev->type != GDK_BUTTON_PRESS) {
 		return true;
 	}
 	if (r->open) {
@@ -919,7 +945,7 @@ Sections::on_button_press_event (GdkEventButton* ev)
 		std::function<void ()> f = r->click; /* rows may be built again meanwhile */
 		f ();
 		poll ();
-	} else if (r->set && (!regions ().empty () || r->track || r->title == _("Q-Swing"))) {
+	} else if (can_set) {
 		_grab       = r - &_rows[0];
 		_grab_y     = y;
 		_grab_value = _now = r->v;

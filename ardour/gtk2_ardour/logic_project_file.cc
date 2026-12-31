@@ -402,6 +402,7 @@ struct Placement {
 struct Sequence {
 	std::string            name;
 	double                 length = -1; /* ticks */
+	int                    delay  = 0;  /* ticks */
 	std::vector<Row>       rows;
 	std::vector<Placement> placements;
 	Record                 content;
@@ -525,6 +526,9 @@ Reader::sequences ()
 			}
 			if (end + 0x40 <= r.raw.n) {
 				s.length = r.raw.u32 (end + 0x3c);
+			}
+			if (end + 0x64 <= r.raw.n) {
+				s.delay = (int16_t) r.raw.u16 (end + 0x62);
 			}
 		} else if (r.tag == "Trak") {
 			const uint32_t row = r.raw.u32 (0x12);
@@ -1096,7 +1100,9 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 		if (const int delay = (int16_t) e.u16 (0x3c)) {
 			/* ticks. Logic paints it where it was; here it goes where it is heard */
 			r.at = (at + delay) / ppq;
-			if (r.at < 0 && at >= 0) {
+			if (r.at < 0 && at >= 0 && r.looped) {
+				r.at = 0; /* to cut it would change its repeats */
+			} else if (r.at < 0 && at >= 0) {
 				/* nothing is heard before the beginning */
 				const double  q     = seconds_to_ticks (at, 1) / ppq / rate, by = -r.at;
 				const Region  whole = r;
@@ -1145,6 +1151,34 @@ Reader::place (Placement const& p, uint32_t track, double base, bool muted, doub
 				}
 			} else if (status >= 0xa0) {
 				r.controls.push_back ({ t / ppq, (uint8_t) status, (uint8_t) (v.u8 (0x0c) & 127), (uint8_t) (v.u8 (0x0b) & 127) });
+			}
+		}
+		if (s.delay) {
+			/* ticks, as in one of audio */
+			r.at = (at + s.delay) / ppq;
+			if (r.at < 0 && at >= 0) {
+				const double by = r.looped ? 0 : -r.at;
+				r.at            = 0;
+				if (by >= r.length) {
+					return;
+				}
+				r.length -= by;
+				for (auto& n : r.notes) {
+					n.at -= by;
+					if (n.at < 0) {
+						n.length += n.at; /* what is left of it */
+						n.at = 0;
+					}
+				}
+				r.notes.erase (std::remove_if (r.notes.begin (), r.notes.end (), [] (Note const& n) { return n.length <= 0; }), r.notes.end ());
+				for (auto& c : r.controls) {
+					c.at = std::max (0., c.at - by);
+				}
+				for (auto& a : r.automation) {
+					for (auto& q : a.points) {
+						q.at -= by;
+					}
+				}
 			}
 		}
 	}
