@@ -288,7 +288,7 @@ static const double card = 124, card_step = 144, card_h = 176, margin = 48;
 
 class LibrarySheet : public Sheet
 {
-	static constexpr double left_mw = 90; ///< where "Manage Packs" begins
+	static constexpr double left_mw = 14, search_w = 366; ///< where "Manage Packs" begins
 public:
 	LibrarySheet (Editor& e, double w, double h)
 		: Sheet (_("Sound Library"), w, h)
@@ -338,6 +338,10 @@ public:
 			get_screen ()->get_monitor_geometry (get_screen ()->get_monitor_at_window (get_window ()), g);
 			resize_sheet (g.get_width () / scale () - 20, g.get_height () / scale () - 70);
 			move (g.get_x () + px (10), g.get_y () + px (10));
+		}
+		/* they follow the right edge, in the order of load () */
+		for (size_t i = 0; i < 3 && _buttons.size () > 3; ++i) {
+			_buttons[i + 1].x = sheet_width () - (i == 0 ? 33 : i == 1 ? 81 : 57);
 		}
 		redraw ();
 	}
@@ -433,12 +437,12 @@ protected:
 		const double mw = text_width (_("Manage Packs"), 13, 500) + 24;
 		fill_rounded (cr, left_mw, 6, mw, 28, 14, _manage || (over (left_mw, 6, mw, 28) && _open < 0) ? 0x3c4446ff : 0x2b3335ff);
 		text (cr, _("Manage Packs"), left_mw + mw / 2, 20, 13, 0xffffffff, Center, 500);
-		fill_rounded (cr, w - 274, 6, 260, 28, 14, tile);
-		icon (cr, "lupa", w - 264, 13, 14, 0x9a9a9aff, tile);
-		text (cr, _find.empty () ? _("Search") : _find, w - 243, 20, 13, _find.empty () ? 0x8a8a8aff : 0xffffffff, Left, 400, 220);
-		window_button (cr, MinimizeButton, 21, 20, 0xd0d0d0ff);
-		window_button (cr, MaximizeButton, 45, 20, 0xd0d0d0ff);
-		window_button (cr, CloseButton, 69, 20, 0xd0d0d0ff);
+		fill_rounded (cr, w - search_w, 6, 260, 28, 14, tile);
+		icon (cr, "lupa", w - search_w + 10, 13, 14, 0x9a9a9aff, tile);
+		text (cr, _find.empty () ? _("Search") : _find, w - search_w + 31, 20, 13, _find.empty () ? 0x8a8a8aff : 0xffffffff, Left, 400, 220);
+		window_button (cr, MinimizeButton, w - 69, 20, 0xd0d0d0ff);
+		window_button (cr, MaximizeButton, w - 45, 20, 0xd0d0d0ff);
+		window_button (cr, CloseButton, w - 21, 20, 0xd0d0d0ff);
 
 		if (_manage) {
 			paint_manage (cr, w, h);
@@ -555,9 +559,9 @@ private:
 		const double mw = text_width (_("Manage Packs"), 13, 500) + 24;
 		_buttons.clear ();
 		_buttons.push_back ({ "", left_mw, 6, mw, false, [this] () { manage (); }, 0 });
-		_buttons.push_back ({ "", 57, 6, 24, false, [this] () { response (Gtk::RESPONSE_CANCEL); }, 0 });
-		_buttons.push_back ({ "", 9, 6, 24, false, [this] () { iconify (); }, 0 });
-		_buttons.push_back ({ "", 33, 6, 24, false, [this] () { zoom (); }, 0 });
+		_buttons.push_back ({ "", sheet_width () - 33, 6, 24, false, [this] () { response (Gtk::RESPONSE_CANCEL); }, 0 });
+		_buttons.push_back ({ "", sheet_width () - 81, 6, 24, false, [this] () { iconify (); }, 0 });
+		_buttons.push_back ({ "", sheet_width () - 57, 6, 24, false, [this] () { zoom (); }, 0 });
 		for (auto& b : _buttons) {
 			b.h = 30;
 		}

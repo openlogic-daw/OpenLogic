@@ -108,7 +108,7 @@ PluginHeader::box (Part p) const
 	const double w = design_width ();
 	switch (p) {
 		case Close:
-			return { 8, 6, 18, 18 };
+			return { w - 26, 6, 18, 18 };
 		case Power:
 			return { 10, 39, 32, 32 };
 		case Setting:
@@ -352,7 +352,7 @@ PluginHeader::paint (cairo_t* cr, double w, double h)
 	fill_rect (cr, 0, 0, w, h, back);
 	fill_rect (cr, 0, h - 1, w, 1, 0x000000ff);
 
-	close_light (cr, 17, 15, _hover == Close);
+	close_light (cr, w - 17, 15, _hover == Close);
 	std::string name = _pib->plugin ()->name ();
 	if (_pi && _pi->owner ()) {
 		if (Route* r = dynamic_cast<Route*> (_pi->owner ())) {

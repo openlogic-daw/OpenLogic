@@ -22,7 +22,7 @@ namespace Logic {
 bool is_maximized (Gtk::Window&);
 
 /** Part of the top bar that is not a menu: moves the window when dragged, and
- * has the buttons of the window, the name of the project after them, or nothing */
+ * has the buttons of the window, the name of the project before them, or nothing */
 class Caption : public Area
 {
 public:

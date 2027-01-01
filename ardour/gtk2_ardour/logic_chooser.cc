@@ -197,9 +197,9 @@ protected:
 		fill_rounded (cr, 5, 5, 141, h - 10, 12, 0x2b2a2eff);
 		fill_rounded (cr, 6, 6, 139, h - 12, 11, 0x131217ff);
 		/* this one has a size of its own: it cannot be made larger */
-		window_button (cr, MinimizeButton, 20, 17, 0xd0d0d0ff, 8);
-		window_button (cr, MaximizeButton, 41, 17, 0x5a5a5aff, 8);
-		window_button (cr, CloseButton, 62, 17, 0xd0d0d0ff, 8);
+		window_button (cr, MinimizeButton, w - 62, 17, 0xd0d0d0ff, 8);
+		window_button (cr, MaximizeButton, w - 41, 17, 0x5a5a5aff, 8);
+		window_button (cr, CloseButton, w - 20, 17, 0xd0d0d0ff, 8);
 		for (int i = 0; i < 6; ++i) {
 			const double y  = 48 + i * 21.5;
 			const Logic::Color c  = i == _section ? 0x2f7bf6ff : 0xe6e6e6ff;
@@ -357,10 +357,11 @@ protected:
 				}
 				return true;
 		}
-		if (y < 27 && x < 73) {
-			if (x < 31) {
+		const double from_right = design_width () / Z - x;
+		if (y < 27 && from_right < 73) {
+			if (from_right > 51) {
 				_d.iconify ();
-			} else if (x > 51) {
+			} else if (from_right < 31) {
 				_d.cancel_button_pressed (ev);
 			}
 		} else if (x >= 12 && x < 141 && y >= 37 && y < 37.5 + 6 * 21.5) {

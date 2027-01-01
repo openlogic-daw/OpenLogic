@@ -614,10 +614,10 @@ private:
 	{
 		fill_rect (cr, 0, 0, w, h, 0x212121ff);
 		fill_rect (cr, 0, 0, w, 1, 0x333333ff);
-		close_light (cr, 18, h / 2, _hot);
+		close_light (cr, w - 18, h / 2, _hot);
 		text (cr, _w.get_title (), w / 2, h / 2, 13, 0xffffffff, Center, 400, w - 80);
 	}
-	bool over (double x) const { return x < 32 * scale (); }
+	bool over (double x) const { return x > get_width () - 32 * scale (); }
 
 	bool on_button_press_event (GdkEventButton* ev)
 	{

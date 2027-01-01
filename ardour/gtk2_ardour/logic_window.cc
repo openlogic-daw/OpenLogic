@@ -30,11 +30,11 @@ is_maximized (Gtk::Window& w)
 	return g && (g->get_state () & Gdk::WINDOW_STATE_MAXIMIZED);
 }
 
-/* three buttons, and a gap before the title */
-static const double button_w = 38;
+/* three buttons, up to the right edge as in Windows, and the title just before them */
+static const double button_w = 38, title_x = 12;
 
 Caption::Caption (What w)
-	: Area (w == Buttons ? 3 * button_w + 12 : w == Title ? 0 : -1, 26)
+	: Area (w == Buttons ? 3 * button_w : w == Title ? 0 : -1, 26)
 	, _what (w)
 	, _over (-1)
 	, _unsaved (false)
@@ -63,8 +63,8 @@ Caption::set_title (std::string const& s)
 {
 	if (s != _title) {
 		_title = s;
-		/* only what it needs: the menus come after it */
-		set_design_size (s.empty () ? 0 : 18 + std::min (max_title, text_width ("*" + s, 13, 500)) + 16, 26);
+		/* only what it needs: the rest of the bar is before it */
+		set_design_size (s.empty () ? 0 : title_x + 18 + std::min (max_title, text_width ("*" + s, 13, 500)) + 16, 26);
 		queue_draw ();
 	}
 }
@@ -108,8 +108,8 @@ Caption::paint (cairo_t* cr, double, double)
 	}
 	if (_what == Title) {
 		if (!_title.empty ()) {
-			icon (cr, "documento", 0, 16 - 6.5, 13, logic11 () ? 0x5a5a5aff : active ? 0x868686ff : 0x5c5c5cff, bar_color ());
-			text (cr, _unsaved ? "*" + _title : _title, 18, 16, 13, logic11 () ? (active ? 0x303030ff : 0x666666ff) : active ? 0x9d9d9dff : 0x686868ff, Left, 500, max_title);
+			icon (cr, "documento", title_x, 16 - 6.5, 13, logic11 () ? 0x5a5a5aff : active ? 0x868686ff : 0x5c5c5cff, bar_color ());
+			text (cr, _unsaved ? "*" + _title : _title, title_x + 18, 16, 13, logic11 () ? (active ? 0x303030ff : 0x666666ff) : active ? 0x9d9d9dff : 0x686868ff, Left, 500, max_title);
 		}
 		return;
 	}

@@ -877,10 +877,10 @@ ARDOUR_UI::build_menu_bar ()
 	_logic_menus->signal_selection_done ().connect ([this] () {
 		Glib::signal_idle ().connect_once (sigc::mem_fun (*this, &ARDOUR_UI::logic_hide_menus));
 	});
-	menu_hbox.pack_start (*_logic_buttons, false, false);
-	menu_hbox.pack_start (*_logic_title, false, false);
 	menu_hbox.pack_start (*_logic_menus, false, false);
 	menu_hbox.pack_start (*space, true, true);
+	menu_hbox.pack_start (*_logic_title, false, false);
+	menu_hbox.pack_start (*_logic_buttons, false, false);
 
 	hbox->pack_end (error_alert_button, false, false, 2);
 	hbox->pack_end (wall_clock_label, false, false, 10);

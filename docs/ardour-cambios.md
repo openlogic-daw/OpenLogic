@@ -102,7 +102,7 @@ El resto está en `ardour/gtk2_ardour/ardour.keys.in`, bloque de OpenLogic.
 
 ## Barra superior, fluidez y ancla (25-12-2026, compilado)
 - **LCD:** empieza en la vista reducida de Logic; la completa es `Custom`, en su flecha. La elección no se guarda entre sesiones.
-- **Barra superior:** botones de Windows (minimizar, maximizar y cerrar) a la izquierda, título del proyecto justo después y menús solo con `Alt+M`. Con cambios sin guardar, un asterisco delante del título. Pedido por el usuario el 31-12-2026 en lugar de las luces de macOS; todas las ventanas usan el mismo dibujo (`window_button`).
+- **Barra superior:** botones de Windows (minimizar, maximizar y cerrar) en el extremo derecho, con el título del proyecto justo antes y menús solo con `Alt+M`. Con cambios sin guardar, un asterisco delante del título. Pedido por el usuario el 31-12-2026 en lugar de las luces de macOS; todas las ventanas usan el mismo dibujo (`window_button`).
 - **Low Latency** sale de la barra; sigue en los menús.
 - **Menús y avisos:** ver `animaciones.md`.
 - **Pantalla de carga** (`splash.cc`): ver `pantalla-de-carga.md`.

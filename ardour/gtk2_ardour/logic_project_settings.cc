@@ -213,7 +213,7 @@ public:
 				check (19, 299, N_("Copy Logic Pro library content into project")) } } } },
 		};
 		/* the red light; without a name, the body paints it */
-		_buttons.push_back ({ "", 6, 6, 20, false, [this] () { response (Gtk::RESPONSE_CANCEL); }, 20 });
+		_buttons.push_back ({ "", wide - 26, 6, 20, false, [this] () { response (Gtk::RESPONSE_CANCEL); }, 20 });
 		lay ();
 	}
 
@@ -304,7 +304,7 @@ private:
 	void body (cairo_t* cr, double w, double h)
 	{
 		fill_rect (cr, 0, 0, w, h, 0x1e1e1eff);
-		close_light (cr, 16, 16, _over);
+		close_light (cr, wide - 16, 16, _over);
 		const double tw = text_width (_title, 13, 600);
 		icon (cr, "documento", w / 2 - tw / 2 - 10, 9, 14, 0xb0b0b0ff, 0x1e1e1eff);
 		text (cr, _title, w / 2 + 8, 16, 13, 0xb8b8b8ff, Center, 600);
@@ -435,7 +435,7 @@ private:
 
 	void body_motion (double x, double y)
 	{
-		const bool o = x >= 6 && x < 26 && y >= 6 && y < 26;
+		const bool o = x >= wide - 26 && x < wide - 6 && y >= 6 && y < 26;
 		if (o != _over) {
 			_over = o;
 			redraw ();
