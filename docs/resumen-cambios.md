@@ -2,7 +2,9 @@
 
 Estado al 1-1-2027. **Es el documento de estado: si otro lo contradice, manda este.** El detalle de cada pendiente está en `pendientes.md`.
 
-## Después de la 0.7.0 (1-1-2027, sin publicar)
+## Versión compilada: 0.8.3 alpha (1-1-2027, sin publicar)
+Instalador firmado y `.zip` en `paquetes/0.8.3`, con los 43 efectos y los 15 instrumentos, todos ya con Bypass (los instrumentos, recompilados). Comprobado que arranca; el instalador, sin probar.
+
 Compilado y probado en el programa, salvo lo que se dice.
 - **Ventana gris de un plug-in al volver de minimizar:** corregido. GDK marcaba como retirada la ventana de dentro al ocultarse la principal (`libs/tk/ydk/gdkwindow.c`, `set_viewable`). Visto con Serum 2. La ventana queda enlazada a la principal también si no se abre desde el Mixer.
 - **Importar proyectos de Logic, mucho más rápido.** El de 42 pistas, de más de un minuto a unos 8,5 s; *Street Lights*, unos 7. Tres causas: los menús MIDNAM de Ardour, que no se ven, se rehacían en todas las pistas por cada sampler (`midi_time_axis.cc`); el orden de los canales y la latencia se recalculaban por cada plug-in (`ardour/graph_hold.h`); y los sonidos del sampler usaban el conversor lento. Comprobado: mismos procesadores, valores y regiones; *Street Lights* suena igual a 0,1 dB y sin desafinar. Con `OPENLOGIC_MEASURE`, los tiempos de cada fase salen por stderr.
