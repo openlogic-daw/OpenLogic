@@ -839,7 +839,7 @@ Strip::update ()
 	int k = 0;
 	for (auto const& p : sends ()) {
 		mix (h, Buses::name (p));
-		mix (h, p->enabled ());
+		mix (h, Buses::is_on (p));
 		mix (h, (int) Buses::mode (p));
 		mix (h, Buses::independent (p));
 		mix (h, rint (control_db (Buses::level (p)) * 100));
@@ -1273,15 +1273,15 @@ Strip::paint (cairo_t* cr, double w, double h)
 				const Buses::Mode md   = Buses::mode (p);
 				const bool        pre  = md == Buses::PreFader, hv = _hover == Hit { SendSlot, i }, held = _grab == Hit { SendKnob, i };
 				const bool        lit  = mix && send_mode () && p == fader_send ();
-				const Color       c    = !p->enabled () ? 0x3a3a3aff : lit ? 0x9c8408ff : 0x0d5295ff;
+				const Color       c    = !Buses::is_on (p) ? 0x3a3a3aff : lit ? 0x9c8408ff : 0x0d5295ff;
 				const double      dx   = pre ? 21 : 0, sw = in - 21;
 				/* while its knob moves the slot says the value */
-				draw_slot (cr, y, sw, held ? db_text (control_db (Buses::level (p))) : hv ? std::string () : Buses::name (p), c, !p->enabled () ? 0 : lit ? 0xb69d2aff : 0x2a69a6ff, p->enabled () ? fg : 0x8a8a8aff, hv, false, dx);
+				draw_slot (cr, y, sw, held ? db_text (control_db (Buses::level (p))) : hv ? std::string () : Buses::name (p), c, !Buses::is_on (p) ? 0 : lit ? 0xb69d2aff : 0x2a69a6ff, Buses::is_on (p) ? fg : 0x8a8a8aff, hv, false, dx);
 				if (hv) {
 					icon (cr, "encendido", x + dx + 3, y + 3.5, 13, _zone == 0 ? 0xffffffff : 0xffffffb0);
 					icon (cr, "sube_baja", x + dx + sw - 15, y + 4, 12, _zone == 1 ? 0xffffffff : 0xffffffb0);
 				}
-				const Color arc = !p->enabled () ? 0x6a6a6aff : Buses::independent (p) ? 0xf2c31dff : md == Buses::PostPan ? 0x45c868ff : 0x3b9dffff;
+				const Color arc = !Buses::is_on (p) ? 0x6a6a6aff : Buses::independent (p) ? 0xf2c31dff : md == Buses::PostPan ? 0x45c868ff : 0x3b9dffff;
 				dial (cr, pre ? x : x + in - 18, y + 1, 18, v, 0, v, arc, held || _hover == Hit { SendKnob, i });
 				++i;
 			}

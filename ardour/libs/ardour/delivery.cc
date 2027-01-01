@@ -28,6 +28,8 @@
 
 #include "ardour/amp.h"
 #include "ardour/audioengine.h"
+#include "ardour/automation_control.h"
+#include "ardour/automation_list.h"
 #include "ardour/buffer_set.h"
 #include "ardour/debug.h"
 #include "ardour/delivery.h"
@@ -107,6 +109,13 @@ Delivery::Delivery (Session& s, std::shared_ptr<Pannable> pannable, std::shared_
 
 	if (_output) {
 		_output->changed.connect_same_thread (*this, std::bind (&Delivery::output_changed, this, _1));
+	}
+
+	if (r == Send || r == Aux) {
+		/* OpenLogic: see switched_off () */
+		std::shared_ptr<AutomationList> l (new AutomationList (Evoral::Parameter (BusSendEnable), *this));
+		_enable_control.reset (new AutomationControl (_session, BusSendEnable, ParameterDescriptor (BusSendEnable), l, "send-enable"));
+		add_control (_enable_control);
 	}
 }
 
@@ -669,12 +678,18 @@ Delivery::realtime_locate (bool for_loop_end)
 	}
 }
 
+bool
+Delivery::switched_off () const
+{
+	return _enable_control && _enable_control->alist () && _enable_control->automation_playback () && !_enable_control->alist ()->empty () && _enable_control->get_value () < .5;
+}
+
 gain_t
 Delivery::target_gain ()
 {
 	/* if we've been requested to deactivate, our target gain is zero */
 
-	if (!_pending_active) {
+	if (!_pending_active || switched_off ()) {
 		return GAIN_COEFF_ZERO;
 	}
 

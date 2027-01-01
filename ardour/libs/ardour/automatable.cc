@@ -208,6 +208,8 @@ Automatable::get_parameter_string (Evoral::Parameter param, bool just_name) cons
 		return _("Fader");
 	} else if (param.type() == BusSendLevel) {
 		return _("Send");
+	} else if (param.type() == BusSendEnable) {
+		return _("Send On");
 	} else if (param.type() == SurroundSendLevel) {
 		return _("Send");
 	} else if (param.type() == InsertReturnLevel) {

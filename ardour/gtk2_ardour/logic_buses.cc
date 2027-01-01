@@ -350,6 +350,20 @@ level (std::shared_ptr<Processor> p)
 	return s ? s->gain_control () : std::shared_ptr<GainControl> ();
 }
 
+std::shared_ptr<AutomationControl>
+sounds (std::shared_ptr<Processor> p)
+{
+	std::shared_ptr<Send> s = std::dynamic_pointer_cast<Send> (p);
+	return s ? s->enable_control () : std::shared_ptr<AutomationControl> ();
+}
+
+bool
+is_on (std::shared_ptr<Processor> p)
+{
+	std::shared_ptr<Send> s = std::dynamic_pointer_cast<Send> (p);
+	return p->enabled () && !(s && s->switched_off ());
+}
+
 bool
 independent (std::shared_ptr<Processor> p)
 {

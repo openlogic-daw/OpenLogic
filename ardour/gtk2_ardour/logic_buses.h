@@ -81,6 +81,10 @@ std::shared_ptr<ARDOUR::AutomationControl> pan (std::shared_ptr<ARDOUR::Processo
 
 Mode mode (std::shared_ptr<ARDOUR::Processor>);
 bool independent (std::shared_ptr<ARDOUR::Processor>);
+/** what automates if a send is heard: 1 is on */
+std::shared_ptr<ARDOUR::AutomationControl> sounds (std::shared_ptr<ARDOUR::Processor>);
+/** it is on, and its automation does not silence it now */
+bool is_on (std::shared_ptr<ARDOUR::Processor>);
 void set_mode (std::shared_ptr<ARDOUR::Route>, std::shared_ptr<ARDOUR::Processor>, Mode, bool independent);
 
 /** @p old: the send whose slot is used, that keeps its level and mode */

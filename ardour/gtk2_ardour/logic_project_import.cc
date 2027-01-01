@@ -1032,7 +1032,7 @@ value_at (ProjectFile::Automation const& a, double at)
 	for (size_t i = 1; i < p.size (); ++i) {
 		if (at < p[i].at) {
 			const double f = (at - p[i - 1].at) / (p[i].at - p[i - 1].at), x = p[i - 1].value, y = p[i].value;
-			if (a.what == ProjectFile::Automation::Mute || a.what == ProjectFile::Automation::Bypass) {
+			if (a.what == ProjectFile::Automation::Mute || a.what == ProjectFile::Automation::Bypass || a.what == ProjectFile::Automation::SendMute) {
 				return x;
 			}
 			if (!is_level (a)) {
@@ -1214,6 +1214,16 @@ write_automation (Session& s, std::shared_ptr<Route> r, std::vector<ProjectFile:
 				}
 				break;
 			}
+			case ProjectFile::Automation::SendMute: {
+				auto i = sends.find (a.index);
+				c      = i != sends.end () ? Buses::sounds (i->second) : std::shared_ptr<AutomationControl> ();
+				if (c && !a.points.empty ()) {
+					/* it is its line that says if it is heard */
+					i->second->enable (true);
+				}
+				to = [] (double v) { return v > .5 ? 0. : 1.; };
+				break;
+			}
 			default:
 				break;
 		}
@@ -1225,7 +1235,7 @@ write_automation (Session& s, std::shared_ptr<Route> r, std::vector<ProjectFile:
 		XMLNode* before = &l->get_state ();
 		l->freeze ();
 		l->clear ();
-		if (a.what == ProjectFile::Automation::Bypass) {
+		if (a.what == ProjectFile::Automation::Bypass || a.what == ProjectFile::Automation::SendMute) {
 			l->set_interpolation (AutomationList::Discrete);
 		}
 		double last = -1;

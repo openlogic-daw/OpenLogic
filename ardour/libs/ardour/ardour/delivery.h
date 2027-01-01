@@ -152,6 +152,13 @@ public:
 		return _gain_control;
 	}
 
+	/** OpenLogic: the switch of a send, that can move by itself. It only counts while it does:
+	 * otherwise it is enable () */
+	std::shared_ptr<AutomationControl> enable_control () const {
+		return _enable_control;
+	}
+	bool switched_off () const;
+
 	std::shared_ptr<AutomationControl> polarity_control () const {
 		return _polarity_control;
 	}
@@ -178,6 +185,7 @@ private:
 	std::shared_ptr<MuteMaster>        _mute_master;
 	std::shared_ptr<GainControl>       _gain_control;
 	std::shared_ptr<AutomationControl> _polarity_control;
+	std::shared_ptr<AutomationControl> _enable_control;
 
 #if __cplusplus >= 202002L
 	std::atomic<std::shared_ptr<RTABufferList>> _rtabuffers;

@@ -412,12 +412,12 @@ add_line (ProjectFile::Track& t, ProjectFile::Automation::What what, int index, 
 	a.what           = what;
 	a.index          = index;
 	const bool level = what == ProjectFile::Automation::Volume || what == ProjectFile::Automation::SendLevel;
-	auto       value = [level] (double v) { return level ? decibels (v) : v; };
+	auto       value = [level, what] (double v) { return level ? decibels (v) : what == ProjectFile::Automation::SendMute ? (v < .5 ? 1. : 0.) : v; };
 	timepos_t  before;
 	double     last = 0, y = 0;
 	for (auto const& e : *l) {
 		const double at = quarters (e->when);
-		if (!a.points.empty () && what != ProjectFile::Automation::Mute && fabs (e->value - y) > 1e-6 && at > last) {
+		if (!a.points.empty () && what != ProjectFile::Automation::Mute && what != ProjectFile::Automation::SendMute && fabs (e->value - y) > 1e-6 && at > last) {
 			const int n = std::min (4000, (int) ((at - last) * 60));
 			for (int i = 1; i < n; ++i) {
 				const double x = last + (at - last) * i / n;
@@ -709,6 +709,7 @@ track_of (Session& s, std::shared_ptr<Route> r, Lost& lost)
 			const Buses::Mode m = Buses::mode (p);
 			t.sends.push_back ({ (int) t.sends.size (), n, decibels (Buses::level (p)->get_value ()), m == Buses::PreFader ? ProjectFile::Send::PreFader : m == Buses::PostFader ? ProjectFile::Send::PostFader : ProjectFile::Send::PostPan, !p->enabled () });
 			add_line (t, ProjectFile::Automation::SendLevel, t.sends.size () - 1, Buses::level (p), lost.off);
+			add_line (t, ProjectFile::Automation::SendMute, t.sends.size () - 1, Buses::sounds (p), lost.off);
 		}
 	}
 	std::shared_ptr<Processor> const          instrument = r->the_instrument ();
