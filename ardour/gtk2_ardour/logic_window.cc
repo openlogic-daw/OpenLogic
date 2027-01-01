@@ -30,11 +30,13 @@ is_maximized (Gtk::Window& w)
 	return g && (g->get_state () & Gdk::WINDOW_STATE_MAXIMIZED);
 }
 
-/* 10 + three lights of 13 with gaps of 11 + 12 */
+/* three buttons, and a gap before the title */
+static const double button_w = 38;
+
 Caption::Caption (What w)
-	: Area (w == Buttons ? 10 + 61 + 12 : w == Title ? 0 : -1, 26)
+	: Area (w == Buttons ? 3 * button_w + 12 : w == Title ? 0 : -1, 26)
 	, _what (w)
-	, _over (false)
+	, _over (-1)
 	, _unsaved (false)
 	, _pressed (-1)
 {
@@ -62,7 +64,7 @@ Caption::set_title (std::string const& s)
 	if (s != _title) {
 		_title = s;
 		/* only what it needs: the menus come after it */
-		set_design_size (s.empty () ? 0 : 18 + std::min (max_title, text_width (s, 13, 500)) + 16, 26);
+		set_design_size (s.empty () ? 0 : 18 + std::min (max_title, text_width ("*" + s, 13, 500)) + 16, 26);
 		queue_draw ();
 	}
 }
@@ -87,14 +89,10 @@ Caption::on_realize ()
 }
 
 int
-Caption::light_at (double x, double y) const
+Caption::button_at (double x, double y) const
 {
-	if (_what == Buttons && y > 5 && y < 26) {
-		for (int i = 0; i < 3; ++i) {
-			if (fabs (x - (16.5 + i * 24)) < 10) {
-				return i;
-			}
-		}
+	if (_what == Buttons && x >= 0 && y >= 0 && y < 26 && x < 3 * button_w) {
+		return (int) (x / button_w);
 	}
 	return -1;
 }
@@ -111,45 +109,19 @@ Caption::paint (cairo_t* cr, double, double)
 	if (_what == Title) {
 		if (!_title.empty ()) {
 			icon (cr, "documento", 0, 16 - 6.5, 13, logic11 () ? 0x5a5a5aff : active ? 0x868686ff : 0x5c5c5cff, bar_color ());
-			text (cr, _title, 18, 16, 13, logic11 () ? (active ? 0x303030ff : 0x666666ff) : active ? 0x9d9d9dff : 0x686868ff, Left, 500, max_title);
+			text (cr, _unsaved ? "*" + _title : _title, 18, 16, 13, logic11 () ? (active ? 0x303030ff : 0x666666ff) : active ? 0x9d9d9dff : 0x686868ff, Left, 500, max_title);
 		}
 		return;
 	}
 
-	static Color const lights[] = { 0xff5f57ff, 0xfebc2eff, 0x28c840ff };
+	const Color  rest     = logic11 () ? (active ? 0x303030ff : 0x8a8a8aff) : active ? 0xd0d0d0ff : 0x686868ff;
+	const WindowButton what[] = { MinimizeButton, win && is_maximized (*win) ? RestoreButton : MaximizeButton, CloseButton };
 	for (int i = 0; i < 3; ++i) {
-		const double cx = 16.5 + i * 24, cy = 16;
-		cairo_arc (cr, cx, cy, 6.5, 0, 2 * M_PI);
-		set_color (cr, active || _over ? lights[i] : 0x4b4e4fff);
-		cairo_fill (cr);
-		cairo_arc (cr, cx, cy, 6.25, 0, 2 * M_PI);
-		set_color (cr, 0x00000055);
-		cairo_set_line_width (cr, .5);
-		cairo_stroke (cr);
-		if (i == 0 && _unsaved && !_over) {
-			cairo_arc (cr, cx, cy, 2.1, 0, 2 * M_PI);
-			set_color (cr, active ? 0x7d1f1aff : 0x202425ff);
-			cairo_fill (cr);
+		const bool over = _over == i;
+		if (over) {
+			fill_rect (cr, i * button_w, 0, button_w, 26, i == 2 ? 0xc42b1cff : logic11 () ? 0x00000018 : 0xffffff1c);
 		}
-		if (_over) {
-			set_color (cr, 0x000000a0);
-			cairo_set_line_width (cr, 1.3);
-			cairo_set_line_cap (cr, CAIRO_LINE_CAP_ROUND);
-			if (i == 0) {
-				cairo_move_to (cr, cx - 2.3, cy - 2.3);
-				cairo_line_to (cr, cx + 2.3, cy + 2.3);
-				cairo_move_to (cr, cx + 2.3, cy - 2.3);
-				cairo_line_to (cr, cx - 2.3, cy + 2.3);
-			} else {
-				cairo_move_to (cr, cx - 3, cy);
-				cairo_line_to (cr, cx + 3, cy);
-				if (i == 2) {
-					cairo_move_to (cr, cx, cy - 3);
-					cairo_line_to (cr, cx, cy + 3);
-				}
-			}
-			cairo_stroke (cr);
-		}
+		window_button (cr, what[i], (i + .5) * button_w, 14, over && i == 2 ? 0xffffffff : over && !logic11 () ? 0xffffffff : rest);
 	}
 }
 
@@ -160,7 +132,7 @@ Caption::on_button_press_event (GdkEventButton* ev)
 	if (!w || ev->button != 1) {
 		return false;
 	}
-	_pressed = light_at (ev->x / scale (), ev->y / scale ());
+	_pressed = button_at (ev->x / scale (), ev->y / scale ());
 	if (_pressed >= 0) {
 		return true;
 	}
@@ -179,16 +151,16 @@ Caption::on_button_press_event (GdkEventButton* ev)
 bool
 Caption::on_button_release_event (GdkEventButton* ev)
 {
-	const int    i = light_at (ev->x / scale (), ev->y / scale ());
+	const int    i = button_at (ev->x / scale (), ev->y / scale ());
 	Gtk::Window* w = window ();
 	if (w && i >= 0 && i == _pressed) {
-		if (i == 0) {
+		if (i == 2) {
 			/* same path as the button of the system: asks for unsaved changes */
 			GdkEvent* e   = gdk_event_new (GDK_DELETE);
 			e->any.window = GDK_WINDOW (g_object_ref (gtk_widget_get_window (GTK_WIDGET (w->gobj ()))));
 			gtk_main_do_event (e);
 			gdk_event_free (e);
-		} else if (i == 1) {
+		} else if (i == 0) {
 			w->iconify ();
 		} else {
 			is_maximized (*w) ? w->unmaximize () : w->maximize ();
@@ -201,7 +173,7 @@ Caption::on_button_release_event (GdkEventButton* ev)
 bool
 Caption::on_motion_notify_event (GdkEventMotion* ev)
 {
-	const bool o = light_at (ev->x / scale (), ev->y / scale ()) >= 0;
+	const int o = button_at (ev->x / scale (), ev->y / scale ());
 	if (o != _over) {
 		_over = o;
 		queue_draw ();
@@ -212,8 +184,8 @@ Caption::on_motion_notify_event (GdkEventMotion* ev)
 bool
 Caption::on_leave_notify_event (GdkEventCrossing*)
 {
-	if (_over) {
-		_over = false;
+	if (_over >= 0) {
+		_over = -1;
 		queue_draw ();
 	}
 	return false;

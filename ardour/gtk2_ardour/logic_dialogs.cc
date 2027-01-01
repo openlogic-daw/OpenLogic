@@ -21,10 +21,12 @@
 #include <ydk/gdkwin32.h>
 
 #include "ardour/audio_track.h"
+#include "ardour/audioengine.h"
 #include "ardour/location.h"
 #include "ardour/midi_region.h"
 #include "ardour/midi_track.h"
 #include "ardour/plugin.h"
+#include "ardour/port.h"
 #include "ardour/profile.h"
 #include "ardour/session.h"
 
@@ -315,14 +317,7 @@ LongImport::show (double part)
 			const Color bg = 0x1e1e1eff, track = 0x2e2e2eff, blue = 0x0a7affff;
 			fill_rect (cr, 0, 0, w, h, bg);
 			fill_rect (cr, 0, 0, w, 31, 0x222428ff);
-			static Color const lights[] = { 0x4b4b4bff, 0x4b4b4bff, 0x28c840ff };
-			for (int i = 0; i < 3; ++i) {
-				cairo_new_path (cr);
-				cairo_arc (cr, 16 + 23 * i, 16, 7, 0, 2 * M_PI);
-				set_color (cr, lights[i]);
-				cairo_fill (cr);
-			}
-			text (cr, PROGRAM_NAME, 84, 16, 13, 0x9a9a9aff, Left, 600);
+			text (cr, PROGRAM_NAME, 22, 16, 13, 0x9a9a9aff, Left, 600);
 
 			text (cr, _("Importing large audio file."), 22, 51, 13, 0xececf0ff, Left, 600);
 			fill_rounded (cr, 20, 67, w - 40, 6, 3, track);
@@ -886,8 +881,17 @@ create_tracks (Editor& e, TrackKind kind, uint32_t n, PluginInfoPtr const* instr
 			}
 		}
 	} else if (kind == AudioTracks) {
-		auto made = s->new_audio_track (inputs, 2, std::shared_ptr<RouteGroup> (), n, n == 1 ? named (string_compose (_("Audio %1"), audio + 1), 0) : std::string (name ? name : _("Audio")), order);
+		auto made = s->new_audio_track (inputs, 2, std::shared_ptr<RouteGroup> (), n, n == 1 ? named (string_compose (_("Audio %1"), audio + 1), 0) : std::string (name ? name : _("Audio")), order, Normal, false);
+		/* all of them hear the first input. Ardour would give each one the next, and a
+		 * microphone that is only in the first was not heard in the second track */
+		std::vector<std::string> in;
+		AudioEngine::instance ()->get_physical_inputs (DataType::AUDIO, in);
 		for (auto const& t : made) {
+			for (int c = 0; c < inputs && c < (int) in.size (); ++c) {
+				if (std::shared_ptr<Port> p = t->input ()->nth (c)) {
+					t->input ()->connect (p, in[c]);
+				}
+			}
 			t->presentation_info ().set_color (color ? color : 0x366eabff);
 			all.push_back (t);
 		}

@@ -436,13 +436,9 @@ protected:
 		fill_rounded (cr, w - 274, 6, 260, 28, 14, tile);
 		icon (cr, "lupa", w - 264, 13, 14, 0x9a9a9aff, tile);
 		text (cr, _find.empty () ? _("Search") : _find, w - 243, 20, 13, _find.empty () ? 0x8a8a8aff : 0xffffffff, Left, 400, 220);
-		static Color const lights[] = { 0xff5f57ff, 0xfebc2eff, 0x28c840ff };
-		for (int i = 0; i < 3; ++i) {
-			cairo_new_path (cr);
-			cairo_arc (cr, 21 + i * 24, 20, 6.5, 0, 2 * M_PI);
-			set_color (cr, lights[i]);
-			cairo_fill (cr);
-		}
+		window_button (cr, MinimizeButton, 21, 20, 0xd0d0d0ff);
+		window_button (cr, MaximizeButton, 45, 20, 0xd0d0d0ff);
+		window_button (cr, CloseButton, 69, 20, 0xd0d0d0ff);
 
 		if (_manage) {
 			paint_manage (cr, w, h);
@@ -559,9 +555,9 @@ private:
 		const double mw = text_width (_("Manage Packs"), 13, 500) + 24;
 		_buttons.clear ();
 		_buttons.push_back ({ "", left_mw, 6, mw, false, [this] () { manage (); }, 0 });
-		_buttons.push_back ({ "", 9, 6, 24, false, [this] () { response (Gtk::RESPONSE_CANCEL); }, 0 });
-		_buttons.push_back ({ "", 33, 6, 24, false, [this] () { iconify (); }, 0 });
-		_buttons.push_back ({ "", 57, 6, 24, false, [this] () { zoom (); }, 0 });
+		_buttons.push_back ({ "", 57, 6, 24, false, [this] () { response (Gtk::RESPONSE_CANCEL); }, 0 });
+		_buttons.push_back ({ "", 9, 6, 24, false, [this] () { iconify (); }, 0 });
+		_buttons.push_back ({ "", 33, 6, 24, false, [this] () { zoom (); }, 0 });
 		for (auto& b : _buttons) {
 			b.h = 30;
 		}

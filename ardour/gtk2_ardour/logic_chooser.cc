@@ -196,13 +196,10 @@ protected:
 		fill_rect (cr, 0, 0, w, h, 0x1c1b1dff);
 		fill_rounded (cr, 5, 5, 141, h - 10, 12, 0x2b2a2eff);
 		fill_rounded (cr, 6, 6, 139, h - 12, 11, 0x131217ff);
-		static Logic::Color const lights[] = { 0xff5f57ff, 0xfebc2eff, 0x28c840ff };
-		for (int i = 0; i < 3; ++i) {
-			cairo_new_path (cr);
-			cairo_arc (cr, 17 + i * 15.5, 17, 4.8, 0, 2 * M_PI);
-			set_color (cr, lights[i]);
-			cairo_fill (cr);
-		}
+		/* this one has a size of its own: it cannot be made larger */
+		window_button (cr, MinimizeButton, 20, 17, 0xd0d0d0ff, 8);
+		window_button (cr, MaximizeButton, 41, 17, 0x5a5a5aff, 8);
+		window_button (cr, CloseButton, 62, 17, 0xd0d0d0ff, 8);
 		for (int i = 0; i < 6; ++i) {
 			const double y  = 48 + i * 21.5;
 			const Logic::Color c  = i == _section ? 0x2f7bf6ff : 0xe6e6e6ff;
@@ -360,11 +357,11 @@ protected:
 				}
 				return true;
 		}
-		if (y < 24 && x < 58) {
-			if (x < 25) {
-				_d.cancel_button_pressed (ev);
-			} else if (x < 40) {
+		if (y < 27 && x < 73) {
+			if (x < 31) {
 				_d.iconify ();
+			} else if (x > 51) {
+				_d.cancel_button_pressed (ev);
 			}
 		} else if (x >= 12 && x < 141 && y >= 37 && y < 37.5 + 6 * 21.5) {
 			show_section ((int) ((y - 37.5) / 21.5));

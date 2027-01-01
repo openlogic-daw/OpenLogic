@@ -30,7 +30,7 @@ public:
 	enum What { Buttons, Title, Space };
 	Caption (What);
 	void set_title (std::string const&);
-	/** a dot in the red button, as macOS does */
+	/** an asterisk before the name, as in Windows */
 	void set_unsaved (bool);
 
 protected:
@@ -42,13 +42,13 @@ protected:
 	bool on_leave_notify_event (GdkEventCrossing*);
 
 private:
-	int light_at (double x, double y) const;
+	int button_at (double x, double y) const;
 	Gtk::Window* window ();
 	void look_changed (std::string const&);
 
 	What        _what;
 	std::string _title;
-	bool        _over;
+	int         _over; ///< which button, or -1
 	bool        _unsaved;
 	int         _pressed;
 };

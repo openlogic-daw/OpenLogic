@@ -87,6 +87,9 @@ void dial (cairo_t*, double x, double y, double size, double v, double from, dou
 
 /** The red light that closes a window, centred at x, y */
 void close_light (cairo_t*, double x, double y, bool hover);
+/** the buttons of the windows of Windows, in this order */
+enum WindowButton { MinimizeButton, MaximizeButton, RestoreButton, CloseButton };
+void window_button (cairo_t*, WindowButton, double x, double y, Color, double size = 10);
 
 /** Position of a fader (0..1) with the law of the mock-up */
 double db_to_pos (double);

@@ -304,21 +304,7 @@ private:
 	void body (cairo_t* cr, double w, double h)
 	{
 		fill_rect (cr, 0, 0, w, h, 0x1e1e1eff);
-		static Color const lights[] = { 0xff5f57ff, 0x4b4b4bff, 0x4b4b4bff };
-		for (int i = 0; i < 3; ++i) {
-			set_color (cr, lights[i]);
-			cairo_arc (cr, 16 + 23 * i, 16, 7, 0, 2 * M_PI);
-			cairo_fill (cr);
-		}
-		if (_over) {
-			set_color (cr, 0x00000099);
-			cairo_set_line_width (cr, 1.3);
-			cairo_move_to (cr, 13, 13);
-			cairo_line_to (cr, 19, 19);
-			cairo_move_to (cr, 19, 13);
-			cairo_line_to (cr, 13, 19);
-			cairo_stroke (cr);
-		}
+		close_light (cr, 16, 16, _over);
 		const double tw = text_width (_title, 13, 600);
 		icon (cr, "documento", w / 2 - tw / 2 - 10, 9, 14, 0xb0b0b0ff, 0x1e1e1eff);
 		text (cr, _title, w / 2 + 8, 16, 13, 0xb8b8b8ff, Center, 600);

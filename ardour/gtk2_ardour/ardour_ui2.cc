@@ -365,7 +365,7 @@ ARDOUR_UI::update_title ()
 {
 	if (_logic_title) {
 		_logic_title->set_title (_session ? _session->snap_name () + " - " + _("Tracks") : "");
-		_logic_buttons->set_unsaved (_session && _session->dirty ());
+		_logic_title->set_unsaved (_session && _session->dirty ());
 	}
 
 	stringstream snap_label;

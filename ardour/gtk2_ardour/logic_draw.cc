@@ -549,21 +549,49 @@ db_text (double d)
 }
 
 void
+window_button (cairo_t* cr, WindowButton b, double x, double y, Color c, double size)
+{
+	const double r = size / 2;
+	cairo_save (cr);
+	cairo_new_path (cr);
+	set_color (cr, c);
+	cairo_set_line_width (cr, 1);
+	cairo_set_line_cap (cr, CAIRO_LINE_CAP_BUTT);
+	cairo_set_line_join (cr, CAIRO_LINE_JOIN_MITER);
+	switch (b) {
+		case MinimizeButton:
+			cairo_move_to (cr, x - r, y + .5);
+			cairo_line_to (cr, x + r, y + .5);
+			break;
+		case MaximizeButton:
+			cairo_rectangle (cr, x - r + .5, y - r + .5, size - 1, size - 1);
+			break;
+		case RestoreButton:
+			cairo_rectangle (cr, x - r + .5, y - r + 2.5, size - 3, size - 3);
+			cairo_move_to (cr, x - r + 2.5, y - r + 2.5);
+			cairo_line_to (cr, x - r + 2.5, y - r + .5);
+			cairo_line_to (cr, x + r - .5, y - r + .5);
+			cairo_line_to (cr, x + r - .5, y + r - 2.5);
+			cairo_line_to (cr, x + r - 2.5, y + r - 2.5);
+			break;
+		case CloseButton:
+			cairo_move_to (cr, x - r, y - r);
+			cairo_line_to (cr, x + r, y + r);
+			cairo_move_to (cr, x + r, y - r);
+			cairo_line_to (cr, x - r, y + r);
+			break;
+	}
+	cairo_stroke (cr);
+	cairo_restore (cr);
+}
+
+void
 close_light (cairo_t* cr, double x, double y, bool hover)
 {
-	cairo_new_path (cr);
-	cairo_arc (cr, x, y, 6, 0, 2 * M_PI);
-	set_color (cr, 0xff5f57ff);
-	cairo_fill (cr);
 	if (hover) {
-		cairo_move_to (cr, x - 2.2, y - 2.2);
-		cairo_line_to (cr, x + 2.2, y + 2.2);
-		cairo_move_to (cr, x + 2.2, y - 2.2);
-		cairo_line_to (cr, x - 2.2, y + 2.2);
-		cairo_set_line_width (cr, 1.2);
-		set_color (cr, 0x4c0002ff);
-		cairo_stroke (cr);
+		fill_rounded (cr, x - 10, y - 10, 20, 20, 4, 0xc42b1cff);
 	}
+	window_button (cr, CloseButton, x, y, hover ? 0xffffffff : 0xc8c8c8ff);
 }
 
 void
