@@ -171,6 +171,7 @@ Compilado; falta confirmarlo en el programa.
 #### Visto al probar el 28-12-2026
 - [ ] **Barra de menús:** con uno abierto, pasar el ratón por otro no lo cambia (visto una vez, con el ratón movido por programa). *Los menús claros se quedan así: lo decidió el usuario el 28-12-2026, aunque en su Mac sean oscuros.*
 - [ ] **Avisado por un amigo del usuario:** Voxengo Marvel GEQ dejó la pista sin sonido y, al quitarlo, solo sonaba el lado izquierdo hasta mover el pan a +4. Lo del derecho mudo con el efecto puesto está corregido; **lo de después de quitarlo no se ha reproducido**. Falta saber si era VST2 o VST3 y si el audio era mono o estéreo.
+- [x] **La segunda pista grababa silencio** (le pasó a un amigo del usuario con la 0.6.0). Al crear varias pistas de audio, cada una escuchaba la entrada siguiente, y con un solo micrófono solo sonaba la primera. Desde el 31-12-2026 todas escuchan la elegida, y *Ascending* sale desmarcado, como en Logic. Está en la 0.6.0 y en la 0.7.0 publicadas.
 - [x] **Record sin ninguna `R` encendida** graba en la pista elegida, y su `R` se apaga al parar. Si ya hay una armada, graba solo esa. Compilado y probado el 29-12-2026 con audio y MIDI, sin tocar notas.
 - [~] **Lo grabado cae tarde** (56 ms con WASAPI a 512; sin prioridad para el usuario). Ya existe *Settings ▸ Audio ▸ Recording Delay*, de −5000 a 5000 samples: con −1000 y +1000 lo grabado se mueve exactamente eso. Viene en 0: hay que ajustarlo a mano. Sin ver: el control en la ventana.
 - [x] **FL Studio ASIO:** cerrado por el usuario (28 y 29-12-2026). ASIO sigue siendo el de partida. El ruido del micrófono medido el 28-12 es del controlador; no se ha vuelto a medir.
@@ -228,8 +229,9 @@ Compilado; falta confirmarlo en el programa.
 ### Pedido por el usuario el 31-12-2026
 - [~] **Encendido y apagado de plug-ins, automatizado** (31-12-2026): entra de Logic, suena y vuelve. Probado con COFFEE The Pun y nuestro Compressor. Los 43 efectos propios tienen ahora Bypass. Detalle en `formato-logicx.md`.
   - Corregido de paso: al exportar, los controles automatizados de nuestros plug-ins iban con otro número; y un VST3 que pedía reiniciarse desde el hilo del sonido no era atendido.
-  - **COFFEE mudo** en una pista de `las.logicx`: es el estado que trae, no la automatización. Causa sin saber.
-  - Falta el Mute automatizado de un envío, abrir en Logic lo exportado y recuperar la automatización de los plug-ins que Logic no conoce.
+  - **COFFEE mudo** en `las.logicx`: en Logic también calla (31-12-2026). Sus mandos están guardados a 0; no es un fallo nuestro.
+  - **Mute automatizado de un envío** y **Bypass de nuestros instrumentos**, hechos el 31-12-2026.
+  - Falta abrir en Logic lo exportado y recuperar la automatización de los plug-ins que Logic no conoce.
 - [ ] **Rama `mixer-envios-buses`** de GitHub (shardans, 26-12-2026), sin juntar: 61 efectos en LV2, efectos MIDI, Scripter, envíos y buses. Choca con `main` en al menos seis archivos. Sin compilar ni probar. Decidir qué se aprovecha.
 - [~] **Importar mejor los proyectos originales de Logic, sobre todo el Flex.** Cuidar los detalles y comparar cada proyecto con el original en Logic. Ver `formato-logicx.md` y `flex.md`.
   - **Tiempo del Flex** (31-12-2026), **compilado y probado**: las regiones duran lo que en Logic, los marcadores sujetan el tiempo también en Flex Pitch, y cuentan los puntos de fuera del recorte. Lo mismo al exportar y en los crossfades. Medido aparte con las 62 regiones con Flex de un proyecto real: el desvío máximo pasa de 838 ms a 0,01 ms, sin perder ninguna de sus 472 notas.
