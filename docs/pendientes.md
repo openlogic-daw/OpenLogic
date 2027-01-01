@@ -1,6 +1,6 @@
 # Pendientes de OpenLogic
 
-Al 31-12-2026, con la 0.7.0 publicada. Detalle de lo que queda por arreglar, comprobar o programar. **El estado general y el orden de trabajo están en `resumen-cambios.md`, que manda si algo no coincide.** Reunido de `fallos.md`, `logic13-en-vivo.md`, `logic13-plugins.md`, `flex.md`, `logic13-video-usuario.md`, `logic13-video-explicado.md` y `ardour-cambios.md`. Al terminar algo, se marca aquí y el detalle se anota en su documento.
+Al 1-1-2027, con la 0.8.3 publicada. Detalle de lo que queda por arreglar, comprobar o programar. **El estado general y el orden de trabajo están en `resumen-cambios.md`, que manda si algo no coincide.** Reunido de `fallos.md`, `logic13-en-vivo.md`, `logic13-plugins.md`, `flex.md`, `logic13-video-usuario.md`, `logic13-video-explicado.md` y `ardour-cambios.md`. Al terminar algo, se marca aquí y el detalle se anota en su documento.
 
 - **Por arreglar:** falla, visto en el programa.
 - **Por comprobar:** ya está programado y compilado, pero nadie lo ha visto funcionar.

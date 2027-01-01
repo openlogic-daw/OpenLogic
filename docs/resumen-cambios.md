@@ -2,8 +2,8 @@
 
 Estado al 1-1-2027. **Es el documento de estado: si otro lo contradice, manda este.** El detalle de cada pendiente está en `pendientes.md`.
 
-## Versión compilada: 0.8.3 alpha (1-1-2027, sin publicar)
-Instalador firmado y `.zip` en `paquetes/0.8.3`, con los 43 efectos y los 15 instrumentos, todos ya con Bypass (los instrumentos, recompilados). Comprobado que arranca; el instalador, sin probar.
+## Versión publicada: 0.8.3 alpha (1-1-2027)
+En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.8.3-alpha), con `main`. La página web sigue en la 0.7.0. Instalador firmado y `.zip`, con los 43 efectos y los 15 instrumentos, todos ya con Bypass (los instrumentos, recompilados). Comprobado que arranca; el instalador, sin probar.
 
 Compilado y probado en el programa, salvo lo que se dice.
 - **Ventana gris de un plug-in al volver de minimizar:** corregido. GDK marcaba como retirada la ventana de dentro al ocultarse la principal (`libs/tk/ydk/gdkwindow.c`, `set_viewable`). Visto con Serum 2. La ventana queda enlazada a la principal también si no se abre desde el Mixer.
@@ -27,7 +27,7 @@ Compilado y probado en el programa, salvo lo que se dice.
 - **Para la siguiente:** quitar el cartel *Welcome to OpenLogic*.
 - **Lleva dentro del `.exe` el icono de Logic Pro.** Corregido el 30-12-2026 para la siguiente; la publicada sigue así.
 
-## Versión publicada: 0.7.0 alpha (31-12-2026)
+## Versión anterior: 0.7.0 alpha (31-12-2026)
 En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.7.0-alpha), con `main`. La página web, también en la 0.7.0. Probado con dos proyectos reales, de 34 y 42 pistas.
 - **Importar un proyecto de Logic abre un proyecto propio**, con su nombre, tempo, tonalidad y Varispeed. Antes se mezclaba con el que estaba abierto y conservaba el tempo de aquel: de ahí las repeticiones mal cortadas y fuera de sitio. Solo entra en el proyecto abierto si está vacío.
 - **Los plug-ins de Logic suenan con los nuestros, con sus ajustes** (`logic_stock.cc`): Compressor AU = Compressor VST3, Retro Synth AU = Retro Synth VST3, etc. Solo los de Logic, y solo por los que vienen con OpenLogic (identificador `4F4C…`): uno de otra marca con el mismo nombre no cuenta. Al exportar vuelven con sus ajustes.
