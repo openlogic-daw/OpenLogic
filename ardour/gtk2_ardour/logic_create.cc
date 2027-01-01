@@ -59,7 +59,7 @@ struct Choices {
 	int  variant[4]   = { 0, 0, 0, 0 };
 	int  style[3]     = { 0, 0, 6 };
 	bool details      = true;
-	bool in_ascending = true, out_ascending = false;
+	bool in_ascending = false, out_ascending = false;
 	bool usual        = true;
 	bool browser      = false, editor = false;
 	bool monitor      = false, record = false;
