@@ -37,7 +37,14 @@
 #include "ardour/revision.h"
 #include "ardour/filesystem_paths.h"
 
+#include <ytkmm/scrolledwindow.h>
+#include <ytkmm/textview.h>
+
 #include "about.h"
+#include "ardour_ui.h"
+#include "logic_dialogs.h"
+#include "logic_forms.h"
+#include "logic_widgets.h"
 #include "rgb_macros.h"
 
 #include "pbd/i18n.h"
@@ -47,85 +54,12 @@
 #include "logic_version.h"
 #endif
 
-using namespace Gtk;
-using namespace Gdk;
 using namespace std;
 using namespace ARDOUR;
 using namespace PBD;
 
 #ifndef CODENAME
 #define CODENAME ""
-#endif
-
-#ifdef WITH_PAYMENT_OPTIONS
-
-/* XPM */
-static const gchar * paypal_xpm[] = {
-"62 31 33 1",
-" 	c None",
-".	c #325781",
-"+	c #154170",
-"@	c #C1CDDA",
-"#	c #4E6E92",
-"$	c #D1D5DA",
-"%	c #88A0B8",
-"&	c #B4C4D3",
-"*	c #C8D3DE",
-"=	c #D7E1E9",
-"-	c #002158",
-";	c #F6F8FA",
-">	c #44658B",
-",	c #E7ECF0",
-"'	c #A4B7CA",
-")	c #9DB0C4",
-"!	c #E3F1F7",
-"~	c #708CA9",
-"{	c #E1E7ED",
-"]	c #567698",
-"^	c #7C96B1",
-"/	c #E7F5FA",
-"(	c #EEF1F4",
-"_	c #6883A2",
-":	c #244873",
-"<	c #BBBBBB",
-"[	c #E9E9E9",
-"}	c #063466",
-"|	c #22364D",
-"1	c #94A7BD",
-"2	c #000000",
-"3	c #EAF7FC",
-"4	c #FFFFFF",
-"1'111111111111111111111111111111111111111111111111111111111%_#",
-"%333333333333333333333333333333333333333333333333333333333333.",
-"%444444444444444444444444444444444444444444444444444444444444:",
-"_4333333!!!!!!33333333333333333333!!!!!!33333333333!%%%%1334[:",
-"_444444@+}}}}+>)44444444444444444,:}}}}}.^(44444444@}..+.44($:",
-"_433333^:&&&&)_}_33///33333333333&+)&&&'~+./3///333^.(;#]33($:",
-"_444444>_444444'}_>...#%####~,]##..444444=+#]...>1;#_4;.144($:",
-"_43333!+'4,>#=4(:+_%%%]}}#~#}_+~~:]44_>&44#}_%%%_+>:14=}@33($:",
-"_44444*+$4&--)4(+%44444%-)4=--'4{+14,}-~44##44444&}}*4)+444($:",
-"_433331:;4):_;4*}_]:.$4*-~4{}>44#-=4@.#{4;+>_:.&4,++;4_#333($:",
-"_44444_#444444=.-.%&*,41-#4(:@4'-:(44444(_-:^&*,4*}#44.%444($:",
-"_43333:%4;@@'~+-%44*&44]-.;;'4,:-#44*@&%:-];4{'(4)-%4{+&333($:",
-"_4444{}@4*}}+>#:;4^-#4;.>+,444_+:^4(:}+.]}=4'-+(4_-&4&+{444($:",
-"_4333'+(41:*=3'.44*)(4=+)+*44@}%+@4=}&=/@}{4{1{44:+,4^.3333($:",
-"_4444~>,,]#444*})(;**,':*}'4;._@}=,%:444(+~(;{&,*}.,,>~4444($:",
-"_4333>}}}}^3333~}::}}}}>].;4^+=~}}}}]3333'}+:}}}}}}}}}'3333($:",
-"_4444$@@@@(44444$))@*@*^}$4=}14=@@@@{44444=))&*@@@@@@@;4444($:",
-"_433333333333333333333=+:%%.>/33333333333333333333333333333($:",
-"_4444444444444444444441....>=444444444444444444444444444444($:",
-"_4333333333333333333333333333333333333333333333333333333333($:",
-"_4444444444444444444444444444444444444444444444444444444444($:",
-"_4333333333333333333333333333333333333333333333333333333333($:",
-"_4444442222444222442444242444244222242444242222244222244444($:",
-"_4333332333232333233232332232233233332233233323332333333333($:",
-"_4444442222442222244424442424244222442424244424444222444444($:",
-"_4333332333332333233323332333233233332332233323333333233333($:",
-"_4444442444442444244424442444244222242444244424442222444444($:",
-"_433333333333333333333333333333333333333333333333333333333344:",
-"#4([[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[=&:",
-".=&<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<1|",
-"::||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||"};
 #endif
 
 static const char* authors[] = {
@@ -586,85 +520,189 @@ POSSIBILITY OF SUCH DAMAGES.\n\
        text has been split into two concatenated tokens (to satisfy compilation
        under MSVC). Hopefully this won't affect gcc */
 
-About::About ()
-#ifdef WITH_PAYMENT_OPTIONS
-	: paypal_pixmap (paypal_xpm)
-#endif
+namespace {
+
+/** the license, and who has made it */
+class Reader : public Gtk::Window
 {
-	// set_type_hint(Gdk::WINDOW_TYPE_HINT_SPLASHSCREEN);
-
-	string t;
-
-	std::string splash_file;
-
-	Searchpath spath(ardour_data_search_path());
-	spath.add_subdirectory_to_paths ("resources");
-
-	if (find_file (spath, PROGRAM_NAME "-splash.png", splash_file)) {
-		set_logo (Gdk::Pixbuf::create_from_file (splash_file));
-	} else {
-		error << "Could not find splash file" << endmsg;
+public:
+	Reader (Gtk::Window& over, std::string const& title, std::string const& what)
+	{
+		set_title (title);
+		set_default_size (Logic::px (620), Logic::px (560));
+		set_transient_for (over);
+		set_position (Gtk::WIN_POS_CENTER_ON_PARENT);
+		Gtk::ScrolledWindow* w = Gtk::manage (new Gtk::ScrolledWindow);
+		Gtk::TextView*       t = Gtk::manage (new Gtk::TextView);
+		w->set_policy (Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
+		t->get_buffer ()->set_text (what);
+		t->set_editable (false);
+		t->set_cursor_visible (false);
+		t->set_wrap_mode (Gtk::WRAP_WORD);
+		t->set_left_margin (Logic::px (16));
+		t->set_right_margin (Logic::px (16));
+		t->modify_base (Gtk::STATE_NORMAL, Gdk::Color ("#1e1e1e"));
+		t->modify_text (Gtk::STATE_NORMAL, Gdk::Color ("#d0d0d0"));
+		w->add (*t);
+		add (*w);
+		w->show_all ();
+		Logic::dress (*this);
 	}
+};
 
-	set_authors (authors);
+const double about_w = 640, about_h = 594, text_x = 270;
 
-	for (int n = 0; translators[n]; ++n) {
-		t += translators[n];
-		t += ' ';
-	}
+} // namespace
 
-#if defined __x86_64__ || defined _M_X64
-	const std::string cpu_arch = _("Intel 64-bit");
-#elif defined __i386__  || defined _M_IX86
-	const std::string cpu_arch = _("Intel 32-bit");
-#elif defined  __aarch64__
-	const std::string cpu_arch = _("ARM 64-bit (aarch64)");
-#elif defined  __arm__ && defined __ARM_NEON
-	const std::string cpu_arch = _("ARM 32-bit (armhf)");
-#elif defined  __arm__
-	const std::string cpu_arch = _("ARM 32-bit");
-#elif defined  __LP64__
-	const std::string cpu_arch = _("64-bit");
-#else
-	const std::string cpu_arch = _("32-bit");
-#endif
-	std::string codename = CODENAME;
-	if (ARDOUR::Profile->get_mixbus()) {
-		codename = "";
-	}
-
-#ifndef NDEBUG
-	const std::string suffix = _(" - debug");
-#else
-	const std::string suffix = "";
-#endif
-
-	set_translator_credits (t);
-	set_copyright (_("Based on Ardour, copyright (C) 1999-2026 Paul Davis\n"));
-	set_license (gpl);
-	set_name (X_("OpenLogic"));
-	set_comments (_("Developed by Edowave"));
-	set_website (X_("https://edowave.org/openlogic"));
-	set_website_label (X_("edowave.org/openlogic"));
-	set_version ((string_compose(_("%1\nBased on Ardour %2\n%3%4"),
-				     OPENLOGIC_VERSION " " OPENLOGIC_STAGE,
-				     revision, cpu_arch, suffix)));
-
-
-
-	Gtk::Button *btn = static_cast<Gtk::Button*>(get_widget_for_response(Gtk::RESPONSE_CANCEL));
-	if (btn) {
-		btn->signal_clicked().connect(sigc::mem_fun(*static_cast<Gtk::Window*>(this), &Gtk::Window::hide));
-	}
-	set_url_hook (sigc::ptr_fun(&About::launch_homepage));
+/* the places of the one of Logic Pro 13 */
+About::About ()
+	: _face (about_w, about_h, [this] (cairo_t* cr, double w, double h) { paint (cr, w, h); })
+	, _over (-1)
+{
+	set_title (_("About OpenLogic"));
+	set_resizable (false);
+	set_position (Gtk::WIN_POS_CENTER);
+	Logic::plain_window (*this);
+	add (_face);
+	_face.show ();
+	_face.add_events (Gdk::BUTTON_PRESS_MASK | Gdk::POINTER_MOTION_MASK | Gdk::LEAVE_NOTIFY_MASK);
+	_face.signal_button_press_event ().connect (sigc::mem_fun (*this, &About::press), false);
+	_face.signal_motion_notify_event ().connect ([this] (GdkEventMotion* ev) {
+		hover (at (ev->x / Logic::scale (), ev->y / Logic::scale ()));
+		return false;
+	}, false);
+	_face.signal_leave_notify_event ().connect ([this] (GdkEventCrossing*) {
+		hover (-1);
+		return false;
+	}, false);
+	signal_map ().connect ([this] () {
+		/* in the middle of the main window, whatever the last place was */
+		Gtk::Window& w = ARDOUR_UI::instance ()->main_window ();
+		int          x, y, ww, wh;
+		w.get_position (x, y);
+		w.get_size (ww, wh);
+		move (x + (ww - Logic::px (about_w)) / 2, y + (wh - Logic::px (about_h)) / 2);
+	});
+	signal_delete_event ().connect ([this] (GdkEventAny*) {
+		hide ();
+		return true;
+	}, false);
+	signal_key_press_event ().connect ([this] (GdkEventKey* ev) {
+		if (ev->keyval != GDK_Escape) {
+			return false;
+		}
+		hide ();
+		return true;
+	}, false);
 }
 
 About::~About ()
 {
 }
 
+static char const* const links[] = { N_("License Agreement"), N_("Acknowledgments"), "edowave.org/openlogic" };
+
 void
-About::launch_homepage (AboutDialog& /* about */, const Glib::ustring& website_url)
+About::paint (cairo_t* cr, double w, double h)
 {
-	PBD::open_uri (website_url);
+	using namespace Logic;
+	const Logic::Color soft = 0x9c9fa1ff, link = 0x3f9bffff;
+	fill_rect (cr, 0, 0, w, h, 0x23292cff);
+	fill_rect (cr, 0, 31, w, 1, 0x1e2326ff);
+	window_button (cr, CloseButton, w - 20, 16, _over == Close ? 0xffffffff : 0xa0a4a6ff);
+
+	app_icon (cr, 56, 92, 138);
+	text (cr, "Edowave", text_x, 75, 15, 0x98989dff, Left, 600);
+	text (cr, PROGRAM_NAME, text_x, 139, 26, 0xe2e3e3ff, Left, 700, 0, Logic::Display);
+	text (cr, string_compose (_("Version %1"), OPENLOGIC_VERSION " " OPENLOGIC_STAGE), text_x, 170.5, 13, soft, Left, 400);
+	for (int i = 0; i < 3; ++i) {
+		const double y = 220.5 + i * 16, l = text (cr, _(links[i]), text_x, y, 13, _over == i ? 0x7bbaffff : link, Left, 400);
+		fill_rect (cr, text_x, y + 7, l, 1, _over == i ? 0x7bbaffff : link);
+	}
+
+	char const* const lines[] = {
+		N_("Based on Ardour. Copyright \u00a9 1999\u20132026 Paul Davis and others."),
+		N_("OpenLogic is free software, under the GNU General Public"),
+		N_("License. It comes with absolutely no warranty."),
+		"", "", "",
+		N_("VST is a trademark of Steinberg Media Technologies GmbH."),
+		N_("ASIO is a trademark and software of Steinberg Media"),
+		N_("Technologies GmbH."),
+		N_("Logic Pro is a trademark of Apple Inc. OpenLogic is not"),
+		N_("affiliated with Apple."),
+	};
+	double y = 348.5;
+	for (char const* l : lines) {
+		if (*l) {
+			text (cr, _(l), text_x, y, 11, soft, Left, 400);
+		}
+		y += 14;
+	}
+	text (cr, string_compose (_("Ardour %1"), revision), text_x, 555, 11, 0x6c7072ff, Left, 400);
+}
+
+int
+About::at (double x, double y) const
+{
+	if (x > about_w - 36 && y < 31) {
+		return Close;
+	}
+	for (int i = 0; i < 3; ++i) {
+		if (fabs (y - 220.5 - i * 16) < 8 && x >= text_x && x < text_x + Logic::text_width (_(links[i]), 13, 400)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+void
+About::hover (int i)
+{
+	if (i != _over) {
+		_over = i;
+		_face.queue_draw ();
+	}
+}
+
+bool
+About::press (GdkEventButton* ev)
+{
+	if (ev->button != 1 || ev->type != GDK_BUTTON_PRESS) {
+		return true;
+	}
+	const double y = ev->y / Logic::scale ();
+	switch (at (ev->x / Logic::scale (), y)) {
+		case Close:
+			hide ();
+			break;
+		case 0:
+			_reader.reset (new Reader (*this, _(links[0]), gpl));
+			_reader->present ();
+			break;
+		case 1: {
+			std::string s = _("OpenLogic is developed by Edowave, and is based on Ardour, made by:");
+			s += "\n\n";
+			for (char const* const* a = authors; *a; ++a) {
+				s += std::string (*a) + "\n";
+			}
+			s += "\n";
+			s += _("Translations:");
+			s += "\n\n";
+			for (char const* const* t = translators; *t; ++t) {
+				s += std::string (*t) + "\n";
+			}
+			_reader.reset (new Reader (*this, _(links[1]), s));
+			_reader->present ();
+			break;
+		}
+		case 2:
+			PBD::open_uri (std::string ("https://edowave.org/openlogic"));
+			break;
+		default:
+			if (y < 31) {
+				begin_move_drag (ev->button, (int) ev->x_root, (int) ev->y_root, ev->time);
+			}
+			break;
+	}
+	return true;
 }

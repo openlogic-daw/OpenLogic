@@ -118,7 +118,12 @@ This mode provides many different operations on both regions and control points,
 @trans|Transport/RecordCountIn|<@TERTIARY@>k|record with count-in
 @movp|Common/playhead-backward-to-grid|comma|rewind
 @movp|Common/playhead-forward-to-grid|period|forward
-@ranges|Editor/logic-cycle-from-selection|u|set locators by selection
+@ranges|Editor/logic-cycle-from-selection|u|set rounded locators by selection
+@ranges|Editor/logic-cycle-exact|<@PRIMARY@>u|set locators by selection
+@ranges|Editor/logic-skip-cycle|equal|skip cycle
+@ranges|Editor/logic-locators-forward|<@PRIMARY@><@TERTIARY@>period|move locators forward by cycle length
+@ranges|Editor/logic-locators-back|<@PRIMARY@><@TERTIARY@>comma|move locators backwards by cycle length
+@edit|Editor/logic-insert-section|<@PRIMARY@><@TERTIARY@>v|insert section at playhead
 @gmark|Common/add-location-from-playhead|<@SECONDARY@>apostrophe|create marker
 @wvis|Common/logic-toggle-menus|<@SECONDARY@>m|show/hide menu bar
 @wvis|Common/logic-toggle-mixer|x|show/hide mixer
@@ -191,7 +196,7 @@ This mode provides many different operations on both regions and control points,
 @sess|Main/ExportAudio|<@PRIMARY@>b|bounce
 @wvis|Window/toggle-virtual-keyboard|<@PRIMARY@>k|musical typing
 
-@editing|Editing/temporal-zoom-in|                                           equal|zoom in
+;;@editing|Editing/temporal-zoom-in|                                           equal|zoom in
 @editing|Editing/temporal-zoom-out|                                          minus|zoom out
 
 @vis|Editor/expand-tracks|                                 <@SECONDARY@>equal|expand track height
@@ -240,7 +245,7 @@ This mode provides many different operations on both regions and control points,
 @sess|Main/StemExport|                        <@SECONDARY@><@TERTIARY@>e|stem export selected tracks
 @select|Editor/select-all-after-edit-cursor|    <@PRIMARY@><@TERTIARY@>e|select all after EP
 @edit|Editor/add-range-marker-from-selection| <@SECONDARY@><@TERTIARY@>r|Add single Range marker from selection
-@select|Editor/select-all-between-cursors|                  <@PRIMARY@>u|select all regions enclosed by Range
+;;@select|Editor/select-all-between-cursors|                  <@PRIMARY@>u|select all regions enclosed by Range
 @rop|Region/fork-regions-from-unselected|                  <@TERTIARY@>u|unlink midi from unselected regions
 @sess|Common/addExistingAudioFiles|                         <@PRIMARY@>i|import audio files
 @edtrk|Editor/toggle-midi-input-active|                   <@SECONDARY@>i|toggle sel. track MIDI input

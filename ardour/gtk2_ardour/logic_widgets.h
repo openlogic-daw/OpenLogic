@@ -148,6 +148,8 @@ void set_help (std::string const&);
 enum Skin { NoSkin, PanelSkin, ToolSkin };
 /** @return the one there was */
 Skin set_skin (Skin);
+/** what a colour of a panel is with the look that is chosen, for what GTK paints */
+Color panel_color (Color);
 
 class Area : public Gtk::EventBox
 {

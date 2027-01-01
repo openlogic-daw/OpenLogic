@@ -183,6 +183,7 @@ UI_CONFIG_VARIABLE (int, logic_drag_mode, "logic-drag-mode", 1)
 UI_CONFIG_VARIABLE (bool, logic_catch_play, "logic-catch-play", true)
 UI_CONFIG_VARIABLE (bool, logic_catch_move, "logic-catch-move", true)
 UI_CONFIG_VARIABLE (bool, logic_global_tracks, "logic-global-tracks", true)
+UI_CONFIG_VARIABLE (bool, logic_auto_locators, "logic-auto-locators", false) /* the cycle area goes to what is selected */
 UI_CONFIG_VARIABLE (bool, logic_quick_help, "logic-quick-help", false)
 UI_CONFIG_VARIABLE (int, logic_look, "logic-look", 0) /* 0: Logic 13, 1: Logic 11 */
 UI_CONFIG_VARIABLE (int, logic_startup, "logic-startup", 0) /* 0: ask, 1: the most recent project */

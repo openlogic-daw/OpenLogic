@@ -29,7 +29,22 @@ namespace Logic {
 double region_title ();
 
 /** Bars of the visible part of the timeline, in timeline pixels */
-std::vector<double> const& bar_lines ();
+struct BarLine {
+	double x;
+	Color  color;
+	bool   operator== (BarLine const& o) const { return x == o.x && color == o.color; }
+};
+std::vector<BarLine> const& bar_lines ();
+/** What is drawn of the time, with bars of this width in the ruler and in the tracks */
+struct BarSteps {
+	BarSteps (double bar, int beats);
+	int  number, line;    ///< bars between two numbers, and between two lines
+	int  parts;           ///< of a beat, in the ruler. 0: there are no beats
+	bool beats_in_tracks;
+	bool half_number;     ///< "3 3", in the middle of the bar
+};
+/** the back of a track, with the lines. @p stack is the colour of an open one, or 0 */
+void paint_lane (cairo_t*, double x0, ArdourCanvas::Rect const&, double bottom, bool selected, Color stack = 0);
 /** @return true if they have changed */
 bool update_bar_lines (Editor&);
 

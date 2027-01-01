@@ -6839,7 +6839,15 @@ set_viewable (GdkWindowObject *w,
       if (val)
 	impl_iface->show ((GdkWindow *)w, FALSE);
       else
-	impl_iface->hide ((GdkWindow *)w);
+	{
+	  /* OpenLogic: on Windows, to hide it marks it as withdrawn, as if the
+	   * program had done it. It only follows its parent: when the parent
+	   * comes back (the main window was minimized), so does this one. Without
+	   * it the window of a plug-in was grey */
+	  const GdkWindowState state = w->state;
+	  impl_iface->hide ((GdkWindow *)w);
+	  w->state = state;
+	}
 
       return TRUE;
     }

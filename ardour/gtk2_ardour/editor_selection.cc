@@ -1749,6 +1749,10 @@ Editor::region_selection_changed ()
 		}
 	}
 
+	if (!selection->regions.empty () && UIConfiguration::instance ().get_logic_auto_locators ()) {
+		logic_cycle_from_selection (false, true);
+	}
+
 	EditingContext::region_selection_changed ();
 }
 

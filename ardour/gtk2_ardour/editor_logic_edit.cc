@@ -15,6 +15,7 @@
 
 #include "temporal/tempo.h"
 
+#include "ardour/session_playlists.h"
 #include "ardour/automation_control.h"
 #include "ardour/automation_list.h"
 #include "ardour/location.h"
@@ -27,6 +28,7 @@
 #include "editor.h"
 #include "keyboard.h"
 #include "logic_dialogs.h"
+#include "logic_region.h"
 #include "logic_notes.h"
 #include "logic_panels.h"
 #include "region_view.h"
@@ -80,6 +82,132 @@ Editor::logic_section (SectionOperation op)
 	/* the copies, or everything that has moved */
 	const timepos_t from = op == DeleteSection ? a : b, to = b + a.distance (b);
 	logic_select ([&] (RegionPtr r) { return r->position () >= from && (op != CopyPasteSection || r->position () < to); }, _("select section"));
+}
+
+void
+Editor::logic_copy_section ()
+{
+	Location const* const cycle = transport_loop_location ();
+	if (!_session || !cycle) {
+		Logic::notice (_("Set a cycle area first"));
+		return;
+	}
+	static bool told = false;
+	if (!told) {
+		/* it has regions of the project */
+		told = true;
+		Logic::project_closing ().connect (sigc::track_obj ([this] () { _logic_section.clear (); }, *this));
+	}
+	_logic_section.clear ();
+	_logic_section_length = cycle->start ().distance (cycle->end ());
+	std::vector<std::shared_ptr<Playlist>> all;
+	_session->playlists ()->get (all);
+	for (auto const& p : all) {
+		std::list<TimelineRange> range;
+		range.push_back (TimelineRange (cycle->start (), cycle->end (), 0));
+		_logic_section[p] = p->copy (range);
+	}
+}
+
+void
+Editor::logic_insert_section ()
+{
+	if (!_session || _logic_section.empty () || _session->actively_recording ()) {
+		return;
+	}
+	const timepos_t at (TempoMap::use ()->quarters_at_sample (_session->transport_sample ())), to = at + _logic_section_length;
+	_session->cut_copy_section (at, to, at, InsertSection, &_logic_section);
+	logic_select ([&] (RegionPtr r) { return r->position () >= at && r->position () < to; }, _("select section"));
+}
+
+/* ---- the cycle area ---- */
+
+static char const* const skip_name = "Skip Cycle";
+
+Location*
+Editor::logic_skip () const
+{
+	if (_session) {
+		for (auto const& l : _session->locations ()->list ()) {
+			if (l->is_skip () && l->name () == skip_name) {
+				return l;
+			}
+		}
+	}
+	return 0;
+}
+
+void
+Editor::logic_toggle_skip ()
+{
+	if (Location* l = logic_skip ()) {
+		_session->locations ()->remove (l);
+		return;
+	}
+	Location const* const cycle = transport_loop_location ();
+	if (!_session || !cycle) {
+		Logic::notice (_("Set a cycle area first"));
+		return;
+	}
+	_session->request_play_loop (false, false);
+	_session->locations ()->add (new Location (*_session, cycle->start (), cycle->end (), skip_name, Location::Flags (Location::IsRangeMarker | Location::IsSkip | Location::IsSkipping | Location::IsHidden)), false);
+}
+
+/** it goes where the cycle area goes, and Cycle turns it off */
+void
+Editor::logic_follow_cycle ()
+{
+	Location* l = logic_skip ();
+	if (!l) {
+		return;
+	}
+	Location const* const cycle = transport_loop_location ();
+	if (!cycle || _session->get_play_loop ()) {
+		_session->locations ()->remove (l);
+	} else if (l->start () != cycle->start () || l->end () != cycle->end ()) {
+		l->set (cycle->start (), cycle->end ());
+	}
+}
+
+/** the first region of each track in the cycle area, in the first scene without anything */
+void
+Editor::logic_cycle_to_scene ()
+{
+	Location const* const cycle = transport_loop_location ();
+	if (!_session || !cycle) {
+		return;
+	}
+	std::vector<std::pair<std::shared_ptr<TriggerBox>, RegionPtr>> v;
+	std::vector<std::shared_ptr<TriggerBox>>                        boxes;
+	for (auto const& t : track_views) {
+		RouteTimeAxisView*     w = dynamic_cast<RouteTimeAxisView*> (t);
+		std::shared_ptr<Track> k = w ? w->track () : std::shared_ptr<Track> ();
+		if (!k || !k->triggerbox () || !k->playlist ()) {
+			continue;
+		}
+		boxes.push_back (k->triggerbox ());
+		RegionPtr first;
+		const std::shared_ptr<RegionList> l = k->playlist ()->region_list ();
+		for (auto const& r : *l) {
+			if (r->position () >= cycle->start () && r->position () < cycle->end () && (!first || r->position () < first->position ())) {
+				first = r;
+			}
+		}
+		if (first) {
+			v.push_back ({ k->triggerbox (), first });
+		}
+	}
+	for (int n = 0; n < 16 && !v.empty (); ++n) {
+		if (std::any_of (boxes.begin (), boxes.end (), [n] (std::shared_ptr<TriggerBox> const& b) { TriggerPtr t = b->trigger (n); return t && t->the_region (); })) {
+			continue;
+		}
+		for (auto const& i : v) {
+			i.first->set_from_selection (n, i.second);
+		}
+		Logic::notice (string_compose (_("Copied to scene %1"), n + 1));
+		return;
+	}
+	Logic::notice (v.empty () ? _("There are no regions in the cycle area") : _("There is no empty scene"));
 }
 
 /* ---- regions ---- */

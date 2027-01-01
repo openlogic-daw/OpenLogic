@@ -1232,7 +1232,7 @@ ControlBar::free_menu ()
 	_transport->menu_below (*m, _transport->left_of (_free));
 }
 
-/** Logic 11: grey bar, the Library at the left and the Browser at the right */
+/** Logic 11: grey bar */
 void
 ControlBar::set_look ()
 {
@@ -1255,9 +1255,10 @@ ControlBar::show_chosen ()
 		std::get<1> (p)->set_visible (std::get<2> (p), BarItems::shown (std::get<0> (p)));
 	}
 	const bool browser = BarItems::shown ("browser");
-	_panels->set_visible (0, _look != 1 && browser);
-	_panels->set_visible (1, _look == 1);
-	_right->set_visible (0, _look == 1 && browser);
+	/* the Browser is at the left with both looks. The Library is in View */
+	_panels->set_visible (0, browser);
+	_panels->set_visible (1, false);
+	_right->set_visible (0, false);
 	for (auto g : { _panels, _bottom, _transport, _modes, _count, _right }) {
 		g->set_shown (g->any_visible ());
 	}

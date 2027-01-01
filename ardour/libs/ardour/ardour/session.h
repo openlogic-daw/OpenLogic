@@ -1211,7 +1211,8 @@ public:
 	void clear_range_selection ();
 	void clear_object_selection ();
 
-	void cut_copy_section (Temporal::timepos_t const& start, Temporal::timepos_t const& end, Temporal::timepos_t const& to, SectionOperation const op);
+	/** @p held: what was copied of each playlist, put where InsertSection makes room */
+	void cut_copy_section (Temporal::timepos_t const& start, Temporal::timepos_t const& end, Temporal::timepos_t const& to, SectionOperation const op, std::map<std::shared_ptr<Playlist>, std::shared_ptr<Playlist>> const* held = 0);
 
 	/* buffers for gain and pan */
 

@@ -102,6 +102,7 @@ gtk2_ardour_sources = [
         'logic_bounce_place.cc',
         'logic_browser.cc',
         'logic_buses.cc',
+        'logic_save.cc',
         'logic_settings.cc',
         'logic_side_panel.cc',
         'logic_create.cc',

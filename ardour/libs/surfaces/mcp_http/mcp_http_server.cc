@@ -5596,6 +5596,21 @@ handle_plugin_tool_call (ARDOUR::Session& session, PBD::EventLoop* event_loop, c
 		    std::string ("{\"content\":[{\"type\":\"text\",\"text\":\"Plugin parameter updated\"}],\"structuredContent\":") + structured.str () + "}");
 	}
 
+	if (tool_name == "plugin/show_window") {
+		const std::shared_ptr<ARDOUR::Route> route = route_by_mcp_id (_session, root.get<std::string> ("params.arguments.id", ""));
+		const int                            n     = root.get<int> ("params.arguments.pluginIndex", -1);
+		std::shared_ptr<ARDOUR::Processor>   proc  = route && n >= 0 ? route->nth_plugin (n) : std::shared_ptr<ARDOUR::Processor> ();
+		if (!proc) {
+			return jsonrpc_error (id, -32602, "Plugin not found");
+		}
+		if (get_optional_std<bool> (root, "params.arguments.show").value_or (true)) {
+			proc->ShowUI (); /* EMIT SIGNAL */
+		} else {
+			proc->HideUI (); /* EMIT SIGNAL */
+		}
+		return jsonrpc_result (id, "{\"content\":[{\"type\":\"text\",\"text\":\"Done\"}],\"structuredContent\":{}}");
+	}
+
 	if (tool_name == "plugin/set_enabled") {
 		const std::string         route_id     = root.get<std::string> ("params.arguments.id", "");
 		const int                 plugin_index = root.get<int> ("params.arguments.pluginIndex", -1);

@@ -453,6 +453,16 @@ ExportGraphBuilder::Encoder::init_writer (std::shared_ptr<AudioGrapher::SndfileW
 		 * SFC_SET_VBR_ENCODING_QUALITY and maps
 		 * SFC_SET_COMPRESSION_LEVEL = 1.0 - VBR_ENCODING_QUALITY
 		 */
+		/* OpenLogic: in an MP3, from 32 on it is kb/s, always the same ones.
+		 * 320 was over the range above, and nothing was set */
+		const int kbps = config.format->codec_quality ();
+		if ((format & SF_FORMAT_TYPEMASK) == ExportFormatBase::F_MPEG && kbps >= 32) {
+			int    mode  = SF_BITRATE_MODE_CONSTANT;
+			double level = (320 - std::min (320, kbps)) / 288.;
+			writer->command (SFC_SET_BITRATE_MODE, &mode, sizeof (int));
+			writer->command (SFC_SET_COMPRESSION_LEVEL, &level, sizeof (double));
+			return;
+		}
 		double vorbis_quality = config.format->codec_quality () / 100.f;
 		if (vorbis_quality >= 0 && vorbis_quality <= 1.0) {
 			writer->command (SFC_SET_VBR_ENCODING_QUALITY, &vorbis_quality, sizeof (double));

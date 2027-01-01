@@ -45,7 +45,7 @@
 #include "ardour/session.h"
 #include "ardour/session_directory.h"
 #include "ardour/source_factory.h"
-#include "ardour/srcfilesource.h"
+#include "ardour/resampled_source.h"
 #include "ardour/utils.h"
 
 #include "editor.h"
@@ -346,6 +346,51 @@ typedef std::vector<std::vector<Sample> > Channels;
 
 const samplecnt_t longest = 120; /* seconds: more does not belong in a sampler */
 
+/** sound that is already in memory, for the converter of Import: as good as the usual
+ * one, and with all the processors */
+class InMemory : public ImportableSource
+{
+public:
+	InMemory (Channels const& c, samplecnt_t rate) : _c (c), _rate (rate), _at (0) {}
+	samplecnt_t read (Sample* to, samplecnt_t n)
+	{
+		const size_t all = std::min (_c[0].size (), _c.back ().size ()), k = std::min<size_t> (n / _c.size (), all - _at);
+		for (size_t i = 0; i < k; ++i) {
+			for (auto const& c : _c) {
+				*to++ = c[_at + i];
+			}
+		}
+		_at += k;
+		return k * _c.size ();
+	}
+	uint32_t    channels () const { return _c.size (); }
+	samplecnt_t length () const { return _c[0].size (); }
+	samplecnt_t samplerate () const { return _rate; }
+	void        seek (samplepos_t p) { _at = p; }
+	samplepos_t natural_position () const { return 0; }
+	bool        clamped_at_unity () const { return false; }
+
+private:
+	Channels const& _c;
+	samplecnt_t     _rate;
+	size_t          _at;
+};
+
+void
+convert (Channels& all, samplecnt_t from, samplecnt_t to)
+{
+	const size_t              n = all.size ();
+	ResampledImportableSource r (std::shared_ptr<ImportableSource> (new InMemory (all, from)), to, SrcBest);
+	Channels                  out (n);
+	std::vector<Sample>       block (ResampledImportableSource::blocksize / n * n);
+	for (samplecnt_t got; (got = r.read (block.data (), block.size ())) > 0;) {
+		for (samplecnt_t i = 0; i < got; ++i) {
+			out[i % n].push_back (block[i]);
+		}
+	}
+	all.swap (out);
+}
+
 /** one or two channels at the rate of the project. Empty if it can not be read */
 Channels
 read_file (Session& s, std::string const& path, samplecnt_t seconds = longest)
@@ -358,18 +403,16 @@ read_file (Session& s, std::string const& path, samplecnt_t seconds = longest)
 	}
 	const bool old = AudioSource::get_build_peakfiles ();
 	AudioSource::set_build_peakfiles (false);
+	double rate = s.nominal_sample_rate ();
 	try {
 		for (int c = 0; c < std::min<int> (2, info.channels); ++c) {
 			std::shared_ptr<AudioFileSource> f = std::dynamic_pointer_cast<AudioFileSource> (SourceFactory::createExternal (DataType::AUDIO, s, path, c, Source::Flag (AudioFileSource::NoPeakFile), false));
-			std::shared_ptr<AudioSource>     a = f;
-			if (f->sample_rate () != s.nominal_sample_rate ()) {
-				a.reset (new SrcFileSource (s, f, SrcBest));
-			}
-			const samplecnt_t   n = std::min<samplecnt_t> (a->length ().samples (), seconds * s.nominal_sample_rate ());
+			rate = f->sample_rate ();
+			const samplecnt_t   n = std::min<samplecnt_t> (f->length ().samples (), seconds * (samplecnt_t) rate);
 			std::vector<Sample> v (n);
 			samplecnt_t         got = 0;
 			while (got < n) {
-				const samplecnt_t k = a->read (&v[got], got, std::min<samplecnt_t> (65536, n - got));
+				const samplecnt_t k = f->read (&v[got], got, std::min<samplecnt_t> (65536, n - got));
 				if (k <= 0) {
 					break;
 				}
@@ -389,6 +432,8 @@ read_file (Session& s, std::string const& path, samplecnt_t seconds = longest)
 	}
 	if (all.empty () || all[0].empty ()) {
 		all.clear ();
+	} else if (rate > 0 && rate != s.nominal_sample_rate ()) {
+		convert (all, rate, s.nominal_sample_rate ());
 	}
 	return all;
 }

@@ -3110,6 +3110,24 @@ ProcessorBox::redisplay_processors ()
 		return;
 	}
 
+	/* OpenLogic: a project of Logic adds them one by one: once, at the end */
+	if (Logic::importing_project) {
+		if (!_redisplay_pending) {
+			_redisplay_pending = true;
+			Glib::signal_idle ().connect (sigc::bind_return (sigc::mem_fun (*this, &ProcessorBox::redisplay_now), false));
+		}
+		return;
+	}
+	redisplay_now ();
+}
+
+void
+ProcessorBox::redisplay_now ()
+{
+	_redisplay_pending = false;
+	if (!_route) {
+		return;
+	}
 	processor_display.clear ();
 
 	_route->foreach_processor (sigc::mem_fun (*this, &ProcessorBox::add_processor_to_display));
@@ -4933,6 +4951,10 @@ ProcessorWindowProxy::show_the_right_window (bool show_not_toggle)
 		_window->unset_transient_for ();
 	}
 	toggle ();
+	/* OpenLogic: also when it has not been opened from the Mixer */
+	if (_window) {
+		set_transient_for (ARDOUR_UI::instance ()->main_window ());
+	}
 }
 
 

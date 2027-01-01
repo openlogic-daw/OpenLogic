@@ -81,6 +81,7 @@
 #endif
 
 #include "logic_form_dialogs.h"
+#include "logic_save.h"
 
 #include "logic_forms.h"
 
@@ -901,6 +902,11 @@ ARDOUR_UI::rename_session (bool for_unnamed)
 		return;
 	}
 
+	if (for_unnamed) {
+		save_for_the_first_time ();
+		return;
+	}
+
 	Logic::Prompter prompter;
 	string name;
 
@@ -908,13 +914,8 @@ ARDOUR_UI::rename_session (bool for_unnamed)
 	prompter.add_button (Gtk::Stock::CANCEL, Gtk::RESPONSE_CANCEL);
 	prompter.add_button (Gtk::Stock::SAVE, Gtk::RESPONSE_ACCEPT);
 
-	if (for_unnamed) {
-		prompter.set_title (_("Save Project"));
-		prompter.set_prompt (_("Save As:"));
-	} else {
-		prompter.set_title (_("Rename Project"));
-		prompter.set_prompt (_("Name:"));
-	}
+	prompter.set_title (_("Rename Project"));
+	prompter.set_prompt (_("Name:"));
 
   again:
 	switch (prompter.run()) {
@@ -942,9 +943,7 @@ ARDOUR_UI::rename_session (bool for_unnamed)
 				break;
 			}
 			case 0:
-				if (!for_unnamed) {
-					save_state_canfail (""); /* the part of Logic has the name too */
-				}
+				save_state_canfail (""); /* the part of Logic has the name too */
 				break;
 			default: {
 				ArdourMessageDialog msg (_("Renaming this session failed.\nThings could be seriously messed up at this point"));
@@ -959,6 +958,51 @@ ARDOUR_UI::rename_session (bool for_unnamed)
 
 	default:
 		break;
+	}
+}
+
+/** "Project", "Project 1"...: the first one that is free */
+static std::string
+free_name (std::string const& folder)
+{
+	std::string n = _("Project");
+	for (int i = 1; Glib::file_test (Glib::build_filename (folder, n + ".logicx"), Glib::FILE_TEST_EXISTS) || Glib::file_test (Glib::build_filename (folder, n), Glib::FILE_TEST_EXISTS); ++i) {
+		n = string_compose (_("Project %1"), i);
+	}
+	return n;
+}
+
+/** The project gets its name and its place. Until then it was in the folder of all of them, called Untitled */
+void
+ARDOUR_UI::save_for_the_first_time ()
+{
+	const std::string old    = _session->path (), package = Logic::package_of (old);
+	std::string       folder = package.empty () ? old : package;
+	while (folder.size () > 3 && (folder.back () == '/' || folder.back () == '\\')) {
+		folder.erase (folder.size () - 1);
+	}
+	const std::string before = folder;
+	folder = Glib::path_get_dirname (folder);
+
+	Logic::SaveSheet sheet (_("Save"), free_name (folder), folder, true);
+	if (sheet.run () != RESPONSE_ACCEPT) {
+		return;
+	}
+	auto same = [] (std::string a, std::string b) {
+		std::replace (a.begin (), a.end (), '/', '\\');
+		std::replace (b.begin (), b.end (), '/', '\\');
+		return !g_ascii_strcasecmp (a.c_str (), b.c_str ());
+	};
+	if (same (sheet.new_parent_folder (), folder)) {
+		if (_session->rename (sheet.new_name ())) {
+			Logic::notice (_("The project could not be given this name"));
+		}
+		return;
+	}
+	/* somewhere else: it is copied there, and what there was goes to the recycle bin */
+	_session->remove_pending_capture_state ();
+	if (save_project_at (sheet.new_name (), sheet.new_parent_folder (), true, true)) {
+		to_recycle_bin (before);
 	}
 }
 
@@ -990,26 +1034,31 @@ ARDOUR_UI::save_project_as (bool copy)
 	 * project, and the old one stays as it was saved */
 	_session->remove_pending_capture_state ();
 
-	Logic::SaveAsForm form (_session->name (), copy);
+	Logic::SaveSheet form (copy ? _("Save a Copy As") : _("Save"), copy ? string_compose (_("%1 copy"), _session->name ()) : _session->name (), Config->get_default_session_parent_dir (), false);
 
-	if (form.run () != RESPONSE_ACCEPT) {
-		return;
+	if (form.run () == RESPONSE_ACCEPT) {
+		save_project_at (form.new_name (), form.new_parent_folder (), !copy, form.copy_media ());
 	}
+}
 
+/** @return whether it is there */
+bool
+ARDOUR_UI::save_project_at (std::string const& name, std::string const& folder, bool switch_to, bool copy_media)
+{
 	Session::SaveAs sa;
 
 	/* OpenLogic: a .logicx, with all of the project in a folder inside */
-	sa.new_name = form.new_name ();
-	const std::string package = Glib::build_filename (form.new_parent_folder (), sa.new_name + ".logicx");
+	sa.new_name = name;
+	const std::string package = Glib::build_filename (folder, sa.new_name + ".logicx");
 	if (Glib::file_test (package, Glib::FILE_TEST_EXISTS)) {
 		Logic::notice (string_compose (_("“%1” already exists. Choose another name"), sa.new_name));
-		return;
+		return false;
 	}
 	g_mkdir_with_parents (package.c_str (), 0755);
 	sa.new_parent_folder = package;
-	sa.switch_to = !copy;
-	sa.copy_media = form.copy_media ();
-	sa.copy_external = form.copy_external ();
+	sa.switch_to = switch_to;
+	sa.copy_media = copy_media;
+	sa.copy_external = copy_media;
 	sa.include_media = true;
 
 	/* Only bother with a progress dialog if we're going to copy
@@ -1058,6 +1107,7 @@ ARDOUR_UI::save_project_as (bool copy)
 		unload_session (false);
 		load_session (sa.final_session_folder_name, sa.new_name);
 	}
+	return !failed && part >= 0;
 }
 
 void

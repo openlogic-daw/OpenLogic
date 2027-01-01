@@ -555,6 +555,7 @@ private:
 	bool processor_button_press_event (GdkEventButton *, ProcessorEntry *);
 	bool processor_button_release_event (GdkEventButton *, ProcessorEntry *);
 	void redisplay_processors ();
+	void redisplay_now ();
 	void add_processor_to_display (std::weak_ptr<ARDOUR::Processor>);
 	void reordered ();
 	void report_failed_reorder ();

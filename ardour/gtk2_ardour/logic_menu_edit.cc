@@ -571,6 +571,8 @@ Menus::edit (Gtk::Menu& m)
 	item (p, _("by MIDI Channel"), [] () { Glib::signal_idle ().connect_once ([] () { separate_events (1); }); });
 	Gtk::Menu& x = part (m, _("Cut/Insert Time"), cycle);
 	action_item (x, "Editor", "logic-cut-section", _("Cut Section Between Locators"));
+	action_item (x, "Editor", "logic-copy-section", _("Copy Section Between Locators"));
+	action_item (x, "Editor", "logic-insert-section", _("Insert Section at Playhead"));
 	action_item (x, "Editor", "logic-insert-silence", _("Insert Silence at Locators"));
 	action_item (x, "Editor", "logic-repeat-section", _("Repeat Section Between Locators"));
 	Gtk::Menu& te = part (m, _("Tempo"));
@@ -895,10 +897,11 @@ Menus::navigate (Gtk::Menu& m)
 			item (g, k.second, [w] () { go (w); });
 		}
 	}
-	action_item (m, "Editor", "logic-cycle-from-selection", _("Set Locators by Selection and Enable Cycle"));
+	action_item (m, "Editor", "logic-cycle-exact", _("Set Locators by Selection and Enable Cycle"));
+	action_item (m, "Editor", "logic-cycle-from-selection", _("Set Rounded Locators by Selection and Enable Cycle"));
 	separator (m);
-	item (m, _("Move Locators Forward by Cycle Length"), [] () { move_locators (1); }, cycle);
-	item (m, _("Move Locators Backwards by Cycle Length"), [] () { move_locators (-1); }, cycle);
+	action_item (m, "Editor", "logic-locators-forward", _("Move Locators Forward by Cycle Length"));
+	action_item (m, "Editor", "logic-locators-back", _("Move Locators Backwards by Cycle Length"));
 	separator (m);
 	action_item (m, "Common", "add-location-from-playhead", _("Create Marker"));
 	Gtk::Menu& o = part (m, _("Other"), some);

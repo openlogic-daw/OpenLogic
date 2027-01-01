@@ -209,7 +209,14 @@ Editor::register_actions ()
 
 	/* OpenLogic, see editor_openlogic.cc */
 	reg_sens (editor_actions, "logic-tool-menu", _("Tool Menu"), sigc::mem_fun (*this, &Editor::logic_tool_menu));
-	reg_sens (editor_actions, "logic-cycle-from-selection", _("Set Locators by Selection and Enable Cycle"), sigc::mem_fun (*this, &Editor::logic_cycle_from_selection));
+	reg_sens (editor_actions, "logic-cycle-from-selection", _("Set Rounded Locators by Selection and Enable Cycle"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_cycle_from_selection), true, false));
+	reg_sens (editor_actions, "logic-cycle-exact", _("Set Locators by Selection and Enable Cycle"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_cycle_from_selection), false, false));
+	reg_sens (editor_actions, "logic-skip-cycle", _("Skip Cycle"), sigc::mem_fun (*this, &Editor::logic_toggle_skip));
+	reg_sens (editor_actions, "logic-locators-forward", _("Move Locators Forward by Cycle Length"), [] () { Logic::Menus::move_locators (1); });
+	reg_sens (editor_actions, "logic-locators-back", _("Move Locators Backwards by Cycle Length"), [] () { Logic::Menus::move_locators (-1); });
+	reg_sens (editor_actions, "logic-copy-section", _("Copy Section Between Locators"), sigc::mem_fun (*this, &Editor::logic_copy_section));
+	reg_sens (editor_actions, "logic-insert-section", _("Insert Section at Playhead"), sigc::mem_fun (*this, &Editor::logic_insert_section));
+	reg_sens (editor_actions, "logic-delete-section", _("Delete Section Between Locators"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_section), DeleteSection));
 	reg_sens (editor_actions, "logic-zoom-toggle", _("Toggle Zoom to Fit Selection or All Contents"), sigc::mem_fun (*this, &Editor::logic_zoom_toggle));
 	reg_sens (editor_actions, "logic-mute", _("Mute Regions or Tracks"), sigc::mem_fun (*this, &Editor::logic_mute));
 	reg_sens (editor_actions, "logic-global-tracks", _("Show/Hide Global Tracks"), sigc::mem_fun (*this, &Editor::logic_toggle_globals));
@@ -237,7 +244,10 @@ Editor::register_actions ()
 	reg_sens (editor_actions, "logic-flex", _("Show/Hide Flex"), sigc::mem_fun (*this, &Editor::logic_flex));
 	reg_sens (editor_actions, "logic-piano-roll", _("Show/Hide Piano Roll"), sigc::mem_fun (*this, &Editor::logic_piano_roll));
 	reg_sens (editor_actions, "logic-repeat-section", _("Repeat Section Between Locators"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_section), CopyPasteSection));
-	reg_sens (editor_actions, "logic-cut-section", _("Cut Section Between Locators"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_section), DeleteSection));
+	reg_sens (editor_actions, "logic-cut-section", _("Cut Section Between Locators"), [this] () {
+		logic_copy_section ();
+		logic_section (DeleteSection);
+	});
 	reg_sens (editor_actions, "logic-insert-silence", _("Insert Silence Between Locators"), sigc::bind (sigc::mem_fun (*this, &Editor::logic_section), InsertSection));
 	reg_sens (editor_actions, "logic-invert", _("Invert Selection"), sigc::mem_fun (*this, &Editor::logic_invert));
 	reg_sens (editor_actions, "logic-same-position", _("Select Equal Subpositions"), sigc::mem_fun (*this, &Editor::logic_select_same_position));

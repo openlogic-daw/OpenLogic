@@ -1,6 +1,20 @@
 # Cambios recientes, correcciones y pendientes
 
-Estado al 31-12-2026. **Es el documento de estado: si otro lo contradice, manda este.** El detalle de cada pendiente está en `pendientes.md`.
+Estado al 1-1-2027. **Es el documento de estado: si otro lo contradice, manda este.** El detalle de cada pendiente está en `pendientes.md`.
+
+## Después de la 0.7.0 (1-1-2027, sin publicar)
+Compilado y probado en el programa, salvo lo que se dice.
+- **Ventana gris de un plug-in al volver de minimizar:** corregido. GDK marcaba como retirada la ventana de dentro al ocultarse la principal (`libs/tk/ydk/gdkwindow.c`, `set_viewable`). Visto con Serum 2. La ventana queda enlazada a la principal también si no se abre desde el Mixer.
+- **Importar proyectos de Logic, mucho más rápido.** El de 42 pistas, de más de un minuto a unos 8,5 s; *Street Lights*, unos 7. Tres causas: los menús MIDNAM de Ardour, que no se ven, se rehacían en todas las pistas por cada sampler (`midi_time_axis.cc`); el orden de los canales y la latencia se recalculaban por cada plug-in (`ardour/graph_hold.h`); y los sonidos del sampler usaban el conversor lento. Comprobado: mismos procesadores, valores y regiones; *Street Lights* suena igual a 0,1 dB y sin desafinar. Con `OPENLOGIC_MEASURE`, los tiempos de cada fase salen por stderr.
+- **Cuadrícula de las pistas y regla** medidas en capturas de Logic 13: fondo `#141414` (`#1b1b1b` la pista elegida), líneas blancas al 14, 10, 7 y 4 % según sean número, mitad, tiempo o división. Números cada 1, 2, 4, 16 o 64 compases y `3 3` a medio compás. A criterio: desde qué zoom se ven los tiempos dentro de las pistas (50 px).
+- **Marcadores en la regla** si las pistas globales están cerradas, cada uno con su color y la esquina cortada. Doble clic en el nombre, renombrar; `Alt`+clic, ir a él; clic derecho, su menú. Los seis primeros colores están medidos; los siguientes, a criterio. Doble clic, `Alt`+clic y su menú, sin probar.
+- **Clic derecho en la regla:** el menú de Logic entero. Nuevos: Skip Cycle (`=`, que deja de ser zoom), Set Locators by Selection (`Ctrl+U`), Auto Set Locators, Copy / Insert / Delete Section y Copy Cycle to Live Loops Scene. Probados Skip Cycle, copiar, cortar, insertar y deshacer; sin probar, Auto Set Locators y la escena. Copiar e insertar una sección no lleva la automatización ni los cambios de tempo.
+- **Bounce** con la ventana de Logic 13. M4A (AAC, con el codificador de Windows, hasta 192 kbps), Split en dos archivos y el tempo escrito en el WAVE. FLAC sale de Bounce, como en Logic; sigue en Export. Apagado: CD, surround, Apple Music y 2nd Cycle Pass.
+- **El MP3 salía a 63 kbps** aunque se pedían 320. Corregido, también en Export.
+- **Guardar** con la ventana de Logic 13 (`logic_save.cc`): columnas, carpetas a la izquierda, Package o Folder. Sin Tags: Windows no tiene. La primera vez se elige también el sitio; si es otro, lo provisional va a la papelera. *Folder* es una carpeta con el `.logicx` dentro; el audio sigue dentro del paquete.
+- **About OpenLogic** como la de Logic, con la licencia y los agradecimientos aparte.
+- **Tema de Logic 11:** el mismo Browser del 13, a la izquierda y con los grises del 11. La Library queda en *View*.
+- `plugin_show_window` en el servidor MCP: abre y cierra la ventana de un plug-in.
 
 ## Versión anterior: 0.6.0 alpha (29-12-2026)
 - En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.6.0-alpha), con todo lo hecho hasta ese día. La publicó el usuario.
@@ -20,7 +34,7 @@ En [GitHub](https://github.com/openlogic-daw/OpenLogic/releases/tag/v0.7.0-alpha
 - **43 efectos y 15 instrumentos propios vienen con el programa** (`lib/ardour9/vst3`). **Edowave SST-282** va igual que en el PC del usuario, con su nombre, su panel y las tablas del aparato (decidido por él el 31-12-2026).
 - **Bounce y Export como en Logic:** varios destinos a la vez, Include Audio Tail, Add to Project, espacio y duración; Range, Pattern y Track as Audio File; regiones a la vez; MIDI de la selección o de todas las pistas. El Varispeed ya se oye en lo exportado.
 - Fuera el cartel *Welcome to OpenLogic*. El `.exe` lleva el logo nuevo.
-- **Falta:** Pedalboard, Amp, Bass Amp, Space Designer, ChromaVerb, Phat FX, Exciter, Pitch Correction, Pitch Shifter y SilverVerb siguen en gris. De ES2 y E-Piano solo se leen parte de los ajustes (de ES2, no las ondas ni casi toda la matriz). Import Project Settings, Print y Share, sin hacer. Bounce sin M4A ni CD. Importar el proyecto de 42 pistas tarda más de un minuto. Falta que el usuario lo oiga.
+- **Falta:** Pedalboard, Amp, Bass Amp, Space Designer, ChromaVerb, Phat FX, Exciter, Pitch Correction, Pitch Shifter y SilverVerb siguen en gris. De ES2 y E-Piano solo se leen parte de los ajustes (de ES2, no las ondas ni casi toda la matriz). Import Project Settings, Print y Share, sin hacer. Falta que el usuario lo oiga.
 
 ## 1. Cambios recientes
 

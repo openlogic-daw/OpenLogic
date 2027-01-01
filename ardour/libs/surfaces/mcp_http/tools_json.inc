@@ -2081,6 +2081,31 @@ R"mcp(
       }
     },
     {
+      "name": "plugin_show_window",
+      "title": "Show Plugin Window",
+      "description": "Show or hide the window of one route plugin by index.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "pluginIndex": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "show": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "pluginIndex"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "plugin_remove",
       "title": "Remove Plugin",
       "description": "Remove one route plugin by index.",

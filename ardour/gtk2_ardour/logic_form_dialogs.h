@@ -113,21 +113,6 @@ private:
 	static double _value, _max, _operand;
 };
 
-class SaveAsForm : public Form
-{
-public:
-	/** @p copy: the project that is open stays the one there was */
-	SaveAsForm (std::string const& name, bool copy);
-	std::string const& new_name () const { return _name; }
-	std::string const& new_parent_folder () const { return _folder; }
-	bool copy_media () const { return _media; }
-	bool copy_external () const { return _external; }
-
-private:
-	std::string _name, _folder;
-	bool        _media, _external;
-};
-
 /** Time Stretch and Pitch Shift */
 class TimeFXForm : public WorkingForm
 {

@@ -84,6 +84,7 @@
 #include "ardour/directory_names.h"
 #include "ardour/filename_extensions.h"
 #include "ardour/gain_control.h"
+#include "ardour/graph_hold.h"
 #include "ardour/graph.h"
 #include "ardour/io_plug.h"
 #include "ardour/io_tasklist.h"
@@ -2497,6 +2498,23 @@ Session::set_block_size (pframes_t nframes)
 }
 
 
+std::atomic<int> GraphHold::held (0);
+bool             GraphHold::ending = false;
+
+GraphHold::GraphHold (Session& s)
+	: _session (s)
+{
+	++held;
+}
+
+GraphHold::~GraphHold ()
+{
+	if (--held == 0) {
+		ending = true;
+		_session.resort_routes ();
+	}
+}
+
 void
 Session::resort_routes ()
 {
@@ -2512,7 +2530,7 @@ Session::resort_routes ()
 		return;
 	}
 
-	if (_route_deletion_in_progress) {
+	if (_route_deletion_in_progress || GraphHold::on ()) {
 		return;
 	}
 
@@ -2535,6 +2553,12 @@ Session::resort_routes ()
 		DEBUG_TRACE (DEBUG::Graph, "---- EOF ----\n");
 	}
 #endif
+
+	if (GraphHold::ending) {
+		/* what was left undone with it */
+		GraphHold::ending = false;
+		update_latency_compensation (true, false);
+	}
 }
 
 /** This is called whenever we need to rebuild the graph of how we will process
@@ -7631,7 +7655,7 @@ Session::update_latency_compensation (bool force_whole_graph, bool called_from_b
 	 * planning. Typically case is from within ::graph_reordered()
 	 */
 
-	if (inital_connect_or_deletion_in_progress ()) {
+	if (inital_connect_or_deletion_in_progress () || GraphHold::on ()) {
 		return;
 	}
 
@@ -7770,7 +7794,7 @@ Session::clear_object_selection ()
 }
 
 void
-Session::cut_copy_section (timepos_t const& start_, timepos_t const& end_, timepos_t const& to_, SectionOperation const op)
+Session::cut_copy_section (timepos_t const& start_, timepos_t const& end_, timepos_t const& to_, SectionOperation const op, std::map<std::shared_ptr<Playlist>, std::shared_ptr<Playlist>> const* held)
 {
 	timepos_t start = timepos_t::from_superclock (start_.superclocks());
 	timepos_t end   = timepos_t::from_superclock (end_.superclocks());
@@ -7840,6 +7864,11 @@ Session::cut_copy_section (timepos_t const& start_, timepos_t const& end_, timep
 
 			if (op == CopyPasteSection || op == CutPasteSection) {
 				pl->paste (p, to, 1);
+			} else if (op == InsertSection && held) {
+				auto h = held->find (pl);
+				if (h != held->end () && h->second) {
+					pl->paste (h->second, to, 1);
+				}
 			}
 
 			pl->rdiff_and_add_command (this);

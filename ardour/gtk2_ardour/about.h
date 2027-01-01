@@ -19,19 +19,29 @@
 
 #pragma once
 
-#include <ytkmm/aboutdialog.h>
+#include <memory>
+
+#include <ytkmm/window.h>
 
 #include "ardour/session_handle.h"
 
+#include "logic_widgets.h"
 
-class About : public Gtk::AboutDialog, public ARDOUR::SessionHandlePtr
+/** As the one of Logic Pro 13 */
+class About : public Gtk::Window, public ARDOUR::SessionHandlePtr
 {
 public:
 	About ();
 	~About ();
 
 private:
+	enum { Close = 9 };
+	void paint (cairo_t*, double, double);
+	bool press (GdkEventButton*);
+	int  at (double x, double y) const;
+	void hover (int);
 
-	static void launch_homepage (AboutDialog& about, const Glib::ustring& website_url);
+	Logic::Painter               _face;
+	std::unique_ptr<Gtk::Window> _reader;
+	int                          _over;
 };
-

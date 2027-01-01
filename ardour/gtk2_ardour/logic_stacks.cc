@@ -628,11 +628,7 @@ StackLane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 	cairo_save (cr);
 	cairo_rectangle (cr, d.x0, d.y0, d.width (), d.height ());
 	cairo_clip (cr);
-	fill_rect (cr, d.x0, d.y0, d.width (), d.height (), open ? lane_color ((Color) r->presentation_info ().color () | 0xff) : r->is_selected () ? 0x303030ff : 0x2a2a2aff);
-	for (double b : bar_lines ()) {
-		fill_rect (cr, b + self.x0, d.y0, 1, d.height (), 0x0a0a0aff);
-	}
-	fill_rect (cr, d.x0, self.y1 - 1, d.width (), 1, 0x1d1d1dff);
+	paint_lane (cr, self.x0, d, self.y1, r->is_selected (), open ? ((Color) r->presentation_info ().color () | 0xff) : 0);
 
 	const double h = hh / s;
 	if (open) {

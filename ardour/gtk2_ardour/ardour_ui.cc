@@ -955,12 +955,18 @@ ARDOUR_UI::ask_about_scratch_deletion ()
 
 	/* "Don't Save" was the answer already, there is no second question. The
 	 * folder goes to the recycle bin, so that a recording is never lost. */
-	string path = _session->path ();
+	_session->close_all_sources ();
+	if (!to_recycle_bin (_session->path ())) {
+		_session->end_unnamed_status ();
+	}
+}
+
+bool
+ARDOUR_UI::to_recycle_bin (std::string path)
+{
 	while (!path.empty () && (path[path.length () - 1] == '/' || path[path.length () - 1] == '\\')) {
 		path.erase (path.length () - 1);
 	}
-
-	_session->close_all_sources ();
 
 	gunichar2* w = g_utf8_to_utf16 (Glib::build_filename (Glib::path_get_dirname (path), Glib::path_get_basename (path)).c_str (), -1, 0, 0, 0);
 	if (w) {
@@ -977,10 +983,9 @@ ARDOUR_UI::ask_about_scratch_deletion ()
 		op.wFunc  = FO_DELETE;
 		op.pFrom  = from.c_str ();
 		op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING;
-		if (SHFileOperationW (&op) != 0 || op.fAnyOperationsAborted) {
-			_session->end_unnamed_status ();
-		}
+		return SHFileOperationW (&op) == 0 && !op.fAnyOperationsAborted;
 	}
+	return false;
 }
 
 void

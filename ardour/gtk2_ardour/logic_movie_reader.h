@@ -59,4 +59,7 @@ bool movie_audio (std::string const& path, std::string const& wav, std::function
  * they are, they are not compressed again. @p to ends with .mp4 */
 bool movie_with_audio (std::string const& path, std::string const& wav, double late, std::string const& to, std::function<bool (double)> part);
 
+/** The same sound in an M4A, with AAC at @p kbps: 96, 128, 160 or 192. It has to be a WAV file as the one above */
+bool wav_to_m4a (std::string const& wav, std::string const& to, int kbps);
+
 } // namespace Logic

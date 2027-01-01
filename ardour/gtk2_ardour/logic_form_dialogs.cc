@@ -232,31 +232,6 @@ TransformForm::get () const
 	return p;
 }
 
-/* ---- Save As ---- */
-
-SaveAsForm::SaveAsForm (std::string const& name, bool copy)
-	: Form (copy ? _("Save A Copy As") : _("Save As"), _("Save"), 480, 110)
-	, _name (copy ? string_compose (_("%1 copy"), name) : name)
-	, _folder (Config->get_default_session_parent_dir ())
-	, _media (true)
-	, _external (false)
-{
-	entry (_("Save As"), &_name);
-	folder (_("Where"), &_folder);
-	check (_("Copy the audio files into the project"), &_media);
-	check (_("Copy also the files that are in other folders"), &_external).enabled = [this] () { return _media; };
-	problem = [this] () -> std::string {
-		if (_name.find_first_not_of (' ') == std::string::npos) {
-			return _("Write a name");
-		}
-		std::string const& bad = Session::session_name_is_legal (_name);
-		if (!bad.empty ()) {
-			return string_compose (_("A name cannot have “%1”"), bad);
-		}
-		return Glib::file_test (Glib::build_filename (_folder, _name), Glib::FILE_TEST_EXISTS) ? std::string (_("There is already a project with this name")) : std::string ();
-	};
-}
-
 /* ---- Time and Pitch ---- */
 
 static int last_mode = 4;

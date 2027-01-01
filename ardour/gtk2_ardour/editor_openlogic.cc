@@ -155,6 +155,7 @@ Editor::logic_poll ()
 		Logic::FreeTempo::poll (*this);
 		Logic::Takes::poll (*this);
 		Logic::Capture::poll (_session);
+		logic_follow_cycle ();
 	}
 }
 
@@ -1116,11 +1117,24 @@ Editor::logic_ensure_cycle ()
 }
 
 void
-Editor::logic_cycle_from_selection ()
+Editor::logic_cycle_from_selection (bool rounded, bool quiet)
 {
 	timepos_t start, end;
 
 	if (!_session || !get_selection_extents (start, end)) {
+		return;
+	}
+
+	if (quiet) {
+		/* Auto Set Locators: it is not a step to undo, and it does not turn Cycle on */
+		if (Location* l = transport_loop_location ()) {
+			l->set (start, end);
+		}
+		return;
+	}
+	if (!rounded) {
+		set_loop_range (start, end, _("set cycle by selection"));
+		_session->request_play_loop (true, false);
 		return;
 	}
 

@@ -57,6 +57,7 @@
 #include "actions.h"
 #include "gui_thread.h"
 #include "logic_bar.h"
+#include "logic_menus.h"
 #include "logic_movie.h"
 #include "time_axis_view.h"
 #include "editor_drag.h"
@@ -254,14 +255,46 @@ Editor::popup_ruler_menu (timepos_t const & where, ItemType t)
 		break;
 
 	default:
-		ruler_items.push_back (MenuElem (_("Create Marker"), sigc::bind (sigc::mem_fun(*this, &Editor::add_location_mark_with_flag), where, Location::Flags (Location::IsMark), 0)));
-		ruler_items.push_back (MenuElem (_("Create Arrangement Marker"), sigc::bind (sigc::mem_fun(*this, &Editor::add_location_mark_with_flag), where, Location::Flags(Location::IsMark | Location::IsSection), 0)));
-		ruler_items.push_back (MenuElem (_("Create Autopunch Area"), sigc::bind (sigc::mem_fun (*this, &Editor::mouse_add_new_punch), where)));
-		ruler_items.push_back (SeparatorElem());
-		ruler_items.push_back (MenuElem (_("Set Locators by Selection and Enable Cycle"), [] () { Logic::activate ("Editor", "logic-cycle-from-selection"); }));
-		ruler_items.push_back (MenuElem (_("Open Marker List"), [] () { Logic::activate ("Editor", "logic-marker-list"); }));
-		ruler_items.push_back (SeparatorElem());
-		ruler_items.push_back (MenuElem (_("Delete All Markers"), sigc::mem_fun(*this, &Editor::clear_markers)));
+		{
+			/* as the one of Logic, in the same order */
+			Gtk::Menu& m     = *editor_ruler_menu;
+			const bool cycle = transport_loop_location () != 0;
+			auto       put   = [&] (char const* group, char const* name, char const* label, bool on = true) {
+				Logic::action_item (m, group, name, label);
+				if (!on) {
+					m.items ().back ().set_sensitive (false);
+				}
+			};
+			put ("Editor", "logic-locators-forward", _("Move Locators Forward by Cycle Length"), cycle);
+			put ("Editor", "logic-locators-back", _("Move Locators Backwards by Cycle Length"), cycle);
+			if (logic_skip ()) {
+				Logic::check_item (m, _("Skip Cycle"), true, [this] () { logic_toggle_skip (); });
+			} else {
+				put ("Editor", "logic-skip-cycle", _("Skip Cycle"), cycle);
+			}
+			Logic::separator (m);
+			put ("Editor", "logic-cycle-exact", _("Set Locators by Selection and Enable Cycle"));
+			put ("Editor", "logic-cycle-from-selection", _("Set Rounded Locators by Selection and Enable Cycle"));
+			auto automatic = [] () { UIConfiguration::instance ().set_logic_auto_locators (!UIConfiguration::instance ().get_logic_auto_locators ()); };
+			if (UIConfiguration::instance ().get_logic_auto_locators ()) {
+				Logic::check_item (m, _("Auto Set Locators"), true, automatic);
+			} else {
+				Logic::item (m, _("Auto Set Locators"), automatic);
+			}
+			Logic::separator (m);
+			put ("Editor", "split-region", _("Split Regions at Playhead Position"));
+			put ("Editor", "separate-from-loop", _("Split Regions at Locators"), cycle);
+			put ("Region", "region-fill-track", _("Trim Regions to Fill within Locators"), cycle);
+			Logic::separator (m);
+			put ("Editor", "logic-cut-section", _("Cut Section Between Locators (Global)"), cycle);
+			put ("Editor", "logic-insert-silence", _("Insert Silence Between Locators (Global)"), cycle);
+			put ("Editor", "logic-copy-section", _("Copy Section Between Locators (Global)"), cycle);
+			put ("Editor", "logic-insert-section", _("Insert Section at Playhead (Global)"), logic_section_copied ());
+			put ("Editor", "logic-repeat-section", _("Repeat Section Between Locators (Global)"), cycle);
+			put ("Editor", "logic-delete-section", _("Delete Section Between Locators (Global)"), cycle);
+			Logic::separator (m);
+			Logic::item (m, _("Copy Cycle to Live Loops Scene"), [this] () { logic_cycle_to_scene (); }, cycle);
+		}
 		break;
 	}
 

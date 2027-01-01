@@ -420,52 +420,9 @@ MidiTimeAxisView::maybe_trigger_model_change ()
 void
 MidiTimeAxisView::setup_midnam_patches ()
 {
-	typedef MIDI::Name::MidiPatchManager PatchManager;
-	PatchManager& patch_manager = PatchManager::instance();
-
-	_midnam_model_selector.clear_items ();
-
-	if (_route->instrument_info().have_custom_plugin_info ()) {
-		Menu_Helpers::MenuElem elem = Gtk::Menu_Helpers::MenuElem(_("Plugin Provided"), sigc::bind(sigc::mem_fun(*this, &MidiTimeAxisView::model_changed), ""));
-		_midnam_model_selector.add_menu_elem(elem);
-	}
-
-	for (PatchManager::DeviceNamesByMaker::const_iterator m = patch_manager.devices_by_manufacturer().begin(); m != patch_manager.devices_by_manufacturer().end(); ++m) {
-		Menu*                   menu  = Gtk::manage(new Menu);
-		Menu_Helpers::MenuList& items = menu->items();
-
-		/* Build manufacturer submenu */
-		for (MIDI::Name::MIDINameDocument::MasterDeviceNamesList::const_iterator n = m->second.begin(); n != m->second.end(); ++n) {
-
-			if (patch_manager.is_custom_model (n->first)) {
-				continue;
-			}
-
-			Menu_Helpers::MenuElem elem = Gtk::Menu_Helpers::MenuElem(
-					n->first.c_str(),
-					sigc::bind(sigc::mem_fun(*this, &MidiTimeAxisView::model_changed),
-						n->first.c_str()));
-
-			items.push_back(elem);
-		}
-		if (items.empty ()) {
-			delete menu;
-			continue;
-		}
-
-		/* Add manufacturer submenu to selector */
-		_midnam_model_selector.add_menu_elem(Menu_Helpers::MenuElem(m->first, *menu));
-	}
-
-	if (patch_manager.all_models().empty()) {
-		_midnam_model_selector.hide ();
-		_midnam_custom_device_mode_selector.hide ();
-	} else {
-		_midnam_model_selector.show ();
-		if (_midnam_custom_device_mode_selector.items().size() > 1) {
-			_midnam_custom_device_mode_selector.show ();
-		}
-	}
+	/* OpenLogic: the menu with all the models is never seen here, and it was made
+	 * again in every track each time that a plug-in with names of its own was
+	 * loaded. It was two thirds of the time of opening a large project */
 
 	/* call _midnam_model_selector.set_text ()
 	 * and show/hide _midnam_custom_device_mode_selector

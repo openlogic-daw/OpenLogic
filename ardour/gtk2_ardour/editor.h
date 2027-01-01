@@ -574,6 +574,16 @@ private:
 	bool logic_marquee_points (double y);
 	void logic_select (std::function<bool (std::shared_ptr<ARDOUR::Region>)> const&, std::string const& name);
 	void logic_section (ARDOUR::SectionOperation);
+	void logic_copy_section ();
+	void logic_insert_section ();
+	bool logic_section_copied () const { return !_logic_section.empty (); }
+	/** the one that is played over, and not repeated */
+	ARDOUR::Location* logic_skip () const;
+	void logic_toggle_skip ();
+	void logic_follow_cycle ();
+	void logic_cycle_to_scene ();
+	std::map<std::shared_ptr<ARDOUR::Playlist>, std::shared_ptr<ARDOUR::Playlist>> _logic_section;
+	Temporal::timecnt_t _logic_section_length;
 	void logic_join (bool across);
 	void logic_select_same_position ();
 	void logic_invert ();
@@ -633,7 +643,7 @@ private:
 	void logic_toggle_bottom (int which);
 	void logic_choose_tool (Editing::MouseMode, bool smart);
 	void logic_tool_menu ();
-	void logic_cycle_from_selection ();
+	void logic_cycle_from_selection (bool rounded, bool quiet);
 	void logic_zoom_toggle ();
 	void logic_mute ();
 

@@ -686,9 +686,9 @@ TakeLanes::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context>
 	cairo_save (cr);
 	cairo_rectangle (cr, d.x0, d.y0, d.width (), d.height ());
 	cairo_clip (cr);
-	fill_rect (cr, d.x0, d.y0, d.width (), d.height (), 0x1f1f1fff);
-	for (double b : bar_lines ()) {
-		fill_rect (cr, b + self.x0, d.y0, 1, d.height (), 0x0a0a0aff);
+	fill_rect (cr, d.x0, d.y0, d.width (), d.height (), 0x0f0f0fff);
+	for (BarLine const& b : bar_lines ()) {
+		fill_rect (cr, b.x + self.x0, d.y0, 1, d.height (), b.color);
 	}
 
 	if (_grab != None) {

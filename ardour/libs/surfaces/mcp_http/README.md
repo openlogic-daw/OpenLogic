@@ -92,6 +92,7 @@ The server applies port changes immediately after committing the setting.
 - `plugin/set_position`
 - `plugin/get_description`
 - `plugin/set_enabled`
+- `plugin/show_window`
 - `plugin/set_parameter`
 
 ## Markers and Ranges

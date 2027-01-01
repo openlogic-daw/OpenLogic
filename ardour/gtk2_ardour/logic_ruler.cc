@@ -155,6 +155,16 @@ Ruler::save_chords ()
 	redraw ();
 }
 
+/** Each one with the next colour, from red on. The six first ones are measured */
+static Color
+marker_color (int n)
+{
+	static Color const c[] = { 0x4f2412ff, 0x4d2c13ff, 0x503312ff, 0x4f4415ff, 0x525219ff, 0x3d4f17ff,
+	                           0x2a4f17ff, 0x184f1eff, 0x164f34ff, 0x164f49ff, 0x163f4fff, 0x162d4fff,
+	                           0x1b1f52ff, 0x2f1b52ff, 0x431952ff, 0x4f174bff, 0x4f1636ff, 0x4f1622ff };
+	return c[n % (sizeof (c) / sizeof (c[0]))];
+}
+
 std::vector<Ruler::Block>
 Ruler::blocks (Row r) const
 {
@@ -173,7 +183,7 @@ Ruler::blocks (Row r) const
 		std::sort (ls.begin (), ls.end (), [] (Location* a, Location* b) { return a->start () < b->start (); });
 		int n = 0;
 		for (auto const& l : ls) {
-			v.push_back ({ x_of (l->start ()), 0, l->name (), r == Marker ? 0x3a3f46ff : arrangement[n % 4], l, n });
+			v.push_back ({ x_of (l->start ()), 0, l->name (), r == Marker ? marker_color (n) : arrangement[n % 4], l, n });
 			++n;
 		}
 	} else if (r == Chord) {
@@ -182,7 +192,8 @@ Ruler::blocks (Row r) const
 			v.push_back ({ x_of (timepos_t (c.at)), 0, c.name, 0x272727ff, 0, n++ });
 		}
 	}
-	const double end = x_of (timepos_t (_session->current_end_sample ()));
+	/* a marker lasts until the next one, and the last one for ever */
+	const double end = r == Marker ? 1e7 : x_of (timepos_t (_session->current_end_sample ()));
 	for (size_t i = 0; i < v.size (); ++i) {
 		v[i].x1 = i + 1 < v.size () ? v[i + 1].x0 : std::max (end, v[i].x0 + (text_width (v[i].name, 12) + 14) * scale ());
 	}
@@ -207,6 +218,7 @@ Ruler::poll ()
 		mix (h, l->end_sample ());
 	}
 	mix (h, _session->get_play_loop ());
+	mix (h, _editor.logic_skip () != 0);
 	mix (h, (void const*) TempoMap::use ().get ());
 	for (auto const& i : _session->locations ()->list ()) {
 		if (i->is_mark ()) {
@@ -254,8 +266,11 @@ Ruler::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx
 	const double a  = d.x0 / s, b = d.x1 / s, w = b - a;
 	const double ox = self.x0 / s;
 
-	fill_rect (cr, a, 0, w, 41, 0x161616ff);
-	fill_rect (cr, a, 0, w, 20, 0x1f1f1fff);
+	const bool old = logic11 ();
+	fill_rect (cr, a, 0, w, 41, old ? 0x161616ff : 0x141414ff);
+	if (old) {
+		fill_rect (cr, a, 0, w, 20, 0x1f1f1fff);
+	}
 
 	Location*  loop = _session ? _editor.transport_loop_location () : 0;
 	const bool on   = _session && _session->get_play_loop ();
@@ -286,48 +301,68 @@ Ruler::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx
 		const double l = std::max (a - 8, x0), r = std::min (b + 8, x1);
 		if (r > l) {
 			const bool h = _hover_y >= 0 && _hover_y < 20;
+			if (_editor.logic_skip ()) {
+				/* what is not played: thin, and with stripes */
+				cairo_save (cr);
+				cairo_rectangle (cr, l, 11, r - l, 8);
+				cairo_clip (cr);
+				fill_rect (cr, l, 11, r - l, 8, 0x4b3d01ff);
+				set_color (cr, 0xa18301ff);
+				for (double x = floor (l / 8) * 8 - 8; x < r + 8; x += 8) {
+					cairo_move_to (cr, x + 4, 11);
+					cairo_line_to (cr, x + 8, 11);
+					cairo_line_to (cr, x, 19);
+					cairo_line_to (cr, x - 4, 19);
+					cairo_close_path (cr);
+				}
+				cairo_fill (cr);
+				cairo_restore (cr);
+			} else
 			fill_rounded (cr, l, 0, r - l, 19, 2, on ? (h ? 0xa18301ff : 0x907501ff) : (h ? 0x5353538c : 0x4a4a4a8c));
 		}
 	}
 
 	if (_session) {
-		/* one number per bar, two or eight, as space permits. In a very long
-		 * song, as few as it takes: every 64 bars, with 50 between them */
+		/* without the global tracks the markers are here, under the lines */
+		if (!_globals) {
+			for (auto const& k : blocks (Marker)) {
+				const double x0 = ox + k.x0 / s, x1 = ox + k.x1 / s;
+				if (x1 >= a && x0 <= b) {
+					paint_marker (cr, k, x0, x1, a, b, 20, 20, false);
+				}
+			}
+		}
 		TempoMap::SharedPtr map (TempoMap::use ());
 		const samplepos_t   first = _editor.pixel_to_sample (std::max (0., (a - ox) * s - 60));
-		BBT_Argument        bbt (map->bbt_at (timepos_t (first)));
-		const double        q    = quarter_samples (_session) / _editor.get_current_zoom () / s;
-		const TempoMetric   m0   = map->metric_at (timepos_t (first));
-		const double        barw = std::max (.01, q * m0.meter ().divisions_per_bar () * 4 / m0.meter ().note_value ());
-		int                 step = q < 7 ? 8 : q < 14 ? 2 : 1;
-		while (barw * step < 45) {
-			step *= 2;
-		}
-		const bool far_away = q < 7 && barw * step < 100;
-		int bar = std::max (1, bbt.bars);
-		if (step > 1) {
-			bar = ((bar - 1) / step) * step + 1;
-		}
-		for (int n = 0; n < 4000; ++n, bar += step) {
-			const Beats  at = map->quarters_at (BBT_Argument (bar, 1, 0));
-			const double x  = ox + rint (x_of (timepos_t (at))) / s;
+		int                 bar   = std::max (1, map->bbt_at (timepos_t (first)).bars);
+		auto                x_bar = [&] (int n) { return ox + x_of (timepos_t (map->quarters_at (BBT_Argument (n, 1, 0)))) / s; };
+		const BarSteps      step (std::max (.01, x_bar (bar + 1) - x_bar (bar)), map->meter_at (BBT_Argument (bar, 1, 0)).divisions_per_bar ());
+		const Color         ink = 0xffffff46, letter = old ? 0xecececff : 0xd0d0d0ff;
+		for (bar = (bar - 1) / step.number * step.number + 1; bar < (1 << 24); bar += step.line) {
+			const double x = x_bar (bar), px = ox + rint ((x - ox) * s) / s;
 			if (x > b) {
 				break;
 			}
-			fill_rect (cr, x, 0, 1, 40, 0xffffff55);
-			if (far_away) {
-				/* the half of it, only below */
-				const Beats half = map->quarters_at (BBT_Argument (bar + step / 2, 1, 0));
-				fill_rect (cr, ox + rint (x_of (timepos_t (half))) / s, 20, 1, 20, 0xffffff55);
+			if ((bar - 1) % step.number == 0) {
+				char buf[16];
+				snprintf (buf, sizeof (buf), "%d", bar);
+				fill_rect (cr, px, 2, 1, 38, ink);
+				text (cr, buf, px + 6, 11, 13, letter);
+			} else {
+				fill_rect (cr, px, 20, 1, 20, ink);
 			}
-			char buf[16];
-			snprintf (buf, sizeof (buf), "%d", bar);
-			text (cr, buf, x + 6, 11, 13, 0xecececff);
-			if (q >= 14) {
-				const Meter& me    = map->metric_at (timepos_t (at)).meter ();
-				const double beat  = q * 4 / me.note_value ();
-				for (int k = 0; k < me.divisions_per_bar () * step; ++k) {
-					fill_rect (cr, x + k * beat, 34, 1, 6, 0xffffff48);
+			if (!step.parts) {
+				continue;
+			}
+			const int    beats = std::max (1, (int) map->meter_at (BBT_Argument (bar, 1, 0)).divisions_per_bar ()), n = beats * step.parts;
+			const double one   = (x_bar (bar + 1) - x) / n;
+			for (int k = 1; k < n; ++k) {
+				const bool half = k * 2 == n && beats % 2 == 0;
+				fill_rect (cr, ox + rint ((x + k * one - ox) * s) / s, half && step.half_number ? 28 : 32, 1, half && step.half_number ? 12 : 8, ink);
+				if (half && step.half_number) {
+					char buf[24];
+					snprintf (buf, sizeof (buf), "%d %d", bar, beats / 2 + 1);
+					text (cr, buf, x + k * one + 6, 11, 13, letter);
 				}
 			}
 		}
@@ -414,14 +449,39 @@ Ruler::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx
 						continue;
 					}
 					const bool  over = r == Marker && _hover_y >= y && _hover_y < y + h && _hover_x >= k.x0 && _hover_x < k.x1;
+					if (r == Marker) {
+						paint_marker (cr, k, x0, x1, a, b, y + 1, h - 1, over);
+						continue;
+					}
 					const double l   = std::max (x0, a - 10);
-					fill_rounded (cr, l, y + 2, std::min (x1, b + 10) - 1 - l, h - 3, 3, over ? 0x4a515bff : k.color);
+					fill_rounded (cr, l, y + 2, std::min (x1, b + 10) - 1 - l, h - 3, 3, k.color);
 					text (cr, k.name, x0 + 6, y + 13.5, 12, 0xecececff, Left, 300, std::max (1., x1 - x0 - 13));
 				}
 			}
 		}
 	}
 	cairo_restore (cr);
+}
+
+/** the corner where it begins is cut, as in a folder */
+void
+Ruler::paint_marker (cairo_t* cr, Block const& k, double x0, double x1, double a, double b, double y, double h, bool over) const
+{
+	const double l = std::max (x0, a - 10), r = std::min (x1, b + 10), cut = x0 >= a - 10 ? 7 : 0;
+	cairo_new_path (cr);
+	cairo_move_to (cr, l, y + cut);
+	cairo_line_to (cr, l + cut, y);
+	cairo_line_to (cr, r, y);
+	cairo_line_to (cr, r, y + h);
+	cairo_line_to (cr, l, y + h);
+	cairo_close_path (cr);
+	set_color (cr, k.color);
+	cairo_fill (cr);
+	if (over) {
+		fill_rect (cr, l, y, r - l, h, 0xffffff12);
+	}
+	fill_rect (cr, x0, y, 1, h, 0x000000c0);
+	text (cr, k.name, x0 + 8, y + h / 2 + .5, 12, 0xf0f0f0ff, Left, 500, std::max (1., std::min (x1 - x0 - 11, 400.)));
 }
 
 /* ---- pointer in the ruler ---- */
@@ -501,10 +561,50 @@ Ruler::event (GdkEvent* ev)
 	if (_grab != None || r == Cycle) {
 		return cycle_event (ev);
 	}
+	if (r == Numbers && strip_event (ev)) {
+		return true;
+	}
 	if (r == Numbers) {
 		return _editor.canvas_ruler_event (ev, this, BBTRulerItem);
 	}
 	return globals_event (ev, r);
+}
+
+/** The strip with the playhead: the menu of the cycle area, and the markers if they are there.
+ * @return false if it is for the playhead */
+bool
+Ruler::strip_event (GdkEvent* ev)
+{
+	if (ev->type != GDK_BUTTON_PRESS && ev->type != GDK_2BUTTON_PRESS) {
+		return false;
+	}
+	const double x = event_x (ev);
+	if (!_globals) {
+		for (auto const& k : blocks (Marker)) {
+			if (x < k.x0 || x >= k.x1) {
+				continue;
+			}
+			/* the last one goes on for ever: only its name is for these */
+			const bool name = x < k.x0 + (text_width (k.name, 12, 500) + 14) * scale ();
+			if (ev->button.button == 3 && name) {
+				context (&k, Marker, time_at (x, true, 0));
+				return true;
+			}
+			if (ev->button.button == 1 && name && ev->type == GDK_2BUTTON_PRESS) {
+				rename (k, Marker, ev);
+				return true;
+			}
+			if (ev->button.button == 1 && (ev->button.state & GDK_MOD1_MASK)) {
+				_session->request_locate (k.loc->start_sample ());
+				return true;
+			}
+		}
+	}
+	if (ev->button.button == 3) {
+		_editor.popup_ruler_menu (time_at (x, true, 0), RangeMarkerBarItem);
+		return true;
+	}
+	return false;
 }
 
 bool

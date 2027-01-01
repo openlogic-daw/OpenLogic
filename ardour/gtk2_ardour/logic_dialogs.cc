@@ -368,7 +368,10 @@ Sheet::Face::Face (Sheet& s, double w, double h)
 void
 Sheet::Face::paint (cairo_t* cr, double w, double h)
 {
-	if (_s._flat) {
+	if (_s._mac > 0) {
+		fill_rect (cr, 0, 0, w, h, mac_back);
+		text (cr, _s._title, _s._mac, 16, 13, 0x9fa3a5ff, Left, 600, w - _s._mac - 20);
+	} else if (_s._flat) {
 		fill_rect (cr, 0, 0, w, h, 0x2a2a2aff);
 		text (cr, _s._title, w / 2, 12.5, 13, 0xffffffff, Center, 600);
 	} else {
@@ -384,6 +387,11 @@ Sheet::Face::paint (cairo_t* cr, double w, double h)
 		if (b.label.empty ()) {
 			continue; /* the body has painted it */
 		}
+		if (_s._mac > 0) {
+			fill_rounded (cr, b.x, b.y, b.w, b.h, 6, b.primary ? (hot ? 0x2b8fffff : mac_blue) : hot ? 0x454a4dff : mac_field);
+			text (cr, b.label, b.x + b.w / 2, b.y + b.h / 2, 13, 0xffffffff, Center, 500);
+			continue;
+		}
 		if (_s._flat) {
 			const bool round = b.label == "?";
 			fill_rounded (cr, b.x, b.y, b.w, b.h, round ? b.w / 2 : 5, b.primary ? (hot ? 0x4a89ffff : 0x3077feff) : hot ? 0x444444ff : 0x383838ff);
@@ -398,6 +406,35 @@ Sheet::Face::paint (cairo_t* cr, double w, double h)
 		fill_rounded (cr, b.x, b.y, b.w, b.h, 5, b.primary ? (hot ? 0x4577ffff : 0x2b64f9ff) : b.small ? (hot ? 0x404040ff : 0x333333ff) : hot ? 0x474747ff : 0x3a3a3aff);
 		text (cr, b.label, b.x + b.w / 2, b.y + b.h / 2, 13, 0xecececff, Center);
 	}
+}
+
+/** 24 high */
+void
+Sheet::mac_choice (cairo_t* cr, double x, double y, double w, std::string const& s, bool usable, bool hover)
+{
+	const Color a = usable ? 0xff : 0x66;
+	fill_rounded (cr, x, y, w, 24, 6, ((hover && usable ? 0x3e4447ff : mac_field) & 0xffffff00) | a);
+	text (cr, s, x + 12, y + 12, 13, 0xececec00 | a, Left, 500, w - 40);
+	icon (cr, "sube_baja", x + w - 20, y + 6, 12, 0xd0d0d000 | a);
+}
+
+void
+Sheet::mac_check (cairo_t* cr, double x, double yc, bool on, std::string const& s, bool usable, bool round)
+{
+	const Color a = usable ? 0xff : 0x55;
+	fill_rounded (cr, x, yc - 8, 16, 16, round ? 8 : 4, ((on ? mac_blue : 0x42474aff) & 0xffffff00) | a);
+	if (on && round) {
+		fill_rounded (cr, x + 5, yc - 3, 6, 6, 3, 0xffffff00 | a);
+	} else if (on) {
+		cairo_new_path (cr);
+		cairo_move_to (cr, x + 4, yc + .2);
+		cairo_line_to (cr, x + 7, yc + 3.4);
+		cairo_line_to (cr, x + 12, yc - 3.6);
+		set_color (cr, 0xffffff00 | a);
+		cairo_set_line_width (cr, 1.9);
+		cairo_stroke (cr);
+	}
+	text (cr, s, x + 22, yc, 13, 0xdcddde00 | a, Left, 500);
 }
 
 cairo_surface_t*

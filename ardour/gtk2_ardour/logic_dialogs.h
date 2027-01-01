@@ -175,6 +175,12 @@ protected:
 	bool                _veiled;
 	bool                _grows; ///< an alert: it grows instead of fading
 	static bool         _fading;
+	/** As the windows of macOS 26: the title at the left, from here on. 0: the usual one */
+	double              _mac = 0;
+	/** fields and buttons of those windows */
+	static const Color  mac_back = 0x23292cff, mac_field = 0x34393cff, mac_line = 0x393e41ff, mac_blue = 0x007affff, mac_text = 0xdcdddeff;
+	void mac_choice (cairo_t*, double x, double y, double w, std::string const&, bool usable = true, bool hover = false);
+	void mac_check (cairo_t*, double x, double yc, bool on, std::string const&, bool usable = true, bool round = false);
 
 private:
 	class Face : public Area

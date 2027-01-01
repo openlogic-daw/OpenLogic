@@ -144,7 +144,7 @@ Compilado el 27-12. Detalle en `logic13-video-explicado.md`.
 - [x] Shuffle, Slip y Rotate de regiones, 29-12-2026.
 - [~] Undo History: visto, y saltar a un paso anterior también. Sin probar Delete Undo History.
 - [ ] Similar Regions en Select.
-- [ ] Auto Set Locators y Alignment Guides.
+- [~] Auto Set Locators: escrito el 1-1-2027 con las regiones, sin probar. Faltan las opciones por Marquee, marcador y notas, y Alignment Guides.
 - [ ] Opciones de los botones Play y Stop.
 - [ ] Modos nuevos del LCD.
 - [ ] Filtros por tipo en la lista Event.
@@ -167,7 +167,7 @@ Detalle en `logic13-video-usuario.md`.
 - [x] Etiqueta de las notas: pico, diferencia de posición y duración, línea vertical y fundido. Más nombres de acordes.
 
 ### Ventanas de exportar (pedido el 30-12-2026)
-- [x] **Hecho el 30-12-2026; faltan M4A y CD.** Copiar de Logic 13 las ventanas de exportar, como la de exportar en WAV y las demás de ese tipo: Bounce y las de *File ▸ Export* (audio de pistas, regiones y selección, y MIDI). Mismas opciones, textos y disposición. Antes, abrirlas en Logic y anotarlas en `logic13-en-vivo.md`.
+- [x] **Hecho el 30-12-2026, y M4A el 1-1-2027; falta CD.** Copiar de Logic 13 las ventanas de exportar, como la de exportar en WAV y las demás de ese tipo: Bounce y las de *File ▸ Export* (audio de pistas, regiones y selección, y MIDI). Mismas opciones, textos y disposición. Antes, abrirlas en Logic y anotarlas en `logic13-en-vivo.md`.
 
 ### Ventana de los plug-ins
 - [x] Setting siguiente y anterior con `]` y `[`, y flechas en la cabecera. Con el foco dentro de la ventana propia del VST, la tecla puede no llegar.

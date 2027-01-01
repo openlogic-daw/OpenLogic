@@ -690,3 +690,40 @@ Logic::movie_with_audio (std::string const& path, std::string const& wav, double
 	}
 	return ok;
 }
+
+bool
+Logic::wav_to_m4a (std::string const& wav, std::string const& to, int kbps)
+{
+	Started started;
+	Sound   sound (wav, 0);
+	bool    ok = false;
+	if (!started.mf || !sound.ok ()) {
+		return false;
+	}
+	{
+		Ref<IMFSinkWriter> w;
+		Ref<IMFMediaType>  aac, pcm;
+		DWORD              audio = 0;
+		if (FAILED (MFCreateSinkWriterFromURL (wide (to).c_str (), 0, 0, w.out ())) || FAILED (MFCreateMediaType (aac.out ())) || FAILED (MFCreateMediaType (pcm.out ()))) {
+			return false;
+		}
+		for (IMFMediaType* t : { aac.p, pcm.p }) {
+			t->SetGUID (MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+			t->SetGUID (MF_MT_SUBTYPE, t == aac.p ? MFAudioFormat_AAC : MFAudioFormat_PCM);
+			t->SetUINT32 (MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
+			t->SetUINT32 (MF_MT_AUDIO_SAMPLES_PER_SECOND, sound.rate ());
+			t->SetUINT32 (MF_MT_AUDIO_NUM_CHANNELS, 2);
+			t->SetUINT32 (MF_MT_AUDIO_AVG_BYTES_PER_SECOND, t == aac.p ? kbps * 125 : sound.rate () * 4);
+		}
+		pcm->SetUINT32 (MF_MT_AUDIO_BLOCK_ALIGNMENT, 4);
+		ok = SUCCEEDED (w->AddStream (aac.p, &audio)) && SUCCEEDED (w->SetInputMediaType (audio, pcm.p, 0)) && SUCCEEDED (w->BeginWriting ());
+		while (ok && !sound.over ()) {
+			ok = sound.write (w.p, audio);
+		}
+		ok = ok && SUCCEEDED (w->Finalize ());
+	}
+	if (!ok) {
+		DeleteFileW (wide (to).c_str ());
+	}
+	return ok;
+}

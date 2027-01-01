@@ -583,6 +583,10 @@ private:
 	void save_a_copy_as ();
 	void save_project_as (bool copy);
 	void rename_session (bool for_unnamed);
+	void save_for_the_first_time ();
+	bool save_project_at (std::string const& name, std::string const& folder, bool switch_to, bool copy_media);
+	/** @return whether it has gone */
+	bool to_recycle_bin (std::string path);
 	void import_strips ();
 
 	int         create_mixer ();

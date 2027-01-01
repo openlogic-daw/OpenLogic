@@ -36,18 +36,48 @@ region_title ()
 	return px (17);
 }
 
-static std::vector<double> bars;
+static std::vector<BarLine> bars;
 
-std::vector<double> const&
+std::vector<BarLine> const&
 bar_lines ()
 {
 	return bars;
 }
 
+/* white, and how much of it. Measured in Logic 13: what has a number, the half
+ * of it, the beats and what is between them */
+static const Color line_full = 0xffffff24, line_half = 0xffffff1a, line_beat = 0xffffff12, line_fine = 0xffffff0a;
+
+BarSteps::BarSteps (double bar, int beats)
+	: number (1)
+	, line (1)
+	, parts (0)
+{
+	/* 1, 2, 4, 16, 64: Logic has nothing between them */
+	while (bar * number < 45 && number < (1 << 20)) {
+		number *= number < 4 ? 2 : 4;
+	}
+	if (bar < 8) {
+		while (bar * line < 20 && line * 2 < number) {
+			line *= 2;
+		}
+	}
+	const double beat = bar / std::max (1, beats);
+	if (beat >= 6) {
+		parts = 1;
+		while (beat / parts / 2 >= 20 && parts < 64) {
+			parts *= 2;
+		}
+	}
+	/* in the tracks, the beats are not seen until they are far from each other */
+	beats_in_tracks = beat >= 50;
+	half_number     = number == 1 && bar >= 200 && beats % 2 == 0;
+}
+
 bool
 update_bar_lines (Editor& e)
 {
-	std::vector<double> v;
+	std::vector<BarLine> v;
 	if (e.session ()) {
 		TempoMap::SharedPtr map (TempoMap::use ());
 		const samplepos_t   from = std::max<samplepos_t> (0, e.leftmost_sample ());
@@ -55,19 +85,22 @@ update_bar_lines (Editor& e)
 		const double        end  = e.sample_to_pixel (to);
 		auto                x_of = [&] (int bar) { return e.time_to_pixel_unrounded (timepos_t (map->quarters_at (BBT_Argument (bar, 1, 0)))); };
 		int                 bar  = std::max (1, map->bbt_at (timepos_t (from)).bars);
-		/* at least 20 px between them. Very far away that is each 32 bars, half
-		 * of what the ruler numbers, as in Logic */
-		const double        wide = std::max (.05, (x_of (bar + 1) - x_of (bar)) / scale ());
-		int                 step = 1;
-		while (wide * step < 20) {
-			step *= 2;
-		}
-		for (bar = (bar - 1) / step * step + 1; v.size () < 4000; bar += step) {
-			const double x = rint (x_of (bar));
+		const double        wide = std::max (.01, (x_of (bar + 1) - x_of (bar)) / scale ());
+		const BarSteps      s (wide, map->meter_at (BBT_Argument (bar, 1, 0)).divisions_per_bar ());
+		for (bar = (bar - 1) / s.line * s.line + 1; v.size () < 4000; bar += s.line) {
+			const double x = x_of (bar);
 			if (x > end) {
 				break;
 			}
-			v.push_back (x);
+			v.push_back ({ rint (x), s.number == 2 && bar % 2 == 0 ? line_half : line_full });
+			if (!s.beats_in_tracks) {
+				continue;
+			}
+			const int    beats = std::max (1, (int) map->meter_at (BBT_Argument (bar, 1, 0)).divisions_per_bar ()), n = beats * s.parts;
+			const double w     = (x_of (bar + 1) - x) / n;
+			for (int k = 1; k < n; ++k) {
+				v.push_back ({ rint (x + k * w), k * 2 == n && beats % 2 == 0 ? line_half : k % s.parts ? line_fine : line_beat });
+			}
 		}
 	}
 	if (v == bars) {
@@ -75,6 +108,20 @@ update_bar_lines (Editor& e)
 	}
 	bars.swap (v);
 	return true;
+}
+
+void
+paint_lane (cairo_t* cr, double x0, ArdourCanvas::Rect const& d, double bottom, bool selected, Color stack)
+{
+	const bool old = logic11 ();
+	fill_rect (cr, d.x0, d.y0, d.width (), d.height (), stack ? lane_color (stack) : old ? (selected ? 0x363636ff : 0x2e2e2eff) : selected ? 0x1b1b1bff : 0x141414ff);
+	for (BarLine const& b : bars) {
+		const double x = b.x + x0;
+		if (x >= d.x0 - 1 && x < d.x1) {
+			fill_rect (cr, x, d.y0, 1, d.height (), b.color);
+		}
+	}
+	fill_rect (cr, d.x0, bottom - 1, d.width (), 1, old ? 0x262626ff : 0x202020ff);
 }
 
 /* only compared, and redrawn while the pointer is on it */
@@ -172,10 +219,11 @@ RegionFrame::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Contex
 
 	/* bars, in window coordinates */
 	const double origin = self.x0 - look.x;
-	for (double b : bars) {
-		const double x = b + origin;
+	const double under = look.selected && !look.recording ? title + 1 : 0;
+	for (BarLine const& b : bars) {
+		const double x = b.x + origin;
 		if (x >= L && x < R) {
-			fill_rect (cr, (x - L) / s, 0, 1, h, 0x00000033);
+			fill_rect (cr, (x - L) / s, under, 1, h - under, b.color);
 		}
 	}
 
@@ -249,16 +297,7 @@ Lane::render (ArdourCanvas::Rect const& area, Cairo::RefPtr<Cairo::Context> ctx)
 	cairo_save (cr);
 	cairo_rectangle (cr, d.x0, d.y0, d.width (), d.height ());
 	cairo_clip (cr);
-	const bool old = logic11 ();
-	set_color (cr, _stack ? lane_color (_stack) : old ? (sel ? 0x363636ff : 0x2e2e2eff) : sel ? 0x303030ff : 0x2a2a2aff);
-	cairo_paint (cr);
-	for (double b : bars) {
-		const double x = b + self.x0;
-		if (x >= d.x0 - 1 && x < d.x1) {
-			fill_rect (cr, x, d.y0, 1, d.height (), old ? 0x393939ff : 0x0a0a0aff);
-		}
-	}
-	fill_rect (cr, d.x0, self.y1 - 1, d.width (), 1, old ? 0x262626ff : 0x1d1d1dff);
+	paint_lane (cr, self.x0, d, self.y1, sel, _stack);
 	if (_stack && !_name.empty ()) {
 		lane_title (cr, _name, _stack, self.x0, (self.y0 + self.y1) / 2 - 1, d.x0, d.x1);
 	}

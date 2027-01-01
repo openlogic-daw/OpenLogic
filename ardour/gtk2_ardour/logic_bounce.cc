@@ -56,6 +56,7 @@
 #include "logic_editors.h"
 #include "logic_widgets.h"
 #include "logic_menus.h"
+#include "logic_movie_reader.h"
 #include "logic_panels.h"
 #include "logic_remote.h"
 #include "region_view.h"
@@ -76,10 +77,14 @@ namespace {
 struct BounceSettings {
 	int  destination, mode, normalize, type, depth, rate, dither;
 	bool tail, add;
-	bool wanted[3]; ///< Uncompressed, MP3 and FLAC: several at once, as in Logic
-	BounceSettings () : destination (0), mode (0), normalize (0), type (0), depth (0), rate (0), dither (0), tail (true), add (false), wanted { true, false, false } {}
+	bool wanted[4]; ///< Uncompressed, MP3, FLAC and M4A: several at once, as in Logic. FLAC is only in Export
+	bool tempo = true; ///< it is written in the WAVE file
+	int  split = 0;    ///< a file for each side
+	int  mp3 = 5, m4a = 3; ///< places in mp3_rates and m4a_rates
+	BounceSettings () : destination (0), mode (0), normalize (2), type (0), depth (0), rate (0), dither (0), tail (false), add (false), wanted { true, false, false, false } {}
 };
 BounceSettings bounce_now;
+int const mp3_rates[] = { 96, 128, 160, 192, 256, 320 }, m4a_rates[] = { 96, 128, 160, 192 };
 
 class Bouncer : public ARDOUR::SimpleExport
 {
@@ -99,7 +104,7 @@ public:
 			f->set_sample_format (ExportFormatBase::SF_MPEG_LAYER_III);
 			f->set_format (std::shared_ptr<ExportFormat> (new ExportFormatMPEG ("MP3", "mp3")));
 			f->set_extension ("mp3");
-			f->set_codec_quality (320);
+			f->set_codec_quality (mp3_rates[b.mp3]);
 		} else if (b.destination == 2) {
 			f->set_format (std::shared_ptr<ExportFormat> (new ExportFormatFLAC));
 			f->set_format_id (ExportFormatBase::F_FLAC);
@@ -190,133 +195,211 @@ public:
 	}
 };
 
-static const double sheet_w = 683.4;
+/* the places of the one of Logic Pro 13 */
+static const double sheet_w = 793, sheet_h = 500;
 
 class BounceSheet : public Sheet
 {
 public:
 	BounceSheet (Session& s, std::string const& name, timepos_t const& a, timepos_t const& b)
-		: Sheet (string_compose (_("Bounce \u201c%1\u201d"), name), sheet_w, title_h + 18 + 7 * 31 + 22 + 26 + 18)
+		: Sheet (string_compose (_("Bounce \u201c%1\u201d"), name), sheet_w, sheet_h)
 		, start (a)
 		, end (b)
 		, _s (s)
+		, _shown (0)
 		, _hover (-1)
 	{
-		const double w = sheet_w, h = sheet_height (), pw = text_width (_("OK"), 13) + 34, cw = text_width (_("Cancel"), 13) + 34;
-		_buttons.push_back ({ _("Cancel"), w - 22 - pw - 9 - cw, h - 44, cw, false, [this] () { response (Gtk::RESPONSE_CANCEL); } });
-		_buttons.push_back ({ _("OK"), w - 22 - pw, h - 44, pw, true, [this] () { response (Gtk::RESPONSE_OK); } });
-		_rows = {
-			{ 0, 0, _("Destination"), {}, 0, &bounce_now.wanted[0], _("PCM") },
-			{ 0, 1, "", {}, 0, &bounce_now.wanted[1], "MP3" },
-			{ 0, 2, "", {}, 0, &bounce_now.wanted[2], "FLAC" },
-			{ 0, 3, _("Start"), {}, 0 },
-			{ 0, 4, _("End"), {}, 0 },
-			{ 0, 5, _("Mode"), { _("Offline"), _("Realtime") }, &bounce_now.mode },
-			{ 0, 6, _("Normalize"), { _("Overload Protection Only"), _("On"), _("Off") }, &bounce_now.normalize },
-			{ 1, 0, _("File Format"), { "WAVE", "AIFF" }, &bounce_now.type },
-			{ 1, 1, _("Resolution"), { "24-bit", "16-bit", "32-bit float" }, &bounce_now.depth },
-			{ 1, 2, _("Sample Rate"), { "44.1 kHz", "48 kHz", "88.2 kHz", "96 kHz", "192 kHz" }, &bounce_now.rate },
-			{ 1, 3, _("Dithering"), { _("None"), _("Triangular"), _("Noise Shaping") }, &bounce_now.dither },
-			{ 1, 4, "", {}, 0, &bounce_now.tail, _("Include Audio Tail") },
-			{ 1, 5, "", {}, 0, &bounce_now.add, _("Add to Project") },
-		};
+		_mac = 19;
+		_buttons.push_back ({ _("Cancel"), 605, 457, 78, false, [this] () { response (Gtk::RESPONSE_CANCEL); }, 24 });
+		_buttons.push_back ({ _("OK"), 695, 457, 78, true, [this] () { response (Gtk::RESPONSE_OK); }, 24 });
+		lay_out ();
 	}
 
 	timepos_t start, end;
 
 private:
 	struct Row {
-		int                      col, row;
+		enum Kind { Choice, Check, Place } kind;
+		double                   x, y, w; ///< of the field
 		std::string              label;
 		std::vector<std::string> names;
 		int*                     value;
-		bool*                    on = 0; ///< a check box, with its name at the right
-		std::string              name = "";
+		bool*                    on;
+		timepos_t*               at;
+		bool                     usable;
 	};
 
-	double box_x (Row const& r) const { return 22 + r.col * 330.7 + 118 + 10; }
-	double box_w (Row const& r) const { return r.value == &bounce_now.normalize ? std::max (148., text_width (r.names[*r.value], 13) + 32) : 148; }
-	double box_y (Row const& r) const { return title_h + 18 + r.row * 31 + 3.5; }
-	bool   dead (Row const& r) const
+	static double right_x () { return 522; }
+
+	void lay_out ()
 	{
-		const bool pcm = bounce_now.wanted[0], flac = bounce_now.wanted[2];
-		return (r.value == &bounce_now.type && !pcm) || (r.value == &bounce_now.depth && !pcm && !flac) || (r.value == &bounce_now.dither && ((!pcm && !flac) || bounce_now.depth == 2));
+		_rows.clear ();
+		auto choice = [this] (double x, double y, double w, std::string const& l, std::vector<std::string> const& n, int* v, bool usable = true) { _rows.push_back ({ Row::Choice, x, y, w, l, n, v, 0, 0, usable }); };
+		auto check  = [this] (double x, double y, std::string const& l, bool* v, bool usable = true) { _rows.push_back ({ Row::Check, x, y, 16, l, {}, 0, v, 0, usable }); };
+		static bool never = false;
+		_rows.push_back ({ Row::Place, 94, 185, 258, _("Start:"), {}, 0, 0, &start, true });
+		_rows.push_back ({ Row::Place, 94, 219, 258, _("End:"), {}, 0, 0, &end, true });
+		choice (94, 253, 258, _("Mode:"), { _("Automatic"), _("Realtime"), _("Offline") }, &bounce_now.mode);
+		check (94, 283, _("Bounce 2nd Cycle Pass"), &never, false);
+		check (94, 305, _("Include Audio Tail"), &bounce_now.tail);
+		check (94, 327, _("Include Tempo Information"), &bounce_now.tempo, bounce_now.wanted[0] && !bounce_now.type);
+		choice (94, 349, 258, _("Normalize:"), { _("Overload Protection Only"), _("On"), _("Off") }, &bounce_now.normalize);
+
+		const double x = right_x ();
+		const bool   on = bounce_now.wanted[_shown];
+		const std::vector<std::string> rates = { "44.1 kHz", "48 kHz", "88.2 kHz", "96 kHz", "192 kHz" };
+		if (_shown == 0) {
+			choice (x, 53, 250, _("File Type:"), { "WAVE", "AIFF" }, &bounce_now.type, on);
+			choice (x, 87, 250, _("Bit Depth:"), { _("24-bit"), _("16-bit"), _("32-bit float") }, &bounce_now.depth, on);
+			choice (x, 121, 250, _("Sample Rate:"), rates, &bounce_now.rate, on);
+			choice (x, 155, 250, _("Format:"), { _("Interleaved"), _("Split") }, &bounce_now.split, on);
+			choice (x, 189, 250, _("Dithering:"), { _("None"), _("Triangular"), _("Noise Shaping") }, &bounce_now.dither, on && bounce_now.depth != 2);
+			check (x, 221, _("Surround Bounce"), &never, false);
+			check (x, 253, _("Add to Project"), &bounce_now.add);
+			check (x, 275, _("Add to Apple Music Library"), &never, false);
+		} else {
+			const bool               mp3 = _shown == 1;
+			std::vector<std::string> n;
+			if (mp3) {
+				for (int k : mp3_rates) {
+					n.push_back (string_compose (_("%1 kbps"), k));
+				}
+			} else {
+				for (int k : m4a_rates) {
+					n.push_back (string_compose (_("%1 kbps"), k));
+				}
+			}
+			choice (x, 53, 250, _("Bit Rate (Stereo):"), n, mp3 ? &bounce_now.mp3 : &bounce_now.m4a, on);
+			choice (x, 87, 250, _("Sample Rate:"), rates, &bounce_now.rate, on);
+			check (x, 121, _("Add to Project"), &bounce_now.add);
+			check (x, 143, _("Add to Apple Music Library"), &never, false);
+		}
 	}
-	int    row_at (double x, double y) const
+
+	int row_at (double x, double y) const
 	{
 		for (size_t i = 0; i < _rows.size (); ++i) {
-			const double bx = box_x (_rows[i]), by = box_y (_rows[i]);
-			if (x >= bx && x < bx + box_w (_rows[i]) && y >= by && y < by + 24 && !dead (_rows[i])) {
+			Row const&   r = _rows[i];
+			const double w = r.kind == Row::Check ? 22 + text_width (r.label, 13, 500) : r.w, h = r.kind == Row::Check ? 16 : 24;
+			if (r.usable && x >= r.x && x < r.x + w && y >= r.y && y < r.y + h) {
 				return i;
 			}
 		}
 		return -1;
 	}
 
-	void body (cairo_t* cr, double, double h)
+	/* the list of the left: what each row is of the settings. The last one is not here */
+	static int of_row (int i) { return i == 2 ? 3 : i; }
+
+	void body (cairo_t* cr, double, double)
 	{
+		const double x = 19, y = 52, w = 332;
+		fill_rect (cr, x, y, w, 118, 0x565656ff);
+		fill_rect (cr, x + 1, y + 1, w - 2, 116, mac_back);
+		fill_rect (cr, x + 30, y + 7, 1, 15, 0x4a4f52ff);
+		fill_rect (cr, x + 286, y + 7, 1, 15, 0x4a4f52ff);
+		text (cr, _("Destination"), x + 39, y + 15, 11, 0xececf0ff, Left, 600);
+		static char const* const names[] = { N_("Uncompressed"), "MP3", "M4A: AAC", N_("Burn to CD/DVD") };
+		for (int i = 0; i < 4; ++i) {
+			const double ry = y + 29 + i * 22;
+			const bool   on = i < 3 && of_row (i) == _shown;
+			if (on || i % 2) {
+				fill_rect (cr, x + 1, ry, w - 2, 22, on ? 0x0059d1ff : 0x2d3336ff);
+			}
+			mac_check (cr, x + 9, ry + 11, i < 3 && bounce_now.wanted[of_row (i)], "", i < 3);
+			text (cr, _(names[i]), x + 37, ry + 11, 13, i < 3 ? 0xffffffff : 0xffffff66, Left, 500);
+		}
 		for (size_t i = 0; i < _rows.size (); ++i) {
-			Row const&   r = _rows[i];
-			const double x = box_x (r), y = box_y (r);
-			const Color  a = dead (r) ? 0x66 : 0xff;
-			text (cr, r.label, x - 10, y + 12, 13, 0xbbbbbb00 | a, Right);
-			if (r.on) {
-				check_box (cr, x, y + 4, *r.on);
-				text (cr, r.name, x + 23, y + 12, 13, 0xffffffff);
-			} else if (r.value) {
-				fill_rounded (cr, x, y, box_w (r), 24, 5, (_hover == (int) i ? 0x40404000 : 0x33333300) | a);
-				text (cr, r.names[*r.value], x + 8, y + 12, 13, 0xffffff00 | a, Left, 300, box_w (r) - 30);
-				icon (cr, "sube_baja", x + box_w (r) - 20, y + 6, 12, 0xbbbbbb00 | a);
-			} else {
-				fill_rounded (cr, x, y, 148, 24, 4, 0x0f0f0fff);
-				text (cr, position_text (r.row == 3 ? start : end, false), x + 9, y + 12, 13, 0xffffffff, Left, 300, 0, Tabular);
+			Row const&  r = _rows[i];
+			const Color a = r.usable ? 0xff : 0x55;
+			if (r.kind == Row::Check) {
+				mac_check (cr, r.x, r.y + 8, *r.on, r.label, r.usable);
+				continue;
+			}
+			text (cr, r.label, r.x - 5, r.y + 12, 13, 0xdcddde00 | a, Right, 500);
+			if (r.kind == Row::Choice) {
+				mac_choice (cr, r.x, r.y, r.w, r.names[*r.value], r.usable, _hover == (int) i);
+				continue;
+			}
+			fill_rounded (cr, r.x, r.y, r.w, 24, 6, mac_field);
+			icon (cr, "abajo", r.x + 5, r.y + 7, 10, 0xa0a4a6ff, 0, 2.4);
+			icon (cr, "arriba", r.x + r.w - 15, r.y + 7, 10, 0xa0a4a6ff, 0, 2.4);
+			/* each number has its place, at the right */
+			int n[4] = { 1, 1, 1, 1 };
+			sscanf (position_text (*r.at, false).c_str (), "%d %d %d %d", n, n + 1, n + 2, n + 3);
+			static double const places[] = { 55, 69, 83, 113 };
+			for (int k = 0; k < 4; ++k) {
+				char b[16];
+				snprintf (b, sizeof (b), "%d", n[k]);
+				text (cr, b, r.x + places[k], r.y + 12, 13, 0xffffffff, Right, 500, 0, Tabular);
 			}
 		}
 		/* as fast as it is heard */
 		static int const rates[] = { 44100, 48000, 88200, 96000, 192000 }, bytes[] = { 3, 2, 4 };
 		const double     s       = start.distance (end).samples () / (double) _s.nominal_sample_rate () / (Varispeed::on () ? Varispeed::ratio () : 1);
-		const double     pcm     = s * 2 * rates[bounce_now.rate] * bytes[bounce_now.depth];
-		const double     mb      = ((bounce_now.wanted[0] ? pcm : 0) + (bounce_now.wanted[1] ? s * 40000 : 0) + (bounce_now.wanted[2] ? pcm * .6 : 0)) / 1e6;
+		const double     mb      = ((bounce_now.wanted[0] ? s * 2 * rates[bounce_now.rate] * bytes[bounce_now.depth] : 0) + (bounce_now.wanted[1] ? s * mp3_rates[bounce_now.mp3] * 125 : 0) + (bounce_now.wanted[3] ? s * m4a_rates[bounce_now.m4a] * 125 : 0)) / 1e6;
 		char             buf[32], room[32];
 		snprintf (buf, sizeof (buf), "%d:%02d", (int) (s / 60), (int) s % 60);
 		snprintf (room, sizeof (room), "%.1f", mb);
-		text (cr, string_compose (_("Requires %1 MB of disk space (Duration %2)"), room, buf), 22, h - 31, 11.5, 0x999999ff);
+		text (cr, string_compose (_("Requires %1 MB of free disk space (Duration %2)"), room, buf), 19, 429, 13, mac_text, Left, 500);
 	}
 
 	void body_press (double x, double y)
 	{
+		if (x >= 19 && x < 351 && y >= 81 && y < 81 + 3 * 22) {
+			const int i = of_row ((int) ((y - 81) / 22));
+			if (x < 50) {
+				bounce_now.wanted[i] = !bounce_now.wanted[i];
+				if (!bounce_now.wanted[0] && !bounce_now.wanted[1] && !bounce_now.wanted[3]) {
+					bounce_now.wanted[i] = true; /* there has to be one */
+				}
+			}
+			_shown = i;
+			lay_out ();
+			redraw ();
+			return;
+		}
 		const int i = row_at (x, y);
 		if (i < 0) {
 			return;
 		}
 		Row const& r = _rows[i];
-		if (r.on) {
+		if (r.kind == Row::Check) {
 			*r.on = !*r.on;
-			if (!bounce_now.wanted[0] && !bounce_now.wanted[1] && !bounce_now.wanted[2]) {
-				*r.on = true; /* there has to be one */
-			}
 			redraw ();
-			return;
-		}
-		if (r.value) {
+		} else if (r.kind == Row::Choice) {
 			int* v = r.value;
-			popup (r.names, *v, box_x (r), box_y (r) + 24, [v] (int n) { *v = n; });
-			return;
-		}
-		const bool first = r.row == 3;
-		ask (area (), first ? _("Start") : _("End"), position_text (first ? start : end, false), [this, first] (std::string const& s) {
-			int b = 1, t = 1, d = 1;
-			if (sscanf (s.c_str (), "%d%*[^0-9]%d%*[^0-9]%d", &b, &t, &d) < 1 || b < 1) {
-				return;
-			}
+			popup_over (r.names, *v, r.x, r.y + 12, r.w, {}, [this, v] (int n) {
+				*v = n;
+				lay_out ();
+			});
+		} else if (x < r.x + 20 || x > r.x + r.w - 20) {
 			const TempoMap::SharedPtr map (TempoMap::use ());
-			const timepos_t           p (map->quarters_at (BBT_Argument (b, std::max (1, std::min (t, map->meter_at (BBT_Argument (b, 1, 0)).divisions_per_bar ())), 0)));
-			(first ? start : end) = p;
-			if (end <= start) {
-				end = timepos_t (map->quarters_at (BBT_Argument (map->bbt_at (start).bars + 1, 1, 0)));
-			}
-			redraw ();
-		});
+			BBT_Time                  b (map->bbt_at (*r.at));
+			b.bars = std::max (1, b.bars + (x < r.x + 20 ? -1 : 1));
+			put (r.at == &start, timepos_t (map->quarters_at (BBT_Argument (b))));
+		} else {
+			const bool first = r.at == &start;
+			ask (area (), first ? _("Start") : _("End"), position_text (*r.at, false), [this, first] (std::string const& s) {
+				int b = 1, t = 1, d = 1, k = 1;
+				if (sscanf (s.c_str (), "%d%*[^0-9]%d%*[^0-9]%d%*[^0-9]%d", &b, &t, &d, &k) < 1 || b < 1) {
+					return;
+				}
+				const TempoMap::SharedPtr map (TempoMap::use ());
+				t = std::max (1, std::min (t, (int) map->meter_at (BBT_Argument (b, 1, 0)).divisions_per_bar ()));
+				put (first, timepos_t (map->quarters_at (BBT_Argument (b, t, std::max (0, std::min (1919, (d - 1) * 480 + (k - 1) * 2))))));
+			});
+		}
+	}
+
+	void put (bool first, timepos_t const& p)
+	{
+		const TempoMap::SharedPtr map (TempoMap::use ());
+		(first ? start : end) = p;
+		if (end <= start) {
+			end = timepos_t (map->quarters_at (BBT_Argument (map->bbt_at (start).bars + 1, 1, 0)));
+		}
+		redraw ();
 	}
 
 	void body_motion (double x, double y)
@@ -330,7 +413,7 @@ private:
 
 	Session&         _s;
 	std::vector<Row> _rows;
-	int              _hover;
+	int              _shown, _hover;
 };
 
 class BounceProgress : public Sheet
@@ -934,6 +1017,111 @@ bounce (Session& s, BounceSettings const& b, std::string const& name, std::strin
 	return ok;
 }
 
+/** The tempo, as the loops of Acid have it: Logic, Live and others read it */
+static void
+write_tempo (std::string const& path, double tempo, Meter const& m, double beats)
+{
+	FILE* f = g_fopen (path.c_str (), "r+b");
+	if (!f) {
+		return;
+	}
+	char     head[12];
+	uint32_t size = 0;
+	if (fread (head, 1, 12, f) == 12 && !memcmp (head, "RIFF", 4) && !memcmp (head + 8, "WAVE", 4) && !fseek (f, 0, SEEK_END)) {
+		const long     end    = ftell (f);
+		const uint32_t flags  = 1, length = 24, zero = 0, n = std::max (1., rint (beats));
+		const uint16_t root   = 60, high = 0x8000, den = m.note_value (), num = m.divisions_per_bar ();
+		const float    bpm    = tempo;
+		if (end & 1) {
+			fputc (0, f);
+		}
+		fwrite ("acid", 1, 4, f);
+		fwrite (&length, 4, 1, f);
+		fwrite (&flags, 4, 1, f);
+		fwrite (&root, 2, 1, f);
+		fwrite (&high, 2, 1, f);
+		fwrite (&zero, 4, 1, f);
+		fwrite (&n, 4, 1, f);
+		fwrite (&den, 2, 1, f);
+		fwrite (&num, 2, 1, f);
+		fwrite (&bpm, 4, 1, f);
+		size = ftell (f) - 8;
+		fseek (f, 4, SEEK_SET);
+		fwrite (&size, 4, 1, f);
+	}
+	fclose (f);
+}
+
+static SNDFILE*
+open_sound (std::string const& path, int mode, SF_INFO& i)
+{
+	gunichar2* w = g_utf8_to_utf16 (path.c_str (), -1, 0, 0, 0);
+	SNDFILE*   f = w ? sf_wchar_open ((wchar_t const*) w, mode, &i) : 0;
+	g_free (w);
+	return f;
+}
+
+/** "Song.L.wav" and "Song.R.wav", and the one with both goes. @return them, or the one there was */
+static std::vector<std::string>
+split_sides (std::string const& path)
+{
+	const size_t             dot = path.rfind ('.');
+	std::vector<std::string> to  = { path.substr (0, dot) + ".L" + path.substr (dot), path.substr (0, dot) + ".R" + path.substr (dot) };
+	SF_INFO                  i;
+	memset (&i, 0, sizeof (i));
+	SNDFILE* in = open_sound (path, SFM_READ, i);
+	if (!in || i.channels != 2) {
+		if (in) {
+			sf_close (in);
+		}
+		return { path };
+	}
+	SF_INFO o[2] = { i, i };
+	o[0].channels = o[1].channels = 1;
+	SNDFILE* out[2] = { open_sound (to[0], SFM_WRITE, o[0]), open_sound (to[1], SFM_WRITE, o[1]) };
+	bool     ok     = out[0] && out[1];
+	const bool real = (i.format & SF_FORMAT_SUBMASK) == SF_FORMAT_FLOAT;
+	std::vector<int>   both (8192), one (4096);
+	std::vector<float> fboth (8192), fone (4096);
+	for (sf_count_t n; ok && (n = real ? sf_readf_float (in, fboth.data (), 4096) : sf_readf_int (in, both.data (), 4096)) > 0;) {
+		for (int c = 0; c < 2; ++c) {
+			for (sf_count_t k = 0; k < n; ++k) {
+				real ? (void) (fone[k] = fboth[2 * k + c]) : (void) (one[k] = both[2 * k + c]);
+			}
+			ok = ok && (real ? sf_writef_float (out[c], fone.data (), n) : sf_writef_int (out[c], one.data (), n)) == n;
+		}
+	}
+	sf_close (in);
+	for (int c = 0; c < 2; ++c) {
+		if (out[c]) {
+			ok = sf_close (out[c]) == 0 && ok;
+		}
+	}
+	for (std::string const& f : ok ? std::vector<std::string> ({ path }) : to) {
+		::g_unlink (f.c_str ());
+	}
+	return ok ? to : std::vector<std::string> ({ path });
+}
+
+/** there is no encoder in what exports: a WAVE file first, and then that one */
+static bool
+bounce_m4a (Session& s, BounceSettings b, std::string const& name, std::string const& folder, samplepos_t start, samplepos_t end, bool& aborted)
+{
+	gchar* t = g_dir_make_tmp ("openlogic-XXXXXX", 0);
+	if (!t) {
+		return false;
+	}
+	const std::string dir (t), wav = Glib::build_filename (dir, "sound.wav");
+	g_free (t);
+	b.destination = b.type = 0;
+	b.depth       = 1;
+	b.rate        = std::min (b.rate, 1); /* it has no more than 48 kHz */
+	const bool ok = bounce (s, b, "sound", dir, start, end, aborted) && wav_to_m4a (wav, Glib::build_filename (folder, name + ".m4a"), m4a_rates[b.m4a]);
+	::g_unlink (wav.c_str ());
+	::g_rmdir (dir.c_str ());
+	return ok;
+}
+
 void
 bounce_dialog (Editor& e)
 {
@@ -975,18 +1163,45 @@ bounce_dialog (Editor& e)
 	bool              aborted = false, ok = true;
 	/* where it ended was not touched: the sound that is left after it is included too */
 	const samplepos_t end = d.end.samples () + (bounce_now.tail ? tail_seconds * s->nominal_sample_rate () : 0);
-	std::vector<std::string> made;
-	for (int i = 0; i < 3 && ok; ++i) {
-		if (bounce_now.wanted[i]) {
-			BounceSettings one = bounce_now;
-			one.destination    = i;
-			ok                 = bounce (*s, one, name, folder, d.start.samples (), end, aborted);
-			if (ok && !i && bounce_now.tail) {
-				static int const rates[] = { 44100, 48000, 88200, 96000, 192000 };
-				fill_up (Glib::build_filename (folder, name + (one.type ? ".aiff" : ".wav")), llrint ((d.end.samples () - d.start.samples ()) / (double) s->nominal_sample_rate () * rates[one.rate] / (Varispeed::on () ? Varispeed::ratio () : 1)));
-			}
-			made.push_back (Glib::build_filename (folder, name + (i == 1 ? ".mp3" : i == 2 ? ".flac" : one.type ? ".aiff" : ".wav")));
+	static char const* const tails[] = { ".wav", ".mp3", ".flac", ".m4a" };
+	std::vector<std::string> made, there;
+	for (int i = 0; i < 4; ++i) {
+		const std::string f = Glib::build_filename (folder, name + (!i && bounce_now.type ? ".aiff" : tails[i]));
+		if (bounce_now.wanted[i] && Glib::path_get_basename (to.front ()) != Glib::path_get_basename (f) && Glib::file_test (f, Glib::FILE_TEST_EXISTS)) {
+			there.push_back (Glib::path_get_basename (f));
 		}
+	}
+	if (!there.empty () && ask_buttons (string_compose (_("\u201c%1\u201d already exists. Do you want to replace it?"), there.front ()), _("Replacing it will overwrite its current contents."), { _("Replace"), _("Cancel") }, 1)) {
+		return;
+	}
+	for (int i = 0; i < 4 && ok; ++i) {
+		if (!bounce_now.wanted[i]) {
+			continue;
+		}
+		BounceSettings one = bounce_now;
+		one.destination    = i;
+		const std::string f = Glib::build_filename (folder, name + (!i && one.type ? ".aiff" : tails[i]));
+		ok = i == 3 ? bounce_m4a (*s, one, name, folder, d.start.samples (), end, aborted) : bounce (*s, one, name, folder, d.start.samples (), end, aborted);
+		if (!ok) {
+			break;
+		}
+		if (i) {
+			made.push_back (f);
+			continue;
+		}
+		if (one.tail) {
+			static int const rates[] = { 44100, 48000, 88200, 96000, 192000 };
+			fill_up (f, llrint ((d.end.samples () - d.start.samples ()) / (double) s->nominal_sample_rate () * rates[one.rate] / (Varispeed::on () ? Varispeed::ratio () : 1)));
+		}
+		const std::vector<std::string> sides = one.split ? split_sides (f) : std::vector<std::string> ({ f });
+		const TempoMap::SharedPtr      map (TempoMap::use ());
+		if (one.tempo && !one.type && map->n_tempos () == 1) {
+			const double beats = DoubleableBeats (d.end.beats () - d.start.beats ()).to_double () * map->meter_at (d.start).note_value () / 4;
+			for (auto const& w : sides) {
+				write_tempo (w, map->tempo_at (d.start).quarter_notes_per_minute () * (Varispeed::on () ? Varispeed::ratio () : 1), map->meter_at (d.start), beats);
+			}
+		}
+		made.insert (made.end (), sides.begin (), sides.end ());
 	}
 	if (ok && bounce_now.add) {
 		add_to_project (*s, made);

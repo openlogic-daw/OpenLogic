@@ -170,6 +170,8 @@ private:
 	Temporal::timepos_t time_at (double x, bool snap, guint state) const;
 	double event_x (GdkEvent*) const;
 	void   rename (Block const&, Row, GdkEvent*);
+	void   paint_marker (cairo_t*, Block const&, double x0, double x1, double a, double b, double y, double h, bool over) const;
+	bool   strip_event (GdkEvent*);
 	void   context (Block const*, Row, Temporal::timepos_t const&);
 	void   load_chords ();
 	void   save_chords ();

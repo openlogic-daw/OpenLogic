@@ -105,6 +105,15 @@ skinned (Color c)
 	return ((Color) v << 24) | (v << 16) | (v << 8) | (c & 255);
 }
 
+Color
+panel_color (Color c)
+{
+	const Skin before = set_skin (logic11 () ? PanelSkin : NoSkin);
+	const Color r     = the_skin == NoSkin ? c : skinned (c);
+	set_skin (before);
+	return r;
+}
+
 void
 set_color (cairo_t* cr, Color c)
 {

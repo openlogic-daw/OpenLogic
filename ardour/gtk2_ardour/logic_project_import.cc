@@ -33,6 +33,7 @@
 
 #include "evoral/Event.h"
 
+#include "ardour/graph_hold.h"
 #include "ardour/audioregion.h"
 #include "ardour/automation_control.h"
 #include "ardour/automation_list.h"
@@ -132,9 +133,14 @@ public:
 			_looked = true;
 			look (Glib::build_filename (_package, "Media", "Samples"), 0);
 			look (Glib::build_filename (_beside, "Samples"), 0);
-			look (Glib::build_filename (Glib::get_user_special_dir (Glib::USER_DIRECTORY_DOCUMENTS), "Logic-Pro-Library-bundle", "Samples"), 0);
 		}
 		auto i = _samples.find (same_name (name));
+		if (i == _samples.end () && !_library) {
+			/* only if it is not in the project: it has thousands of files */
+			_library = true;
+			look (Glib::build_filename (Glib::get_user_special_dir (Glib::USER_DIRECTORY_DOCUMENTS), "Logic-Pro-Library-bundle", "Samples"), 0);
+		}
+		i = _samples.find (same_name (name));
 		return i == _samples.end () ? std::string () : i->second;
 	}
 
@@ -157,7 +163,7 @@ private:
 	}
 
 	std::map<std::string, std::string> _samples;
-	bool                               _looked = false;
+	bool                               _looked = false, _library = false;
 
 	std::map<std::string, std::string> const& names (std::string const& dir)
 	{
@@ -1273,6 +1279,7 @@ is_logic_project (std::string const& path)
 	return Glib::file_test (path, Glib::FILE_TEST_IS_DIR) && !ProjectFile::active_alternative (path).empty ();
 }
 
+static void lap (char const* what);
 static void bring_logic_project (Editor&, std::string const& path, ProjectFile::Project&);
 
 /** Logic has changed the project, and it does not know some of its plug-ins: they are put again in their
@@ -1389,8 +1396,10 @@ open_logic_project (std::string const& path)
 	}
 	bring_logic_project (e, path, *p);
 	if (e.session ()) {
+		lap ("window at the end");
 		bring_back (*e.session (), before);
 		ui->save_state ("", false);
+		lap ("save");
 	}
 }
 
@@ -1412,8 +1421,10 @@ fill_waiting ()
 	}
 	const std::string before = before_logic (path);
 	bring_logic_project (e, path, p);
+	lap ("window at the end");
 	bring_back (*e.session (), before);
 	ARDOUR_UI::instance ()->save_state ("", false);
+	lap ("save");
 }
 
 void
@@ -1481,9 +1492,24 @@ import_logic_project (Editor& e, std::string path)
 	Glib::signal_idle ().connect_once ([path] () { open_logic_project (path); });
 }
 
+/** With OPENLOGIC_MEASURE, how long each part takes, in what the program says */
+static void
+lap (char const* what)
+{
+	static const bool   on   = g_getenv ("OPENLOGIC_MEASURE");
+	static gint64       last = 0;
+	const gint64        now  = g_get_monotonic_time ();
+	if (on && last) {
+		fprintf (stderr, "import: %7.2f s  %s\n", (now - last) / 1e6, what);
+		fflush (stderr);
+	}
+	last = now;
+}
+
 static void
 bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p)
 {
+	lap ("before");
 	/* no windows of the instruments, and nothing is asked */
 	PBD::Unwinder<bool> quiet (importing_project, true);
 	Session*            s = e.session ();
@@ -1524,6 +1550,7 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 		}
 	}
 
+	lap ("files");
 	/* its tempo, only where there was no music yet */
 	const bool fresh = s->get_tracks ()->empty ();
 	if (!fresh) {
@@ -1561,6 +1588,7 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 		}
 	}
 
+	lap ("tracks");
 	/* the stacks and the auxiliary channels, those that are inside of another first */
 	BusNumbers                                             bus (*s, p);
 	std::map<ProjectFile::Track const*, std::shared_ptr<Route>> route;
@@ -1635,6 +1663,9 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 		}
 	}
 
+	lap ("stacks and buses");
+	/* the routes are put in order once, when all of them have their plug-ins and sends */
+	std::unique_ptr<GraphHold> hold (new GraphHold (*s));
 	/* now that all of them are there, what each one has and where it goes */
 	std::map<Route*, std::map<int, std::shared_ptr<Processor>>> sends;
 	std::map<Route*, std::vector<std::shared_ptr<Processor>>>   placed;
@@ -1715,6 +1746,8 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 		}
 	}
 
+	hold.reset ();
+	lap ("plug-ins and sends");
 	/* one Undo takes back all that follows */
 	e.begin_reversible_command (_("Import Logic Project"));
 	if (fresh) {
@@ -1792,15 +1825,18 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 			}
 		}
 	}
+	lap ("regions");
 	for (auto const& l : loops) {
 		const timepos_t end = l.end.is_zero () ? timepos_t (last) : l.end;
 		if (end > l.region->end_position ()) {
 			loop_until (e, l.region, end, false);
 		}
 	}
+	lap ("loops");
 	for (auto const& i : made) {
 		write_automation (*s, i.second, with_regions (*i.first, *map), sends[i.second.get ()], placed[i.second.get ()], p.automation);
 	}
+	lap ("automation");
 	XMLNode* marks = p.markers.empty () ? 0 : &s->locations ()->get_state ();
 	for (auto const& m : p.markers) {
 		const timepos_t at (sample_of (*map, m.at));
@@ -1818,6 +1854,7 @@ bring_logic_project (Editor& e, std::string const& path, ProjectFile::Project& p
 	}
 	s->set_dirty ();
 
+	lap ("markers and commit");
 	/* Logic does not write in the song if they were open */
 	for (auto const& i : made) {
 		if (Stacks::kind (i.second) != Stacks::None) {

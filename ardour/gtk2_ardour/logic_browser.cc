@@ -397,11 +397,19 @@ private:
 	int                      _hover;
 };
 
+static Gdk::Color
+gdk_panel (Color c)
+{
+	Gdk::Color g;
+	c = panel_color (c);
+	g.set_rgb (((c >> 24) & 0xff) * 257, ((c >> 16) & 0xff) * 257, ((c >> 8) & 0xff) * 257);
+	return g;
+}
+
 static void
-dark_entry (Gtk::Entry& e, char const* bg)
+dark_entry (Gtk::Entry& e)
 {
 	e.set_has_frame (false);
-	e.modify_base (Gtk::STATE_NORMAL, Gdk::Color (bg));
 	e.modify_base (Gtk::STATE_SELECTED, Gdk::Color ("#1451bd"));
 	e.modify_base (Gtk::STATE_ACTIVE, Gdk::Color ("#1451bd"));
 	e.modify_text (Gtk::STATE_NORMAL, Gdk::Color ("#ffffff"));
@@ -755,7 +763,7 @@ Browser::Browser (Editor& e)
 	_width = std::max (320, UIConfiguration::instance ().get_logic_browser_width ());
 	_narrow = _width < 505;
 
-	dark_entry (_entry, "#1e1e1e");
+	dark_entry (_entry);
 	/* nothing is searched for until one of the suggestions is taken */
 	_entry.signal_changed ().connect ([this] () { _hints->update (); });
 	_entry.signal_focus_in_event ().connect ([this] (GdkEventFocus*) { _search_box.queue_draw (); _hints->update (); return false; });
@@ -819,7 +827,18 @@ Browser::Browser (Editor& e)
 	Gtk::Alignment* a = Gtk::manage (new Gtk::Alignment (0, 0, 1, 1));
 	a->set_padding (px (7), px (7), px (8), px (5));
 	a->add (_search);
-	_search_box.modify_bg (Gtk::STATE_NORMAL, Gdk::Color ("#262626"));
+	/* what GTK paints has the greys of the look too */
+	auto dress = [this] () {
+		_entry.modify_base (Gtk::STATE_NORMAL, gdk_panel (0x1e1e1eff));
+		_search_box.modify_bg (Gtk::STATE_NORMAL, gdk_panel (0x262626ff));
+		queue_draw ();
+	};
+	dress ();
+	UIConfiguration::instance ().ParameterChanged.connect (sigc::track_obj ([dress] (std::string const& p) {
+		if (p == "logic-look") {
+			dress ();
+		}
+	}, *this));
 	_search_box.add (*a);
 
 	_foot.signal_button_press_event ().connect ([this] (GdkEventButton* ev) {
