@@ -75,6 +75,8 @@ namespace {
 
 /* what comes from the wheels of the keyboard, as controls that are not seen */
 enum { BendId = 1000, WheelId, TouchId, PedalId };
+/* the switch of the whole plug-in, always the last of its controls */
+enum { BypassId = 2000 };
 
 void
 to16 (Vst::TChar* to, std::string const& s, int most = 128)
@@ -166,7 +168,9 @@ public:
 			double u = _u[i];
 			r        = s->write (&u, sizeof (u), 0);
 		}
-		return r;
+		/* after them, where those made before did not look */
+		int32 off = _off;
+		return r == kResultOk ? s->write (&off, sizeof (off), 0) : r;
 	}
 	tresult PLUGIN_API setState (IBStream* s)
 	{
@@ -184,6 +188,8 @@ public:
 				_u[i] = std::max (0., std::min (1., u));
 			}
 		}
+		int32 off = 0;
+		_off      = s->read (&off, sizeof (off), &got) == kResultOk && got == sizeof (off) && off == 1;
 		return kResultOk;
 	}
 
@@ -220,6 +226,7 @@ public:
 		if (yn) {
 			_sound = make_sound (_rate);
 			_sound->set_params (_v.data ());
+			_away = _off;
 		} else {
 			_sound.reset ();
 		}
@@ -260,6 +267,7 @@ public:
 	{
 		_rate = s.sampleRate;
 		_own.resize (2 * std::max<int32> (1, s.maxSamplesPerBlock));
+		_dry.resize (_own.size ());
 		return s.symbolicSampleSize == Vst::kSample32 ? kResultOk : kResultFalse;
 	}
 	tresult PLUGIN_API setProcessing (TBool yn)
@@ -334,6 +342,7 @@ public:
 			_sound->hear (a ? a + at : 0, b ? b + at : 0);
 			_sound->run (l + at, r + at, d.numSamples - at);
 		}
+		leave (0, 0, l, r, d.numSamples);
 		d.outputs[0].silenceFlags = 0;
 		return kResultOk;
 	}
@@ -341,12 +350,20 @@ public:
 	/* ---- IEditController ---- */
 
 	tresult PLUGIN_API setComponentState (IBStream* s) { return setState (s); }
-	int32 PLUGIN_API getParameterCount () { return about ().n_params + (about ().effect ? 0 : 4); }
+	int32 PLUGIN_API getParameterCount () { return about ().n_params + (about ().effect ? 0 : 4) + 1; }
 	tresult PLUGIN_API getParameterInfo (int32 i, Vst::ParameterInfo& p)
 	{
 		memset (&p, 0, sizeof (p));
 		if (i < 0 || i >= getParameterCount ()) {
 			return kInvalidArgument;
+		}
+		if (i == getParameterCount () - 1) {
+			p.id = BypassId;
+			to16 (p.title, "Bypass");
+			to16 (p.shortTitle, "Bypass");
+			p.stepCount = 1;
+			p.flags     = Vst::ParameterInfo::kCanAutomate | Vst::ParameterInfo::kIsBypass;
+			return kResultOk;
 		}
 		if (i >= about ().n_params) {
 			static char const* const n[] = { "Pitch Bend", "Mod Wheel", "Aftertouch", "Sustain" };
@@ -369,6 +386,10 @@ public:
 	}
 	tresult PLUGIN_API getParamStringByValue (Vst::ParamID id, Vst::ParamValue u, Vst::String128 s)
 	{
+		if (id == BypassId) {
+			to16 (s, u > .5 ? "On" : "Off");
+			return kResultOk;
+		}
 		if (id >= (Vst::ParamID) about ().n_params) {
 			to16 (s, std::to_string (u));
 			return kResultOk;
@@ -378,6 +399,10 @@ public:
 	}
 	tresult PLUGIN_API getParamValueByString (Vst::ParamID id, Vst::TChar* s, Vst::ParamValue& u)
 	{
+		if (id == BypassId && s) {
+			u = s[0] == 'O' && s[1] == 'n' ? 1 : 0;
+			return kResultOk;
+		}
 		if (id >= (Vst::ParamID) about ().n_params) {
 			return kResultFalse;
 		}
@@ -412,11 +437,13 @@ public:
 	}
 	Vst::ParamValue PLUGIN_API normalizedParamToPlain (Vst::ParamID id, Vst::ParamValue u) { return id < (Vst::ParamID) about ().n_params ? about ().params[id].value (u) : u; }
 	Vst::ParamValue PLUGIN_API plainParamToNormalized (Vst::ParamID id, Vst::ParamValue v) { return id < (Vst::ParamID) about ().n_params ? about ().params[id].unit01 (v) : v; }
-	Vst::ParamValue PLUGIN_API getParamNormalized (Vst::ParamID id) { return id < (Vst::ParamID) about ().n_params ? (double) _u[id] : id == BendId ? .5 : 0; }
+	Vst::ParamValue PLUGIN_API getParamNormalized (Vst::ParamID id) { return id < (Vst::ParamID) about ().n_params ? (double) _u[id] : id == BendId ? .5 : id == BypassId && _off ? 1 : 0; }
 	tresult PLUGIN_API setParamNormalized (Vst::ParamID id, Vst::ParamValue u)
 	{
 		if (id < (Vst::ParamID) about ().n_params) {
 			_u[id] = std::max (0., std::min (1., u));
+		} else if (id == BypassId) {
+			_off = u > .5;
 		}
 		return kResultOk;
 	}
@@ -498,7 +525,11 @@ private:
 					memset (p[c], 0, n * sizeof (float));
 				}
 			}
+			if (_off || _away > 0) {
+				_dry.assign (_own.begin (), _own.end ()); /* the size is the one of before: nothing is asked for */
+			}
 			_sound->run (p[0], p[1], n);
+			leave (_dry.data (), _dry.data () + most, p[0], p[1], n);
 			if (outs == 1) {
 				for (int32 i = 0; i < n; ++i) {
 					d.outputs[0].channelBuffers32[0][at + i] = .5f * (p[0][i] + p[1][i]);
@@ -519,6 +550,20 @@ private:
 		d.outputs[0].silenceFlags = 0;
 		return kResultOk;
 	}
+	/** When it is off, what came in is what goes out, and an instrument has nothing. In 5 ms, without a
+	 * click. It is running all the time, so that it is ready when it comes back */
+	void leave (float const* a, float const* b, float* l, float* r, int n)
+	{
+		const float to = _off, step = 1 / (.005f * (float) _rate);
+		if (to <= 0 && _away <= 0) {
+			return;
+		}
+		for (int i = 0; i < n; ++i) {
+			_away = to > _away ? std::min (to, _away + step) : std::max (to, _away - step);
+			l[i] += ((a ? a[i] : 0) - l[i]) * _away;
+			r[i] += ((b ? b[i] : 0) - r[i]) * _away;
+		}
+	}
 	void change (Vst::ParamID id, double u)
 	{
 		if (id < (Vst::ParamID) about ().n_params) {
@@ -531,6 +576,8 @@ private:
 			_sound->touch (u);
 		} else if (id == PedalId) {
 			_sound->pedal (u >= .5);
+		} else if (id == BypassId) {
+			_off = u > .5;
 		}
 	}
 
@@ -543,6 +590,9 @@ private:
 	std::atomic<double>                    _lights[n_lights];
 	std::vector<float>                     _side;
 	std::vector<float>                     _own  = std::vector<float> (2 * 512); ///< of an effect
+	std::vector<float>                     _dry  = std::vector<float> (2 * 512); ///< what came in, while it is off
+	std::atomic<bool>                      _off { false };
+	float                                  _away = 0; ///< 1 is off
 	int                                    _ins = 2, _outs = 2;
 };
 
