@@ -34,6 +34,8 @@ int main (int c, char** v)
 	auto e = crear_efecto ();
 	e->iniciar ();
 	std::vector<const char*> a;
+	struct Cambio { double cuando; int p; double x; };
+	std::vector<Cambio> cambios; // segundos:parámetro=valor
 	for (int i = 2; i < c; i++) {
 		int p; double x;
 		if (!strncmp (v[i], "estado=", 7)) { // datos propios del efecto
@@ -45,6 +47,7 @@ int main (int c, char** v)
 			e->cargar (d.data (), d.size ());
 			continue;
 		}
+		if (double q; sscanf (v[i], "%lf:%d=%lf", &q, &p, &x) == 3) { cambios.push_back ({ q, p, x }); continue; }
 		if (sscanf (v[i], "%d=%lf", &p, &x) == 2) e->pon (p, x); else a.push_back (v[i]);
 	}
 	if (!strcmp (v[1], "lista")) { for (size_t i = 0; i < e->params ().size (); i++) { auto& p = e->params ()[i]; printf ("%zu %s %g..%g = %s\n", i, p.nombre, p.min, p.max, p.texto (e->val (i)).c_str ()); } return 0; }
@@ -57,8 +60,10 @@ int main (int c, char** v)
 	const size_t n = in[0].size (), lat = e->latencia ();
 	for (int k = 0; k < 2; k++) { in[k].resize (n + lat); out[k].resize (n + lat); }
 	auto t0 = std::chrono::steady_clock::now ();
-	for (size_t p = 0; p < n + lat; p += 256) {
-		int m = std::min<size_t> (256, n + lat - p);
+	const size_t paso = cambios.empty () ? 256 : 32;
+	for (size_t p = 0; p < n + lat; p += paso) {
+		int m = std::min<size_t> (paso, n + lat - p);
+		for (auto& q : cambios) if (q.cuando * sr >= p && q.cuando * sr < p + paso) e->pon (q.p, q.x);
 		const float* i[2] = { &in[0][p], &in[1][p] };
 		float* o[2] = { &out[0][p], &out[1][p] };
 		e->suena = !getenv ("PARADO"); // la canción corre desde el principio
