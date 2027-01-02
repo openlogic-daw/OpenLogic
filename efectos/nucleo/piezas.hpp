@@ -75,13 +75,13 @@ inline void si_no (Efecto& e, Lienzo& l, int i, float x, float y, float w = 27, 
 }
 
 /** Nombre del valor con las flechas de menú. */
-inline void menu (Efecto& e, Lienzo& l, int i, float x, float y, float tam = 14.5f, Alinear al = Centro, float k = 1)
+inline void menu (Efecto& e, Lienzo& l, int i, float x, float y, float tam = 14.5f, Alinear al = Centro, float k = 1, Color c = VERDE)
 {
 	std::string t = e.params ()[i].texto (e.val (i));
 	float a = l.ancho (t, tam), x0 = al == Centro ? x - a / 2 - 5 : x, f = x0 + a + 8;
-	l.texto (t, x0, y, tam, VERDE.alfa (k));
-	l.trazar ({ { f - 2.6f, y - tam * .43f }, { f, y - tam * .62f }, { f + 2.6f, y - tam * .43f } }, 1, VERDE.alfa (k));
-	l.trazar ({ { f - 2.6f, y - tam * .2f }, { f, y - tam * .01f }, { f + 2.6f, y - tam * .2f } }, 1, VERDE.alfa (k));
+	l.texto (t, x0, y, tam, c.alfa (k));
+	l.trazar ({ { f - 2.6f, y - tam * .43f }, { f, y - tam * .62f }, { f + 2.6f, y - tam * .43f } }, 1, c.alfa (k));
+	l.trazar ({ { f - 2.6f, y - tam * .2f }, { f, y - tam * .01f }, { f + 2.6f, y - tam * .2f } }, 1, c.alfa (k));
 	if (k > .6f) e.zonas.push_back ({ Zona::Menu, i, x0 - 4, y - tam, a + 20, tam * 1.4f });
 }
 
