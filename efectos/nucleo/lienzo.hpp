@@ -365,6 +365,19 @@ public:
 		rellenar (tr, p);
 		if (negrita > 0) for (auto& c : tr.partes) trazar (c, negrita, p, true);
 	}
+	/** Texto girado, que se lee de abajo arriba, centrado en (x, y). */
+	void texto_v (const std::string& t, float x, float y, float tam, const Pintura& p, float aire = 0)
+	{
+		Trazado tr;
+		float a = -ancho (t, tam, aire) / 2;
+		for (size_t i = 0; i < t.size ();) {
+			const int g = _f->glifo (letra (t, i));
+			_f->contorno (g, a, 0, tam, tr);
+			a += _f->avance (g) * tam + aire;
+		}
+		for (auto& c : tr.partes) for (auto& q : c) q = { x + tam * .36f + q.y, y - q.x };
+		rellenar (tr, p);
+	}
 	void recortar (float x, float y, float a, float b)
 	{
 		_rec = true;
