@@ -133,15 +133,15 @@ inline void barra (Efecto& e, Lienzo& l, int i, const char* titulo, float x, flo
 }
 
 /** Perilla de fase: da la vuelta entera, con el cero arriba. */
-inline void perilla_fase (Efecto& e, Lienzo& l, int i, float x, float y, float r, const std::string& t, const char* titulo = "Phase")
+inline void perilla_fase (Efecto& e, Lienzo& l, int i, float x, float y, float r, const std::string& t, const char* titulo = "Phase", float baja = 0)
 {
 	const float a = -PI_F / 2 + PI_F * (float) e.val (i) / 180, d = -PI_F / 2, g = r * .15f;
 	l.circulo (x, y, r, Pintura::lineal (0, y - r, 0, y + r, { { 0, Color::hex (0x3c4a5e) }, { 1, Color::hex (0x37414f) } }));
 	l.arco (x, y, r, 0, 2 * PI_F, g * .42f, Color (0, 0, 0, .95f));
 	if (a != d) l.arco (x, y, r, std::min (a, d), std::max (a, d), g, VERDE);
 	l.linea (x, y, x + (r + g * .3f) * std::cos (a), y + (r + g * .3f) * std::sin (a), r * .045f, VERDE);
-	l.texto (titulo, x, y - r * 1.2f - 23.2f, 11, GRIS, Centro);
-	cifra (l, t, "°", x, y - r * 1.2f - 6.6f, 14.5f, VERDE);
+	l.texto (titulo, x, y - r * 1.2f - 23.2f + baja, 11, GRIS, Centro);
+	cifra (l, t, "°", x, y - r * 1.2f - 6.6f + baja, 14.5f, VERDE);
 	e.zonas.push_back ({ Zona::Perilla, i, x - r * 1.15f, y - r * 1.15f, r * 2.3f, r * 2.3f, 0, 240 });
 }
 
