@@ -53,7 +53,11 @@ public:
 	}
 	const Dato& ahora () const { return _h[_i % PASADO]; }
 	/** Lo visto hace n muestras. */
-	const Dato& hace (double n) const { return _h[(_i - (size_t) std::clamp ((n - _cuenta) / _paso + .5, 0., std::min<double> (PASADO - 1, (double) _i))) % PASADO]; }
+	const Dato& hace (double n) const { return _h[casilla (n)]; }
+	/** Casilla de lo visto hace n muestras, y la última: para guardar al lado otras cuentas. */
+	size_t casilla (double n) const { return (_i - (size_t) std::clamp ((n - _cuenta) / _paso + .5, 0., std::min<double> (PASADO - 1, (double) _i))) % PASADO; }
+	size_t casilla () const { return _i % PASADO; }
+	int paso () const { return _paso; }
 	/** Cuánto va por detrás de la entrada el centro de lo que mira. */
 	double atraso () const { return _w * .875 + _d; }
 
@@ -150,6 +154,7 @@ public:
 		_n = 4 * (int64_t) _d;
 		_c = _n - _d;
 		_s = _c;
+		_lejos = 0;
 	}
 	void entra (double l, double r)
 	{
@@ -161,15 +166,19 @@ public:
 	double centro () const { return _c; }
 	double ahora () const { return (double) _n; }
 	bool toca (double largo) const { return _c <= (double) (_n - _d) + largo + 1; }
-	/** Un grano: periodo de entrada t, periodo de salida nuevo, formantes f. quieto: la marca es el propio centro. */
-	void grano (double t, double nuevo, double f, bool quieto)
+	/** Un grano: periodo de entrada t, periodo de salida nuevo, formantes f. quieto: la marca es el propio centro. igual: sigue a la distancia que llevaba. */
+	void grano (double t, double nuevo, double f, bool quieto, bool igual = false)
 	{
 		if (quieto) { _s = _c; _suelta = true; }
-		else {
+		else if (igual) {
+			_s = _c + _lejos;
+			_suelta = true;
+		} else {
 			cuadra (t);
 			while (_s + t <= _c + .25 * t) _s += t;
 			while (_s > _c + .25 * t) _s -= t;
 		}
+		_lejos = std::round (_s - _c);
 		double s = _s;
 		while (s + t > (double) _n - 2) s -= t;
 		const double h = t / f;
@@ -212,7 +221,7 @@ private:
 	size_t _m = 0;
 	int64_t _n = 0;
 	int _d = 1536;
-	double _c = 0, _s = 0;
+	double _c = 0, _s = 0, _lejos = 0;
 	bool _suelta = true;
 
 	/** Lleva la marca al golpe de energía del periodo: de una vez al empezar la voz, poco a poco después. */
