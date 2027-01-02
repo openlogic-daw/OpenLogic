@@ -61,9 +61,12 @@ struct Ficha {
 	bool lateral; // entrada de Side Chain
 };
 
+/** Nota que el efecto manda al anfitrión; cuando, en muestras desde el principio de lo que se está procesando. */
+struct Nota { int cuando, nota; float fuerza; bool suena; };
+
 /** Zona de la ventana que mueve un parámetro. La registra pintar (). */
 struct Zona {
-	enum Tipo { Perilla, Horizontal, Vertical, Boton, Opcion, Menu, Plano, Raton, Accion } tipo;
+	enum Tipo { Perilla, Horizontal, Vertical, Boton, Opcion, Menu, Plano, Raton, Accion, Guardar } tipo;
 	int param; // en Raton y Accion, un número que elige el efecto
 	float x, y, w, h;
 	double valor = 0;     // Opcion: el que pone
@@ -103,6 +106,18 @@ public:
 	/** Audio elegido o soltado sobre una zona Accion; archivo lleva su nombre. */
 	std::string archivo;
 	virtual void audio (int, const std::vector<float>*, double) {}
+	/** Zona Guardar: pide un nombre de archivo, que llega por destino () en UTF-8. extension () es la suya. */
+	virtual const char* extension () const { return ""; }
+	virtual void destino (int, const std::string&) {}
+
+	/** Nombre de la entrada lateral. */
+	virtual const char* lateral_nombre () const { return "Side Chain"; }
+	/** Si hay una segunda salida estéreo. procesar () la llena en envia, que llega a cero. */
+	virtual bool envio () const { return false; }
+	float* envia[2] = {};
+	/** Si el efecto toca notas. procesar () las añade a notas. */
+	virtual bool da_notas () const { return false; }
+	std::vector<Nota> notas;
 
 	void iniciar ()
 	{

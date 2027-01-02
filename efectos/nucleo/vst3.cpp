@@ -25,6 +25,7 @@ DEF_CLASS_IID (IComponent)
 DEF_CLASS_IID (IAudioProcessor)
 DEF_CLASS_IID (IEditController)
 DEF_CLASS_IID (IComponentHandler)
+DEF_CLASS_IID (IEventList)
 DEF_CLASS_IID (IParameterChanges)
 DEF_CLASS_IID (IParamValueQueue)
 }
@@ -60,14 +61,25 @@ public:
 	// Componente
 	tresult PLUGIN_API getControllerClassId (TUID) SMTG_OVERRIDE { return kNotImplemented; }
 	tresult PLUGIN_API setIoMode (IoMode) SMTG_OVERRIDE { return kNotImplemented; }
-	int32 PLUGIN_API getBusCount (MediaType t, BusDirection d) SMTG_OVERRIDE { return t != kAudio ? 0 : d == kInput && ef->ficha ().lateral ? 2 : 1; }
+	int32 PLUGIN_API getBusCount (MediaType t, BusDirection d) SMTG_OVERRIDE
+	{
+		if (t != kAudio) return d == kOutput && ef->da_notas () ? 1 : 0;
+		return (d == kInput ? ef->ficha ().lateral : ef->envio ()) ? 2 : 1;
+	}
 	tresult PLUGIN_API getBusInfo (MediaType t, BusDirection d, int32 i, BusInfo& b) SMTG_OVERRIDE
 	{
 		if (i < 0 || i >= getBusCount (t, d)) return kInvalidArgument;
-		b.mediaType = kAudio;
+		b.mediaType = t;
 		b.direction = d;
-		b.channelCount = SpeakerArr::getChannelCount (i ? arr_lat : arr);
-		a_16 (i ? "Side Chain" : d == kInput ? "Input" : "Output", b.name);
+		if (t != kAudio) {
+			b.channelCount = 1;
+			a_16 ("Notes", b.name);
+			b.busType = kMain;
+			b.flags = BusInfo::kDefaultActive;
+			return kResultOk;
+		}
+		b.channelCount = SpeakerArr::getChannelCount (i ? d == kInput ? arr_lat : arr_env : arr);
+		a_16 (i ? d == kInput ? ef->lateral_nombre () : "Send" : d == kInput ? "Input" : "Output", b.name);
 		b.busType = i ? kAux : kMain;
 		b.flags = i ? 0 : BusInfo::kDefaultActive;
 		return kResultOk;
@@ -112,12 +124,13 @@ public:
 		if (ni < 1 || no < 1 || in[0] != out[0] || !vale (in[0])) return kResultFalse;
 		arr = in[0];
 		if (ni > 1 && vale (in[1])) arr_lat = in[1];
+		if (no > 1 && vale (out[1])) arr_env = out[1];
 		return kResultTrue;
 	}
 	tresult PLUGIN_API getBusArrangement (BusDirection d, int32 i, SpeakerArrangement& a) SMTG_OVERRIDE
 	{
 		if (i < 0 || i >= getBusCount (kAudio, d)) return kInvalidArgument;
-		a = i ? arr_lat : arr;
+		a = i ? d == kInput ? arr_lat : arr_env : arr;
 		return kResultOk;
 	}
 	tresult PLUGIN_API canProcessSampleSize (int32 t) SMTG_OVERRIDE { return t == kSample32 ? kResultTrue : kResultFalse; }
@@ -144,18 +157,32 @@ public:
 		if (d.numSamples <= 0 || d.numInputs < 1 || d.numOutputs < 1 || !d.outputs[0].numChannels || !d.inputs[0].numChannels) return kResultOk;
 		const int ci = d.inputs[0].numChannels, co = d.outputs[0].numChannels;
 		const bool lat = d.numInputs > 1 && d.inputs[1].numChannels > 0 && d.inputs[1].channelBuffers32 && d.inputs[1].channelBuffers32[0];
-		float tmp[2][BLOQUE];
+		const bool env = ef->envio ();
+		float** sale = env && d.numOutputs > 1 && d.outputs[1].numChannels > 0 ? d.outputs[1].channelBuffers32 : nullptr;
+		float tmp[2][BLOQUE], tmp2[2][BLOQUE];
 		for (int32 p = 0; p < d.numSamples; p += BLOQUE) {
 			int n = std::min<int> (BLOQUE, d.numSamples - p);
 			const float* in[2] = { d.inputs[0].channelBuffers32[0] + p, d.inputs[0].channelBuffers32[ci > 1] + p };
 			const float* sc[2] = { nullptr, nullptr };
 			if (lat) { sc[0] = d.inputs[1].channelBuffers32[0] + p; sc[1] = d.inputs[1].channelBuffers32[d.inputs[1].numChannels > 1] + p; }
 			float* out[2] = { tmp[0], tmp[1] };
+			if (env) for (int c = 0; c < 2; c++) memset (ef->envia[c] = tmp2[c], 0, n * sizeof (float));
 			ef->procesar (in, out, lat ? sc : nullptr, n);
+			if (sale) for (int c = 0; c < d.outputs[1].numChannels; c++) if (sale[c]) memcpy (sale[c] + p, tmp2[std::min (c, 1)], n * sizeof (float));
+			for (const Nota& q : ef->notas) {
+				Event e = {};
+				e.sampleOffset = p + q.cuando;
+				e.type = q.suena ? Event::kNoteOnEvent : Event::kNoteOffEvent;
+				if (q.suena) { e.noteOn.pitch = (int16) q.nota; e.noteOn.velocity = q.fuerza; e.noteOn.noteId = -1; }
+				else { e.noteOff.pitch = (int16) q.nota; e.noteOff.noteId = -1; }
+				if (d.outputEvents) d.outputEvents->addEvent (e);
+			}
+			ef->notas.clear ();
 			if (ef->suena) ef->posicion = ef->posicion + n * ef->tempo / 60 / muestreo;
 			for (int c = 0; c < co; c++) memcpy (d.outputs[0].channelBuffers32[c] + p, tmp[std::min (c, 1)], n * sizeof (float));
 		}
 		d.outputs[0].silenceFlags = 0;
+		if (sale) d.outputs[1].silenceFlags = 0;
 		return kResultOk;
 	}
 
@@ -221,6 +248,8 @@ public:
 		mano->performEdit (i, getParamNormalized (i));
 		if (ef->latencia () != _latencia) mano->restartComponent (kLatencyChanged);
 	}
+	/** La latencia también puede cambiar sin tocar ningún mando. */
+	void vigila () { if (mano && ef->latencia () != _latencia) mano->restartComponent (kLatencyChanged); }
 	/** Un cambio completo desde la ventana, con los que arrastra. */
 	void editar_uno (int i, double valor)
 	{
@@ -236,7 +265,7 @@ private:
 	enum { MARCA = 0x314c4f45, BLOQUE = 512 };
 	std::atomic<uint32> _refs { 1 };
 	double muestreo = 48000;
-	SpeakerArrangement arr = SpeakerArr::kStereo, arr_lat = SpeakerArr::kStereo;
+	SpeakerArrangement arr = SpeakerArr::kStereo, arr_lat = SpeakerArr::kStereo, arr_env = SpeakerArr::kStereo;
 	int _latencia = 0;
 };
 
@@ -350,6 +379,7 @@ private:
 	{
 		if (!busca (x, y, _z)) return;
 		if (_z.tipo == Zona::Accion) return acciones ();
+		if (_z.tipo == Zona::Guardar) return guardar ();
 		if (_z.tipo == Zona::Raton) {
 			_mx = x; _my = y;
 			ratonea (0, x, y, GetKeyState (VK_SHIFT) < 0, GetKeyState (VK_MENU) < 0);
@@ -401,6 +431,30 @@ private:
 			if (GetOpenFileNameW (&o)) abrir (id, ruta);
 		}
 		manda ();
+		InvalidateRect (_w, nullptr, FALSE);
+	}
+	void guardar ()
+	{
+		wchar_t ruta[1024], ext[16];
+		MultiByteToWideChar (CP_UTF8, 0, _p->ef->archivo.c_str (), -1, ruta, 1024);
+		MultiByteToWideChar (CP_UTF8, 0, _p->ef->extension (), -1, ext, 16);
+		wchar_t filtro[64] = {};
+		wsprintfW (filtro, L"%s", ext);
+		wsprintfW (filtro + lstrlenW (ext) + 1, L"*.%s", ext);
+		OPENFILENAMEW o = {};
+		o.lStructSize = sizeof o;
+		o.hwndOwner = _w;
+		o.lpstrFilter = filtro;
+		o.lpstrFile = ruta;
+		o.nMaxFile = 1024;
+		o.lpstrDefExt = ext;
+		o.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+		const int id = _z.param;
+		if (GetSaveFileNameW (&o)) {
+			char t[3072] = "";
+			WideCharToMultiByte (CP_UTF8, 0, ruta, -1, t, sizeof t, nullptr, nullptr);
+			_p->ef->destino (id, t);
+		}
 		InvalidateRect (_w, nullptr, FALSE);
 	}
 	void abrir (int id, const wchar_t* ruta)
@@ -497,7 +551,7 @@ private:
 			case WM_PAINT: v->pintar (); return 0;
 			case WM_ERASEBKGND: return 1;
 			case WM_DROPFILES: v->soltado ((HDROP) a); return 0;
-			case WM_TIMER: if (v->_p->ef->animado () || v->_visto != v->_p->ef->cambios.load (std::memory_order_relaxed)) InvalidateRect (w, nullptr, FALSE); return 0;
+			case WM_TIMER: v->_p->vigila (); if (v->_p->ef->animado () || v->_visto != v->_p->ef->cambios.load (std::memory_order_relaxed)) InvalidateRect (w, nullptr, FALSE); return 0;
 			case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: v->pulsar (GET_X_LPARAM (b), GET_Y_LPARAM (b)); return 0;
 			case WM_MOUSEMOVE: v->mover (GET_X_LPARAM (b), GET_Y_LPARAM (b)); return 0;
 			case WM_LBUTTONUP: case WM_CAPTURECHANGED: v->soltar (); return 0;
