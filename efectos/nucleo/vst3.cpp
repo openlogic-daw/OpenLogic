@@ -86,7 +86,7 @@ public:
 			if (i < (int) ef->params ().size () && std::isfinite (v)) ef->pon (i, v);
 		}
 		int32 k = 0;
-		if (s->read (&k, 4, &n) == kResultOk && n == 4 && k > 0 && k < 1 << 24) {
+		if (s->read (&k, 4, &n) == kResultOk && n == 4 && k > 0 && k < 1 << 26) {
 			std::vector<uint8_t> d (k);
 			if (s->read (d.data (), k, &n) == kResultOk && n == k) ef->cargar (d.data (), d.size ());
 		}
@@ -316,6 +316,10 @@ private:
 	void ratonea (int fase, int x, int y, bool mayus, bool alt)
 	{
 		_p->ef->raton (_z.param, fase, x / _esc, y / _esc, mayus, alt);
+		manda ();
+	}
+	void manda ()
+	{
 		std::vector<std::pair<int, double>> v;
 		v.swap (_p->ef->mandar);
 		for (auto& o : v) _p->editar_uno (o.first, o.second);
@@ -396,12 +400,18 @@ private:
 			o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
 			if (GetOpenFileNameW (&o)) abrir (id, ruta);
 		}
+		manda ();
 		InvalidateRect (_w, nullptr, FALSE);
 	}
 	void abrir (int id, const wchar_t* ruta)
 	{
 		std::vector<float> v[2];
 		int sr = 0;
+		const wchar_t* n = ruta;
+		for (const wchar_t* p = ruta; *p; p++) if (*p == L'\\' || *p == L'/') n = p + 1;
+		char t[512] = "";
+		WideCharToMultiByte (CP_UTF8, 0, n, -1, t, sizeof t, nullptr, nullptr);
+		_p->ef->archivo = t;
 		if (leer_wav (_wfopen (ruta, L"rb"), v, sr)) _p->ef->audio (id, v, sr);
 	}
 	void soltado (HDROP h)
@@ -414,6 +424,7 @@ private:
 			if (z.tipo == Zona::Accion && X >= z.x && X < z.x + z.w && Y >= z.y && Y < z.y + z.h) { abrir (z.param, ruta); break; }
 		}
 		DragFinish (h);
+		manda ();
 		InvalidateRect (_w, nullptr, FALSE);
 	}
 	void menu (const Param& p)

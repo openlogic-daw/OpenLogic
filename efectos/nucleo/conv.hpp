@@ -16,7 +16,10 @@ inline void fft (std::vector<Complejo>& a, bool inversa)
 		j ^= b;
 		if (i < j) std::swap (a[i], a[j]);
 	}
-	static thread_local std::vector<Complejo> w; // giros de la última medida usada
+	static thread_local std::vector<Complejo> tabla[32]; // giros de cada medida
+	int m = 0;
+	while ((size_t) 1 << m < n) m++;
+	std::vector<Complejo>& w = tabla[m];
 	if (w.size () != n / 2) { w.resize (n / 2); for (size_t k = 0; k < n / 2; k++) w[k] = std::polar (1., -2 * PI * k / n); }
 	for (size_t l = 2; l <= n; l <<= 1) {
 		const size_t p = n / l;

@@ -100,7 +100,8 @@ public:
 	/** Zona Accion: líneas de su menú. accion () dice si esa línea necesita un archivo de audio, que llega por audio (). */
 	virtual std::vector<const char*> acciones (int) { return {}; }
 	virtual bool accion (int, int) { return false; }
-	/** Audio elegido o soltado sobre una zona Accion. */
+	/** Audio elegido o soltado sobre una zona Accion; archivo lleva su nombre. */
+	std::string archivo;
 	virtual void audio (int, const std::vector<float>*, double) {}
 
 	void iniciar ()
