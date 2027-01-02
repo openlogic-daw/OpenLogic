@@ -1,6 +1,7 @@
 // ChromaVerb: catorce salas con caída distinta por frecuencias, ecualizador de salida y su nube de partículas.
 #include "nucleo/cromas.hpp"
 #include "nucleo/conv.hpp"
+#include "nucleo/eq_salida.hpp"
 #include <chrono>
 using namespace ol;
 
@@ -8,7 +9,7 @@ namespace {
 
 enum { SECO, MOJADO, TIPO, PREVIO, P_NOTA, P_FIG, CAIDA, C_NOTA, C_FIG, ATAQUE, TAMANO, DENSIDAD, DISTANCIA, REPARTO, ANCHO, MONO, MONO_HZ, HIELA,
 	CALIDAD, HONDO, RITMO, FUENTE, SUAVE, NODO, EQ = NODO + 12, BANDA, NUBE = BANDA + 24, TOTAL };
-enum { Z_NODO = 100, Z_BANDA = 110, Z_ICONO = 120, Z_MAIN = 130, Z_DETAILS, Z_TIPO, Z_FUERA, Z_SALA = 140 };
+enum { Z_NODO = 100, Z_BANDA = 110, Z_MAIN = 130, Z_DETAILS, Z_TIPO, Z_FUERA, Z_SALA = 140 };
 
 const Color VIVO = Color::hex (0xf0714e), TINTA = Color::hex (0x2b2c2d), PAPEL = Color::hex (0xdedede), EJE = Color::hex (0x5c6168);
 
@@ -86,16 +87,7 @@ public:
 				v.push_back ({ N[i][2], "", .1, estante ? 2. : 10., estante ? 1 : .71, Escala::Log, 2 });
 			}
 			v.push_back ({ "Output EQ", "", 0, 1, 0, Escala::Pasos, 0, { "Off", "On" } });
-			static const char* const B[6][4] = { { "Low Cut On", "Low Cut Frequency", "Low Cut Slope", "Low Cut Q" }, { "Low Shelf On", "Low Shelf Frequency", "Low Shelf Gain", "Low Shelf Q" }, { "Peak 1 On", "Peak 1 Frequency", "Peak 1 Gain", "Peak 1 Q" }, { "Peak 2 On", "Peak 2 Frequency", "Peak 2 Gain", "Peak 2 Q" }, { "High Shelf On", "High Shelf Frequency", "High Shelf Gain", "High Shelf Q" }, { "High Cut On", "High Cut Frequency", "High Cut Slope", "High Cut Q" } };
-			static const double H[6] = { 20, 200, 500, 2000, 5000, 12000 }, Q[6] = { .71, 1, .6, .6, 1, .71 };
-			for (int i = 0; i < 6; i++) {
-				const bool corte = i == 0 || i == 5, estante = i == 1 || i == 4;
-				v.push_back ({ B[i][0], "", 0, 1, corte ? 0. : 1., Escala::Pasos, 0, { "Off", "On" } });
-				v.push_back ({ B[i][1], "Hz", 20, 20000, H[i], Escala::Log, 0 });
-				if (corte) v.push_back ({ B[i][2], "dB/Oct", 0, 1, 1, Escala::Pasos, 0, { "6", "12" } });
-				else v.push_back ({ B[i][2], "dB", -24, 24, 0, Escala::Lineal, 1 });
-				v.push_back ({ B[i][3], "", .1, estante ? 2. : 10., Q[i], Escala::Log, 2 });
-			}
+			EqSalida::params (v);
 			v.push_back ({ "Visualizer", "", 0, 1, 1, Escala::Pasos, 0, { "Off", "On" } });
 			return v;
 		} ();
@@ -115,9 +107,8 @@ public:
 	{
 		_sala.limpiar ();
 		for (auto& t : _tarde) std::fill (t.begin (), t.end (), 0.f);
-		for (auto& b : _eq) b.limpiar ();
+		_eq.limpiar ();
 		for (auto& b : _bajo) b.limpiar ();
-		_pa.limpiar (); _pb.limpiar ();
 		_zm[0] = _zm[1] = _zw = 0;
 		_ps = 0;
 		_seco = val (SECO) / 100; _moja = val (MOJADO) / 100; _ancho = val (ANCHO) / 100;
@@ -136,8 +127,7 @@ public:
 			m.r[i] = corta (m.tipo) && (i == 1 || i == 2) ? 1 : val (NODO + 3 * i + 1);
 			m.q[i] = val (NODO + 3 * i + 2);
 		}
-		const bool eq = val (EQ) > .5, baja = val (CALIDAD) < .5, mono = val (MONO) > .5;
-		if (eq) filtros (_eq, _pa, _pb);
+		const bool eq = _eq.listo (_sr), baja = val (CALIDAD) < .5, mono = val (MONO) > .5;
 		if (baja) for (int i = 0; i < 2; i++) _bajo[i].paso_bajo (11700, i ? 1.3066 : .5412, _sr);
 		const double k = 1 - std::exp (-1 / (.01 * _sr)), cm = std::tan (PI * std::min (val (MONO_HZ) / _sr, .49)), km = cm / (1 + cm), cw = std::tan (PI * std::min (5300 / _sr, .49)), kw = cw / (1 + cw);
 		const double seco = val (SECO) / 100, moja = val (MOJADO) / 100, ancho = val (ANCHO) / 100;
@@ -165,11 +155,7 @@ public:
 						_tarde[c][_ps % _tarde[c].size ()] = (float) z;
 						z = _tarde[c][(_ps + _tarde[c].size () - L) % _tarde[c].size ()];
 					}
-					if (eq) {
-						z = _pa.tic (z, c);
-						for (auto& f : _eq) z = f.tic (z, c);
-						z = _pb.tic (z, c);
-					}
+					if (eq) z = _eq.tic (z, c);
 					w[c] = z * _moja;
 					out[c][a + i] = (float) (_seco * x[c][i] + w[c]);
 				}
@@ -190,12 +176,12 @@ private:
 	SalaCroma _sala;
 	std::vector<float> _tarde[2];
 	size_t _ps = 0;
-	Biquad _eq[4], _bajo[2];
-	Corte _pa, _pb;
+	Biquad _bajo[2];
+	EqSalida _eq { *this, BANDA, EQ, Z_BANDA, { 65.5f, 238, 5.66f, 92, 384.5f, 396.6f, 430.8f } };
 
 	// ventana
 	bool _detalles = false;
-	int _nodo = -1, _banda = -1;
+	int _nodo = -1;
 	float _rx = 0, _ry = 0;
 	double _rf = 0, _rv = 0;
 	std::atomic<float> _v[FFT] = {};
@@ -210,20 +196,6 @@ private:
 	float azar () { _semilla = _semilla * 1664525u + 1013904223u; return (_semilla >> 8) / 16777216.f; }
 	void mira (float x) { const uint32_t i = _n.load (std::memory_order_relaxed); _v[i % FFT].store (x, std::memory_order_relaxed); _n.store (i + 1, std::memory_order_release); }
 	double segundos () const { return val (C_NOTA) > .5 ? std::clamp (largas ()[(size_t) val (C_FIG)].redondas * 240 / std::max (20., tempo.load ()), .3, 100.) : val (CAIDA); }
-	static int orden (double s) { return s < .5 ? 1 : 2; }
-	void filtros (Biquad* b, Corte& pa, Corte& pb) const
-	{
-		auto B = [&] (int i, int q) { return val (BANDA + 4 * i + q); };
-		if (B (0, 0) > .5) pa.pon (true, B (0, 1), orden (B (0, 2)), B (0, 3), _sr); else pa.n = 0;
-		if (B (5, 0) > .5) pb.pon (false, B (5, 1), orden (B (5, 2)), B (5, 3), _sr); else pb.n = 0;
-		for (int i = 1; i < 5; i++) {
-			const double f = B (i, 1), g = B (i, 2), q = B (i, 3);
-			if (B (i, 0) < .5) b[i - 1].nada ();
-			else if (i == 1) b[0].estante_bajo (f, q_estante (q, g), g, _sr);
-			else if (i == 4) b[3].estante_alto (f, q_estante (q, g), g, _sr);
-			else b[i - 1].campana (f, q_campana (q, g, f, _sr), g, _sr);
-		}
-	}
 	bool _salas = false; // el panel donde se elige la sala
 	void salas (Lienzo& l);
 	void fondo (Lienzo& l);
@@ -236,11 +208,9 @@ private:
 	void perilla (Lienzo& l, int i, const char* t, float x, float y, float r);
 	void corredera (Lienzo& l, int i, const char* t, float x, bool viva = true);
 	void nota (Lienzo& l, int i, float x, float y);
-	void lectura (Lienzo& l, int clase, const std::string& b, int pf, int pg, int pq, Color c);
-	static void icono (Lienzo& l, int clase, float x, float y, float s, Color c);
 };
 
-constexpr float X0 = 70, X1 = 959.5f, Y100 = 132, Y0DB = 238, PXDB = 5.66f;
+constexpr float X0 = EqSalida::X0, X1 = EqSalida::X1, Y100 = 132;
 float x_de (double f) { return X0 + (X1 - X0) * (float) (std::log (f / 20) / std::log (1000.)); }
 double f_de (float x) { return 20 * std::pow (1000., std::clamp ((x - X0) / (X1 - X0), 0.f, 1.f)); }
 
@@ -341,49 +311,9 @@ void ChromaVerb::nube (Lienzo& l)
 	}
 }
 
-/** Campana, estante o corte en pequeño: 0 pasa-altos, 1 estante bajo, 2 campana, 3 estante alto, 4 pasa-bajos. */
-void ChromaVerb::icono (Lienzo& l, int clase, float x, float y, float s, Color c)
-{
-	auto T = [&] (std::vector<Punto> v) { for (Punto& p : v) { p.x = x + s * p.x; p.y = y + s * p.y; } l.trazar (v, 1.1f, c); };
-	const float d = clase == 3 || clase == 4 ? -1 : 1;
-	if (clase == 0 || clase == 4) T ({ { -10.5f * d, 7.5f }, { -1.5f * d, -1.5f }, { 2.5f * d, -5.2f }, { 5.5f * d, -6.6f }, { 10.5f * d, -7 } });
-	else if (clase == 2) for (float k : { -1.f, 1.f }) T ({ { -15, 0 }, { -8.5f, 0 }, { -6, 1.3f * k }, { -3, 5.8f * k }, { 0, 7.8f * k }, { 3, 5.8f * k }, { 6, 1.3f * k }, { 8.5f, 0 }, { 15, 0 } });
-	else for (float k : { -1.f, 1.f }) T ({ { -12.5f * d, 7 * k }, { -2.5f * d, 7 * k }, { .3f * d, 5.8f * k }, { 5 * d, 0 }, { 12.5f * d, 0 } });
-}
-
-void ChromaVerb::lectura (Lienzo& l, int clase, const std::string& segundo, int pf, int pg, int pq, Color c)
-{
-	const Color gris = Color::hex (0x777b80);
-	icono (l, clase, 307, 426.5f, .78f, gris);
-	char t[32];
-	auto dato = [&] (const char* n, const std::string& v, float x, float xv, int p) {
-		l.texto (n, x, 430.8f, 15, gris);
-		l.texto (v, xv, 430.8f, 15, c);
-		zonas.push_back ({ Zona::Vertical, p, x, 414, xv - x + 62, 24, 0, 260 });
-	};
-	snprintf (t, sizeof t, "%.0f Hz", val (pf));
-	dato ("Frequency:", t, 334, 415, pf);
-	const float a = l.ancho (segundo, 15);
-	dato ((segundo + ":").c_str (), params ()[pg].texto (val (pg)), 503.5f, 503.5f + a + 9, pg);
-	dato ("Q:", params ()[pq].texto (val (pq)), 639.5f, 661, pq);
-}
-
-void ejes_x (Lienzo& l, float y0, float y1)
-{
-	for (int d = 10; d <= 10000; d *= 10) for (int m = 1; m < 10; m++) {
-		const double f = d * m;
-		if (f < 20 || f > 20000) continue;
-		l.rect (x_de (f) - .5f, y0, 1, y1 - y0, Pintura::lineal (0, y0, 0, y1, { { 0, Color (1, 1, 1, .01f) }, { .12f, Color (1, 1, 1, .05f) }, { .9f, Color (1, 1, 1, .05f) }, { 1, Color (1, 1, 1, .01f) } }));
-	}
-	l.rect (x_de (20000) - .5f, y0, 1, y1 - y0, Color (1, 1, 1, .03f));
-	struct M { const char* t; double f; };
-	for (const M& m : { M { "20", 20 }, { "30", 30 }, { "40", 40 }, { "50", 50 }, { "60", 60 }, { "80", 80 }, { "100", 100 }, { "200", 200 }, { "300", 300 }, { "400", 400 }, { "600", 600 }, { "800", 800 }, { "1k", 1000 }, { "2k", 2000 }, { "3k", 3000 }, { "4k", 4000 }, { "6k", 6000 }, { "8k", 8000 }, { "10k", 10000 }, { "20k", 20000 } })
-		l.texto (m.t, x_de (m.f), 396.6f, 11, EJE, Centro);
-}
-
 void ChromaVerb::caida_ (Lienzo& l)
 {
-	ejes_x (l, 62, 380);
+	ejes_x (l, 62, 380, 396.6f);
 	const double T = segundos ();
 	static const double R[6] = { 2, 1, .8, .6, .4, .2 };
 	for (double r : R) {
@@ -431,7 +361,7 @@ void ChromaVerb::caida_ (Lienzo& l)
 	}
 	if (_nodo >= 0) {
 		static const int C[4] = { 1, 2, 2, 3 };
-		lectura (l, C[_nodo], "Ratio", NODO + 3 * _nodo, NODO + 3 * _nodo + 1, NODO + 3 * _nodo + 2, VIVO);
+		_eq.lectura (l, C[_nodo], "Ratio", NODO + 3 * _nodo, NODO + 3 * _nodo + 1, NODO + 3 * _nodo + 2, VIVO);
 	}
 	l.texto ("DAMPING EQ", 53, 31.8f, 15.2f, Color::hex (0xa3a6a9));
 	// tipo
@@ -450,86 +380,10 @@ void ChromaVerb::caida_ (Lienzo& l)
 	zonas.push_back ({ Zona::Boton, NUBE, 939, 412, 36, 29 });
 }
 
-const uint32_t COLOR_BANDA[6] = { 0xd23b2c, 0xd98a30, 0x52c43c, 0x56b4ea, 0x9478cf, 0xd42c8c };
-
 void ChromaVerb::salida_ (Lienzo& l)
 {
 	const bool on = val (EQ) > .5;
-	ejes_x (l, 92, 385);
-	for (int d = 24; d >= -24; d -= d > 12 || d <= -12 ? 4 : 4) {
-		const float y = Y0DB - PXDB * d;
-		if (d) l.rect (X0 - 15, y - .5f, X1 - X0 + 31, 1, Color (1, 1, 1, .045f));
-		char t[8];
-		snprintf (t, sizeof t, d > 0 ? (d < 10 ? "+ %d" : "+%d") : d < 0 && d > -10 ? "- %d" : "%d", d < 0 && d > -10 ? -d : d);
-		l.texto (t, 36.5f, y + 4, 11, EJE, Centro);
-		l.texto (t, 990.5f, y + 4, 11, EJE, Centro);
-	}
-	for (float x : { 37.f, 991.f }) { l.texto ("+", x, 91.5f, 11, EJE, Centro); l.texto ("–", x, 394.5f, 11, EJE, Centro); }
-	auto B = [&] (int i, int q) { return val (BANDA + 4 * i + q); };
-	// curvas
-	if (on) {
-		Biquad b[4];
-		Corte pa, pb;
-		filtros (b, pa, pb);
-		const int P = 222;
-		std::vector<Punto> s[7];
-		for (int p = 0; p <= P; p++) {
-			const float x = X0 + (X1 - X0) * p / P;
-			const double f = std::min (20 * std::pow (1000., p / (double) P), .49 * _sr);
-			double t = 0;
-			for (int i = 0; i < 6; i++) {
-				const double v = a_db (i == 0 ? pa.ganancia (f, _sr) : i == 5 ? pb.ganancia (f, _sr) : b[i - 1].ganancia (f, _sr));
-				t += v;
-				s[i].push_back ({ x, std::clamp (Y0DB - PXDB * (float) v, 92.f, 384.5f) });
-			}
-			s[6].push_back ({ x, std::clamp (Y0DB - PXDB * (float) t, 92.f, 384.5f) });
-		}
-		auto relleno = [&] (const std::vector<Punto>& v, Color c) {
-			Trazado t;
-			t.mover (X0, Y0DB);
-			for (const Punto& p : v) t.linea (p.x, p.y);
-			t.linea (X1, Y0DB);
-			l.rellenar (t, c);
-		};
-		for (int i = 0; i < 6; i++) if (B (i, 0) > .5) relleno (s[i], Color::hex (COLOR_BANDA[i], .17f));
-		bool alguna = false;
-		for (const Punto& p : s[6]) alguna |= std::fabs (p.y - Y0DB) > .3f;
-		if (alguna) {
-			Trazado t;
-			t.mover (X0, Y0DB);
-			for (const Punto& p : s[6]) t.linea (p.x, p.y);
-			t.linea (X1, Y0DB);
-			l.rellenar (t, Pintura::lineal (X0, 0, X1, 0, { { 0, Color::hex (0x85869e, .9f) }, { .35f, Color::hex (0x7b93a8, .9f) }, { .5f, Color::hex (0x74a29b, .9f) }, { .7f, Color::hex (0x6b92c0, .9f) }, { 1, Color::hex (0x7584b4, .9f) } }));
-			l.trazar (s[6], 1, Color::hex (0xaab8cd, .8f));
-			for (int i = 3; i < 6; i++) if (B (i, 0) > .5 && i != 3) relleno (s[i], Color::hex (COLOR_BANDA[i], .1f));
-		}
-		if (_banda >= 0 && B (_banda, 0) > .5) {
-			const float x = x_de (B (_banda, 1));
-			const Color c = Color::hex (COLOR_BANDA[_banda]);
-			l.rect (std::max (x - 80, X0), 92, std::min (x + 80, X1) - std::max (x - 80, X0), 292, c.alfa (.1f));
-			relleno (s[_banda], c.alfa (.4f));
-			l.trazar (s[_banda], 2, c);
-		}
-	}
-	l.rect (X0, Y0DB - .6f, X1 - X0, 1.2f, Color::hex (on ? 0x8a93a2 : 0x50545a, on ? .5f : 1.f));
-	for (int i = 0; i < 6; i++) if (B (i, 0) > .5) {
-		const float x = x_de (B (i, 1));
-		const bool este = on && i == _banda;
-		l.circulo (x, Y0DB, 5.4f, on ? Color::hex (COLOR_BANDA[i], este ? 1 : .5f) : Color::hex (0x50545a));
-		if (!on) continue;
-		float a = X0, z = X1;
-		for (int o = 0; o < 6; o++) if (o != i && B (o, 0) > .5) { const float x2 = x_de (B (o, 1)); if (x2 < x || (x2 == x && o < i)) a = std::max (a, (x + x2) / 2); else z = std::min (z, (x + x2) / 2); }
-		zonas.push_back ({ Zona::Raton, Z_BANDA + i, a, 92, std::max (z - a, 8.f), 292 });
-	}
-	static const float X[6] = { 94, 250.5f, 427, 594.5f, 760, 918 };
-	static const int C[6] = { 0, 1, 2, 2, 3, 4 };
-	for (int i = 0; i < 6; i++) {
-		const bool si = B (i, 0) > .5;
-		if (on && i == _banda && si) l.redondo (X[i] - 23, 51, 46, 29, 1.5f, Color::hex (COLOR_BANDA[i], .28f));
-		icono (l, C[i], X[i], 65.5f, 1, si ? Color::hex (COLOR_BANDA[i]) : Color::hex (0x75787c));
-		zonas.push_back ({ Zona::Raton, Z_ICONO + i, X[i] - 23, 51, 46, 29 });
-	}
-	if (on && _banda >= 0 && B (_banda, 0) > .5) lectura (l, C[_banda], C[_banda] == 0 || C[_banda] == 4 ? "Slope" : "Gain", BANDA + 4 * _banda + 1, BANDA + 4 * _banda + 2, BANDA + 4 * _banda + 3, Color::hex (COLOR_BANDA[_banda]));
+	_eq.pintar (l, _sr);
 	// encendido
 	const Color c = on ? VIVO : Color::hex (0xa3a6a9);
 	l.arco (466, 26, 7.7f, -PI_F / 2 + .55f, PI_F * 1.5f - .55f, 1.5f, c);
@@ -760,7 +614,7 @@ void ChromaVerb::salas (Lienzo& l)
 
 void ChromaVerb::raton (int z, int fase, float x, float y, bool mayus, bool)
 {
-	if (z == Z_MAIN || z == Z_DETAILS) { if (fase == 0) { _detalles = z == Z_DETAILS; _nodo = _banda = -1; cambios++; } return; }
+	if (z == Z_MAIN || z == Z_DETAILS) { if (fase == 0) { _detalles = z == Z_DETAILS; _nodo = -1; _eq.sin_elegir (); cambios++; } return; }
 	if (z == Z_TIPO || z == Z_FUERA || z >= Z_SALA) {
 		if (fase) return;
 		if (z >= Z_SALA) mandar.push_back ({ TIPO, (double) (z - Z_SALA) });
@@ -768,28 +622,20 @@ void ChromaVerb::raton (int z, int fase, float x, float y, bool mayus, bool)
 		cambios++;
 		return;
 	}
-	if (z >= Z_ICONO && z < Z_ICONO + 6) {
-		if (fase) return;
-		const int i = z - Z_ICONO, p = BANDA + 4 * i;
-		mandar.push_back ({ p, val (p) > .5 ? 0. : 1. });
-		_banda = val (p) > .5 ? -1 : i;
-		return;
-	}
-	const bool nodo = z < Z_BANDA;
-	const int i = z - (nodo ? Z_NODO : Z_BANDA), pf = nodo ? NODO + 3 * i : BANDA + 4 * i + 1, pg = pf + 1;
+	if (_eq.raton (z, fase, x, y, mayus)) return;
+	const int i = z - Z_NODO, pf = NODO + 3 * i, pg = pf + 1;
 	const Param& P = params ()[pg];
 	if (fase == 0) {
-		(nodo ? _nodo : _banda) = i;
+		_nodo = i;
 		_rx = x; _ry = y;
-		_rf = x_de (val (pf)); _rv = nodo ? nodo_de (val (pg)) : P.escala == Escala::Pasos ? P.a_normal (val (pg)) : val (pg);
+		_rf = x_de (val (pf)); _rv = nodo_de (val (pg));
 		cambios++;
 	}
 	if (fase != 1) return;
 	const float d = mayus ? .2f : 1;
 	mandar.push_back ({ pf, std::round (f_de ((float) _rf + (x - _rx) * d)) });
 	const double s = (_ry - y) * d;
-	if (nodo) mandar.push_back ({ pg, std::clamp (razon_de (_rv + s / (i == 0 || i == 3 ? 5 : 10)), P.min, P.max) });
-	else mandar.push_back ({ pg, P.escala == Escala::Pasos ? P.a_valor (_rv + s / 250) : std::clamp (_rv + s / PXDB, P.min, P.max) });
+	mandar.push_back ({ pg, std::clamp (razon_de (_rv + s / (i == 0 || i == 3 ? 5 : 10)), P.min, P.max) });
 }
 
 } // namespace
